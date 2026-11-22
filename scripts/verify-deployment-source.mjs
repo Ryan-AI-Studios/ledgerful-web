@@ -15,6 +15,7 @@ if (DEPLOYMENT_ENVIRONMENT === "Production") {
   }
 } else if (DEPLOYMENT_ENVIRONMENT === "Preview") {
   await requireReviewedPreview(DEPLOYMENT_SHA, GH_TOKEN);
+  throw new Error("The reviewed Preview requires an independent, isolated verifier before protected smoke can run");
 } else {
   throw new Error("Unsupported deployment environment");
 }

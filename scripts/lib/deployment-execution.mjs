@@ -2,10 +2,8 @@ import { spawnSync } from "node:child_process";
 import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import path from "node:path";
-import {
-  deploymentRequest, immutableOrigin, publicOrigin, repository, requireReviewedPreview, resolveDeployment,
-} from "./deployment-target.mjs";
-import { readAliasAssignment, readPreviewDeployment, requireSameAssignment } from "./vercel-deployment.mjs";
+import { immutableOrigin, publicOrigin } from "./deployment-target.mjs";
+import { readAliasAssignment, requireSameAssignment } from "./vercel-deployment.mjs";
 
 // Each subprocess gets only the platform settings and inputs it needs.
 const platformVariables = new Set([
@@ -19,36 +17,15 @@ export function platformEnvironment(env) {
   );
 }
 
-export async function resolveReviewedLocalPreview({
-  expectedSha, checkedOutSha, deploymentId, statusId, env, fetchImpl = fetch,
-}) {
-  if (env.GITHUB_ACTIONS === "true") throw new Error("The reviewed Preview fallback runs only in an operator's local checkout");
-  if (!/^[0-9a-f]{40}$/.test(expectedSha ?? "") || checkedOutSha !== expectedSha) {
-    throw new Error("The local checkout must match the exact reviewed Preview SHA");
-  }
-  if (!env.GH_TOKEN || !env.VERCEL_DEPLOYMENT_READ_TOKEN || !env.VERCEL_AUTOMATION_BYPASS_SECRET) {
-    throw new Error("The reviewed Preview fallback requires approved GitHub and Vercel access");
-  }
-  const request = deploymentRequest("workflow_dispatch", {
-    repository: { full_name: repository, fork: false },
-    inputs: { deployment_id: deploymentId, status_id: statusId, target: "immutable" },
-  });
-  const resolved = await resolveDeployment(request, env.GH_TOKEN, fetchImpl);
-  if (resolved.sha !== expectedSha || resolved.environment !== "Preview") {
-    throw new Error("The deployment tuple must identify a successful Preview of the exact reviewed SHA");
-  }
-  await requireReviewedPreview(expectedSha, env.GH_TOKEN, fetchImpl);
-  return resolved;
-}
-
 export function smokeEnvironment(target, env) {
+  if (target.environment === "Preview") {
+    throw new Error("Preview smoke requires an independent, isolated verifier");
+  }
   const origin = immutableOrigin(target.immutable_origin);
   const alias = target.target === "public-alias";
-  const production = target.environment === "Production";
   if (!(target.target === "immutable" || alias) ||
-      !(production || target.environment === "Preview") ||
-      (alias && !production) || target.base_url !== (alias ? publicOrigin : origin) ||
-      target.expect_indexing !== String(production) ||
+      target.environment !== "Production" || target.base_url !== (alias ? publicOrigin : origin) ||
+      target.expect_indexing !== "true" ||
       !/^[0-9a-f]{40}$/.test(target.sha ?? "") ||
       !/^[1-9][0-9]*$/.test(target.deployment_id ?? "") ||
       !/^[1-9][0-9]*$/.test(target.status_id ?? "")) {
@@ -63,6 +40,7 @@ export function smokeEnvironment(target, env) {
     DEPLOYMENT_ID: target.deployment_id,
     DEPLOYMENT_STATUS_ID: target.status_id,
     DEPLOYMENT_IMMUTABLE_ORIGIN: origin,
+    DEPLOYMENT_ENVIRONMENT: target.environment,
   };
   for (const key of ["ENABLE_SOC2_MAPPING", "DEPLOYMENT_PACKAGE_DIR", "GITHUB_RUN_ID"]) {
     if (env[key] !== undefined) child[key] = env[key];
@@ -85,10 +63,6 @@ export async function runDeploymentSmoke({
 }) {
   const child = smokeEnvironment(target, env);
   const alias = target.target === "public-alias";
-  const localPreview = transport === "local-reviewed-preview";
-  if (localPreview && (alias || target.environment !== "Preview")) {
-    throw new Error("The reviewed local runner requires an immutable Preview");
-  }
   const output = path.join(cwd, "output", "deploy-smoke");
   await mkdir(output, { recursive: true });
   const directory = await mkdtemp(path.join(output, "run-"));
@@ -102,13 +76,9 @@ export async function runDeploymentSmoke({
   const aliasAssignment = () => readAliasAssignment(
     target.immutable_origin, env.VERCEL_DEPLOYMENT_READ_TOKEN, fetchImpl,
   );
-  const previewDeployment = () => readPreviewDeployment(
-    target.immutable_origin, target.sha, env.VERCEL_DEPLOYMENT_READ_TOKEN, fetchImpl,
-  );
 
   try {
     if (alias) receipt.aliasBefore = await aliasAssignment();
-    if (localPreview) receipt.previewBefore = await previewDeployment();
     try {
       await run(process.execPath, ["scripts/check-subresource-integrity.mjs"], cwd, child);
       await run(process.execPath, ["scripts/check-deployed-documents.mjs"], cwd, { ...child, DEPLOYMENT_RECEIPT: httpPath });
@@ -121,12 +91,6 @@ export async function runDeploymentSmoke({
       if (alias) {
         receipt.aliasAfter = await aliasAssignment();
         requireSameAssignment(receipt.aliasBefore, receipt.aliasAfter);
-      }
-      if (localPreview) {
-        receipt.previewAfter = await previewDeployment();
-        if (receipt.previewBefore.deploymentId !== receipt.previewAfter.deploymentId) {
-          throw new Error("Vercel Preview identity changed during the smoke");
-        }
       }
     }
     receipt.outcome = "passed";

@@ -50,17 +50,3 @@ export function requireSameAssignment(before, after) {
     throw new Error("The Vercel alias assignment changed during the anonymous smoke");
   }
 }
-
-export async function readPreviewDeployment(expectedOrigin, sha, token, fetchImpl = fetch) {
-  const origin = immutableOrigin(expectedOrigin);
-  const hostname = new URL(origin).hostname;
-  const result = await providerGet(`${apiOrigin}/v13/deployments/${hostname}?slug=${team}`, token, fetchImpl);
-  const reportedShas = [result.gitSource?.sha, result.meta?.githubCommitSha].filter((value) => value !== undefined);
-  if (result.projectId !== project || result.url !== hostname || !Object.hasOwn(result, "target") ||
-      (result.target != null && result.target !== "preview") ||
-      result.readyState !== "READY" || !deploymentIdPattern.test(result.id ?? "") ||
-      !reportedShas.length || reportedShas.some((value) => value !== sha)) {
-    throw new Error("Vercel metadata does not identify the expected ready Preview deployment and SHA");
-  }
-  return { deploymentId: result.id, projectId: project, immutableOrigin: origin, sha };
-}

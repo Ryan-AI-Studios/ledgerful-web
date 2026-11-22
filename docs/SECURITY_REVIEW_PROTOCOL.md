@@ -74,27 +74,26 @@ Replace `<COMMIT_SHA>` with the head commit of the PR branch. If the review fail
 
 `npm run lint`, Semgrep, and gitleaks run in CI, but a clean CI run does not replace this review.
 
-## Verify a reviewed Preview before merge
+## Prepare a reviewed Preview before merge
 
-When the trusted main workflow cannot run the candidate's Preview smoke, use the local
-fallback from a clean checkout of the exact independently reviewed SHA. First confirm
-that the same-repository PR is open on that SHA and that the orchestrator recorded
-`ai-reviewed` success for it. Run the fallback directly from the repository root
-with Node.js 24, Git, tar, and npm available.
+The protected Preview gate is blocked pending an independently trusted verifier.
+The trusted workflow can resolve a Preview tuple and check the exact open
+same-repository PR head. It uses GitHub's latest `ai-reviewed` status for that
+SHA and authenticates the orchestrator from the status creator's account ID
+and login. The review status alone grants no protection credential access.
 
-```sh
-node scripts/check-reviewed-preview.mjs <reviewed-sha> <github-deployment-id> <github-status-id>
-```
+Prepare the exact Git archive and record its SHA-256 from a credential-free
+execution environment. Build and collect the route inventory under a disposable
+identity with no access to host credential stores, mounts, or credential sockets.
+Record the exact commit, archive digest, package digest and route-inventory
+digest together when handing them off.
 
-Supply `GH_TOKEN` with read access to deployments, pull requests, and commit statuses,
-`VERCEL_DEPLOYMENT_READ_TOKEN` with authorized access to the Ledgerful project's
-metadata, and `VERCEL_AUTOMATION_BYPASS_SECRET` for its protected immutable host
-through the approved local credential mechanism. Keep these values out of commands,
-files and logs. The runner confirms the GitHub tuple and review before it archives
-the exact Git tree into a disposable workspace. Installation and the build use a
-separate environment. Smoke receipts record the Vercel deployment identity before
-and after the local run. Keep its receipts together with the provider package evidence.
-Record GitHub event and dispatch evidence separately when those triggers are available.
+A future verifier must start from independently trusted code after preparation
+ends. It must authenticate the review and the successful immutable Preview
+tuple, then check the prepared artifact binding before admitting a protection
+credential. Environment filtering within a shared process identity is
+insufficient. The current runner refuses protected Preview. Preview
+qualification and GitHub event/dispatch equivalence still require live evidence.
 
 The public Production alias smoke requires authenticated Vercel assignment reads
 before and after its anonymous HTTP and Chromium checks. The combined

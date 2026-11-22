@@ -166,7 +166,8 @@ export async function resolveDeployment(request, token, fetchImpl = fetch) {
   return verifyDeployment(request, deployment, status);
 }
 
-export function isReviewedPreview(sha, pulls, checks) {
+export function isReviewedPreview(sha, pulls, statuses) {
+  if (!fullSha.test(sha ?? "") || !Array.isArray(pulls) || !Array.isArray(statuses)) return false;
   const sameRepositoryPr = pulls.some((pr) =>
     pr.state === "open" &&
     pr.head.sha === sha &&
@@ -175,18 +176,25 @@ export function isReviewedPreview(sha, pulls, checks) {
     pr.base.repo?.full_name === repository &&
     pr.base.ref === "main"
   );
-  return sameRepositoryPr && checks.sha === sha &&
-    checks.statuses.find(({ context }) => context === "ai-reviewed")?.state === "success";
+  // GitHub returns these in reverse chronological order. A subsequent pending,
+  // failed, or unauthorized assertion supersedes an older success.
+  const review = statuses.find((status) => status.context === "ai-reviewed");
+  return sameRepositoryPr &&
+    review?.url === `${repositoryApi}/statuses/${sha}` &&
+    review.state === "success" &&
+    review.creator?.id === 156494218 &&
+    review.creator.login === "Ryan-AI-Studios" &&
+    review.creator.type === "User";
 }
 
 export async function requireReviewedPreview(sha, token, fetchImpl = fetch) {
   if (!fullSha.test(sha ?? "") || !token) throw new Error("Preview review requires a full SHA and a GitHub read token");
   const prefix = `commits/${sha}`;
-  const [pulls, checks] = await Promise.all([
+  const [pulls, statuses] = await Promise.all([
     githubGet(`${prefix}/pulls?per_page=100`, token, fetchImpl),
-    githubGet(`${prefix}/status?per_page=100`, token, fetchImpl),
+    githubGet(`${prefix}/statuses?per_page=100`, token, fetchImpl),
   ]);
-  if (!isReviewedPreview(sha, pulls, checks)) {
-    throw new Error("Protected Preview smoke requires the reviewed SHA of an open same-repository PR");
+  if (!isReviewedPreview(sha, pulls, statuses)) {
+    throw new Error("Protected Preview smoke requires review by the authorized GitHub issuer on the exact same-repository PR head");
   }
 }

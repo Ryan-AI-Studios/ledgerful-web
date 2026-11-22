@@ -6,9 +6,9 @@ import test from "node:test";
 import { inspectDocument, sha256, verifyDocumentCsp } from "../scripts/lib/deployment-document.mjs";
 import { deploymentAccess, deploymentFetch, protectedBrowserCookie } from "../scripts/lib/deployment-protection.mjs";
 import { expectedIndexing, robotsHeaderBlocks, robotsMetaMatches, robotsTxtMatches } from "../scripts/lib/deployment-robots.mjs";
-import { deploymentRequest, githubGet, isReviewedPreview, repository, repositoryApi, verifyDeployment } from "../scripts/lib/deployment-target.mjs";
-import { platformEnvironment, resolveReviewedLocalPreview, runDeploymentSmoke, smokeEnvironment } from "../scripts/lib/deployment-execution.mjs";
-import { readAliasAssignment, readPreviewDeployment } from "../scripts/lib/vercel-deployment.mjs";
+import { deploymentRequest, githubGet, isReviewedPreview, repository, repositoryApi, requireReviewedPreview, verifyDeployment } from "../scripts/lib/deployment-target.mjs";
+import { platformEnvironment, runDeploymentSmoke, smokeEnvironment } from "../scripts/lib/deployment-execution.mjs";
+import { readAliasAssignment } from "../scripts/lib/vercel-deployment.mjs";
 
 const sha = "07c7bf15dcaaca517f20f971eba376ef8603e776";
 const origin = "https://ledgerful-ocm3vqgb3-ryan-bourgoin-s-projects.vercel.app";
@@ -18,6 +18,11 @@ const statusId = 22852403334;
 const deploymentUrl = `${repositoryApi}/deployments/${deploymentId}`;
 const creator = { login: "vercel[bot]", id: 35613825, type: "Bot" };
 const repo = { full_name: repository, fork: false };
+const openPull = { state: "open", head: { sha, repo }, base: { ref: "main", repo } };
+const reviewedStatus = {
+  context: "ai-reviewed", state: "success", url: `${repositoryApi}/statuses/${sha}`,
+  creator: { login: "Ryan-AI-Studios", id: 156494218, type: "User" },
+};
 const deployment = {
   id: deploymentId, sha, creator, task: "deploy",
   environment: "Production", original_environment: "Production", production_environment: false,
@@ -97,14 +102,31 @@ test("GitHub tuple reads authorize only the fixed API and never redirect", async
   }
 });
 
-test("protected Preview accepts only a reviewed exact head from the same repository", () => {
-  const pull = { state: "open", head: { sha, repo }, base: { ref: "main", repo } };
-  const checks = { sha, statuses: [{ context: "ai-reviewed", state: "success" }] };
-  assert.equal(isReviewedPreview(sha, [pull], checks), true);
-  assert.equal(isReviewedPreview(sha, [{ ...pull, head: { sha, repo: { ...repo, fork: true } } }], checks), false);
-  assert.equal(isReviewedPreview(sha, [{ ...pull, state: "closed" }], checks), false);
-  assert.equal(isReviewedPreview(sha, [pull], { ...checks, sha: "0".repeat(40) }), false);
-  assert.equal(isReviewedPreview(sha, [pull], { ...checks, statuses: [] }), false);
+test("Preview review requires the latest same-context success by the authorized issuer on the exact head", () => {
+  assert.equal(isReviewedPreview(sha, [openPull], [reviewedStatus]), true);
+  const fork = { ...openPull, head: { sha, repo: { ...repo, fork: true } } };
+  assert.equal(isReviewedPreview(sha, [fork], [reviewedStatus]), false);
+  assert.equal(isReviewedPreview(sha, [{ ...openPull, state: "closed" }], [reviewedStatus]), false);
+  const wrongRevision = { ...reviewedStatus, url: `${repositoryApi}/statuses/${"0".repeat(40)}` };
+  assert.equal(isReviewedPreview(sha, [openPull], [wrongRevision]), false);
+  assert.equal(isReviewedPreview(sha, [openPull], []), false);
+  assert.equal(isReviewedPreview(sha, [openPull], [{ ...reviewedStatus, creator: undefined }]), false);
+  const unauthenticated = { ...reviewedStatus, creator: { ...reviewedStatus.creator, id: 10 } };
+  assert.equal(isReviewedPreview(sha, [openPull], [unauthenticated, reviewedStatus]), false);
+  assert.equal(isReviewedPreview(sha, [openPull], [{ ...reviewedStatus, state: "pending" }, reviewedStatus]), false);
+});
+
+test("Preview review verification reads issuer-bearing status history from the fixed exact GitHub SHA", async () => {
+  const get = (statuses) => async (url, options) => {
+    assert.equal(options.redirect, "error");
+    assert.equal(options.headers.Authorization, "Bearer dummy-review");
+    if (url === `${repositoryApi}/commits/${sha}/pulls?per_page=100`) return Response.json([openPull]);
+    assert.equal(url, `${repositoryApi}/commits/${sha}/statuses?per_page=100`);
+    return Response.json(statuses);
+  };
+  await assert.doesNotReject(requireReviewedPreview(sha, "dummy-review", get([reviewedStatus])));
+  const bot = { ...reviewedStatus, creator: { login: "github-actions[bot]", id: 41898282, type: "Bot" } };
+  await assert.rejects(requireReviewedPreview(sha, "dummy-review", get([bot, reviewedStatus])), /authorized GitHub issuer/);
 });
 
 test("requires explicit hosted indexing and exact meta and robots.txt tokens", () => {
@@ -175,7 +197,11 @@ test("requires every actual inline script and preserves the policy grammar", () 
   assert.throws(() => check(policy(`${expected} '${wrongFallback}'`), { additionalHashes: [goodFallback] }), /documented fallback/);
 });
 
-const env = { DEPLOYMENT_IMMUTABLE_ORIGIN: origin, VERCEL_AUTOMATION_BYPASS_SECRET: "dummy-bypass" };
+const env = {
+  DEPLOYMENT_ENVIRONMENT: "Production",
+  DEPLOYMENT_IMMUTABLE_ORIGIN: origin,
+  VERCEL_AUTOMATION_BYPASS_SECRET: "dummy-bypass",
+};
 const mockedCookie = "_vercel_jwt=dummy.cookie; Path=/; Secure; HttpOnly; SameSite=Lax";
 
 test("scopes HTTP bypass to the resolved origin and will never follow a redirect", async () => {
@@ -218,68 +244,30 @@ const projectId = "prj_hPZMXiFe9adD6YMuDQRNMIK9KLut";
 const vercelId = "dpl_exact";
 const hostname = new URL(origin).hostname;
 const providerToken = "dummy-provider";
-const previewToken = "dummy-review";
 const localEnv = {
-  ...env, GH_TOKEN: previewToken, VERCEL_DEPLOYMENT_READ_TOKEN: providerToken,
+  ...env, GH_TOKEN: "dummy-review", VERCEL_DEPLOYMENT_READ_TOKEN: providerToken,
   NODE_OPTIONS: "--require=arbitrary-code.js", ENV: "arbitrary-startup-script", PATH: "/tools",
 };
-const previewDeployment = {
-  ...deployment, environment: "Preview", original_environment: "Preview",
-};
-const previewStatus = { ...status, environment: "Preview" };
-const openPull = { state: "open", head: { sha, repo }, base: { ref: "main", repo } };
-const reviewedStatus = { sha, statuses: [{ context: "ai-reviewed", state: "success" }] };
 const aliasBody = {
   alias: "www.ledgerful.dev", projectId, uid: "alias-1", updatedAt: 1,
   deploymentId: vercelId, deployment: { id: vercelId, url: hostname, meta: { githubCommitSha: sha } },
   protectionBypass: { dummy: "do-not-save" },
 };
 
-function localPreviewFetch(overrides = {}) {
-  return async (url, options) => {
-    assert.equal(new URL(url).origin, "https://api.github.com");
-    assert.equal(options.headers.Authorization, `Bearer ${previewToken}`);
-    assert.equal(options.redirect, "error");
-    const payloads = {
-      [deploymentUrl]: previewDeployment,
-      [status.url]: previewStatus,
-      [`${repositoryApi}/commits/${sha}/pulls?per_page=100`]: [openPull],
-      [`${repositoryApi}/commits/${sha}/status?per_page=100`]: reviewedStatus,
-      ...overrides,
-    };
-    assert.ok(Object.hasOwn(payloads, url), url);
-    return Response.json(payloads[url]);
-  };
-}
-
-test("the local premerge path checks exact same-repo reviewed source and immutable Preview", async () => {
-  const request = {
-    expectedSha: sha, checkedOutSha: sha, deploymentId: String(deploymentId), statusId: String(statusId),
-    env: localEnv,
-  };
-  const target = await resolveReviewedLocalPreview({ ...request, fetchImpl: localPreviewFetch() });
-  assert.equal(target.environment, "Preview");
-  assert.equal(target.base_url, origin);
+test("Preview metadata remains resolvable while the unisolated smoke runner refuses all Preview launches", async () => {
+  const preview = { ...deployment, environment: "Preview", original_environment: "Preview" };
+  const target = verifyDeployment(dispatch(), preview, { ...status, environment: "Preview" });
   assert.equal(target.expect_indexing, "false");
-  const noFetch = () => { assert.fail("Invalid checkout or launch context visited the API"); };
-  await assert.rejects(resolveReviewedLocalPreview({
-    ...request, checkedOutSha: "0".repeat(40), fetchImpl: noFetch,
-  }), /exact reviewed Preview SHA/);
-  await assert.rejects(resolveReviewedLocalPreview({
-    ...request, env: { ...localEnv, GITHUB_ACTIONS: "true" }, fetchImpl: noFetch,
-  }), /local checkout/);
-  await assert.rejects(resolveReviewedLocalPreview({
-    ...request, fetchImpl: localPreviewFetch({ [deploymentUrl]: deployment, [status.url]: status }),
-  }), /successful Preview/);
-  await assert.rejects(resolveReviewedLocalPreview({
-    ...request,
-    fetchImpl: localPreviewFetch({
-      [`${repositoryApi}/commits/${sha}/pulls?per_page=100`]: [{
-        ...openPull, head: { ...openPull.head, repo: { ...repo, fork: true } },
-      }],
-    }),
-  }), /open same-repository PR/);
+  assert.throws(() => smokeEnvironment(target, localEnv), /independent, isolated verifier/);
+  assert.throws(() => deploymentAccess(origin, { ...localEnv, DEPLOYMENT_ENVIRONMENT: "Preview" }), /independent, isolated verifier/);
+  const forbidden = () => assert.fail("Preview invoked a child process or credentialed API");
+  await assert.rejects(runDeploymentSmoke({
+    target, env: localEnv, transport: "local-reviewed-preview", fetchImpl: forbidden, run: forbidden,
+  }), /independent, isolated verifier/);
+});
 
+test("Production probe children receive the immutable bypass without metadata credentials or startup hooks", () => {
+  const target = verifyDeployment(dispatch(), deployment, status);
   assert.deepEqual(platformEnvironment(localEnv), { PATH: "/tools" });
   const child = smokeEnvironment(target, localEnv);
   assert.equal(child.VERCEL_AUTOMATION_BYPASS_SECRET, "dummy-bypass");
@@ -304,18 +292,6 @@ test("Vercel metadata reads use fixed API authority and discard protection metad
   assert.equal(alias.immutableOrigin, origin);
   assert.equal(alias.deploymentId, vercelId);
   assert.equal(JSON.stringify(alias).includes("do-not-save"), false);
-  const preview = {
-    id: vercelId, projectId, url: hostname, target: null, readyState: "READY", gitSource: { sha },
-  };
-  const read = (body) => readPreviewDeployment(origin, sha, providerToken, async (url, options) => {
-    checkRequest(url, options);
-    assert.equal(new URL(url).pathname, `/v13/deployments/${hostname}`);
-    return Response.json(body);
-  });
-  assert.equal((await read(preview)).deploymentId, vercelId);
-  await assert.rejects(read({ ...preview, target: "production" }), /expected ready Preview/);
-  await assert.rejects(read({ ...preview, url: "other.example" }), /expected ready Preview/);
-  await assert.rejects(read({ ...preview, gitSource: { sha: "0".repeat(40) } }), /expected ready Preview/);
 });
 
 test("alias qualification brackets anonymous HTTP and Chromium, and detects reassignment on the same SHA", async (t) => {

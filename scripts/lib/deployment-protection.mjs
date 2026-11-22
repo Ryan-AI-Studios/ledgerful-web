@@ -12,6 +12,9 @@ export function deploymentAccess(baseUrl, env = process.env) {
 
   const secret = env.VERCEL_AUTOMATION_BYPASS_SECRET;
   if (!secret) return {};
+  if (env.DEPLOYMENT_ENVIRONMENT !== "Production") {
+    throw new Error("Preview bypass requires an independent, isolated verifier");
+  }
   const approvedOrigin = immutableOrigin(env.DEPLOYMENT_IMMUTABLE_ORIGIN);
   if (origin !== approvedOrigin || immutableOrigin(baseUrl) !== approvedOrigin) {
     throw new Error("The bypass credential requires the resolved immutable deployment origin");

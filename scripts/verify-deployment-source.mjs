@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
 import process from "node:process";
-import { githubGet, isReviewedPreview } from "./lib/deployment-target.mjs";
+import { requireReviewedPreview } from "./lib/deployment-target.mjs";
 
 const { DEPLOYMENT_SHA, DEPLOYMENT_ENVIRONMENT, GH_TOKEN } = process.env;
 if (!/^[0-9a-f]{40}$/.test(DEPLOYMENT_SHA ?? "") || !GH_TOKEN) {
@@ -14,14 +14,7 @@ if (DEPLOYMENT_ENVIRONMENT === "Production") {
     throw new Error("Production deploy smoke requires an exact protected-main revision");
   }
 } else if (DEPLOYMENT_ENVIRONMENT === "Preview") {
-  const prefix = `commits/${DEPLOYMENT_SHA}`;
-  const [pulls, checks] = await Promise.all([
-    githubGet(`${prefix}/pulls?per_page=100`, GH_TOKEN),
-    githubGet(`${prefix}/status?per_page=100`, GH_TOKEN),
-  ]);
-  if (!isReviewedPreview(DEPLOYMENT_SHA, pulls, checks)) {
-    throw new Error("Protected Preview smoke requires the reviewed SHA of an open same-repository PR");
-  }
+  await requireReviewedPreview(DEPLOYMENT_SHA, GH_TOKEN);
 } else {
   throw new Error("Unsupported deployment environment");
 }

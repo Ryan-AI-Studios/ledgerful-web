@@ -124,7 +124,8 @@ jobs:
           EXPECT_INDEXING: ${{ needs.resolve.outputs.expect_indexing }}
           DEPLOYMENT_IMMUTABLE_ORIGIN: ${{ needs.resolve.outputs.immutable_origin }}
           VERCEL_AUTOMATION_BYPASS_SECRET: ${{ needs.resolve.outputs.target == 'immutable' && secrets.VERCEL_AUTOMATION_BYPASS_SECRET || '' }}
-        run: npm run check:deploy
+          VERCEL_DEPLOYMENT_READ_TOKEN: ${{ needs.resolve.outputs.target == 'public-alias' && secrets.VERCEL_DEPLOYMENT_READ_TOKEN || '' }}
+        run: node scripts/run-deployment-smoke.mjs
 
       - name: Upload Playwright report
         if: ${{ !cancelled() }}
@@ -133,5 +134,5 @@ jobs:
           name: deployed-runtime-playwright-report
           path: |
             playwright-report/
-            test-results/deployed-documents.json
+            output/deploy-smoke/
           retention-days: 14

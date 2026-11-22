@@ -180,6 +180,7 @@ const receipt = {
   deploymentId: process.env.DEPLOYMENT_ID,
   deploymentStatusId: process.env.DEPLOYMENT_STATUS_ID,
   workflowRunId: process.env.GITHUB_RUN_ID,
+  aliasAssignment: baseUrl === publicOrigin ? "Requires the accompanying deployment-smoke.json" : undefined,
   inventory: { path: artifacts, count: routes.size, draftEnabled },
   before,
   results,
@@ -193,4 +194,7 @@ if (failures.length) {
   for (const failed of failures.slice(0, 12)) console.error(`${failed.route}: ${failed.failure}`);
   throw new Error(`Deployed document check failed ${failures.length}/${results.length + 2} observations; see ${receiptPath}`);
 }
-console.log(`Deployed document check passed for ${results.length} routes and before/after identity probes.`);
+console.log(`Deployed document check passed for ${results.length} routes and before/after build identity probes.`);
+if (baseUrl === publicOrigin) {
+  console.log("The public alias still requires the accompanying authenticated deployment-smoke receipt.");
+}

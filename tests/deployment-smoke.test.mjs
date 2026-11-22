@@ -1,9 +1,14 @@
 import assert from "node:assert/strict";
+import { mkdtemp, readFile, writeFile, readdir } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import test from "node:test";
 import { inspectDocument, sha256, verifyDocumentCsp } from "../scripts/lib/deployment-document.mjs";
 import { deploymentAccess, deploymentFetch, protectedBrowserCookie } from "../scripts/lib/deployment-protection.mjs";
 import { expectedIndexing, robotsHeaderBlocks, robotsMetaMatches, robotsTxtMatches } from "../scripts/lib/deployment-robots.mjs";
 import { deploymentRequest, githubGet, isReviewedPreview, repository, repositoryApi, verifyDeployment } from "../scripts/lib/deployment-target.mjs";
+import { platformEnvironment, resolveReviewedLocalPreview, runDeploymentSmoke, smokeEnvironment } from "../scripts/lib/deployment-execution.mjs";
+import { readAliasAssignment, readPreviewDeployment } from "../scripts/lib/vercel-deployment.mjs";
 
 const sha = "07c7bf15dcaaca517f20f971eba376ef8603e776";
 const origin = "https://ledgerful-ocm3vqgb3-ryan-bourgoin-s-projects.vercel.app";
@@ -207,4 +212,168 @@ test("bootstraps only a valid same-host cookie without following the redirect", 
   await assert.rejects(bootstrap("/", `${mockedCookie}; Domain=.vercel.app`), /unapproved scope/);
   await assert.rejects(bootstrap("/", `${mockedCookie}; Domain=example.invalid`), /unapproved scope/);
   await assert.rejects(bootstrap("/", mockedCookie.replace("; Secure", "")), /unapproved scope/);
+});
+
+const projectId = "prj_hPZMXiFe9adD6YMuDQRNMIK9KLut";
+const vercelId = "dpl_exact";
+const hostname = new URL(origin).hostname;
+const providerToken = "dummy-provider";
+const previewToken = "dummy-review";
+const localEnv = {
+  ...env, GH_TOKEN: previewToken, VERCEL_DEPLOYMENT_READ_TOKEN: providerToken,
+  NODE_OPTIONS: "--require=arbitrary-code.js", ENV: "arbitrary-startup-script", PATH: "/tools",
+};
+const previewDeployment = {
+  ...deployment, environment: "Preview", original_environment: "Preview",
+};
+const previewStatus = { ...status, environment: "Preview" };
+const openPull = { state: "open", head: { sha, repo }, base: { ref: "main", repo } };
+const reviewedStatus = { sha, statuses: [{ context: "ai-reviewed", state: "success" }] };
+const aliasBody = {
+  alias: "www.ledgerful.dev", projectId, uid: "alias-1", updatedAt: 1,
+  deploymentId: vercelId, deployment: { id: vercelId, url: hostname, meta: { githubCommitSha: sha } },
+  protectionBypass: { dummy: "do-not-save" },
+};
+
+function localPreviewFetch(overrides = {}) {
+  return async (url, options) => {
+    assert.equal(new URL(url).origin, "https://api.github.com");
+    assert.equal(options.headers.Authorization, `Bearer ${previewToken}`);
+    assert.equal(options.redirect, "error");
+    const payloads = {
+      [deploymentUrl]: previewDeployment,
+      [status.url]: previewStatus,
+      [`${repositoryApi}/commits/${sha}/pulls?per_page=100`]: [openPull],
+      [`${repositoryApi}/commits/${sha}/status?per_page=100`]: reviewedStatus,
+      ...overrides,
+    };
+    assert.ok(Object.hasOwn(payloads, url), url);
+    return Response.json(payloads[url]);
+  };
+}
+
+test("the local premerge path checks exact same-repo reviewed source and immutable Preview", async () => {
+  const request = {
+    expectedSha: sha, checkedOutSha: sha, deploymentId: String(deploymentId), statusId: String(statusId),
+    env: localEnv,
+  };
+  const target = await resolveReviewedLocalPreview({ ...request, fetchImpl: localPreviewFetch() });
+  assert.equal(target.environment, "Preview");
+  assert.equal(target.base_url, origin);
+  assert.equal(target.expect_indexing, "false");
+  const noFetch = () => { assert.fail("Invalid checkout or launch context visited the API"); };
+  await assert.rejects(resolveReviewedLocalPreview({
+    ...request, checkedOutSha: "0".repeat(40), fetchImpl: noFetch,
+  }), /exact reviewed Preview SHA/);
+  await assert.rejects(resolveReviewedLocalPreview({
+    ...request, env: { ...localEnv, GITHUB_ACTIONS: "true" }, fetchImpl: noFetch,
+  }), /local checkout/);
+  await assert.rejects(resolveReviewedLocalPreview({
+    ...request, fetchImpl: localPreviewFetch({ [deploymentUrl]: deployment, [status.url]: status }),
+  }), /successful Preview/);
+  await assert.rejects(resolveReviewedLocalPreview({
+    ...request,
+    fetchImpl: localPreviewFetch({
+      [`${repositoryApi}/commits/${sha}/pulls?per_page=100`]: [{
+        ...openPull, head: { ...openPull.head, repo: { ...repo, fork: true } },
+      }],
+    }),
+  }), /open same-repository PR/);
+
+  assert.deepEqual(platformEnvironment(localEnv), { PATH: "/tools" });
+  const child = smokeEnvironment(target, localEnv);
+  assert.equal(child.VERCEL_AUTOMATION_BYPASS_SECRET, "dummy-bypass");
+  for (const unavailable of ["GH_TOKEN", "VERCEL_DEPLOYMENT_READ_TOKEN", "NODE_OPTIONS", "ENV"]) {
+    assert.equal(Object.hasOwn(child, unavailable), false);
+  }
+  assert.throws(() => smokeEnvironment({ ...target, base_url: "https://elsewhere.example" }, localEnv), /resolved deployment tuple/);
+});
+
+test("Vercel metadata reads use fixed API authority and discard protection metadata", async () => {
+  const checkRequest = (url, options) => {
+    assert.equal(new URL(url).origin, "https://api.vercel.com");
+    assert.equal(options.headers.Authorization, `Bearer ${providerToken}`);
+    assert.equal(options.redirect, "error");
+    assert.equal(options.cache, "no-store");
+  };
+  const alias = await readAliasAssignment(origin, providerToken, async (url, options) => {
+    checkRequest(url, options);
+    assert.equal(new URL(url).pathname, "/v4/aliases/www.ledgerful.dev");
+    return Response.json(aliasBody);
+  });
+  assert.equal(alias.immutableOrigin, origin);
+  assert.equal(alias.deploymentId, vercelId);
+  assert.equal(JSON.stringify(alias).includes("do-not-save"), false);
+  const preview = {
+    id: vercelId, projectId, url: hostname, target: null, readyState: "READY", gitSource: { sha },
+  };
+  const read = (body) => readPreviewDeployment(origin, sha, providerToken, async (url, options) => {
+    checkRequest(url, options);
+    assert.equal(new URL(url).pathname, `/v13/deployments/${hostname}`);
+    return Response.json(body);
+  });
+  assert.equal((await read(preview)).deploymentId, vercelId);
+  await assert.rejects(read({ ...preview, target: "production" }), /expected ready Preview/);
+  await assert.rejects(read({ ...preview, url: "other.example" }), /expected ready Preview/);
+  await assert.rejects(read({ ...preview, gitSource: { sha: "0".repeat(40) } }), /expected ready Preview/);
+});
+
+test("alias qualification brackets anonymous HTTP and Chromium, and detects reassignment on the same SHA", async (t) => {
+  const target = verifyDeployment(dispatch("public-alias"), deployment, status);
+  async function exercise(t, after, token = providerToken) {
+    const cwd = await mkdtemp(path.join(tmpdir(), "ledgerful-alias-fixture-"));
+    t.after(async () => {
+      const { rm } = await import("node:fs/promises");
+      await rm(cwd, { recursive: true, force: true });
+    });
+    const seen = [];
+    const run = (_command, args, _cwd, child) => {
+      assert.equal(child.PLAYWRIGHT_BASE_URL, publicAlias);
+      assert.equal(Object.hasOwn(child, "VERCEL_DEPLOYMENT_READ_TOKEN"), false);
+      assert.equal(Object.hasOwn(child, "VERCEL_AUTOMATION_BYPASS_SECRET"), false);
+      assert.equal(Object.hasOwn(child, "GH_TOKEN"), false);
+      seen.push(args[0]);
+      if (child.DEPLOYMENT_RECEIPT) return writeFile(child.DEPLOYMENT_RECEIPT, "anonymous HTTP receipt\n");
+    };
+    let requests = 0;
+    const fetchImpl = async (url, options) => {
+      assert.equal(new URL(url).origin, "https://api.vercel.com");
+      assert.equal(options.headers.Authorization, `Bearer ${providerToken}`);
+      seen.push(requests ? "alias-after" : "alias-before");
+      return Response.json(requests++ ? after : aliasBody);
+    };
+    const runSmoke = () => runDeploymentSmoke({
+      target, env: { ...localEnv, VERCEL_DEPLOYMENT_READ_TOKEN: token },
+      cwd, transport: "workflow_dispatch", fetchImpl, run,
+    });
+    const receipt = async () => {
+      const directory = path.join(cwd, "output", "deploy-smoke");
+      const [observation] = await readdir(directory);
+      return JSON.parse(await readFile(path.join(directory, observation, "deployment-smoke.json"), "utf8"));
+    };
+    return { runSmoke, receipt, seen };
+  }
+  const stable = await exercise(t, aliasBody);
+  assert.equal((await stable.runSmoke()).outcome, "passed");
+  assert.deepEqual(stable.seen, [
+    "alias-before", "scripts/check-subresource-integrity.mjs", "scripts/check-deployed-documents.mjs",
+    "node_modules/@playwright/test/cli.js", "alias-after",
+  ]);
+  assert.match((await stable.receipt()).documentsSha256, /^[0-9a-f]{64}$/);
+
+  const newId = "dpl_other";
+  const moved = await exercise(t, {
+    ...aliasBody, deploymentId: newId,
+    deployment: { id: newId, url: hostname, meta: { githubCommitSha: sha } },
+  });
+  await assert.rejects(moved.runSmoke(), /assignment changed/);
+  assert.equal((await moved.receipt()).outcome, "failed");
+
+  const rolledBack = await exercise(t, { ...aliasBody, updatedAt: 2 });
+  await assert.rejects(rolledBack.runSmoke(), /assignment changed/);
+  const differentOrigin = await exercise(t, { ...aliasBody, deployment: { ...aliasBody.deployment, url: "other.example" } });
+  await assert.rejects(differentOrigin.runSmoke(), /expected immutable deployment/);
+  const unavailable = await exercise(t, aliasBody, "");
+  await assert.rejects(unavailable.runSmoke(), /authorized Vercel metadata token/);
+  assert.deepEqual(unavailable.seen, []);
 });

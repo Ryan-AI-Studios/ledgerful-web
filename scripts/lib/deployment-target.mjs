@@ -157,6 +157,15 @@ export async function githubGet(path, token, fetchImpl = fetch) {
   return response.json();
 }
 
+export async function resolveDeployment(request, token, fetchImpl = fetch) {
+  const path = `deployments/${request.deploymentId}`;
+  const [deployment, status] = await Promise.all([
+    githubGet(path, token, fetchImpl),
+    githubGet(`${path}/statuses/${request.statusId}`, token, fetchImpl),
+  ]);
+  return verifyDeployment(request, deployment, status);
+}
+
 export function isReviewedPreview(sha, pulls, checks) {
   const sameRepositoryPr = pulls.some((pr) =>
     pr.state === "open" &&
@@ -168,4 +177,16 @@ export function isReviewedPreview(sha, pulls, checks) {
   );
   return sameRepositoryPr && checks.sha === sha &&
     checks.statuses.find(({ context }) => context === "ai-reviewed")?.state === "success";
+}
+
+export async function requireReviewedPreview(sha, token, fetchImpl = fetch) {
+  if (!fullSha.test(sha ?? "") || !token) throw new Error("Preview review requires a full SHA and a GitHub read token");
+  const prefix = `commits/${sha}`;
+  const [pulls, checks] = await Promise.all([
+    githubGet(`${prefix}/pulls?per_page=100`, token, fetchImpl),
+    githubGet(`${prefix}/status?per_page=100`, token, fetchImpl),
+  ]);
+  if (!isReviewedPreview(sha, pulls, checks)) {
+    throw new Error("Protected Preview smoke requires the reviewed SHA of an open same-repository PR");
+  }
 }

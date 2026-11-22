@@ -2,8 +2,7 @@ import { appendFile, readFile } from "node:fs/promises";
 import process from "node:process";
 import {
   deploymentRequest,
-  githubGet,
-  verifyDeployment,
+  resolveDeployment,
 } from "./lib/deployment-target.mjs";
 
 const { GITHUB_EVENT_NAME, GITHUB_EVENT_PATH, GITHUB_OUTPUT, GH_TOKEN } = process.env;
@@ -13,12 +12,7 @@ if (!GITHUB_EVENT_NAME || !GITHUB_EVENT_PATH || !GITHUB_OUTPUT || !GH_TOKEN) {
 
 const event = JSON.parse(await readFile(GITHUB_EVENT_PATH, "utf8"));
 const request = deploymentRequest(GITHUB_EVENT_NAME, event);
-const path = `deployments/${request.deploymentId}`;
-const [deployment, status] = await Promise.all([
-  githubGet(path, GH_TOKEN),
-  githubGet(`${path}/statuses/${request.statusId}`, GH_TOKEN),
-]);
-const target = verifyDeployment(request, deployment, status);
+const target = await resolveDeployment(request, GH_TOKEN);
 
 await appendFile(
   GITHUB_OUTPUT,

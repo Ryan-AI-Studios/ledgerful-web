@@ -73,3 +73,30 @@ Replace `<COMMIT_SHA>` with the head commit of the PR branch. If the review fail
 > This protocol is the higher-value gate.
 
 `npm run lint`, Semgrep, and gitleaks run in CI, but a clean CI run does not replace this review.
+
+## Verify a reviewed Preview before merge
+
+When the trusted main workflow cannot run the candidate's Preview smoke, use the local
+fallback from a clean checkout of the exact independently reviewed SHA. First confirm
+that the same-repository PR is open on that SHA and that the orchestrator recorded
+`ai-reviewed` success for it. Run the fallback directly from the repository root
+with Node.js 24, Git, tar, and npm available.
+
+```sh
+node scripts/check-reviewed-preview.mjs <reviewed-sha> <github-deployment-id> <github-status-id>
+```
+
+Supply `GH_TOKEN` with read access to deployments, pull requests, and commit statuses,
+`VERCEL_DEPLOYMENT_READ_TOKEN` with authorized access to the Ledgerful project's
+metadata, and `VERCEL_AUTOMATION_BYPASS_SECRET` for its protected immutable host
+through the approved local credential mechanism. Keep these values out of commands,
+files and logs. The runner confirms the GitHub tuple and review before it archives
+the exact Git tree into a disposable workspace. Installation and the build use a
+separate environment. Smoke receipts record the Vercel deployment identity before
+and after the local run. Keep its receipts together with the provider package evidence.
+Record GitHub event and dispatch evidence separately when those triggers are available.
+
+The public Production alias smoke requires authenticated Vercel assignment reads
+before and after its anonymous HTTP and Chromium checks. The combined
+`output/deploy-smoke/run-*/deployment-smoke.json` receipt records those assignments
+and the digest of the corresponding HTTP receipt.

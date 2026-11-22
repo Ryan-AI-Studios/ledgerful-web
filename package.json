@@ -26,7 +26,7 @@
     "check:launch-truth": "node scripts/check-launch-truth.mjs",
     "check:proof-assets": "node scripts/check-proof-assets.mjs",
     "check:launch-truth:live": "cross-env LAUNCH_TRUTH_LIVE=1 node scripts/check-launch-truth.mjs",
-    "check:deploy": "node scripts/check-subresource-integrity.mjs && playwright test tests/e2e/public-site.spec.ts --grep \"loads without runtime\"",
+    "check:deploy": "node scripts/check-subresource-integrity.mjs && node scripts/check-deployed-documents.mjs && playwright test tests/e2e/public-site.spec.ts --grep \"loads without runtime\"",
     "check:bundle-secrets": "node scripts/check-bundle-secrets.mjs",
     "check:capture-hygiene": "node scripts/check-capture-hygiene.mjs",
     "check:no-rsc-leak": "node scripts/check-no-rsc-leak.mjs",
@@ -40,7 +40,7 @@
     "test:e2e": "npm run build && playwright test",
     "test:e2e:run": "playwright test",
     "test:launch-truth": "node --test tests/launch-truth.test.mjs",
-    "test:policy": "node --test tests/indexing-policy.test.mjs tests/positioning-terms.test.mjs"
+    "test:policy": "node --test tests/indexing-policy.test.mjs tests/positioning-terms.test.mjs tests/deployment-smoke.test.mjs"
   },
   "dependencies": {
     "lucide-react": "1.21.0",

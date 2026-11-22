@@ -13,15 +13,7 @@ export default defineConfig({
   reporter: process.env.CI ? [["line"], ["html", { open: "never" }]] : "line",
   use: {
     baseURL: deployedBaseUrl ?? `http://127.0.0.1:${port}`,
-    extraHTTPHeaders:
-      deployedBaseUrl && previewBypass
-        ? {
-            "x-vercel-protection-bypass": previewBypass,
-            "x-vercel-set-bypass-cookie": "true",
-            "x-vercel-skip-toolbar": "1",
-          }
-        : undefined,
-    // Protected-preview headers contain a credential. Never persist them in traces.
+    // Protected contexts carry a temporary cookie. Keep it out of trace artifacts.
     trace: previewBypass ? "off" : "retain-on-failure",
     screenshot: "only-on-failure",
     video: "retain-on-failure",

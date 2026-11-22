@@ -1,0 +1,210 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { inspectDocument, sha256, verifyDocumentCsp } from "../scripts/lib/deployment-document.mjs";
+import { deploymentAccess, deploymentFetch, protectedBrowserCookie } from "../scripts/lib/deployment-protection.mjs";
+import { expectedIndexing, robotsHeaderBlocks, robotsMetaMatches, robotsTxtMatches } from "../scripts/lib/deployment-robots.mjs";
+import { deploymentRequest, githubGet, isReviewedPreview, repository, repositoryApi, verifyDeployment } from "../scripts/lib/deployment-target.mjs";
+
+const sha = "07c7bf15dcaaca517f20f971eba376ef8603e776";
+const origin = "https://ledgerful-ocm3vqgb3-ryan-bourgoin-s-projects.vercel.app";
+const publicAlias = "https://www.ledgerful.dev";
+const deploymentId = 7978569970;
+const statusId = 22852403334;
+const deploymentUrl = `${repositoryApi}/deployments/${deploymentId}`;
+const creator = { login: "vercel[bot]", id: 35613825, type: "Bot" };
+const repo = { full_name: repository, fork: false };
+const deployment = {
+  id: deploymentId, sha, creator, task: "deploy",
+  environment: "Production", original_environment: "Production", production_environment: false,
+  url: deploymentUrl, statuses_url: `${deploymentUrl}/statuses`, repository_url: repositoryApi,
+};
+const status = {
+  id: statusId, creator, environment: "Production", state: "success",
+  environment_url: origin, target_url: origin,
+  url: `${deploymentUrl}/statuses/${statusId}`, deployment_url: deploymentUrl, repository_url: repositoryApi,
+};
+
+function dispatch(target = "immutable", id = String(deploymentId)) {
+  return deploymentRequest("workflow_dispatch", {
+    repository: repo,
+    inputs: { deployment_id: id, status_id: String(statusId), target },
+  });
+}
+
+test("event and dispatch resolve the exact incident Production tuple", () => {
+  const event = deploymentRequest("deployment_status", {
+    repository: repo, deployment, deployment_status: status,
+  });
+  const target = verifyDeployment(event, deployment, status);
+  assert.deepEqual(target, verifyDeployment(dispatch(), deployment, status));
+  assert.equal(target.expect_indexing, "true");
+  assert.equal(target.base_url, origin);
+  assert.equal(target.sha, sha);
+  assert.equal(verifyDeployment(dispatch("public-alias"), deployment, status).base_url, publicAlias);
+});
+
+test("Preview requires its own matching environment and immutable target", () => {
+  const preview = { ...deployment, environment: "Preview", original_environment: "Preview" };
+  const previewStatus = { ...status, environment: "preview" };
+  assert.equal(verifyDeployment(dispatch(), preview, previewStatus).expect_indexing, "false");
+  assert.throws(() => verifyDeployment(dispatch("public-alias"), preview, previewStatus), /only verify Production/);
+  assert.throws(() => verifyDeployment(dispatch(), preview, status), /environment metadata conflicts/);
+  assert.throws(() => verifyDeployment(dispatch(), { ...preview, production_environment: true }, previewStatus), /environment metadata conflicts/);
+  assert.throws(() => verifyDeployment(dispatch(), { ...deployment, original_environment: "Preview" }, status), /environment metadata conflicts/);
+  assert.throws(() => verifyDeployment(dispatch(), { ...deployment, environment: "Development" }, status), /Expected Vercel Preview or Production/);
+});
+
+test("rejects mismatched metadata, non-success, forks, and arbitrary dispatch inputs", () => {
+  assert.throws(() => dispatch("https://elsewhere.example"), /immutable or public-alias/);
+  assert.throws(() => dispatch("immutable", "20/../../other"), /positive numeric/);
+  assert.throws(() => deploymentRequest("workflow_dispatch", { repository: { ...repo, fork: true } }), /Ledgerful Web repository/);
+  assert.throws(() => verifyDeployment(dispatch(), deployment, { ...status, deployment_url: repositoryApi }), /repository tuple/);
+  assert.throws(() => verifyDeployment(dispatch(), deployment, { ...status, state: "pending" }), /successful deployment/);
+  assert.throws(() => verifyDeployment(dispatch(), { ...deployment, sha: "07c7bf1" }, status), /full Git SHA/);
+  assert.throws(() => verifyDeployment(dispatch(), deployment, { ...status, creator: { ...creator, id: 1 } }), /verified Vercel bot/);
+  const event = deploymentRequest("deployment_status", {
+    repository: repo, deployment: { ...deployment, sha: "0".repeat(40) }, deployment_status: status,
+  });
+  assert.throws(() => verifyDeployment(event, deployment, status), /conflicts with GitHub API/);
+});
+
+test("rejects anything other than a project-specific immutable HTTPS origin", () => {
+  for (const other of [
+    `${origin}?ref=preview`, `${origin}/page`, `${origin}:443`, `${origin}.`,
+    origin.replace("https:", "http:"), origin.replace("https://", "https://name@"),
+    origin.replace("ledgerful-", "other-project-"), origin.replace("ryan-bourgoin-s-projects", "another-team"),
+    publicAlias,
+  ]) {
+    assert.throws(() => verifyDeployment(dispatch(), deployment, { ...status, environment_url: other }), /immutable HTTPS URL/);
+  }
+});
+
+test("GitHub tuple reads authorize only the fixed API and never redirect", async () => {
+  const paths = [`deployments/${deploymentId}`, `deployments/${deploymentId}/statuses/${statusId}`];
+  for (const path of paths) {
+    const result = await githubGet(path, "dummy-token", async (url, options) => {
+      assert.equal(url, `${repositoryApi}/${path}`);
+      assert.equal(options.redirect, "error");
+      assert.equal(options.headers.Authorization, "Bearer dummy-token");
+      return Response.json({ ok: true });
+    });
+    assert.deepEqual(result, { ok: true });
+  }
+});
+
+test("protected Preview accepts only a reviewed exact head from the same repository", () => {
+  const pull = { state: "open", head: { sha, repo }, base: { ref: "main", repo } };
+  const checks = { sha, statuses: [{ context: "ai-reviewed", state: "success" }] };
+  assert.equal(isReviewedPreview(sha, [pull], checks), true);
+  assert.equal(isReviewedPreview(sha, [{ ...pull, head: { sha, repo: { ...repo, fork: true } } }], checks), false);
+  assert.equal(isReviewedPreview(sha, [{ ...pull, state: "closed" }], checks), false);
+  assert.equal(isReviewedPreview(sha, [pull], { ...checks, sha: "0".repeat(40) }), false);
+  assert.equal(isReviewedPreview(sha, [pull], { ...checks, statuses: [] }), false);
+});
+
+test("requires explicit hosted indexing and exact meta and robots.txt tokens", () => {
+  assert.equal(expectedIndexing(undefined, undefined), false);
+  assert.equal(expectedIndexing(origin, "false"), false);
+  assert.equal(expectedIndexing(origin, "true"), true);
+  assert.throws(() => expectedIndexing(origin, undefined), /explicit EXPECT_INDEXING/);
+  assert.equal(robotsMetaMatches(["INDEX, Follow"], 200, true), true);
+  assert.equal(robotsMetaMatches(["nofollow, noindex"], 200, false), true);
+  assert.equal(robotsMetaMatches(["NOINDEX, nofollow, nocache"], 200, false), true);
+  assert.equal(robotsMetaMatches(["NOINDEX, nofollow, nocache, nocache"], 200, false), false);
+  assert.equal(robotsMetaMatches(["noindex, nofollow"], 200, true), false);
+  assert.equal(robotsMetaMatches(["not-noindex, unfollow, xnofollow"], 200, false), false);
+  assert.equal(robotsMetaMatches(["index, follow, noindex"], 200, true), false);
+  assert.equal(robotsMetaMatches(["noindex, nofollow", "index, follow"], 200, false), false);
+  assert.equal(robotsMetaMatches(["noindex, nofollow", "noindex, nofollow"], 200, false), false);
+  assert.equal(robotsMetaMatches(["noindex", "index, follow"], 404, true), true);
+  assert.equal(robotsMetaMatches(["noindex, nofollow"], 404, false), false);
+  assert.equal(robotsHeaderBlocks("googlebot: NOINDEX, follow"), true);
+  assert.equal(robotsHeaderBlocks("somebot: unindex, nofollow-ish"), false);
+  assert.equal(robotsTxtMatches("User-agent: *\nDisallow: /\n", false), true);
+  assert.equal(robotsTxtMatches("User-agent: *\nAllow: /\n", true), true);
+  assert.equal(robotsTxtMatches("User-agent: lookalike\nDisallow: /\n", false), false);
+  assert.equal(robotsTxtMatches("User-agent: *\nDisallow: /partial\n", false), false);
+  assert.equal(robotsTxtMatches("User-agent: *\nDisallow: /\nAllow: /private\n", false), false);
+});
+
+const fixture = `<meta name="application-name" content="Ledgerful"><h1>Ledgerful</h1>
+<script> first();\r\n second();  </script><script src="/external.js">ignored()</script>
+<script type="application/ld+json">{"name":"A &amp; B"}</script>
+<script>self.__next_f.push(${JSON.stringify([1, `0:{"b":"${sha}"}\n`])})</script>`;
+const policy = (sources) =>
+  `default-src 'self'; script-src 'self' ${sources}; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'`;
+
+test("derives the literal build identity and hashes part of the same parsed HTML", () => {
+  const doc = inspectDocument(fixture);
+  assert.equal(doc.applicationName, "Ledgerful");
+  assert.equal(doc.buildId, sha);
+  assert.equal(doc.headingCount, 1);
+  assert.deepEqual(doc.externalScripts, ["/external.js"]);
+  assert.equal(doc.inlineHashes.length, 3);
+  assert.equal(doc.inlineHashes[0], `sha256-${sha256(" first();\n second();  ")}`);
+  assert.equal(doc.inlineHashes[1], `sha256-${sha256('{"name":"A &amp; B"}')}`);
+  assert.equal(inspectDocument(`<!-- ${sha} --><p>same content</p>`).buildId, null);
+});
+
+test("requires every actual inline script and preserves the policy grammar", () => {
+  const document = inspectDocument(fixture);
+  const expected = document.inlineHashes.map((hash) => `'${hash}'`).join(" ");
+  const valid = policy(expected);
+  const check = (policyValue, extra = {}) => verifyDocumentCsp({
+    policies: [policyValue], reportOnly: [], document, ...extra,
+  });
+  assert.doesNotThrow(() => check(valid));
+  assert.throws(() => check(policy("")), /missing 3 actual inline/);
+  assert.throws(() => check(valid, { document: inspectDocument(fixture.replace("first()", "changed()")) }), /missing 1 actual inline/);
+  assert.throws(() => check(valid, { reportOnly: [valid] }), /report-only/);
+  assert.throws(() => check(`${valid}, ${valid}`), /one enforced CSP/);
+  assert.throws(() => check(valid, { policies: [], reportOnly: [valid] }), /one enforced CSP/);
+  assert.throws(() => check(`${valid}; script-src 'self'`), /Duplicate CSP directive/);
+  assert.throws(() => check(`${valid}; script-src-attr 'unsafe-inline'`), /Non-script CSP directives/);
+  assert.throws(() => check(valid.replace("script-src 'self'", "script-src\u00a0'self'")), /non-ASCII/);
+  assert.throws(() => check(policy(`${expected} https://third-party.invalid`)), /canonical SHA-256/);
+  assert.throws(() => check(policy(`${expected} 'sha256-${"A".repeat(42)}B='`)), /canonical SHA-256/);
+  const goodFallback = `sha256-${sha256("documented error")}`;
+  const wrongFallback = `sha256-${sha256("other route")}`;
+  assert.doesNotThrow(() => check(policy(`${expected} '${goodFallback}'`), { additionalHashes: [goodFallback] }));
+  assert.throws(() => check(policy(`${expected} '${wrongFallback}'`), { additionalHashes: [goodFallback] }), /documented fallback/);
+});
+
+const env = { DEPLOYMENT_IMMUTABLE_ORIGIN: origin, VERCEL_AUTOMATION_BYPASS_SECRET: "dummy-bypass" };
+const mockedCookie = "_vercel_jwt=dummy.cookie; Path=/; Secure; HttpOnly; SameSite=Lax";
+
+test("scopes HTTP bypass to the resolved origin and will never follow a redirect", async () => {
+  assert.deepEqual(deploymentAccess(publicAlias, env), {});
+  assert.throws(() => deploymentAccess("https://example.invalid", env), /resolved immutable/);
+  const access = deploymentAccess(origin, env);
+  let calls = 0;
+  const get = deploymentFetch(access, async (url, options) => {
+    calls++;
+    assert.equal(url.origin, origin);
+    assert.equal(options.headers["x-vercel-protection-bypass"], "dummy-bypass");
+    assert.equal(options.redirect, "manual");
+    return new Response(null, { status: 302, headers: { location: "https://example.invalid/" } });
+  });
+  const response = await get(`${origin}/_next/static/a.js`);
+  assert.equal(response.status, 302);
+  assert.throws(() => get("https://example.invalid/_next/static/a.js"), /unapproved credential destination/);
+  assert.equal(calls, 1);
+});
+
+test("bootstraps only a valid same-host cookie without following the redirect", async () => {
+  const access = deploymentAccess(origin, env);
+  const bootstrap = (location, cookie) => protectedBrowserCookie(access, async (url, options) => {
+    assert.equal(url.href, `${origin}/`);
+    assert.equal(options.redirect, "manual");
+    assert.equal(options.headers["x-vercel-set-bypass-cookie"], "true");
+    return new Response(null, { status: 302, headers: { location, "set-cookie": cookie } });
+  });
+  const cookie = await bootstrap("/", mockedCookie);
+  assert.equal(cookie.url, origin);
+  assert.equal(cookie.value, "dummy.cookie");
+  assert.equal(cookie.httpOnly, true);
+  await assert.rejects(bootstrap("https://example.invalid/", mockedCookie), /disallowed redirect/);
+  await assert.rejects(bootstrap("/", `${mockedCookie}; Domain=.vercel.app`), /unapproved scope/);
+  await assert.rejects(bootstrap("/", `${mockedCookie}; Domain=example.invalid`), /unapproved scope/);
+  await assert.rejects(bootstrap("/", mockedCookie.replace("; Secure", "")), /unapproved scope/);
+});

@@ -1,10 +1,25 @@
-import { expect, test, type ConsoleMessage, type Page } from "@playwright/test";
+import { expect, type ConsoleMessage, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
+import {
+  expectedIndexing,
+  robotsMetaMatches,
+} from "../../scripts/lib/deployment-robots.mjs";
+import { test } from "./deployment-fixture";
 import { primaryNavigation, publicRoutes } from "./routes";
 
 const viewportWidths = [320, 375, 768, 1280, 1440] as const;
-const expectIndexing = process.env.EXPECT_INDEXING === "true";
+const expectIndexing = expectedIndexing(
+  process.env.PLAYWRIGHT_BASE_URL,
+  process.env.EXPECT_INDEXING,
+);
 const soc2MappingEnabled = process.env.ENABLE_SOC2_MAPPING === "true";
+
+async function expectRobots(page: Page, status: number, indexing: boolean) {
+  const values = await page.locator('meta[name="robots" i]').evaluateAll(
+    (elements) => elements.map((element) => element.getAttribute("content") ?? ""),
+  );
+  expect(robotsMetaMatches(values, status, indexing)).toBe(true);
+}
 
 function collectRuntimeErrors(page: Page) {
   const errors: string[] = [];
@@ -44,10 +59,7 @@ for (const route of publicRoutes) {
 
     expect(response?.ok()).toBe(true);
     await expect(page.locator("h1")).toHaveCount(1);
-    await expect(page.locator('meta[name="robots"]')).toHaveAttribute(
-      "content",
-      expectIndexing ? /index.*follow/ : /noindex.*nofollow/,
-    );
+    await expectRobots(page, 200, expectIndexing);
 
     const csp = response?.headers()["content-security-policy"] ?? "";
     const scriptSource = csp
@@ -62,6 +74,11 @@ for (const route of publicRoutes) {
     expect(csp).toContain("base-uri 'self'");
     expect(csp).toContain("form-action 'self'");
     await expect(page.locator("script[src][integrity]")).toHaveCount(0);
+    if (route === "/") {
+      const theme = page.getByRole("button", { name: "Color theme: System theme" });
+      await theme.click();
+      await expect(page.locator("html")).toHaveAttribute("data-theme-preference", "dark");
+    }
     expect(errors).toEqual([]);
   });
 }
@@ -76,6 +93,7 @@ test("/ledger renders with h1 and no server errors", async ({ page }) => {
   const response = await page.goto("/ledger", { waitUntil: "domcontentloaded" });
   expect(response?.ok()).toBe(true);
   await expect(page.locator("h1")).toHaveCount(1);
+  await expectRobots(page, 200, expectIndexing);
 });
 
 // The entry detail page has only 1 entry — no RSC streaming issue.
@@ -86,6 +104,7 @@ test("/ledger/[txId] loads without runtime, CSP, or heading regressions", async 
   });
   expect(response?.ok()).toBe(true);
   await expect(page.locator("h1")).toHaveCount(1);
+  await expectRobots(page, 200, expectIndexing);
   const csp = response?.headers()["content-security-policy"] ?? "";
   const scriptSource = csp
     .split(";")
@@ -284,6 +303,7 @@ test("the production not-found boundary renders without runtime errors", async (
   const response = await page.goto("/route-that-does-not-exist", { waitUntil: "networkidle" });
   expect(response?.status()).toBe(404);
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await expectRobots(page, 404, expectIndexing);
   const unexpectedErrors = errors.filter(
     (error) =>
       !/^Failed to load resource: the server responded with a status of 404\b/.test(
@@ -1228,12 +1248,9 @@ test("waitlist page renders the interest-capture form with one email field", asy
   await expect(submitButton).toHaveAttribute("type", "submit");
 });
 
-test("waitlist page has noindex meta", async ({ page }) => {
+test("waitlist page follows the deployment indexing policy", async ({ page }) => {
   await page.goto("/waitlist");
-  await expect(page.locator('meta[name="robots"]')).toHaveAttribute(
-    "content",
-    expectIndexing ? /index.*follow/ : /noindex.*nofollow/,
-  );
+  await expectRobots(page, 200, expectIndexing);
 });
 
 test("waitlist form posts to same-origin /api/waitlist (CSP form-action self)", async ({
@@ -1540,6 +1557,7 @@ test("/docs/soc2-mapping 404s when ENABLE_SOC2_MAPPING is off (default)", async 
   if (soc2MappingEnabled) test.skip();
   const response = await page.goto("/docs/soc2-mapping", { waitUntil: "networkidle" });
   expect(response?.status()).toBe(404);
+  await expectRobots(page, 404, expectIndexing);
 });
 
 test("/docs/soc2-mapping is noindex, draft-labeled, and renders the control map when enabled", async ({
@@ -1549,11 +1567,7 @@ test("/docs/soc2-mapping is noindex, draft-labeled, and renders the control map 
   const response = await page.goto("/docs/soc2-mapping", { waitUntil: "networkidle" });
   expect(response?.ok()).toBe(true);
   await expect(page.locator("h1")).toHaveCount(1);
-  // Route-level noindex gate (independent of site-wide flag)
-  await expect(page.locator('meta[name="robots"]')).toHaveAttribute(
-    "content",
-    /noindex.*nofollow/,
-  );
+  await expectRobots(page, 200, false);
   // Draft label visible
   await expect(page.locator("body")).toContainText(/Draft.*pending design-partner validation/);
   // Disclaimer visible

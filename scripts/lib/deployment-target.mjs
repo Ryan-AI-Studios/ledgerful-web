@@ -1,0 +1,171 @@
+export const repository = "Ryan-AI-Studios/ledgerful-web";
+export const repositoryApi = `https://api.github.com/repos/${repository}`;
+export const publicOrigin = "https://www.ledgerful.dev";
+
+const immutableOriginPattern =
+  /^https:\/\/ledgerful-[a-z0-9]{9}-ryan-bourgoin-s-projects\.vercel\.app\/?$/;
+const fullSha = /^[0-9a-f]{40}$/;
+
+export function immutableOrigin(value) {
+  if (typeof value !== "string" || !immutableOriginPattern.test(value)) {
+    throw new Error("Expected an immutable HTTPS URL for the Ledgerful Vercel project");
+  }
+  return new URL(value).origin;
+}
+
+function environment(value) {
+  switch (typeof value === "string" && value.toLowerCase()) {
+    case "preview":
+      return "Preview";
+    case "production":
+      return "Production";
+    default:
+      throw new Error("Expected Vercel Preview or Production environment metadata");
+  }
+}
+
+function vercelBot(creator) {
+  return creator?.login === "vercel[bot]" && creator.id === 35613825 && creator.type === "Bot";
+}
+
+function id(value) {
+  if ((typeof value === "number" && !Number.isSafeInteger(value)) ||
+      !["string", "number"].includes(typeof value) || !/^[1-9][0-9]*$/.test(String(value))) {
+    throw new Error("Expected a positive numeric deployment or deployment status ID");
+  }
+  return String(value);
+}
+
+export function deploymentRequest(eventName, event) {
+  if (event.repository?.full_name !== repository || event.repository.fork !== false) {
+    throw new Error("Deployment verification requires the Ledgerful Web repository");
+  }
+
+  if (eventName === "deployment_status") {
+    if (event.deployment_status?.state !== "success") {
+      throw new Error("Expected a successful deployment event");
+    }
+    return {
+      deploymentId: id(event.deployment?.id),
+      statusId: id(event.deployment_status?.id),
+      target: "immutable",
+      eventDeployment: event.deployment,
+      eventStatus: event.deployment_status,
+    };
+  }
+
+  if (eventName === "workflow_dispatch") {
+    const target = event.inputs?.target;
+    if (target !== "immutable" && target !== "public-alias") {
+      throw new Error("Expected an immutable or public-alias target");
+    }
+    return {
+      deploymentId: id(event.inputs.deployment_id),
+      statusId: id(event.inputs.status_id),
+      target,
+    };
+  }
+
+  throw new Error("Unsupported deployment verification trigger");
+}
+
+export function verifyDeployment(request, deployment, status) {
+  const deploymentUrl = `${repositoryApi}/deployments/${request.deploymentId}`;
+  if (
+    id(deployment.id) !== request.deploymentId ||
+    id(status.id) !== request.statusId ||
+    deployment.url !== deploymentUrl ||
+    deployment.statuses_url !== `${deploymentUrl}/statuses` ||
+    status.url !== `${deploymentUrl}/statuses/${request.statusId}` ||
+    status.deployment_url !== deploymentUrl ||
+    deployment.repository_url !== repositoryApi ||
+    status.repository_url !== repositoryApi
+  ) {
+    throw new Error("Deployment and status do not belong to the requested repository tuple");
+  }
+  if (!vercelBot(deployment.creator) || !vercelBot(status.creator) || deployment.task !== "deploy") {
+    throw new Error("Deployment and status must come from the verified Vercel bot");
+  }
+  if (status.state !== "success" || !fullSha.test(deployment.sha ?? "")) {
+    throw new Error("Expected a successful deployment of a full Git SHA");
+  }
+  // Vercel's observed Production tuple has production_environment=false.
+  const targetEnvironment = environment(deployment.environment);
+  if (
+    environment(deployment.original_environment) !== targetEnvironment ||
+    (status.environment !== undefined && environment(status.environment) !== targetEnvironment) ||
+    (deployment.production_environment === true && targetEnvironment === "Preview")
+  ) {
+    throw new Error("Deployment environment metadata conflicts");
+  }
+  const origin = immutableOrigin(status.environment_url);
+  if (status.target_url && immutableOrigin(status.target_url) !== origin) {
+    throw new Error("Deployment status URLs conflict");
+  }
+
+  const { eventDeployment, eventStatus } = request;
+  if (
+    (eventDeployment?.sha !== undefined && eventDeployment.sha !== deployment.sha) ||
+    (eventDeployment?.environment !== undefined &&
+      environment(eventDeployment.environment) !== targetEnvironment) ||
+    (eventDeployment?.original_environment !== undefined &&
+      environment(eventDeployment.original_environment) !== targetEnvironment) ||
+    (eventDeployment?.production_environment !== undefined &&
+      eventDeployment.production_environment !== deployment.production_environment) ||
+    (eventDeployment?.url !== undefined && eventDeployment.url !== deploymentUrl) ||
+    (eventDeployment?.repository_url !== undefined && eventDeployment.repository_url !== repositoryApi) ||
+    (eventDeployment?.creator !== undefined && !vercelBot(eventDeployment.creator)) ||
+    (eventStatus?.creator !== undefined && !vercelBot(eventStatus.creator)) ||
+    (eventStatus?.repository_url !== undefined && eventStatus.repository_url !== repositoryApi) ||
+    (eventStatus?.environment !== undefined &&
+      environment(eventStatus.environment) !== targetEnvironment) ||
+    (eventStatus?.environment_url !== undefined &&
+      immutableOrigin(eventStatus.environment_url) !== origin) ||
+    (eventStatus?.target_url && immutableOrigin(eventStatus.target_url) !== origin) ||
+    (eventStatus?.deployment_url !== undefined && eventStatus.deployment_url !== deploymentUrl)
+  ) {
+    throw new Error("Deployment event conflicts with GitHub API metadata");
+  }
+
+  const expectIndexing = targetEnvironment === "Production";
+  if (request.target === "public-alias" && !expectIndexing) {
+    throw new Error("The public alias can only verify Production deployments");
+  }
+
+  return {
+    deployment_id: request.deploymentId,
+    status_id: request.statusId,
+    sha: deployment.sha,
+    environment: targetEnvironment,
+    immutable_origin: origin,
+    base_url: request.target === "public-alias" ? publicOrigin : origin,
+    target: request.target,
+    expect_indexing: String(expectIndexing),
+  };
+}
+
+export async function githubGet(path, token, fetchImpl = fetch) {
+  const response = await fetchImpl(`${repositoryApi}/${path}`, {
+    headers: {
+      Accept: "application/vnd.github+json",
+      Authorization: `Bearer ${token}`,
+    },
+    redirect: "error",
+    signal: AbortSignal.timeout(15_000),
+  });
+  if (!response.ok) throw new Error(`GitHub API request failed with HTTP ${response.status}`);
+  return response.json();
+}
+
+export function isReviewedPreview(sha, pulls, checks) {
+  const sameRepositoryPr = pulls.some((pr) =>
+    pr.state === "open" &&
+    pr.head.sha === sha &&
+    pr.head.repo?.full_name === repository &&
+    pr.head.repo.fork === false &&
+    pr.base.repo?.full_name === repository &&
+    pr.base.ref === "main"
+  );
+  return sameRepositoryPr && checks.sha === sha &&
+    checks.statuses.find(({ context }) => context === "ai-reviewed")?.state === "success";
+}

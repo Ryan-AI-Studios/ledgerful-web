@@ -92,8 +92,10 @@ A future verifier must start from independently trusted code after preparation
 ends. It must authenticate the review and the successful immutable Preview
 tuple, then check the prepared artifact binding before admitting a protection
 credential. Environment filtering within a shared process identity is
-insufficient. The current runner refuses protected Preview. Preview
-qualification and GitHub event/dispatch equivalence still require live evidence.
+insufficient. The current runner sends anonymous requests only. A protected
+immutable deployment in either environment requires an independent verifier
+with authenticated provider identity. Preview qualification and GitHub
+event/dispatch equivalence still require live evidence.
 
 The public Production alias smoke requires authenticated Vercel assignment reads
 before and after its anonymous HTTP and Chromium checks. The combined

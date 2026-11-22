@@ -3,6 +3,7 @@ import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import path from "node:path";
 import { immutableOrigin, publicOrigin } from "./deployment-target.mjs";
+import { anonymousDeploymentUrl } from "./deployment-requests.mjs";
 import { readAliasAssignment, requireSameAssignment } from "./vercel-deployment.mjs";
 
 // Each subprocess gets only the platform settings and inputs it needs.
@@ -31,6 +32,7 @@ export function smokeEnvironment(target, env) {
       !/^[1-9][0-9]*$/.test(target.status_id ?? "")) {
     throw new Error("Expected a resolved deployment tuple for smoke execution");
   }
+  anonymousDeploymentUrl(target.base_url, env);
 
   const child = {
     ...platformEnvironment(env),
@@ -44,9 +46,6 @@ export function smokeEnvironment(target, env) {
   };
   for (const key of ["ENABLE_SOC2_MAPPING", "DEPLOYMENT_PACKAGE_DIR", "GITHUB_RUN_ID"]) {
     if (env[key] !== undefined) child[key] = env[key];
-  }
-  if (!alias && env.VERCEL_AUTOMATION_BYPASS_SECRET) {
-    child.VERCEL_AUTOMATION_BYPASS_SECRET = env.VERCEL_AUTOMATION_BYPASS_SECRET;
   }
   return child;
 }
@@ -70,6 +69,7 @@ export async function runDeploymentSmoke({
   const receiptPath = path.join(directory, "deployment-smoke.json");
   const receipt = {
     target, transport, workflowRunId: child.GITHUB_RUN_ID,
+    access: "anonymous",
     eventDispatchEquivalence: "unverified",
     outcome: "failed",
   };

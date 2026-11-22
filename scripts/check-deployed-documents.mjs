@@ -3,7 +3,7 @@ import path from "node:path";
 import process from "node:process";
 import { setTimeout as delay } from "node:timers/promises";
 import { inspectDocument, sha256, verifyDocumentCsp } from "./lib/deployment-document.mjs";
-import { deploymentAccess, deploymentFetch } from "./lib/deployment-protection.mjs";
+import { anonymousDeploymentUrl, deploymentFetch } from "./lib/deployment-requests.mjs";
 import { expectedIndexing, robotsHeaderBlocks, robotsMetaMatches, robotsTxtMatches } from "./lib/deployment-robots.mjs";
 import { immutableOrigin, publicOrigin } from "./lib/deployment-target.mjs";
 
@@ -11,11 +11,12 @@ const { PLAYWRIGHT_BASE_URL, EXPECT_INDEXING, DEPLOYMENT_SHA, DEPLOYMENT_PACKAGE
 if (!PLAYWRIGHT_BASE_URL || !/^[0-9a-f]{40}$/.test(DEPLOYMENT_SHA ?? "")) {
   throw new Error("Deployed document checks require the resolved URL and full deployment SHA");
 }
+anonymousDeploymentUrl(PLAYWRIGHT_BASE_URL);
 const baseUrl = [publicOrigin, `${publicOrigin}/`].includes(PLAYWRIGHT_BASE_URL)
   ? publicOrigin
   : immutableOrigin(PLAYWRIGHT_BASE_URL);
 const indexing = expectedIndexing(baseUrl, EXPECT_INDEXING);
-const get = deploymentFetch(deploymentAccess(baseUrl));
+const get = deploymentFetch();
 
 const artifacts = DEPLOYMENT_PACKAGE_DIR
   ? path.join(DEPLOYMENT_PACKAGE_DIR, "functions")

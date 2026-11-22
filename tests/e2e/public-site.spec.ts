@@ -1,10 +1,9 @@
-import { expect, type ConsoleMessage, type Page } from "@playwright/test";
+import { expect, test, type ConsoleMessage, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import {
   expectedIndexing,
   robotsMetaMatches,
 } from "../../scripts/lib/deployment-robots.mjs";
-import { test } from "./deployment-fixture";
 import { primaryNavigation, publicRoutes } from "./routes";
 
 const viewportWidths = [320, 375, 768, 1280, 1440] as const;

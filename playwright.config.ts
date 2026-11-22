@@ -1,8 +1,10 @@
 import { defineConfig, devices } from "@playwright/test";
+import { anonymousDeploymentUrl } from "./scripts/lib/deployment-requests.mjs";
 
 const port = 4173;
 const deployedBaseUrl = process.env.PLAYWRIGHT_BASE_URL?.replace(/\/+$/, "");
-const previewBypass = process.env.VERCEL_AUTOMATION_BYPASS_SECRET;
+const baseURL = deployedBaseUrl ?? `http://127.0.0.1:${port}`;
+anonymousDeploymentUrl(baseURL);
 
 export default defineConfig({
   testDir: "./tests/e2e",
@@ -12,9 +14,8 @@ export default defineConfig({
   workers: process.env.CI ? 2 : undefined,
   reporter: process.env.CI ? [["line"], ["html", { open: "never" }]] : "line",
   use: {
-    baseURL: deployedBaseUrl ?? `http://127.0.0.1:${port}`,
-    // Protected contexts carry a temporary cookie. Keep it out of trace artifacts.
-    trace: previewBypass ? "off" : "retain-on-failure",
+    baseURL,
+    trace: "retain-on-failure",
     screenshot: "only-on-failure",
     video: "retain-on-failure",
   },

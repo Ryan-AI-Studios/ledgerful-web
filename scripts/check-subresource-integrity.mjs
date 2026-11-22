@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import process from "node:process";
 import { parse } from "parse5";
-import { deploymentAccess, deploymentFetch } from "./lib/deployment-protection.mjs";
+import { deploymentFetch } from "./lib/deployment-requests.mjs";
 
 function walk(root) {
   const nodes = [root];
@@ -65,7 +65,7 @@ function parseTargets() {
     try {
       normalized.push(new URL(t).toString());
     } catch {
-      console.error(`Error: invalid URL "${t}"`);
+      console.error("Error: invalid deployment URL");
       process.exit(2);
     }
   }
@@ -83,9 +83,9 @@ if (targets.length === 0) {
 const failures = [];
 let checkedScripts = 0;
 
+const get = deploymentFetch();
 for (const target of targets) {
   const documentUrl = new URL(target);
-  const get = deploymentFetch(deploymentAccess(target));
   const documentResponse = await get(documentUrl);
   if (!documentResponse.ok) {
     failures.push(`${documentUrl}: document returned HTTP ${documentResponse.status}`);

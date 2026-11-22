@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { inspectDocument, sha256, verifyDocumentCsp } from "../scripts/lib/deployment-document.mjs";
-import { deploymentAccess, deploymentFetch, protectedBrowserCookie } from "../scripts/lib/deployment-protection.mjs";
+import { anonymousDeploymentUrl, deploymentFetch } from "../scripts/lib/deployment-requests.mjs";
 import { expectedIndexing, robotsHeaderBlocks, robotsMetaMatches, robotsTxtMatches } from "../scripts/lib/deployment-robots.mjs";
 import { deploymentRequest, githubGet, isReviewedPreview, repository, repositoryApi, requireReviewedPreview, verifyDeployment } from "../scripts/lib/deployment-target.mjs";
 import { platformEnvironment, runDeploymentSmoke, smokeEnvironment } from "../scripts/lib/deployment-execution.mjs";
@@ -197,47 +197,46 @@ test("requires every actual inline script and preserves the policy grammar", () 
   assert.throws(() => check(policy(`${expected} '${wrongFallback}'`), { additionalHashes: [goodFallback] }), /documented fallback/);
 });
 
-const env = {
-  DEPLOYMENT_ENVIRONMENT: "Production",
-  DEPLOYMENT_IMMUTABLE_ORIGIN: origin,
-  VERCEL_AUTOMATION_BYPASS_SECRET: "dummy-bypass",
-};
-const mockedCookie = "_vercel_jwt=dummy.cookie; Path=/; Secure; HttpOnly; SameSite=Lax";
-
-test("scopes HTTP bypass to the resolved origin and will never follow a redirect", async () => {
-  assert.deepEqual(deploymentAccess(publicAlias, env), {});
-  assert.throws(() => deploymentAccess("https://example.invalid", env), /resolved immutable/);
-  const access = deploymentAccess(origin, env);
+test("deployment HTTP probes are anonymous and cannot follow a redirect", async () => {
   let calls = 0;
-  const get = deploymentFetch(access, async (url, options) => {
+  const get = deploymentFetch({ env: {}, fetchImpl: async (url, options) => {
     calls++;
     assert.equal(url.origin, origin);
-    assert.equal(options.headers["x-vercel-protection-bypass"], "dummy-bypass");
+    assert.deepEqual(Object.keys(options.headers), ["Accept", "User-Agent"]);
     assert.equal(options.redirect, "manual");
     return new Response(null, { status: 302, headers: { location: "https://example.invalid/" } });
-  });
+  } });
   const response = await get(`${origin}/_next/static/a.js`);
   assert.equal(response.status, 302);
-  assert.throws(() => get("https://example.invalid/_next/static/a.js"), /unapproved credential destination/);
+  assert.throws(() => get(`${origin}/?%78-vercel-protection-bypass=dummy-bypass`), /anonymous HTTP\(S\) URL/);
+  assert.throws(() => get(`${origin}/?X-Vercel-Protection-Bypass=dummy-bypass`), /anonymous HTTP\(S\) URL/);
+  assert.throws(() => get(origin.replace("https://", "https://user:dummy-password@")), /anonymous HTTP\(S\) URL/);
   assert.equal(calls, 1);
 });
 
-test("bootstraps only a valid same-host cookie without following the redirect", async () => {
-  const access = deploymentAccess(origin, env);
-  const bootstrap = (location, cookie) => protectedBrowserCookie(access, async (url, options) => {
-    assert.equal(url.href, `${origin}/`);
-    assert.equal(options.redirect, "manual");
-    assert.equal(options.headers["x-vercel-set-bypass-cookie"], "true");
-    return new Response(null, { status: 302, headers: { location, "set-cookie": cookie } });
-  });
-  const cookie = await bootstrap("/", mockedCookie);
-  assert.equal(cookie.url, origin);
-  assert.equal(cookie.value, "dummy.cookie");
-  assert.equal(cookie.httpOnly, true);
-  await assert.rejects(bootstrap("https://example.invalid/", mockedCookie), /disallowed redirect/);
-  await assert.rejects(bootstrap("/", `${mockedCookie}; Domain=.vercel.app`), /unapproved scope/);
-  await assert.rejects(bootstrap("/", `${mockedCookie}; Domain=example.invalid`), /unapproved scope/);
-  await assert.rejects(bootstrap("/", mockedCookie.replace("; Secure", "")), /unapproved scope/);
+test("an immutable Preview mislabeled Production cannot release a bypass through the wrapper or direct checks", async () => {
+  const previewOrigin = "https://ledgerful-8hcb0waf2-ryan-bourgoin-s-projects.vercel.app";
+  const target = {
+    ...verifyDeployment(dispatch(), deployment, status),
+    base_url: previewOrigin,
+    immutable_origin: previewOrigin,
+  };
+  const env = {
+    DEPLOYMENT_ENVIRONMENT: "Production",
+    DEPLOYMENT_IMMUTABLE_ORIGIN: previewOrigin,
+    VERCEL_AUTOMATION_BYPASS_SECRET: "dummy-bypass",
+  };
+  const blocked = /independent verifier of the exact provider deployment/;
+  const forbidden = () => assert.fail("Unverified protected deployment started a network request or child process");
+  const get = deploymentFetch({ env, fetchImpl: forbidden });
+  assert.throws(() => get(previewOrigin), blocked);
+  assert.throws(() => get(`${previewOrigin}/_next/static/app.js`), blocked);
+  assert.throws(() => anonymousDeploymentUrl(previewOrigin, env), blocked);
+  assert.throws(() => smokeEnvironment(target, env), blocked);
+  await assert.rejects(runDeploymentSmoke({
+    target, env, transport: "workflow_dispatch", fetchImpl: forbidden, run: forbidden,
+  }), blocked);
+  assert.equal(anonymousDeploymentUrl(previewOrigin, {}).origin, previewOrigin);
 });
 
 const projectId = "prj_hPZMXiFe9adD6YMuDQRNMIK9KLut";
@@ -245,7 +244,7 @@ const vercelId = "dpl_exact";
 const hostname = new URL(origin).hostname;
 const providerToken = "dummy-provider";
 const localEnv = {
-  ...env, GH_TOKEN: "dummy-review", VERCEL_DEPLOYMENT_READ_TOKEN: providerToken,
+  GH_TOKEN: "dummy-review", VERCEL_DEPLOYMENT_READ_TOKEN: providerToken,
   NODE_OPTIONS: "--require=arbitrary-code.js", ENV: "arbitrary-startup-script", PATH: "/tools",
 };
 const aliasBody = {
@@ -259,19 +258,17 @@ test("Preview metadata remains resolvable while the unisolated smoke runner refu
   const target = verifyDeployment(dispatch(), preview, { ...status, environment: "Preview" });
   assert.equal(target.expect_indexing, "false");
   assert.throws(() => smokeEnvironment(target, localEnv), /independent, isolated verifier/);
-  assert.throws(() => deploymentAccess(origin, { ...localEnv, DEPLOYMENT_ENVIRONMENT: "Preview" }), /independent, isolated verifier/);
   const forbidden = () => assert.fail("Preview invoked a child process or credentialed API");
   await assert.rejects(runDeploymentSmoke({
     target, env: localEnv, transport: "local-reviewed-preview", fetchImpl: forbidden, run: forbidden,
   }), /independent, isolated verifier/);
 });
 
-test("Production probe children receive the immutable bypass without metadata credentials or startup hooks", () => {
+test("anonymous Production probe children receive no credentials or startup hooks", () => {
   const target = verifyDeployment(dispatch(), deployment, status);
   assert.deepEqual(platformEnvironment(localEnv), { PATH: "/tools" });
   const child = smokeEnvironment(target, localEnv);
-  assert.equal(child.VERCEL_AUTOMATION_BYPASS_SECRET, "dummy-bypass");
-  for (const unavailable of ["GH_TOKEN", "VERCEL_DEPLOYMENT_READ_TOKEN", "NODE_OPTIONS", "ENV"]) {
+  for (const unavailable of ["GH_TOKEN", "VERCEL_DEPLOYMENT_READ_TOKEN", "VERCEL_AUTOMATION_BYPASS_SECRET", "NODE_OPTIONS", "ENV"]) {
     assert.equal(Object.hasOwn(child, unavailable), false);
   }
   assert.throws(() => smokeEnvironment({ ...target, base_url: "https://elsewhere.example" }, localEnv), /resolved deployment tuple/);
@@ -331,6 +328,7 @@ test("alias qualification brackets anonymous HTTP and Chromium, and detects reas
   }
   const stable = await exercise(t, aliasBody);
   assert.equal((await stable.runSmoke()).outcome, "passed");
+  assert.equal((await stable.receipt()).access, "anonymous");
   assert.deepEqual(stable.seen, [
     "alias-before", "scripts/check-subresource-integrity.mjs", "scripts/check-deployed-documents.mjs",
     "node_modules/@playwright/test/cli.js", "alias-after",

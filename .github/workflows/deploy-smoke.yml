@@ -118,12 +118,11 @@ jobs:
       - name: Install Playwright Chromium
         run: npx playwright install --with-deps chromium
 
-      - name: Check deployed scripts and browser runtime
+      - name: Check deployed scripts and anonymous browser runtime
         env:
           PLAYWRIGHT_BASE_URL: ${{ needs.resolve.outputs.url }}
           EXPECT_INDEXING: ${{ needs.resolve.outputs.expect_indexing }}
           DEPLOYMENT_IMMUTABLE_ORIGIN: ${{ needs.resolve.outputs.immutable_origin }}
-          VERCEL_AUTOMATION_BYPASS_SECRET: ${{ needs.resolve.outputs.environment == 'Production' && needs.resolve.outputs.target == 'immutable' && secrets.VERCEL_AUTOMATION_BYPASS_SECRET || '' }}
           VERCEL_DEPLOYMENT_READ_TOKEN: ${{ needs.resolve.outputs.target == 'public-alias' && secrets.VERCEL_DEPLOYMENT_READ_TOKEN || '' }}
         run: node scripts/run-deployment-smoke.mjs
 

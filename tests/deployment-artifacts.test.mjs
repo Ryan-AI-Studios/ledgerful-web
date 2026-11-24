@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
+import { packagePolicies } from "../scripts/lib/deployment-artifact-routes.mjs";
 
 const sha = "07c7bf15dcaaca517f20f971eba376ef8603e776";
 const uuid = "00000000-0000-0000-0000-000000000000";
@@ -406,6 +407,24 @@ test("requires a lowercase full SHA and rejects a nonexistent package directory"
   const badPackage = await check(cwd, ["--package", path.join(cwd, "missing-package")]);
   assert.notEqual(badPackage.status, 0);
   assert.match(badPackage.stderr, /config\.json|artifact|regular/);
+});
+
+test("allows only an absent or empty ordinary daemon map in a Vercel package", async (t) => {
+  const cwd = await fixture(t);
+  const pkg = await packageFixture(cwd, true);
+  const config = JSON.parse(await readFile(path.join(pkg, "config.json"), "utf8"));
+  const expected = packagePolicies(config, publicRoutes);
+  assert.deepEqual(packagePolicies({ ...config, daemons: {} }, publicRoutes), expected);
+
+  const malformed = [
+    { worker: {} }, null, [], false, "", 0, undefined, Object.create(null),
+    Object.defineProperty({}, "worker", { value: {} }),
+  ];
+  for (const daemons of malformed) {
+    assert.throws(() => packagePolicies({ ...config, daemons }, publicRoutes), /Unsupported Vercel package route manifest/);
+  }
+  assert.throws(() => packagePolicies({ ...config, daemons: {}, unknown: {} }, publicRoutes),
+    /Unsupported Vercel package route manifest/);
 });
 
 test("rejects corrupted Vercel prerender metadata and competing static output", async (t) => {

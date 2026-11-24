@@ -130,8 +130,12 @@ function generatedPassThrough(rule, src, phase) {
 }
 
 export function packagePolicies(config, publicRoutes) {
-  requireArtifact(config.version === 3 && Array.isArray(config.routes) &&
-    keysOnly(config, ["version", "routes", "overrides", "framework", "images", "crons"]), "Unsupported Vercel package route manifest");
+  const daemons = config.daemons;
+  const validDaemons = !Object.hasOwn(config, "daemons") ||
+    (daemons !== null && typeof daemons === "object" && Object.getPrototypeOf(daemons) === Object.prototype &&
+      Reflect.ownKeys(daemons).length === 0);
+  requireArtifact(config.version === 3 && Array.isArray(config.routes) && validDaemons &&
+    keysOnly(config, ["version", "routes", "overrides", "framework", "images", "crons", "daemons"]), "Unsupported Vercel package route manifest");
   let phase = "pre";
   const phases = [];
   const records = [];

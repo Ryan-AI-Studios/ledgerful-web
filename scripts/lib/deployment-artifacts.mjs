@@ -13,6 +13,7 @@ const prerenderKeys = new Set([
   "allowHeader", "allowQuery", "bypassToken", "expiration", "experimentalBypassFor", "fallback", "group",
   "htmlSize", "initialHeaders", "initialStatus", "isDynamicRoute", "passQuery", "sourcePath", "type",
 ]);
+const nativePrerenderKeys = new Set(["exposeErrBody", "initialMetadata"]);
 const prerenderHeaders = new Set(["content-type", "vary", "x-next-cache-tags", "x-nextjs-prerender", "x-nextjs-stale-time"]);
 const allowedPrerenderRequestHeaders = new Set([
   "host", "x-matched-path", "x-prerender-revalidate", "x-prerender-revalidate-if-generated",
@@ -158,6 +159,15 @@ function knownPrerenderRequestMetadata(config) {
     conditions[1].value === "multipart/form-data;.*" && Object.keys(conditions[1]).length === 3;
 }
 
+function knownNativePrerenderMetadata(config, route, fallbackSize) {
+  const metadata = config.initialMetadata;
+  return config.exposeErrBody === true && metadata !== null && typeof metadata === "object" &&
+    !Array.isArray(metadata) && Object.keys(metadata).length === 2 &&
+    metadata.compute === "static" && metadata.compute === route?.compute &&
+    Number.isSafeInteger(metadata.htmlSize) && metadata.htmlSize > 0 &&
+    metadata.htmlSize === route?.htmlSize && metadata.htmlSize === fallbackSize;
+}
+
 async function verifyPackageFunctions(directory, files, prerender, requireNative = false) {
   const root = await realpath(directory);
   const receipts = [];
@@ -169,17 +179,22 @@ async function verifyPackageFunctions(directory, files, prerender, requireNative
     const fallback = config.fallback;
     const classic = typeof fallback === "object" && fallback !== null;
     requireArtifact(!requireNative || !classic, `${route} expected native Vercel prerender metadata`);
-    requireArtifact(Object.keys(config).every((key) => prerenderKeys.has(key)) &&
+    requireArtifact(Object.keys(config).every((key) => prerenderKeys.has(key) || (!classic && nativePrerenderKeys.has(key))) &&
       (classic ? fallback.type === "FileFsRef" && fallback.fsPath === basename &&
         Number.isSafeInteger(fallback.mode) && Object.keys(fallback).every((key) => ["type", "fsPath", "mode"].includes(key)) &&
         config.type === "Prerender" && config.isDynamicRoute === false && config.passQuery === undefined
         : fallback === basename && config.passQuery === true && config.isDynamicRoute === undefined && config.type === undefined),
     `${route} unsupported Vercel prerender fallback`);
     requireArtifact(knownPrerenderRequestMetadata(config), `${route} unsupported Vercel prerender request metadata`);
+    const hasNativeMetadata = config.exposeErrBody !== undefined || config.initialMetadata !== undefined;
+    const fallbackSize = config.htmlSize !== undefined || hasNativeMetadata ? (await lstat(file)).size : undefined;
     requireArtifact(config.expiration === false && Array.isArray(config.allowQuery) && !config.allowQuery.length &&
       (config.initialStatus === undefined ? 200 : config.initialStatus) === expectedStatus(route, prerender) &&
-      (config.htmlSize === undefined || config.htmlSize === (await lstat(file)).size), `${route} unexpected Vercel prerender status, expiry or size`);
-    const source = prerender.routes[route]?.srcRoute ?? route;
+      (config.htmlSize === undefined || config.htmlSize === fallbackSize), `${route} unexpected Vercel prerender status, expiry or size`);
+    const nextRoute = prerender.routes[route];
+    requireArtifact(!hasNativeMetadata || knownNativePrerenderMetadata(config, nextRoute, fallbackSize),
+      `${route} unsupported Vercel native prerender metadata`);
+    const source = nextRoute?.srcRoute ?? route;
     requireArtifact(config.sourcePath === source || (classic && config.sourcePath === undefined), `${route} Vercel prerender source differs from Next inventory`);
     requireArtifact(config.initialHeaders && Object.entries(config.initialHeaders).every(([name, value]) =>
       prerenderHeaders.has(name) && typeof value === "string") &&

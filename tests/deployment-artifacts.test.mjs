@@ -236,6 +236,95 @@ test("build verifies native packages on cold and unchanged-hash passes", async (
   assert.match(missingPolicy.stderr, /Concrete CSP rule set differs from prerender inventory/);
 });
 
+test("binds Vercel native static prerender metadata to the Next route and fallback bytes", async (t) => {
+  const { cwd, pkg, adapter } = await nativeBuildFixture(t);
+  await rm(path.join(cwd, ".next/server/app"), { recursive: true });
+  const manifestFile = path.join(cwd, ".next/prerender-manifest.json");
+  const manifest = JSON.parse(await readFile(manifestFile, "utf8"));
+  const configFile = (route) => path.join(pkg, `functions${route}.prerender-config.json`);
+  const writeJson = (file, value) => writeFile(file, JSON.stringify(value));
+  for (const route of ["/_global-error", "/architecture"]) {
+    const html = await readFile(path.join(pkg, `functions${route}.prerender-fallback.html`));
+    const metadata = { compute: "static", htmlSize: html.length };
+    Object.assign(manifest.routes[route], metadata);
+    const file = configFile(route);
+    const config = JSON.parse(await readFile(file, "utf8"));
+    await writeJson(file, { ...config, exposeErrBody: true, initialMetadata: metadata });
+  }
+  await writeJson(manifestFile, manifest);
+
+  const accepted = build(cwd, adapter);
+  assert.equal(accepted.status, 0, accepted.error || accepted.stderr);
+  assert.match(accepted.stdout, /across 7 emitted native package routes/);
+  const packaged = await check(cwd, ["--package", pkg]);
+  assert.equal(packaged.status, 0, packaged.error || packaged.stderr);
+
+  const route = "/_global-error";
+  const file = configFile(route);
+  const original = JSON.parse(await readFile(file, "utf8"));
+  const { initialMetadata } = original;
+  const invalidMetadata = /unsupported Vercel native prerender metadata/;
+  const invalidFallback = /unsupported Vercel prerender fallback/;
+  for (const [name, patch, diagnostic] of [
+    ["missing error body flag", { exposeErrBody: undefined }, invalidMetadata],
+    ["incorrect error body flag", { exposeErrBody: false }, invalidMetadata],
+    ["missing metadata object", { initialMetadata: undefined }, invalidMetadata],
+    ["unexpected metadata field", { initialMetadata: { ...initialMetadata, extra: true } }, invalidMetadata],
+    ["unobserved compute class", { initialMetadata: { ...initialMetadata, compute: "resuming" } }, invalidMetadata],
+    ["noninteger byte size", { initialMetadata: { ...initialMetadata, htmlSize: initialMetadata.htmlSize + 0.5 } }, invalidMetadata],
+    ["unexpected prerender key", { extra: true }, invalidFallback],
+    ["wrong fallback target", { fallback: "architecture.prerender-fallback.html" }, invalidFallback],
+  ]) {
+    await t.test(name, async () => {
+      await writeJson(file, { ...original, ...patch });
+      const result = await check(cwd, ["--package", pkg]);
+      assert.equal(result.status, 1, result.error || result.stdout);
+      assert.match(result.stderr, diagnostic);
+    });
+  }
+
+  await t.test("manifest compute mismatch", async () => {
+    await writeJson(file, original);
+    const changed = structuredClone(manifest);
+    changed.routes[route].compute = "blocking";
+    await writeJson(manifestFile, changed);
+    const result = await check(cwd, ["--package", pkg]);
+    assert.equal(result.status, 1, result.error || result.stdout);
+    assert.match(result.stderr, invalidMetadata);
+  });
+
+  await t.test("manifest size mismatch with the package and fallback in agreement", async () => {
+    await writeJson(file, original);
+    const changed = structuredClone(manifest);
+    changed.routes[route].htmlSize = initialMetadata.htmlSize + 1;
+    await writeJson(manifestFile, changed);
+    const result = await check(cwd, ["--package", pkg]);
+    assert.equal(result.status, 1, result.error || result.stdout);
+    assert.match(result.stderr, invalidMetadata);
+  });
+
+  await t.test("manifest size does not match the real fallback", async () => {
+    const htmlSize = initialMetadata.htmlSize + 1;
+    const changed = structuredClone(manifest);
+    changed.routes[route].htmlSize = htmlSize;
+    await writeJson(manifestFile, changed);
+    await writeJson(file, { ...original, initialMetadata: { ...initialMetadata, htmlSize } });
+    const result = await check(cwd, ["--package", pkg]);
+    assert.equal(result.status, 1, result.error || result.stdout);
+    assert.match(result.stderr, invalidMetadata);
+  });
+
+  await t.test("classic packages do not admit native-only metadata", async () => {
+    await packageFixture(cwd);
+    await writeJson(manifestFile, manifest);
+    const classic = JSON.parse(await readFile(file, "utf8"));
+    await writeJson(file, { ...classic, exposeErrBody: true, initialMetadata });
+    const result = await check(cwd, ["--package", pkg]);
+    assert.equal(result.status, 1, result.error || result.stdout);
+    assert.match(result.stderr, invalidFallback);
+  });
+});
+
 test("build rejects stale native artifacts and competing output shapes", async (t) => {
   const { cwd, adapter, next } = await nativeBuildFixture(t);
   const competing = build(cwd, adapter);

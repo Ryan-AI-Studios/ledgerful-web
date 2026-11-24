@@ -7,6 +7,7 @@ const fallbackRoutes = ["/_not-found", "/_global-error"];
 const requiredRoutes = ["/", "/architecture", "/ledger", "/docs/soc2-mapping", ...fallbackRoutes];
 const decoder = new TextDecoder("utf-8", { fatal: true });
 const packageHtmlSuffix = ".prerender-fallback.html";
+export const nativePackageDir = ".next/output";
 const staticHtml = new Set(["404.html", "500.html", "ledger/verifier.html"]);
 const prerenderKeys = new Set([
   "allowHeader", "allowQuery", "bypassToken", "expiration", "experimentalBypassFor", "fallback", "group",
@@ -157,7 +158,7 @@ function knownPrerenderRequestMetadata(config) {
     conditions[1].value === "multipart/form-data;.*" && Object.keys(conditions[1]).length === 3;
 }
 
-async function verifyPackageFunctions(directory, files, prerender) {
+async function verifyPackageFunctions(directory, files, prerender, requireNative = false) {
   const root = await realpath(directory);
   const receipts = [];
   for (const [route, file] of files) {
@@ -167,6 +168,7 @@ async function verifyPackageFunctions(directory, files, prerender) {
     const basename = path.basename(file);
     const fallback = config.fallback;
     const classic = typeof fallback === "object" && fallback !== null;
+    requireArtifact(!requireNative || !classic, `${route} expected native Vercel prerender metadata`);
     requireArtifact(Object.keys(config).every((key) => prerenderKeys.has(key)) &&
       (classic ? fallback.type === "FileFsRef" && fallback.fsPath === basename &&
         Number.isSafeInteger(fallback.mode) && Object.keys(fallback).every((key) => ["type", "fsPath", "mode"].includes(key)) &&
@@ -222,9 +224,60 @@ async function nextHtmlInventory(expected, allowMissing = false) {
   return files;
 }
 
-export async function readNextHtmlInventory() {
-  const { expected } = await prerenderInventory();
-  return nextHtmlInventory(expected);
+async function packageHtmlInventory(packageDir, expected, prerender, verifier, requireNative = false) {
+  const functions = path.join(packageDir, "functions");
+  const staticFiles = path.join(packageDir, "static");
+  await verifyStaticRoutes(staticFiles, expected);
+  const files = await htmlRoutes(functions, packageHtmlSuffix);
+  const packagedNotFound = path.join(staticFiles, "404.html");
+  sameRoutes(new Set([...files.keys(), "/_not-found"]), expected, "Vercel fallback HTML");
+  const functionsMetadata = await verifyPackageFunctions(functions, files, prerender, requireNative);
+  if (files.has("/_not-found")) {
+    requireArtifact((await artifact(packagedNotFound)).digest === (await artifact(files.get("/_not-found"))).digest,
+      "Vercel not-found bytes differ from static 404 fallback");
+  }
+  files.set("/_not-found", packagedNotFound);
+  requireArtifact(files.has("/_global-error") &&
+    (await artifact(path.join(staticFiles, "500.html"))).digest === (await artifact(files.get("/_global-error"))).digest,
+  "Vercel global-error bytes differ from static 500 fallback");
+  const packagedVerifier = await readDocument(path.join(staticFiles, "ledger", "verifier.html"));
+  requireArtifact(packagedVerifier.digest === verifier.digest, "Vercel static verifier differs from the source artifact");
+  return { files, functionsMetadata, packagedVerifier };
+}
+
+export function nativeAdapterSelected() {
+  const adapter = process.env.NEXT_ADAPTER_PATH;
+  if (!adapter) return false;
+  // This is the builder entry point that emits the supported Build Output API shape.
+  requireArtifact(path.isAbsolute(adapter) && adapter.replaceAll("\\", "/").endsWith("/@vercel/next/dist/adapter/index.js"),
+    "Unsupported Next deployment adapter");
+  return true;
+}
+
+export async function readBuildHtmlInventory(expectedBuildId) {
+  const { prerender, expected } = await prerenderInventory();
+  if (!nativeAdapterSelected()) {
+    const packageDir = await lstat(nativePackageDir).catch((error) => {
+      if (error.code !== "ENOENT") throw error;
+    });
+    requireArtifact(!packageDir, "Unexpected native package during a classic Next build");
+    return nextHtmlInventory(expected);
+  }
+
+  const buildId = await artifact(".next/BUILD_ID");
+  requireArtifact(buildId.text.trim() === expectedBuildId, "Native package build identity does not match");
+  requireArtifact((await htmlRoutes(".next/server/app", ".html", true)).size === 0, "Conflicting conventional Next HTML and native package output");
+  requireArtifact((await lstat(nativePackageDir)).isDirectory(), "Expected a regular native package directory");
+  const config = (await manifest(path.join(nativePackageDir, "config.json"))).value;
+  requireArtifact(config.version === 3 && Array.isArray(config.routes) && config.routes.length > 0, "Missing native Vercel package routing");
+  // Bootstrap checks the package payload before the final pass verifies its CSP rules.
+  const verifier = await readDocument("public/ledger/verifier.html");
+  const { files } = await packageHtmlInventory(nativePackageDir, expected, prerender.value, verifier, true);
+  for (const [route, file] of files) {
+    const { document } = await readDocument(file);
+    requireArtifact(document.buildId === expectedBuildId && document.inlineHashes.length > 0, `${route} native HTML build identity or inline scripts are missing`);
+  }
+  return files;
 }
 
 export async function verifyDeploymentArtifacts(expectedBuildId, packageDir) {
@@ -249,23 +302,7 @@ export async function verifyDeploymentArtifacts(expectedBuildId, packageDir) {
     const packageRouting = packagePolicies(config.value, publicRoutes);
     requireArtifact(routing.fallback === packageRouting.fallback && publicRoutes.every((route) =>
       routing.policies.get(route) === packageRouting.policies.get(route)), "Next and Vercel CSP route rules differ");
-    const functions = path.join(packageDir, "functions");
-    const staticFiles = path.join(packageDir, "static");
-    await verifyStaticRoutes(staticFiles, expected);
-    const files = await htmlRoutes(functions, packageHtmlSuffix);
-    const packagedNotFound = path.join(staticFiles, "404.html");
-    sameRoutes(new Set([...files.keys(), "/_not-found"]), expected, "Vercel fallback HTML");
-    const functionsMetadata = await verifyPackageFunctions(functions, files, prerender.value);
-    if (files.has("/_not-found")) {
-      requireArtifact((await artifact(packagedNotFound)).digest === (await artifact(files.get("/_not-found"))).digest,
-        "Vercel not-found bytes differ from static 404 fallback");
-    }
-    files.set("/_not-found", packagedNotFound);
-    requireArtifact(files.has("/_global-error") &&
-      (await artifact(path.join(staticFiles, "500.html"))).digest === (await artifact(files.get("/_global-error"))).digest,
-    "Vercel global-error bytes differ from static 500 fallback");
-    const packagedVerifier = await readDocument(path.join(staticFiles, "ledger", "verifier.html"));
-    requireArtifact(packagedVerifier.digest === verifier.digest, "Vercel static verifier differs from the source artifact");
+    const { files, functionsMetadata, packagedVerifier } = await packageHtmlInventory(packageDir, expected, prerender.value, verifier);
     result.package = { configSha256: config.digest, deploymentBinding: "requires-independent-verification", functionsMetadata,
       ...await verifyDocuments({ ...argsFor, files, routing: packageRouting, verifier: packagedVerifier }) };
   }

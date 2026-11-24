@@ -76,7 +76,7 @@ async function fixture(t, mutate) {
   return cwd;
 }
 
-async function packageFixture(cwd) {
+async function packageFixture(cwd, native = false) {
   const pkg = path.join(cwd, "vercel-output");
   const put = async (relative, value) => {
     const file = path.join(pkg, relative);
@@ -118,8 +118,10 @@ async function packageFixture(cwd) {
     const fallbackName = `${relative}.prerender-fallback.html`;
     await put(`functions/${fallbackName}`, docs[route]);
     await put(`functions/${relative}.prerender-config.json`, {
-      type: "Prerender", isDynamicRoute: false,
-      fallback: { type: "FileFsRef", fsPath: path.basename(fallbackName), mode: 0o100644 },
+      ...(native ? { fallback: path.basename(fallbackName), passQuery: true } : {
+        type: "Prerender", isDynamicRoute: false,
+        fallback: { type: "FileFsRef", fsPath: path.basename(fallbackName), mode: 0o100644 },
+      }),
       group: 1, bypassToken: "0".repeat(32),
       allowHeader: ["host", "x-matched-path", "x-prerender-revalidate", "x-prerender-revalidate-if-generated",
         "x-next-revalidated-tags", "x-next-revalidate-tag-token"],
@@ -130,7 +132,7 @@ async function packageFixture(cwd) {
       expiration: false, allowQuery: [], initialStatus: route === "/_global-error" ? 500 : 200, initialHeaders: {}, sourcePath: route,
     });
     await put(`functions/${relative}.func/.vc-config.json`, {
-      runtime: "nodejs24.x", launcherType: "Nodejs", handler: "___next_launcher.cjs", operationType: "ISR",
+      runtime: "nodejs24.x", launcherType: "Nodejs", handler: "___next_launcher.cjs", operationType: native ? "PAGE" : "ISR",
     });
   }
   await put("static/404.html", docs["/_not-found"]);
@@ -143,10 +145,20 @@ async function check(cwd, args = []) {
   return spawnSync(process.execPath, [script, "--sha", sha, ...args], { cwd, encoding: "utf8", timeout: 10_000 });
 }
 
-function build(cwd) {
-  return spawnSync(process.execPath, [wrapper], {
-    cwd, encoding: "utf8", timeout: 10_000, env: { ...process.env, VERCEL_GIT_COMMIT_SHA: sha },
-  });
+function build(cwd, adapter) {
+  const env = { ...process.env, VERCEL_GIT_COMMIT_SHA: sha };
+  delete env.NEXT_ADAPTER_PATH;
+  if (adapter) env.NEXT_ADAPTER_PATH = adapter;
+  return spawnSync(process.execPath, [wrapper], { cwd, encoding: "utf8", timeout: 10_000, env });
+}
+
+async function nativeBuildFixture(t) {
+  const cwd = await fixture(t);
+  const pkg = await packageFixture(cwd, true);
+  const adapter = path.join(cwd, "node_modules/@vercel/next/dist/adapter/index.js");
+  const next = path.join(cwd, "node_modules/next/dist/bin/next");
+  await writeFile(next, 'require("node:fs").cpSync("vercel-output", ".next/output", { recursive: true });\n');
+  return { cwd, pkg, adapter, next };
 }
 
 test("build rejects missing, empty and partial emitted Next HTML after a successful Next exit", async (t) => {
@@ -188,6 +200,56 @@ test("build verifies final route policies when generated hashes are unchanged", 
   assert.equal(missing.status, 1, missing.error || missing.stdout);
   assert.doesNotMatch(missing.stdout, /rebuilding headers/);
   assert.match(missing.stderr, /Concrete CSP rule set differs from prerender inventory/);
+});
+
+test("build verifies native packages on cold and unchanged-hash passes", async (t) => {
+  const { cwd, pkg, adapter } = await nativeBuildFixture(t);
+  await rm(path.join(cwd, ".next/server/app"), { recursive: true });
+  const hashFile = path.join(cwd, ".csp/csp-script-hashes.json");
+  const hashes = await readFile(hashFile, "utf8");
+  await unlink(hashFile);
+
+  const cold = build(cwd, adapter);
+  assert.equal(cold.status, 0, cold.error || cold.stderr);
+  assert.match(cold.stdout, /rebuilding headers/);
+  assert.match(cold.stdout, /across 7 emitted native package routes/);
+  assert.equal(await readFile(hashFile, "utf8"), `${hashes}\n`);
+
+  const warm = build(cwd, adapter);
+  assert.equal(warm.status, 0, warm.error || warm.stderr);
+  assert.doesNotMatch(warm.stdout, /rebuilding headers/);
+
+  const html = path.join(pkg, "functions/architecture.prerender-fallback.html");
+  const original = await readFile(html);
+  await unlink(html);
+  const missing = build(cwd, adapter);
+  assert.equal(missing.status, 1, missing.error || missing.stdout);
+  assert.match(missing.stderr, /Vercel fallback HTML route set differs.*found 6, expected 7/);
+  await writeFile(html, original);
+
+  const configPath = path.join(pkg, "config.json");
+  const config = JSON.parse(await readFile(configPath, "utf8"));
+  config.routes = config.routes.filter((rule) => rule.src !== regex("/ledger"));
+  await writeFile(configPath, JSON.stringify(config));
+  const missingPolicy = build(cwd, adapter);
+  assert.equal(missingPolicy.status, 1, missingPolicy.error || missingPolicy.stdout);
+  assert.match(missingPolicy.stderr, /Concrete CSP rule set differs from prerender inventory/);
+});
+
+test("build rejects stale native artifacts and competing output shapes", async (t) => {
+  const { cwd, adapter, next } = await nativeBuildFixture(t);
+  const competing = build(cwd, adapter);
+  assert.equal(competing.status, 1, competing.error || competing.stdout);
+  assert.match(competing.stderr, /Conflicting conventional Next HTML and native package output/);
+  await writeFile(next, "process.exitCode = 0;\n");
+
+  const unexpected = build(cwd);
+  assert.equal(unexpected.status, 1, unexpected.error || unexpected.stdout);
+  assert.match(unexpected.stderr, /Unexpected native package during a classic Next build/);
+  await rm(path.join(cwd, ".next/server/app"), { recursive: true });
+  const stale = build(cwd, adapter);
+  assert.equal(stale.status, 1, stale.error || stale.stdout);
+  assert.match(stale.stderr, /ENOENT.*\.next[\\/]output/);
 });
 
 test("offline checker accepts complete Next output with exact route and hash inventory", async (t) => {

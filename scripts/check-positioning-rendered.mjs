@@ -1,42 +1,14 @@
-import { readdir, readFile } from "node:fs/promises";
-import { relative, resolve } from "node:path";
+import { readFile } from "node:fs/promises";
+import process from "node:process";
 import { parse } from "parse5";
+import { readBuildHtmlInventory } from "./lib/deployment-artifacts.mjs";
 import { findPositioningViolations } from "./lib/positioning-terms.mjs";
 
-const outputRoot = resolve(".next/server/app");
+const expectedBuildId = process.env.VERCEL_GIT_COMMIT_SHA ?? process.env.GITHUB_SHA ?? "ledgerful-local-build";
+const allHtml = await readBuildHtmlInventory(expectedBuildId);
 
-/**
- * Public ledger entry detail pages SSG real signed summaries from the engine
- * ledger (e.g. commit messages that legitimately mention crypto.rs). That is
- * verifiable historical content, not marketing copy — exclude them from the
- * positioning vocabulary gate. Keep /ledger and /docs/* in scope.
- */
-function isPublicLedgerEntryPage(relativePath) {
-  // .next/server/app/ledger/<txId>.html  or  ledger/<txId>/index.html
-  const normalized = relativePath.replaceAll("\\", "/");
-  return (
-    /^(\.next\/server\/app\/)?ledger\/[0-9a-f-]{36}(\.html|\/index\.html)$/i.test(
-      normalized,
-    ) ||
-    /^(\.next\/server\/app\/)?ledger\/[0-9a-f-]{36}\.html$/i.test(normalized)
-  );
-}
-
-async function collectHtmlFiles(directory) {
-  const entries = await readdir(directory, { withFileTypes: true });
-  const files = [];
-
-  for (const entry of entries) {
-    const path = resolve(directory, entry.name);
-    if (entry.isDirectory()) {
-      files.push(...(await collectHtmlFiles(path)));
-    } else if (entry.isFile() && entry.name.endsWith(".html")) {
-      files.push(path);
-    }
-  }
-
-  return files;
-}
+// The public ledger detail pages render signed historical content.
+const ledgerDetail = /^\/ledger\/[0-9a-f-]{36}$/i;
 
 function renderedText(html) {
   const document = parse(html);
@@ -58,19 +30,17 @@ function renderedText(html) {
   return text.reverse().join("\n");
 }
 
-const allHtml = await collectHtmlFiles(outputRoot);
 const scanned = [];
 let skippedLedgerEntries = 0;
 
-for (const absolute of allHtml) {
-  const rel = relative(process.cwd(), absolute).replaceAll("\\", "/");
-  if (isPublicLedgerEntryPage(rel)) {
+for (const [route, file] of allHtml) {
+  if (ledgerDetail.test(route)) {
     skippedLedgerEntries += 1;
     continue;
   }
   scanned.push({
-    path: rel,
-    content: renderedText(await readFile(absolute, "utf8")),
+    path: file.replaceAll("\\", "/"),
+    content: renderedText(await readFile(file, "utf8")),
   });
 }
 

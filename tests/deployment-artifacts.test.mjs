@@ -13,6 +13,7 @@ const txRoute = `/ledger/${uuid}`;
 const routes = ["/", "/architecture", "/ledger", txRoute, "/docs/soc2-mapping", "/_not-found", "/_global-error"];
 const publicRoutes = routes.filter((route) => route !== "/_not-found" && route !== "/_global-error");
 const script = fileURLToPath(new URL("../scripts/check-deployment-artifacts.mjs", import.meta.url));
+const wrapper = fileURLToPath(new URL("../scripts/build-with-csp.mjs", import.meta.url));
 const hash = (value) => `sha256-${createHash("sha256").update(value).digest("base64")}`;
 const csp = (hashes) => `default-src 'self'; script-src 'self' ${[...new Set(hashes)].sort().map((value) => `'${value}'`).join(" ")}; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'`;
 
@@ -42,8 +43,9 @@ async function fixture(t, mutate) {
   await put(".next/server/pages-manifest.json", { "/404": "pages/404.html", "/500": "pages/500.html" });
 
   const extraFallbackHashes = [...docs["/_not-found"].matchAll(/<script>([\s\S]*?)<\/script>/g), ...docs["/_global-error"].matchAll(/<script>([\s\S]*?)<\/script>/g)].map((match) => hash(match[1]));
-  const hashes = Object.fromEntries(Object.entries(docs).map(([route, html]) => [route,
-    [...new Set([...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((match) => hash(match[1])))].sort()]));
+  const hashes = Object.fromEntries(Object.entries(docs).sort(([left], [right]) => left.localeCompare(right))
+    .map(([route, html]) => [route,
+      [...new Set([...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((match) => hash(match[1])))].sort()]));
   await put(".csp/csp-script-hashes.json", hashes);
   await put("public/ledger/verifier.html", '<!doctype html><script src="/ledger/verifier.js"></script>');
 
@@ -68,6 +70,8 @@ async function fixture(t, mutate) {
   await put(".next/prerender-manifest.json", {
     version: 4, routes: prerenderRoutes, dynamicRoutes: { "/ledger/[txId]": { fallback: false } },
   });
+  // The wrapper consumes the files left after a successful Next exit.
+  await put("node_modules/next/dist/bin/next", "process.exitCode = 0;\n");
   if (mutate) await mutate({ cwd, put, docs, hashes, records });
   return cwd;
 }
@@ -138,6 +142,53 @@ async function packageFixture(cwd) {
 async function check(cwd, args = []) {
   return spawnSync(process.execPath, [script, "--sha", sha, ...args], { cwd, encoding: "utf8", timeout: 10_000 });
 }
+
+function build(cwd) {
+  return spawnSync(process.execPath, [wrapper], {
+    cwd, encoding: "utf8", timeout: 10_000, env: { ...process.env, VERCEL_GIT_COMMIT_SHA: sha },
+  });
+}
+
+test("build rejects missing, empty and partial emitted Next HTML after a successful Next exit", async (t) => {
+  for (const [name, mutate, diagnostic] of [
+    ["missing HTML root", async (cwd) => rm(path.join(cwd, ".next/server/app"), { recursive: true }), /ENOENT.*app/],
+    ["empty HTML root", async (cwd) => {
+      const app = path.join(cwd, ".next/server/app");
+      await rm(app, { recursive: true });
+      await mkdir(app);
+    }, /Emitted Next HTML route set differs.*found 0, expected 7/],
+    ["partial HTML", async (cwd) => unlink(path.join(cwd, ".next/server/app/architecture.html")),
+      /Emitted Next HTML route set differs.*found 6, expected 7/],
+  ]) {
+    await t.test(name, async (sample) => {
+      const cwd = await fixture(sample);
+      const hashFile = path.join(cwd, ".csp/csp-script-hashes.json");
+      const hashes = await readFile(hashFile, "utf8");
+      await mutate(cwd);
+      const result = build(cwd);
+      assert.equal(result.status, 1, result.error || result.stdout);
+      assert.match(result.stderr, diagnostic);
+      assert.equal(await readFile(hashFile, "utf8"), hashes);
+    });
+  }
+});
+
+test("build verifies final route policies when generated hashes are unchanged", async (t) => {
+  const cwd = await fixture(t);
+  const result = build(cwd);
+  assert.equal(result.status, 0, result.error || result.stderr);
+  assert.doesNotMatch(result.stdout, /rebuilding headers/);
+  assert.match(result.stdout, /across 7 emitted Next routes/);
+
+  const configFile = path.join(cwd, ".next/routes-manifest.json");
+  const config = JSON.parse(await readFile(configFile, "utf8"));
+  config.headers = config.headers.filter((rule) => rule.source !== "/ledger");
+  await writeFile(configFile, JSON.stringify(config));
+  const missing = build(cwd);
+  assert.equal(missing.status, 1, missing.error || missing.stdout);
+  assert.doesNotMatch(missing.stdout, /rebuilding headers/);
+  assert.match(missing.stderr, /Concrete CSP rule set differs from prerender inventory/);
+});
 
 test("offline checker accepts complete Next output with exact route and hash inventory", async (t) => {
   const cwd = await fixture(t);

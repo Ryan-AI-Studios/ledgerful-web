@@ -1,12 +1,12 @@
 import { createHash } from "node:crypto";
 import { spawnSync } from "node:child_process";
-import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import process from "node:process";
 import { parse } from "parse5";
+import { readNextHtmlInventory, verifyDeploymentArtifacts } from "./lib/deployment-artifacts.mjs";
 
 const root = process.cwd();
-const appOutput = path.join(root, ".next", "server", "app");
 const hashDirectory = path.join(root, ".csp");
 const hashFile = path.join(hashDirectory, "csp-script-hashes.json");
 
@@ -21,24 +21,6 @@ function runNextBuild() {
     stdio: "inherit",
   });
   if (result.status !== 0) process.exit(result.status ?? 1);
-}
-
-async function htmlFiles(directory) {
-  const entries = await readdir(directory, { withFileTypes: true });
-  const files = await Promise.all(
-    entries.map(async (entry) => {
-      const target = path.join(directory, entry.name);
-      if (entry.isDirectory()) return htmlFiles(target);
-      return entry.isFile() && entry.name.endsWith(".html") ? [target] : [];
-    }),
-  );
-  return files.flat();
-}
-
-function routeFor(file) {
-  const relative = path.relative(appOutput, file).replaceAll("\\", "/");
-  const route = `/${relative.slice(0, -".html".length)}`;
-  return route === "/index" ? "/" : route;
 }
 
 function inlineScripts(html) {
@@ -59,14 +41,15 @@ function inlineScripts(html) {
 
 async function emittedInlineScriptHashes() {
   const routes = {};
-  for (const file of await htmlFiles(appOutput)) {
+  for (const [route, file] of await readNextHtmlInventory()) {
     const hashes = new Set();
     const html = await readFile(file, "utf8");
     for (const script of inlineScripts(html)) {
       const digest = createHash("sha256").update(script).digest("base64");
       hashes.add(`sha256-${digest}`);
     }
-    routes[routeFor(file)] = [...hashes].sort();
+    if (!hashes.size) throw new Error(`${route} emitted no inline scripts for CSP verification.`);
+    routes[route] = [...hashes].sort();
   }
   return Object.fromEntries(Object.entries(routes).sort(([a], [b]) => a.localeCompare(b)));
 }
@@ -95,5 +78,8 @@ if (JSON.stringify(previous) !== JSON.stringify(generated)) {
   }
 }
 
+// Match next.config.ts's build-identity inputs for both hosted and local builds.
+const expectedBuildId = process.env.VERCEL_GIT_COMMIT_SHA ?? process.env.GITHUB_SHA ?? "ledgerful-local-build";
+const { routeCount } = await verifyDeploymentArtifacts(expectedBuildId);
 const hashCount = new Set(Object.values(generated).flat()).size;
-console.log(`Verified ${hashCount} unique generated CSP hashes across ${Object.keys(generated).length} routes.`);
+console.log(`Verified ${hashCount} unique generated CSP hashes across ${routeCount} emitted Next routes.`);

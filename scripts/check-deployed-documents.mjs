@@ -59,8 +59,13 @@ const draftEnabled = !robotsMetaMatches(draft.robots, 404, false);
 if (draftEnabled !== (process.env.ENABLE_SOC2_MAPPING === "true")) {
   throw new Error("Draft feature flag and emitted HTML do not agree");
 }
-const globalError = inspectDocument(await readFile(routes.get("/_global-error"), "utf8"));
-const notFound = inspectDocument(await readFile(routes.get("/_not-found"), "utf8"));
+// A local rebuild can identify routes and the draft setting, but a matching
+// Git SHA does not establish the generated fallback bytes of a deployment.
+const packageFallback = DEPLOYMENT_PACKAGE_DIR ? {
+  globalError: inspectDocument(await readFile(routes.get("/_global-error"), "utf8")).inlineHashes,
+  notFound: inspectDocument(await readFile(routes.get("/_not-found"), "utf8")).inlineHashes,
+} : undefined;
+const missingPackageEvidence = "Deployment package evidence is unavailable. Set DEPLOYMENT_PACKAGE_DIR to the package from the same deployment.";
 const verifierBytes = await readFile("public/ledger/verifier.html", "utf8");
 
 async function probe(route) {
@@ -143,9 +148,12 @@ async function observe({ route, kind, status, destination }) {
         throw new Error("X-Robots-Tag blocks indexing on an ordinary Production page");
       }
     }
-    const additionalHashes = kind === "not-found" || kind === "verifier"
-      ? [...notFound.inlineHashes, ...globalError.inlineHashes]
-      : globalError.inlineHashes;
+    let additionalHashes;
+    if (packageFallback) {
+      additionalHashes = kind === "not-found" || kind === "verifier"
+        ? [...packageFallback.notFound, ...packageFallback.globalError]
+        : packageFallback.globalError;
+    }
     verifyDocumentCsp({ policies, reportOnly: reportOnlyPolicies, document, additionalHashes });
   } catch (error) {
     result.failure = error instanceof Error ? error.message : String(error);
@@ -174,6 +182,7 @@ for (let i = 0; i < targets.length; i += 8) {
   results.push(...await Promise.all(targets.slice(i, i + 8).map(observe)));
 }
 const after = await observe(pageControls[0]);
+const failures = [before, ...results, after].filter((result) => result.failure);
 const receipt = {
   sha: DEPLOYMENT_SHA,
   environment: indexing ? "Production" : "Preview",
@@ -182,7 +191,15 @@ const receipt = {
   deploymentStatusId: process.env.DEPLOYMENT_STATUS_ID,
   workflowRunId: process.env.GITHUB_RUN_ID,
   aliasAssignment: baseUrl === publicOrigin ? "Requires the accompanying deployment-smoke.json" : undefined,
-  inventory: { path: artifacts, count: routes.size, draftEnabled },
+  inventory: {
+    source: packageFallback ? "supplied-package" : "local-rebuild",
+    path: artifacts, count: routes.size, draftEnabled,
+  },
+  fallbackEvidence: packageFallback
+    ? { source: "supplied-package", deploymentBinding: "requires-independent-verification" }
+    : { source: "unavailable", reason: missingPackageEvidence },
+  outcome: failures.length ? "observation-failed"
+    : packageFallback ? "supplied-package-check-passed" : "package-evidence-unavailable",
   before,
   results,
   after,
@@ -190,12 +207,15 @@ const receipt = {
 const receiptPath = process.env.DEPLOYMENT_RECEIPT ?? "test-results/deployed-documents.json";
 await mkdir(path.dirname(receiptPath), { recursive: true });
 await writeFile(receiptPath, JSON.stringify(receipt, null, 2) + "\n");
-const failures = [before, ...results, after].filter((result) => result.failure);
 if (failures.length) {
   for (const failed of failures.slice(0, 12)) console.error(`${failed.route}: ${failed.failure}`);
   throw new Error(`Deployed document check failed ${failures.length}/${results.length + 2} observations; see ${receiptPath}`);
 }
-console.log(`Deployed document check passed for ${results.length} routes and before/after build identity probes.`);
+if (!packageFallback) {
+  throw new Error(`${missingPackageEvidence} See ${receiptPath} for response observations.`);
+}
+console.log(`Deployed document check passed for ${results.length} routes and before/after build identity probes against the supplied package.`);
+console.log("Deployment binding requires independent verification.");
 if (baseUrl === publicOrigin) {
   console.log("The public alias still requires the accompanying authenticated deployment-smoke receipt.");
 }

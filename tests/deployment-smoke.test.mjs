@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
-import { mkdtemp, readFile, writeFile, readdir } from "node:fs/promises";
+import { spawnSync } from "node:child_process";
+import { mkdir, mkdtemp, readFile, writeFile, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { inspectDocument, sha256, verifyDocumentCsp } from "../scripts/lib/deployment-document.mjs";
 import { anonymousDeploymentUrl, deploymentFetch } from "../scripts/lib/deployment-requests.mjs";
 import { expectedIndexing, robotsHeaderBlocks, robotsMetaMatches, robotsTxtMatches } from "../scripts/lib/deployment-robots.mjs";
@@ -195,6 +197,136 @@ test("requires every actual inline script and preserves the policy grammar", () 
   const wrongFallback = `sha256-${sha256("other route")}`;
   assert.doesNotThrow(() => check(policy(`${expected} '${goodFallback}'`), { additionalHashes: [goodFallback] }));
   assert.throws(() => check(policy(`${expected} '${wrongFallback}'`), { additionalHashes: [goodFallback] }), /documented fallback/);
+});
+
+test("deployed document CLI distinguishes response checks from package fallback evidence", async (t) => {
+  const cwd = await mkdtemp(path.join(tmpdir(), "ledgerful-documents-fixture-"));
+  t.after(() => rm(cwd, { recursive: true, force: true }));
+  const put = async (relative, contents) => {
+    const file = path.join(cwd, relative);
+    await mkdir(path.dirname(file), { recursive: true });
+    await writeFile(file, contents);
+  };
+
+  const page = `<meta name="robots" content="index, follow">${fixture}`;
+  const notFound = `<meta name="robots" content="noindex">${page.replace("first()", "notFound()")}`;
+  const globalError = "<script>globalError()</script>";
+  const verifier = '<script src="/ledger/verifier.js"></script>';
+  const publicFiles = {
+    index: page, architecture: page, ledger: page, "ledger/detail": page, "docs/soc2-mapping": notFound,
+  };
+  const packageFunctions = { ...publicFiles, "_global-error": globalError };
+  for (const [file, html] of Object.entries(packageFunctions)) {
+    await put(`package/functions/${file}.prerender-fallback.html`, html);
+    // A local rebuild carries the same Git SHA, but generates different fallback bytes.
+    await put(`.next/server/app/${file}.html`, file === "_global-error" ? "<script>otherGlobalError()</script>" : html);
+  }
+  await put("package/static/404.html", notFound);
+  await put(".next/server/app/_not-found.html", notFound.replace("notFound()", "otherNotFound()"));
+  await put(".next/BUILD_ID", sha);
+  await put(".next/prerender-manifest.json", JSON.stringify({
+    routes: Object.fromEntries(Object.keys({ ...packageFunctions, "_not-found": notFound })
+      .map((file) => [file === "index" ? "/" : `/${file}`, { dataRoute: `/${file}.rsc` }])),
+  }));
+  await put("public/ledger/verifier.html", verifier);
+
+  const cspFor = (...documents) => policy([...new Set(documents.flatMap((html) => inspectDocument(html).inlineHashes))]
+    .map((hash) => `'${hash}'`).join(" "));
+  const htmlResponse = (body, status, csp) => ({
+    body, status, headers: { "content-type": "text/html; charset=utf-8", "content-security-policy": csp },
+  });
+  const fallbackResponse = htmlResponse(notFound, 404, cspFor(notFound, globalError));
+  const responses = {
+    "/": htmlResponse(page, 200, cspFor(page, globalError)),
+    "/architecture": htmlResponse(page, 200, cspFor(page, globalError)),
+    "/ledger": htmlResponse(page, 200, cspFor(page, globalError)),
+    "/ledger/detail": htmlResponse(page, 200, cspFor(page, globalError)),
+    "/docs/soc2-mapping": fallbackResponse,
+    "/0609-csp-parity-missing": fallbackResponse,
+    "/ledger/00000000-0000-0000-0000-000000000000": fallbackResponse,
+    "/ledger/verifier.html": htmlResponse(verifier, 200, cspFor(notFound, globalError)),
+    "/robots.txt": { body: "User-agent: *\nAllow: /\n", status: 200, headers: { "content-type": "text/plain" } },
+    "/pricing": { status: 301, headers: { location: "/editions" } },
+    "/architecture/": { status: 308, headers: { location: "/architecture" } },
+  };
+  await put("mock-fetch.mjs", `
+    import assert from "node:assert/strict";
+    import { readFile } from "node:fs/promises";
+    const responses = JSON.parse(await readFile(new URL("./responses.json", import.meta.url)));
+    globalThis.fetch = async (url, options) => {
+      assert.equal(url.origin, ${JSON.stringify(origin)});
+      assert.equal(options.redirect, "manual");
+      assert.ok(Object.hasOwn(responses, url.pathname), url.pathname);
+      const { body, status, headers } = responses[url.pathname];
+      return Object.defineProperty(new Response(body, { status, headers }), "url", { value: url.href });
+    };
+  `);
+  const preload = pathToFileURL(path.join(cwd, "mock-fetch.mjs")).href;
+  const script = fileURLToPath(new URL("../scripts/check-deployed-documents.mjs", import.meta.url));
+  const run = async (name, packageDir, overrides = {}) => {
+    await put("responses.json", JSON.stringify({ ...responses, ...overrides }));
+    const receiptFile = path.join(cwd, `${name}.json`);
+    const env = {
+      ...platformEnvironment(process.env), PLAYWRIGHT_BASE_URL: origin, EXPECT_INDEXING: "true",
+      DEPLOYMENT_SHA: sha, DEPLOYMENT_RECEIPT: receiptFile,
+    };
+    if (packageDir) env.DEPLOYMENT_PACKAGE_DIR = path.join(cwd, "package");
+    const child = spawnSync(process.execPath, ["--import", preload, script], {
+      cwd, env, encoding: "utf8", timeout: 10_000,
+    });
+    assert.ifError(child.error);
+    return { child, receipt: JSON.parse(await readFile(receiptFile, "utf8")) };
+  };
+
+  await t.test("checks matching fallback hashes from the supplied package", async () => {
+    const { child, receipt } = await run("matching-package", true);
+    assert.equal(child.status, 0, child.stderr);
+    assert.equal(receipt.outcome, "supplied-package-check-passed");
+    assert.equal(receipt.inventory.source, "supplied-package");
+    assert.deepEqual(receipt.fallbackEvidence, {
+      source: "supplied-package", deploymentBinding: "requires-independent-verification",
+    });
+    assert.match(child.stdout, /Deployment binding requires independent verification/);
+  });
+
+  await t.test("does not use same-SHA rebuild fallback hashes when the package is unavailable", async () => {
+    const { child, receipt } = await run("missing-package", false);
+    assert.notEqual(child.status, 0, child.stdout);
+    assert.match(child.stderr, /Deployment package evidence is unavailable/);
+    assert.equal(receipt.outcome, "package-evidence-unavailable");
+    assert.equal(receipt.inventory.source, "local-rebuild");
+    assert.equal(receipt.fallbackEvidence.source, "unavailable");
+    assert.equal(receipt.before.buildId, sha);
+    assert.equal(receipt.after.buildId, sha);
+    const failures = [receipt.before, ...receipt.results, receipt.after].filter((result) => result.failure);
+    assert.deepEqual(failures, []);
+  });
+
+  await t.test("preserves actual response failures without a package", async () => {
+    const { child, receipt } = await run("response-failures", false, {
+      "/ledger": htmlResponse(page.replace("first()", "changed()"), 200, cspFor(page, globalError)),
+      "/0609-csp-parity-missing": { ...fallbackResponse, status: 200 },
+    });
+    assert.notEqual(child.status, 0, child.stdout);
+    assert.match(child.stderr, /failed 2\/13 observations/);
+    assert.equal(receipt.outcome, "observation-failed");
+    assert.equal(receipt.fallbackEvidence.source, "unavailable");
+    assert.match(receipt.results.find(({ route }) => route === "/ledger").failure, /missing 1 actual inline/);
+    assert.match(receipt.results.find(({ route }) => route === "/0609-csp-parity-missing").failure, /Expected HTTP 404/);
+  });
+
+  await t.test("rejects missing or extra fallback hashes when the package is supplied", async () => {
+    const { child, receipt } = await run("fallback-mismatch", true, {
+      "/ledger": htmlResponse(page, 200, cspFor(page)),
+      "/ledger/verifier.html": htmlResponse(verifier, 200, cspFor(notFound, globalError, "<script>other()</script>")),
+    });
+    assert.notEqual(child.status, 0, child.stdout);
+    assert.match(child.stderr, /failed 2\/13 observations/);
+    assert.equal(receipt.outcome, "observation-failed");
+    for (const route of ["/ledger", "/ledger/verifier.html"]) {
+      assert.match(receipt.results.find((result) => result.route === route).failure, /documented fallback/);
+    }
+  });
 });
 
 test("deployment HTTP probes are anonymous and cannot follow a redirect", async () => {

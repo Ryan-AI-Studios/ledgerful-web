@@ -27,6 +27,7 @@
     "check:proof-assets": "node scripts/check-proof-assets.mjs",
     "check:launch-truth:live": "cross-env LAUNCH_TRUTH_LIVE=1 node scripts/check-launch-truth.mjs",
     "check:deploy": "node scripts/run-deployment-smoke.mjs",
+    "check:deploy-artifacts": "node scripts/check-deployment-artifacts.mjs",
     "check:bundle-secrets": "node scripts/check-bundle-secrets.mjs",
     "check:capture-hygiene": "node scripts/check-capture-hygiene.mjs",
     "check:no-rsc-leak": "node scripts/check-no-rsc-leak.mjs",
@@ -40,7 +41,7 @@
     "test:e2e": "npm run build && playwright test",
     "test:e2e:run": "playwright test",
     "test:launch-truth": "node --test tests/launch-truth.test.mjs",
-    "test:policy": "node --test tests/indexing-policy.test.mjs tests/positioning-terms.test.mjs tests/deployment-smoke.test.mjs"
+    "test:policy": "node --test tests/indexing-policy.test.mjs tests/positioning-terms.test.mjs tests/deployment-smoke.test.mjs tests/deployment-artifacts.test.mjs"
   },
   "dependencies": {
     "lucide-react": "1.21.0",

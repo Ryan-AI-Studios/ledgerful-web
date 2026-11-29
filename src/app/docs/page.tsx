@@ -87,7 +87,7 @@ export default function DocsPage() {
         href={topic.href}
         className="doc-card-link"
       >
-        <div>{inner}</div>
+        <div className="doc-card-body">{inner}</div>
       </Link>
     ) : (
       <article key={topic.title} className="doc-card-static">{inner}</article>

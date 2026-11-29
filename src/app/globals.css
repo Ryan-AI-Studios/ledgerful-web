@@ -745,6 +745,7 @@ code {
 .boundary-grid article,
 .trust-grid article,
 .doc-grid article,
+.doc-grid .doc-card-body,
 .pricing-card {
   border: 1px solid var(--line);
   border-radius: var(--radius);
@@ -912,6 +913,7 @@ code {
 }
 
 .doc-grid article,
+.doc-grid .doc-card-body,
 .pricing-card,
 .trust-grid article {
   display: grid;
@@ -1383,6 +1385,7 @@ code {
   .evidence-map article,
   .boundary-grid article,
   .doc-grid article,
+  .doc-grid .doc-card-body,
   .pricing-card,
   .release-chip,
   .non-goals li {
@@ -1419,6 +1422,7 @@ code {
   .evidence-map article,
   .boundary-grid article,
   .doc-grid article,
+  .doc-grid .doc-card-body,
   .pricing-card,
   .non-goals,
   .non-goals li {

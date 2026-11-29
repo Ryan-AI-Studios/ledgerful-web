@@ -1665,11 +1665,15 @@ code {
   .evidence-map > article,
   .boundary-grid > article,
   .doc-grid > article,
+  .doc-grid > .doc-card-link,
   .pricing-card,
   .trust-summary-list > div {
     margin-bottom: 12px !important;
     break-inside: avoid;
     page-break-inside: avoid;
+  }
+  .doc-grid > .doc-card-link {
+    display: block !important;
   }
   .threat-grid > article:last-child,
   .network-inventory > article:last-child,
@@ -1677,6 +1681,7 @@ code {
   .evidence-map > article:last-child,
   .boundary-grid > article:last-child,
   .doc-grid > article:last-child,
+  .doc-grid > .doc-card-link:last-child,
   .pricing-card:last-child,
   .trust-summary-list > div:last-child {
     margin-bottom: 0 !important;

@@ -58,7 +58,7 @@ jobs:
       - name: Pull project settings and environment (no deploy)
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
-        run: npx --yes "vercel@${VERCEL_CLI_VERSION}" pull --yes --environment=preview --token "$VERCEL_TOKEN"
+        run: npx --yes "vercel@${VERCEL_CLI_VERSION}" pull --yes --environment=preview
 
       - name: Layer 1 - next build
         run: npm run build
@@ -69,20 +69,23 @@ jobs:
           cp .csp/csp-script-hashes.json repro/layer1-csp.json
           cp .next/prerender-manifest.json repro/layer1-prerender.json
 
+      - name: Clean for a cold layer 2
+        run: rm -rf .csp .next .vercel/output
+
       - name: Layer 2 - vercel build
         id: vercel_build
         continue-on-error: true
         run: npx --yes "vercel@${VERCEL_CLI_VERSION}" build --yes
 
       - name: Snapshot the layer 2 manifests
-        if: always()
+        if: ${{ !cancelled() && steps.vercel_build.outcome != 'skipped' }}
         run: |
           mkdir -p repro
-          if [ -f .csp/csp-script-hashes.json ]; then cp .csp/csp-script-hashes.json repro/layer2-csp.json; else echo '{}' > repro/layer2-csp.json; fi
-          if [ -f .next/prerender-manifest.json ]; then cp .next/prerender-manifest.json repro/layer2-prerender.json; else echo '{}' > repro/layer2-prerender.json; fi
+          if [ -f .csp/csp-script-hashes.json ]; then cp .csp/csp-script-hashes.json repro/layer2-csp.json; fi
+          if [ -f .next/prerender-manifest.json ]; then cp .next/prerender-manifest.json repro/layer2-prerender.json; fi
 
       - name: Compare layer 1 against layer 2
-        if: always()
+        if: ${{ !cancelled() && steps.vercel_build.outcome != 'skipped' }}
         run: node scripts/repro-compare.mjs
 
       - name: Upload diagnostics
@@ -102,7 +105,7 @@ jobs:
             .vercel/output/diagnostics/**
 
       - name: Surface a vercel build failure
-        if: ${{ !cancelled() && steps.vercel_build.outcome != 'success' }}
+        if: ${{ !cancelled() && steps.vercel_build.outcome == 'failure' }}
         run: |
-          echo "vercel build failed on Linux - builder-side problem; see the uploaded artifacts" >&2
+          echo "vercel build failed on Linux; see the uploaded artifacts before concluding anything about the builder" >&2
           exit 1

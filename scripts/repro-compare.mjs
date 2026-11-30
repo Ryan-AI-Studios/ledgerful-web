@@ -8,19 +8,24 @@ const read = (p) => {
   }
 };
 
-const union = (m) => (m ? new Set(Object.values(m).flat()).size : null);
+const isPopulated = (m) =>
+  m !== null && typeof m === "object" && !Array.isArray(m) && Object.keys(m).length > 0;
+
+const union = (m) => new Set(Object.values(m).flat()).size;
 
 const a = read("repro/layer1-csp.json");
 const b = read("repro/layer2-csp.json");
-const ua = union(a);
-const ub = union(b);
 
-console.log(`layer1 union=${ua} layer2 union=${ub}`);
-
-if (!a || !b) {
-  console.log("RESULT: comparison unavailable - one layer produced no manifest");
-  process.exit(0);
+// A missing or empty layer is not a verdict. Fail loudly instead of reporting
+// a match, because the "no difference" answer is the dangerous one here.
+if (!isPopulated(a) || !isPopulated(b)) {
+  console.error(
+    `inconclusive: layer1 ${isPopulated(a) ? "ok" : "missing/empty"}, layer2 ${isPopulated(b) ? "ok" : "missing/empty"}`,
+  );
+  process.exit(1);
 }
+
+console.log(`layer1 union=${union(a)} layer2 union=${union(b)}`);
 
 const routes = new Set([...Object.keys(a), ...Object.keys(b)]);
 let drifted = 0;

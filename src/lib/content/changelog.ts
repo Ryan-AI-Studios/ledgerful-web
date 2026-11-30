@@ -23,6 +23,14 @@ export function changelogSlug(date: string, title: string): string {
 
 const rawEntries: Omit<ChangelogEntry, "slug">[] = [
   {
+    date: "2026-11-30",
+    area: "Public web",
+    title: "Launch facts refreshed for v0.2.19",
+    state: "completed",
+    details:
+      "Install and trust documentation now reflect release v0.2.19 and npm wrapper 0.1.28 (engine pin v0.2.19). The Windows winget catalog showed 0.2.19 on November 30, 2026, so the lag copy is gone. The launch-truth drift check now also runs on pull requests: it stays advisory there, because it compares against external publication state that a pull request cannot control.",
+  },
+  {
     date: "2026-11-21",
     area: "Public web",
     title: "Launch facts refreshed for v0.2.18",

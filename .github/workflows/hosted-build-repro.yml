@@ -1,0 +1,93 @@
+# Manual-only hosted build reproduction for the web project.
+#
+# Purpose: decide whether the /changelog/feed.xml "Unable to find lambda" failure
+# is a Vercel-builder problem or a Windows-only one, and whether the 19-vs-52
+# inline-script gap comes from `vercel pull` environment variables rather than
+# the builder.
+#
+# It NEVER deploys: no `vercel deploy`, no --prebuilt upload, no project setting
+# changes. The token lives in the protected environment named below, scoped to
+# this one project, and is never echoed.
+name: Hosted build repro (manual)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  repro:
+    name: next build then vercel build (no deploy)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    environment: vercel-web # protected; owner adds VERCEL_TOKEN scoped to the one project
+    env:
+      VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ vars.VERCEL_PROJECT_ID }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+
+      - name: Record CLI and toolchain versions
+        run: |
+          node --version
+          npm --version
+          npx --yes vercel@latest --version
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Pull project settings and environment (no deploy)
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        run: npx --yes vercel@latest pull --yes --environment=preview --token "$VERCEL_TOKEN"
+
+      - name: Layer 1 - next build
+        run: npm run build
+
+      - name: Layer 2 - vercel build
+        id: vercel_build
+        continue-on-error: true
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        run: npx --yes vercel@latest build --yes --token "$VERCEL_TOKEN"
+
+      - name: Compare built hashes with the committed manifest
+        if: always()
+        run: |
+          node -e '
+            const fs = require("node:fs");
+            const read = (p) => { try { return JSON.parse(fs.readFileSync(p, "utf8")); } catch { return null; } };
+            const committed = read(".csp/csp-script-hashes.json");
+            const generated = read(".csp/csp-script-hashes.generated.json");
+            const union = (m) => m ? new Set(Object.values(m).flat()).size : null;
+            const c = union(committed), g = union(generated);
+            console.log(`committed union=${c} generated union=${g}`);
+            if (generated) {
+              const routes = Object.keys(generated);
+              console.log(`drifted routes: ${routes.length}`);
+              for (const r of routes.slice(0, 20)) console.log(`  ${r}`);
+            } else {
+              console.log("no generated manifest: the build's hashes match the committed file");
+            }
+          '
+
+      - name: Upload the two diagnostic files
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: hosted-build-repro
+          if-no-files-found: warn
+          path: |
+            .next/prerender-manifest.json
+            .vercel/output/config.json
+            .vercel/output/diagnostics/**
+
+      - name: Fail the job if vercel build failed
+        if: steps.vercel_build.outcome != 'success'
+        run: |
+          echo "vercel build failed on Linux - builder-side problem; see artifacts" >&2
+          exit 1

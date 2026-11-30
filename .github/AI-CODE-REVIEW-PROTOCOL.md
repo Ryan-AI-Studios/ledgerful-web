@@ -48,8 +48,10 @@ Live `main` branch protection (`required_status_checks.contexts`, re-verified
 - `test-browser` (GitHub Actions)
 - `ai-reviewed` (AI Review Gate + orchestrator)
 
-`launch-truth-drift` still runs (push to `main`, weekday schedule, and
-`workflow_dispatch`). It is **not** a required PR check.
+`launch-truth-drift` runs on `pull_request` as well as push to `main`, the
+weekday schedule, and `workflow_dispatch`. It is **not** a required PR check:
+it compares against external publication state that a pull request cannot
+control, so it is advisory before merge and authoritative after.
 
 ## Advisory (non-blocking) security checks
 

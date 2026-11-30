@@ -110,10 +110,17 @@ function findStaleVersionHits(filePath, content) {
   // Dated capture modules keep their provenance versions on purpose.
   if (DATED_CAPTURE_PATH.test(filePath)) return;
 
-  // Strip allowlisted historical phrases before scanning version tokens.
-  const historicalChangelog = filePath === join(root, "src", "lib", "content", "changelog.ts")
-    ? content.replace(/    date: "2026-09-18",\n[\s\S]*?\n  },/, " ")
-    : content;
+  // Dated changelog history may cite the release that was current at the time.
+  // Only the newest entry speaks in the present tense, so only it must agree
+  // with launch-facts. Scanning the whole array forced a per-release special
+  // case for every retired entry.
+  let historicalChangelog = content;
+  if (filePath === join(root, "src", "lib", "content", "changelog.ts")) {
+    const arrStart = content.indexOf("const rawEntries");
+    const firstOpen = arrStart === -1 ? -1 : content.indexOf("  {", arrStart);
+    const firstClose = firstOpen === -1 ? -1 : content.indexOf("\n  },", firstOpen);
+    if (firstClose !== -1) historicalChangelog = content.slice(0, firstClose + 6);
+  }
   const scrubbed = historicalChangelog.replace(HISTORICAL_ALLOW, " ");
   const re = /\bv?0\.\d+\.\d+\b/g;
   /** @type {string[]} */

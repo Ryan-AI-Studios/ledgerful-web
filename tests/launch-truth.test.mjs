@@ -115,6 +115,31 @@ test("mocked transport failures are UNVERIFIED, including at npm", async () => {
   }
 });
 
+test("an exhausted anonymous rate limit is UNVERIFIED, a real 403 stays DRIFT", async () => {
+  const rateLimited = await run({
+    live: true,
+    replies: {
+      [repository.apiUrl]: () =>
+        new Response(null, {
+          status: 403,
+          headers: { "x-ratelimit-remaining": "0" },
+        }),
+    },
+  });
+  assert.equal(rateLimited.code, 2);
+  assert.match(rateLimited.errors.join("\n"), /UNVERIFIED/);
+  assert.doesNotMatch(rateLimited.errors.join("\n"), /DRIFT/);
+
+  const forbidden = await run({
+    live: true,
+    replies: {
+      [repository.apiUrl]: () => new Response(null, { status: 403 }),
+    },
+  });
+  assert.equal(forbidden.code, 1);
+  assert.match(forbidden.errors.join("\n"), /became unavailable \(HTTP 403\)/);
+});
+
 test("workflow reporter emits the category and propagates the checker exit", () => {
   const script = fileURLToPath(new URL("../scripts/report-launch-truth-status.mjs", import.meta.url));
   for (const [code, diagnostic] of [

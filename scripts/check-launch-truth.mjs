@@ -49,8 +49,21 @@ class UnverifiedError extends Error {
   }
 }
 
-function isTransportHttpStatus(status) {
-  return status === 429 || status >= 500;
+function isTransportHttpStatus(status, headers) {
+  if (status === 429 || status >= 500) return true;
+  // GitHub answers an exhausted *anonymous* rate limit with 403 and
+  // x-ratelimit-remaining: 0. That means "we could not see the state", not
+  // "the claim is false" — treating it as drift reds main for an hour at a
+  // time. A 403 WITHOUT an exhausted budget still means the repository stopped
+  // being publicly readable, which is a real truth-gate failure.
+  if (status === 403) {
+    try {
+      return headers?.get?.("x-ratelimit-remaining") === "0";
+    } catch {
+      return false;
+    }
+  }
+  return false;
 }
 
 /**
@@ -83,12 +96,12 @@ async function request(url, fetchResponse) {
 
 /**
  * Publication-state assertion.
- * - Transport (429/5xx) → UnverifiedError (exit 2)
+ * - Transport (429/5xx, 403 with an exhausted anonymous rate limit) → UnverifiedError (exit 2)
  * - expectedPublished true + non-ok (incl. 404) → assert fail (exit 1 / drift)
  * - expectedPublished false → only 404 is OK; other non-transport statuses fail assert
  */
 function assertPublishedState(response, expectedPublished, label) {
-  if (isTransportHttpStatus(response.status)) {
+  if (isTransportHttpStatus(response.status, response.headers)) {
     throw new UnverifiedError(
       `${label}: transport HTTP ${response.status}`,
     );

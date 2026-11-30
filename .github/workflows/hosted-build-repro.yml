@@ -1,0 +1,111 @@
+# Manual-only hosted build reproduction for the web project.
+#
+# Decides two things, without deploying:
+#   1. does `vercel build` fail on Linux the same way it fails on Windows
+#      ("Unable to find lambda for route: /changelog/feed.xml")?
+#   2. do the environment variables that `vercel pull` brings in change the
+#      inline-script hashes versus a plain CI build?
+#
+# It NEVER deploys: no `vercel deploy`, no `--prebuilt` upload, no project or
+# domain change. Layer 1 (plain `next build`) and layer 2 (`vercel build`, which
+# re-runs the build with the pulled environment) are snapshotted separately so
+# the two hash sets can be compared afterwards.
+name: Hosted build repro (manual)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  repro:
+    name: next build then vercel build (no deploy)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    environment: vercel-web # protected: required reviewers; holds VERCEL_TOKEN
+    env:
+      VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ vars.VERCEL_PROJECT_ID }}
+      VERCEL_CLI_VERSION: "58.1.0"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+
+      - name: Fail fast when the project coordinates or token are missing
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        run: |
+          : "${VERCEL_ORG_ID:?VERCEL_ORG_ID is unset}"
+          : "${VERCEL_PROJECT_ID:?VERCEL_PROJECT_ID is unset}"
+          : "${VERCEL_TOKEN:?VERCEL_TOKEN is unset}"
+          test "$VERCEL_PROJECT_ID" = "prj_hPZMXiFe9adD6YMuDQRNMIK9KLut" || {
+            echo "refusing: unexpected project id" >&2
+            exit 1
+          }
+
+      - name: Record toolchain versions
+        run: |
+          node --version
+          npm --version
+          npx --yes "vercel@${VERCEL_CLI_VERSION}" --version
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Pull project settings and environment (no deploy)
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        run: npx --yes "vercel@${VERCEL_CLI_VERSION}" pull --yes --environment=preview
+
+      - name: Layer 1 - next build
+        run: npm run build
+
+      - name: Snapshot the layer 1 manifests
+        run: |
+          mkdir -p repro
+          cp .csp/csp-script-hashes.json repro/layer1-csp.json
+          cp .next/prerender-manifest.json repro/layer1-prerender.json
+
+      - name: Clean for a cold layer 2
+        run: rm -rf .csp .next .vercel/output
+
+      - name: Layer 2 - vercel build
+        id: vercel_build
+        continue-on-error: true
+        run: npx --yes "vercel@${VERCEL_CLI_VERSION}" build --yes
+
+      - name: Snapshot the layer 2 manifests
+        if: ${{ !cancelled() && steps.vercel_build.outcome != 'skipped' }}
+        run: |
+          mkdir -p repro
+          if [ -f .csp/csp-script-hashes.json ]; then cp .csp/csp-script-hashes.json repro/layer2-csp.json; fi
+          if [ -f .next/prerender-manifest.json ]; then cp .next/prerender-manifest.json repro/layer2-prerender.json; fi
+
+      - name: Compare layer 1 against layer 2
+        if: ${{ !cancelled() && steps.vercel_build.outcome != 'skipped' }}
+        run: node scripts/repro-compare.mjs
+
+      - name: Upload diagnostics
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: hosted-build-repro
+          include-hidden-files: true
+          retention-days: 14
+          if-no-files-found: warn
+          path: |
+            repro/layer1-csp.json
+            repro/layer1-prerender.json
+            repro/layer2-csp.json
+            repro/layer2-prerender.json
+            .vercel/output/config.json
+            .vercel/output/diagnostics/**
+
+      - name: Surface a vercel build failure
+        if: ${{ !cancelled() && steps.vercel_build.outcome == 'failure' }}
+        run: |
+          echo "vercel build failed on Linux; see the uploaded artifacts before concluding anything about the builder" >&2
+          exit 1

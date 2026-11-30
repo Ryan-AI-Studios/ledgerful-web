@@ -55,13 +55,18 @@ jobs:
       - name: Verify build leaves tracked sources clean
         run: git diff --exit-code
 
-  # Live publication drift — NOT a required PR check (GLM-review).
-  # Runs on push to main, weekday schedule, and manual dispatch.
+  # Live publication drift — advisory on PRs, authoritative on main.
+  # Runs on pull_request so drift is visible BEFORE merge; it stays out of the
+  # required contexts because it compares against external publication state
+  # (GitHub Latest, npm) that a PR cannot control, and a race would otherwise
+  # block the merge rather than inform it. On push/schedule a red run is the
+  # signal that published reality moved without the copy.
   # Exit taxonomy from scripts/check-launch-truth.mjs:
   #   0 = match, 1 = DRIFT, 2 = UNVERIFIED (transport), 3 = STALE.
   launch-truth-drift:
     runs-on: ubuntu-latest
     if: >
+      github.event_name == 'pull_request' ||
       github.event_name == 'schedule' ||
       github.event_name == 'workflow_dispatch' ||
       (github.event_name == 'push' && github.ref == 'refs/heads/main')

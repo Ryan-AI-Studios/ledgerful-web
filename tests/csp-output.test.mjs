@@ -487,7 +487,7 @@ test("a dangling symlink is reported", (t) => {
   const root = buildFixture({ manifest: manifestBase, pages: pagesBase, routes: routesBase });
   const link = path.join(root, ".vercel", "output", "static", "dangling");
   try {
-    symlinkSync(path.join(root, ".vercel", "output", "static", "missing.html"), link);
+    symlinkSync("missing.html", link);
   } catch (error) {
     if (!["EPERM", "EACCES", "EINVAL", "UNKNOWN"].includes(error.code)) throw error;
     rmSync(root, { recursive: true, force: true });

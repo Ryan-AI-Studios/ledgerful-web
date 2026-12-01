@@ -1,0 +1,135 @@
+# Build the exact prebuilt output that will be uploaded, verify it, and freeze it.
+#
+# This is the artifact path for hosted previews: `vercel build` runs here on
+# Linux, the CSP/HTML consistency check must pass, and the resulting
+# `.vercel/output` tree is packed into a normalised archive whose SHA-256 and
+# file inventory are recorded **before** anything is uploaded. Deploying is a
+# separate, explicitly authorised step - this workflow has no deploy path at all
+# and never writes to Vercel beyond `vercel pull` (which fetches project
+# settings) and the local `vercel build`.
+#
+# Why a prebuilt archive instead of letting Vercel build from source:
+#   - `vercel build` is not reproducible on this project's Windows host
+#     ("Unable to find lambda for route: /changelog/feed.xml"); it succeeds on
+#     ubuntu-latest (run 46418065371), so CI is the canonical build platform.
+#   - A prebuilt deploy uploads bytes we have hashed, not a source tree the
+#     provider builds into different bytes than CI produced.
+name: Vercel prebuilt artifact
+
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: Vercel environment to build for
+        type: choice
+        options:
+          - preview
+          - production
+        default: preview
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build, verify and freeze the prebuilt output
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    environment: vercel-web # protected: holds VERCEL_TOKEN
+    env:
+      VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ vars.VERCEL_PROJECT_ID }}
+      VERCEL_CLI_VERSION: "58.1.0"
+      TARGET: ${{ inputs.target }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+
+      - name: Fail fast when the project coordinates or token are missing
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        run: |
+          : "${VERCEL_ORG_ID:?VERCEL_ORG_ID is unset}"
+          : "${VERCEL_PROJECT_ID:?VERCEL_PROJECT_ID is unset}"
+          : "${VERCEL_TOKEN:?VERCEL_TOKEN is unset}"
+          test "$VERCEL_PROJECT_ID" = "prj_hPZMXiFe9adD6YMuDQRNMIK9KLut" || {
+            echo "refusing: unexpected project id" >&2
+            exit 1
+          }
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Pull project settings and environment
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        run: npx --yes "vercel@${VERCEL_CLI_VERSION}" pull --yes --environment="$TARGET"
+
+      - name: vercel build (no deploy)
+        run: npx --yes "vercel@${VERCEL_CLI_VERSION}" build --yes
+
+      - name: Verify the CSP headers match the pages that will be served
+        run: node scripts/check-csp-output.mjs
+
+      - name: Freeze the artifact and record its identity
+        run: |
+          set -euo pipefail
+          test -d .vercel/output || { echo "no prebuilt output produced" >&2; exit 1; }
+
+          # Normalised so the archive is a function of the tree, not of the host.
+          tar --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner \
+            -czf site.tgz -C .vercel/output .
+
+          # Per-member inventory, sorted, hashed as one record.
+          ( cd .vercel/output && find . -type f -print0 | sort -z | xargs -0 sha256sum ) > inventory.tsv
+          archive_sha=$(sha256sum site.tgz | cut -d' ' -f1)
+          archive_bytes=$(stat -c %s site.tgz)
+          inventory_sha=$(sha256sum inventory.tsv | cut -d' ' -f1)
+          members=$(wc -l < inventory.tsv)
+
+          node --input-type=module -e '
+            import { writeFileSync } from "node:fs";
+            const [commit, target, archiveSha, archiveBytes, inventorySha, members, cli, nodeVersion] =
+              process.argv.slice(1);
+            writeFileSync(
+              "deploy-record.json",
+              JSON.stringify(
+                {
+                  commit,
+                  target,
+                  builtAt: new Date().toISOString(),
+                  archive: { name: "site.tgz", bytes: Number(archiveBytes), sha256: archiveSha, members: Number(members) },
+                  inventory: { name: "inventory.tsv", sha256: inventorySha },
+                  toolchain: { node: nodeVersion, vercelCli: cli, runner: "ubuntu-latest" },
+                },
+                null,
+                2,
+              ) + "\n",
+            );
+          ' "$(git rev-parse HEAD)" "$TARGET" "$archive_sha" "$archive_bytes" "$inventory_sha" "$members" "$VERCEL_CLI_VERSION" "$(node --version)"
+
+          echo "archive sha256=$archive_sha bytes=$archive_bytes members=$members"
+          echo "inventory sha256=$inventory_sha"
+          echo "### Prebuilt artifact" >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "| field | value |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| --- | --- |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| commit | \`$(git rev-parse HEAD)\` |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| target | \`$TARGET\` |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| site.tgz sha256 | \`$archive_sha\` |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| site.tgz bytes | $archive_bytes |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| members | $members |" >> "$GITHUB_STEP_SUMMARY"
+          echo "| inventory sha256 | \`$inventory_sha\` |" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the frozen artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: vercel-prebuilt-${{ github.sha }}
+          retention-days: 30
+          if-no-files-found: error
+          path: |
+            site.tgz
+            inventory.tsv
+            deploy-record.json

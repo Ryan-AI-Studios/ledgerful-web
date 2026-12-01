@@ -1,36 +1,42 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import process from "node:process";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
-const script = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "scripts", "check-csp-output.mjs");
+const here = path.dirname(fileURLToPath(import.meta.url));
+const script = path.join(here, "..", "scripts", "check-csp-output.mjs");
 
 const hash = (text) => `sha256-${createHash("sha256").update(text).digest("base64")}`;
-const OK = 'console.log("ok")';
-const ERRPAGE = 'console.log("global-error")';
-const NOTFOUND = 'console.log("not-found")';
-const STALE = 'console.log("from-another-build")';
+const scriptText = (name) => `console.log("${name}")`;
 
-const hOk = hash(OK);
-const hErr = hash(ERRPAGE);
-const hNotFound = hash(NOTFOUND);
-const hStale = hash(STALE);
+const TEXTS = {
+  ok: scriptText("ok"),
+  error: scriptText("global-error"),
+  notFound: scriptText("not-found"),
+  a: scriptText("route-a"),
+  b: scriptText("route-b"),
+  fresh: scriptText("new-route"),
+  gone: scriptText("gone"),
+  changed: scriptText("changed"),
+};
 
-// The headers next.config.ts emits: one global fallback (not-found + global
-// error) and one per manifest route (route hashes + global error).
-const fallbackHeader = [hNotFound, hErr];
+const H = Object.fromEntries(Object.entries(TEXTS).map(([name, text]) => [name, hash(text)]));
 
-function page(route, text = OK) {
-  const relative = route === "/" ? "static/index.html" : `static/${route.slice(1)}.html`;
-  return { relative, html: `<!doctype html><html><head><script>${text}</script></head><body>ok</body></html>` };
+const html = (text) => `<!doctype html><html><head><script>${text}</script></head><body>ok</body></html>`;
+
+function page(route, name = "ok", prefix = "static") {
+  const relative = route === "/" ? `${prefix}/index.html` : `${prefix}/${route.slice(1)}.html`;
+  return { relative, html: html(TEXTS[name]) };
 }
 
-function buildFixture({ manifest, pages, headers, skipManifest = false }) {
+// The headers next.config.ts emits: a global fallback first, then one rule per
+// route, both with `continue: true`, so the later rule wins for its path.
+function buildFixture({ manifest, pages, routes, skipManifest = false }) {
   const root = mkdtempSync(path.join(tmpdir(), "csp-output-"));
   mkdirSync(path.join(root, ".vercel", "output", "static"), { recursive: true });
   mkdirSync(path.join(root, ".csp"), { recursive: true });
@@ -45,49 +51,86 @@ function buildFixture({ manifest, pages, headers, skipManifest = false }) {
     writeFileSync(path.join(root, ".csp", "csp-script-hashes.json"), JSON.stringify(manifest));
   }
 
-  const routes = headers.map((hashes) => ({
-    src: "^/(.*)$",
-    headers: { "Content-Security-Policy": `default-src 'self'; script-src 'self' ${hashes.map((h) => `'${h}'`).join(" ")}; style-src 'self'` },
-  }));
-  writeFileSync(path.join(root, ".vercel", "output", "config.json"), JSON.stringify({ version: 3, routes }));
+  const config = {
+    version: 3,
+    routes: routes.map(({ src, hashes }) => ({
+      src,
+      headers: {
+        "Content-Security-Policy": `default-src 'self'; script-src 'self' ${hashes
+          .map((h) => `'${h}'`)
+          .join(" ")}; style-src 'self'`,
+      },
+      continue: true,
+    })),
+  };
+  writeFileSync(path.join(root, ".vercel", "output", "config.json"), JSON.stringify(config));
 
   return root;
 }
 
-function run(root) {
-  const result = spawnSync(process.execPath, [script], { cwd: root, encoding: "utf8" });
+function run(root, args = []) {
+  const result = spawnSync(process.execPath, [script, ...args], { cwd: root, encoding: "utf8" });
   rmSync(root, { recursive: true, force: true });
   return { status: result.status, stdout: result.stdout, stderr: result.stderr };
 }
 
-const baseManifest = { "/": [hOk], "/_not-found": [hNotFound], "/_global-error": [hErr] };
-const baseHeaders = [fallbackHeader, [hOk, hErr]];
-const basePages = [page("/")];
+const fallback = { src: "^/(.*)$", hashes: [H.notFound, H.error] };
+const manifestBase = { "/": [H.ok], "/_not-found": [H.notFound], "/_global-error": [H.error] };
+const routesBase = [fallback, { src: "^/(?:)?$", hashes: [H.ok, H.error] }];
+const pagesBase = [page("/")];
 
 test("a self-consistent build output passes", () => {
-  const result = run(buildFixture({ manifest: baseManifest, pages: basePages, headers: baseHeaders }));
+  const result = run(buildFixture({ manifest: manifestBase, pages: pagesBase, routes: routesBase }));
   assert.equal(result.status, 0, result.stderr);
   assert.match(result.stdout, /1 page\(s\) verified/);
 });
 
-test("a page whose inline script is not allowed by its header fails", () => {
+test("a header bound to the wrong route fails, even though the hash exists elsewhere", () => {
   const result = run(
     buildFixture({
-      manifest: baseManifest,
-      pages: basePages,
-      headers: [fallbackHeader, [hErr]],
+      manifest: { ...manifestBase, "/a": [H.a], "/b": [H.b] },
+      pages: [page("/a", "a"), page("/b", "b")],
+      routes: [
+        fallback,
+        { src: "^/a$", hashes: [H.b, H.error] },
+        { src: "^/b$", hashes: [H.a, H.error] },
+      ],
     }),
   );
   assert.equal(result.status, 1);
-  assert.match(result.stderr, /no CSP header in the build output matches this route/);
+  assert.match(result.stderr, /\/a: inline script .* is not permitted by the CSP served for this path/);
+});
+
+test("a fallback that lands after the per-route rule overrides it and fails", () => {
+  const result = run(
+    buildFixture({
+      manifest: { ...manifestBase, "/a": [H.a] },
+      pages: [page("/a", "a")],
+      routes: [{ src: "^/a$", hashes: [H.a, H.error] }, fallback],
+    }),
+  );
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /\/a: inline script .* is not permitted by the CSP served for this path/);
+});
+
+test("an unmanifested page cannot borrow another route's hash", () => {
+  const result = run(
+    buildFixture({
+      manifest: { ...manifestBase, "/a": [H.a] },
+      pages: [page("/a", "a"), page("/new", "fresh")],
+      routes: [fallback, { src: "^/a$", hashes: [H.a, H.error] }],
+    }),
+  );
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /\/new: inline script .* is not permitted by the CSP served for this path/);
 });
 
 test("a stale header hash from another build fails", () => {
   const result = run(
     buildFixture({
-      manifest: baseManifest,
-      pages: basePages,
-      headers: [fallbackHeader, [hOk, hErr, hStale]],
+      manifest: manifestBase,
+      pages: pagesBase,
+      routes: [fallback, { src: "^/(?:)?$", hashes: [H.ok, H.error, H.gone] }],
     }),
   );
   assert.equal(result.status, 1);
@@ -95,12 +138,11 @@ test("a stale header hash from another build fails", () => {
 });
 
 test("a manifest route with no prerendered page fails instead of passing quietly", () => {
-  const gone = hash('console.log("gone")');
   const result = run(
     buildFixture({
-      manifest: { ...baseManifest, "/gone": [gone] },
-      pages: basePages,
-      headers: [...baseHeaders, [gone, hErr]],
+      manifest: { ...manifestBase, "/gone": [H.gone] },
+      pages: pagesBase,
+      routes: [...routesBase, { src: "^/gone$", hashes: [H.gone, H.error] }],
     }),
   );
   assert.equal(result.status, 1);
@@ -110,41 +152,99 @@ test("a manifest route with no prerendered page fails instead of passing quietly
 test("a page that drifted from its manifest entry fails", () => {
   const result = run(
     buildFixture({
-      manifest: baseManifest,
-      pages: [page("/", 'console.log("changed")')],
-      headers: baseHeaders,
+      manifest: manifestBase,
+      pages: [page("/", "changed")],
+      routes: [fallback, { src: "^/(?:)?$", hashes: [H.changed, H.ok, H.error] }],
     }),
   );
   assert.equal(result.status, 1);
   assert.match(result.stderr, /do not match the hashed manifest/);
 });
 
-test("a missing global fallback header fails", () => {
+test("a missing global fallback fails", () => {
   const result = run(
     buildFixture({
-      manifest: baseManifest,
-      pages: basePages,
-      headers: [[hOk, hErr]],
+      manifest: manifestBase,
+      pages: pagesBase,
+      routes: [{ src: "^/(?:)?$", hashes: [H.ok, H.error] }],
     }),
   );
   assert.equal(result.status, 1);
-  assert.match(result.stderr, /global fallback CSP header is missing/);
+  assert.match(result.stderr, /no CSP applies to an unknown path/);
+});
+
+test("a weakened script-src fails", () => {
+  const root = buildFixture({
+    manifest: manifestBase,
+    pages: pagesBase,
+    routes: [fallback, { src: "^/(?:)?$", hashes: [H.ok, H.error] }],
+  });
+  const configPath = path.join(root, ".vercel", "output", "config.json");
+  const config = JSON.parse(readFileSync(configPath, "utf8"));
+  config.routes[1].headers["Content-Security-Policy"] = config.routes[1].headers["Content-Security-Policy"].replace("script-src 'self'", "script-src 'self' 'unsafe-inline'");
+  writeFileSync(configPath, JSON.stringify(config));
+  const result = run(root);
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /weakens script-src/);
+});
+
+test("a zero-page build output fails instead of verifying nothing", () => {
+  const result = run(
+    buildFixture({
+      manifest: { "/_not-found": [H.notFound], "/_global-error": [H.error] },
+      pages: [],
+      routes: [fallback],
+    }),
+  );
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /no prerendered pages found/);
 });
 
 test("a missing manifest is exit 2, never a pass", () => {
-  const result = run(buildFixture({ manifest: baseManifest, pages: basePages, headers: baseHeaders, skipManifest: true }));
+  const result = run(buildFixture({ manifest: manifestBase, pages: pagesBase, routes: routesBase, skipManifest: true }));
   assert.equal(result.status, 2);
   assert.match(result.stderr, /cannot read the generated CSP manifest/);
 });
 
-test("pages emitted under functions/*.func are still verified", () => {
+test("--root without a directory is exit 2", () => {
+  const root = buildFixture({ manifest: manifestBase, pages: pagesBase, routes: routesBase });
+  const result = spawnSync(process.execPath, [script, "--root"], { cwd: root, encoding: "utf8" });
+  rmSync(root, { recursive: true, force: true });
+  assert.equal(result.status, 2);
+  assert.match(result.stderr, /--root requires a directory/);
+});
+
+test("nested static index pages and functions layout are both mapped", () => {
   const result = run(
     buildFixture({
-      manifest: { ...baseManifest, "/changelog": [hOk] },
-      pages: [page("/"), { relative: "functions/changelog.func/changelog.html", html: page("/", OK).html }],
-      headers: [...baseHeaders, [hOk, hErr]],
+      manifest: { ...manifestBase, "/docs": [H.a], "/changelog": [H.b] },
+      pages: [
+        page("/"),
+        { relative: "static/docs/index.html", html: html(TEXTS.a) },
+        { relative: "functions/changelog.func/changelog.html", html: html(TEXTS.b) },
+        { relative: "functions/blog.prerender-fallback.html", html: html(TEXTS.notFound) },
+      ],
+      routes: [
+        fallback,
+        { src: "^/(?:)?$", hashes: [H.ok, H.error] },
+        { src: "^/docs$", hashes: [H.a, H.error] },
+        { src: "^/changelog$", hashes: [H.b, H.error] },
+        { src: "^/blog$", hashes: [H.notFound, H.error] },
+      ],
     }),
   );
   assert.equal(result.status, 0, result.stderr);
-  assert.match(result.stdout, /2 page\(s\) verified/);
+  assert.match(result.stdout, /4 page\(s\) verified/);
+});
+
+test("two files mapping to one route fail as ambiguous", () => {
+  const result = run(
+    buildFixture({
+      manifest: { ...manifestBase, "/x": [H.ok] },
+      pages: [page("/"), page("/x", "ok"), { relative: "functions/x.func/x.html", html: html(TEXTS.ok) }],
+      routes: [...routesBase, { src: "^/x$", hashes: [H.ok, H.error] }],
+    }),
+  );
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /two emitted files map to one route/);
 });

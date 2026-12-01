@@ -1,35 +1,47 @@
 // Verify that a prebuilt Vercel output is self-consistent before it can be
 // uploaded: every inline script in a prerendered page must be permitted by the
-// CSP header that ships in the same build, and the header must not carry hashes
-// from a different build.
+// CSP header that Vercel will actually serve for that path, and no header may
+// carry hashes from a different build.
 //
 // Why this exists: `.csp/csp-script-hashes.json` is written by
 // scripts/build-with-csp.mjs, and next.config.ts turns it into per-route
 // Content-Security-Policy headers. If the manifest and the emitted pages ever
 // disagree - a stale manifest, a reused `.csp/`, a page that stopped being
-// prerendered, a route whose header was not emitted - a browser blocks the
-// page's own hydration script and the site breaks silently. That must fail
-// here, before upload.
+// prerendered, a header attached to the wrong route, a fallback that overrides
+// the per-route rules - a browser blocks the page's own hydration script and the
+// site breaks silently. That must fail here, before upload.
 //
-// The check is deliberately fail-closed:
-//   - a manifest route with no prerendered page is a failure, not a note;
-//   - a page route that is not in the manifest is a failure;
-//   - a manifest route whose exact header set is missing from the build output
-//     is a failure (the header is composed of the route's hashes plus the
-//     `/_global-error` hashes, per next.config.ts).
+// Headers are resolved through scripts/lib/csp-routing.mjs, which replays the
+// build output's route table in order, so a page is compared against the header
+// actually served for its path rather than against a union of every header.
+//
+// Fail-closed rules:
+//   - zero prerendered pages is a failure;
+//   - a manifest route with no page is a failure (except the two error routes,
+//     which are served by the global fallback header);
+//   - two files mapping to one route is a failure (ambiguous);
+//   - a page whose scripts are not permitted by its served CSP is a failure,
+//     whether or not the route has a manifest entry;
+//   - a script-src with no hashes, or weakened by 'unsafe-inline', 'unsafe-eval'
+//     or '*', is a failure.
 //
 // Usage: node scripts/check-csp-output.mjs [--root <dir>]
 // Exit codes: 0 self-consistent, 1 mismatch (never deploy), 2 missing input.
 
 import { createHash } from "node:crypto";
-import { readdir, readFile } from "node:fs/promises";
+import { readdir, readFile, realpath, stat } from "node:fs/promises";
 import path from "node:path";
 import process from "node:process";
 import { parse } from "parse5";
+import { compileRoutes, scriptSrc, servedCsp } from "./lib/csp-routing.mjs";
 
 const args = process.argv.slice(2);
 const rootFlag = args.indexOf("--root");
-const root = path.resolve(rootFlag === -1 ? process.cwd() : (args[rootFlag + 1] ?? "."));
+if (rootFlag !== -1 && !args[rootFlag + 1]) {
+  console.error("csp-output: --root requires a directory");
+  process.exit(2);
+}
+const root = path.resolve(rootFlag === -1 ? process.cwd() : args[rootFlag + 1]);
 
 const outputDir = path.join(root, ".vercel", "output");
 const configFile = path.join(outputDir, "config.json");
@@ -49,44 +61,76 @@ async function readJson(file, label) {
   }
 }
 
-const IGNORED_SEGMENTS = new Set(["_next", "diagnostics"]);
+const IGNORED_SEGMENTS = new Set(["_next", ".next", "diagnostics", "node_modules"]);
 
-async function htmlFiles(directory) {
+async function htmlFiles(directory, seen = new Set()) {
   let entries;
   try {
     entries = await readdir(directory, { withFileTypes: true });
-  } catch {
-    return [];
+  } catch (error) {
+    if (error.code === "ENOENT") return [];
+    throw error;
   }
-  const files = await Promise.all(
-    entries.map(async (entry) => {
-      if (IGNORED_SEGMENTS.has(entry.name)) return [];
-      const target = path.join(directory, entry.name);
-      if (entry.isDirectory()) return htmlFiles(target);
-      return entry.isFile() && entry.name.endsWith(".html") ? [target] : [];
-    }),
-  );
-  return files.flat();
+
+  const files = [];
+  for (const entry of entries) {
+    if (IGNORED_SEGMENTS.has(entry.name)) continue;
+    const target = path.join(directory, entry.name);
+
+    let isDirectory = entry.isDirectory();
+    let isFile = entry.isFile();
+    if (entry.isSymbolicLink()) {
+      // Build Output v3 symlinks shared function directories; follow once.
+      const resolved = await realpath(target).catch(() => null);
+      if (!resolved || seen.has(resolved)) continue;
+      const stats = await stat(target).catch(() => null);
+      if (!stats) continue;
+      isDirectory = stats.isDirectory();
+      isFile = stats.isFile();
+      if (isDirectory) seen.add(resolved);
+    }
+
+    if (isDirectory) files.push(...(await htmlFiles(target, seen)));
+    else if (isFile && entry.name.endsWith(".html")) files.push(target);
+  }
+  return files;
 }
 
-// Map an emitted file to the route that serves it.
-//   static/index.html                      -> "/"
-//   static/changelog.html                  -> "/changelog"
-//   functions/changelog.func/changelog.html -> "/changelog"
-// Anything whose route cannot be derived returns null and is reported.
+// Map an emitted file to the request path that serves it, or null when the
+// layout is not recognised.
+//   static/index.html                            -> "/"
+//   static/docs/index.html                       -> "/docs"
+//   static/changelog.html                        -> "/changelog"
+//   functions/changelog.func/changelog.html      -> "/changelog"
+//   functions/blog.func/index.html               -> "/blog"
+//   functions/changelog.prerender-fallback.html  -> "/changelog"
 function routeForFile(file) {
   const relative = path.relative(outputDir, file).replaceAll("\\", "/");
+
+  const asRoute = (page) => {
+    const trimmed = page.replace(/\/index$/, "");
+    if (trimmed === "" || trimmed === "index") return "/";
+    return `/${trimmed}`;
+  };
+
   if (relative.startsWith("static/")) {
-    const page = relative.slice("static/".length, -".html".length);
-    return page === "index" ? "/" : `/${page}`;
+    return asRoute(relative.slice("static/".length, -".html".length));
   }
-  const funcIndex = relative.indexOf(".func/");
-  if (relative.startsWith("functions/") && funcIndex !== -1) {
-    const funcPath = relative.slice("functions/".length, funcIndex);
-    if (funcPath.includes("[")) return null;
-    const base = funcPath.replace(/\/index$/, "");
-    return base === "index" ? "/" : `/${base}`;
+
+  if (relative.startsWith("functions/")) {
+    const rest = relative.slice("functions/".length);
+    if (rest.endsWith(".prerender-fallback.html")) {
+      const page = rest.slice(0, -".prerender-fallback.html".length);
+      return page.includes("[") ? null : asRoute(page);
+    }
+    const funcIndex = rest.indexOf(".func/");
+    if (funcIndex !== -1) {
+      const funcPath = rest.slice(0, funcIndex);
+      if (funcPath.includes("[")) return null;
+      return asRoute(funcPath);
+    }
   }
+
   return null;
 }
 
@@ -106,100 +150,109 @@ function inlineScriptHashes(html) {
   return [...hashes].sort();
 }
 
-function scriptSrcHashes(csp) {
-  const directive = csp.split(";").find((part) => part.trim().startsWith("script-src"));
-  if (!directive) return null;
-  return [...directive.matchAll(/'(sha256-[A-Za-z0-9+/=]+)'/g)].map((match) => match[1]).sort();
-}
-
 const config = await readJson(configFile, "the Vercel build output config");
 const manifest = await readJson(manifestFile, "the generated CSP manifest");
 
 const manifestRoutes = Object.keys(manifest);
 if (manifestRoutes.length === 0) fail("the CSP manifest is empty - the build produced no hashes");
 
-const headerSets = new Map();
-const headerHashes = new Set();
-for (const route of config.routes ?? []) {
-  const csp = route.headers?.["Content-Security-Policy"];
-  if (typeof csp !== "string") continue;
-  const hashes = scriptSrcHashes(csp);
-  if (!hashes) continue;
-  const key = hashes.join(",");
-  headerSets.set(key, (headerSets.get(key) ?? 0) + 1);
-  for (const hash of hashes) headerHashes.add(hash);
-}
-
-if (headerSets.size === 0) fail("no Content-Security-Policy script-src hashes in the build output - the CSP would not ship");
-
-const globalError = manifest["/_global-error"] ?? [];
-const globalFallback = new Set([...(manifest["/_not-found"] ?? []), ...globalError]);
-const globalFallbackKey = [...globalFallback].sort().join(",");
-if (!headerSets.has(globalFallbackKey)) {
-  fail("the global fallback CSP header is missing or stale - pages outside a per-route rule would lose it");
+const table = compileRoutes(config);
+const cspCache = new Map();
+function allowedHashes(pathname) {
+  if (cspCache.has(pathname)) return cspCache.get(pathname);
+  const csp = servedCsp(table, pathname);
+  const parsed = typeof csp === "string" ? scriptSrc(csp) : null;
+  cspCache.set(pathname, parsed);
+  return parsed;
 }
 
 const problems = [];
+
+// A path that no rule names must still receive a policy, or every page outside
+// a per-route rule would be served without one.
+const fallback = servedCsp(table, "/__csp-fallback-probe__");
+const fallbackParsed = typeof fallback === "string" ? scriptSrc(fallback) : null;
+if (!fallbackParsed) fail("no CSP applies to an unknown path - pages outside a per-route rule would be served without one");
+if (fallbackParsed.hashes.length === 0) fail("the fallback CSP carries no script hashes");
+if (fallbackParsed.weakened) fail("the fallback CSP weakens script-src with 'unsafe-inline', 'unsafe-eval' or '*'");
+
 const pages = new Map();
+const collisions = [];
 const unmapped = [];
 
 for (const file of await htmlFiles(outputDir)) {
   const route = routeForFile(file);
   const hashes = inlineScriptHashes(await readFile(file, "utf8"));
-  if (route) pages.set(route, { file, hashes });
-  if (!route && hashes.length > 0) unmapped.push({ file: path.relative(outputDir, file), hashes });
+  if (route === null) {
+    if (hashes.length > 0) unmapped.push({ file: path.relative(outputDir, file), hashes });
+    continue;
+  }
+  if (pages.has(route)) {
+    collisions.push(`${route}: ${path.relative(outputDir, pages.get(route).file)} and ${path.relative(outputDir, file)}`);
+    continue;
+  }
+  pages.set(route, { file, hashes });
 }
 
-// The fail-open this check exists to prevent: a route that stopped being
-// prerendered would silently lose its page and its hash coverage. The two error
-// routes are served by the global fallback header instead of their own page.
+if (pages.size === 0) fail("no prerendered pages found in the build output - nothing to verify");
+for (const collision of collisions) problems.push(`two emitted files map to one route (${collision})`);
+
 const ERROR_ROUTES = new Set(["/_not-found", "/_global-error"]);
 const missingPages = manifestRoutes.filter((route) => !ERROR_ROUTES.has(route) && !pages.has(route));
 if (missingPages.length > 0) {
   problems.push(
-    `${missingPages.length} manifest route(s) have no prerendered page in the build output: ` +
+    `${missingPages.length} manifest route(s) have no prerendered page: ` +
       missingPages.slice(0, 10).join(", ") +
       (missingPages.length > 10 ? ", ..." : ""),
   );
 }
 
 for (const [route, page] of pages) {
-  const expected = manifest[route];
-  if (!expected) {
-    // Pages outside the manifest layout (404/500 overrides, public/ HTML) are
-    // served under the global fallback header, so their scripts must be in it.
-    for (const hash of page.hashes) {
-      if (!headerHashes.has(hash)) problems.push(`${route}: page ships inline script ${hash} that no CSP header allows`);
-    }
+  const served = allowedHashes(route);
+  if (!served) {
+    problems.push(`${route}: no Content-Security-Policy script-src applies to this path`);
     continue;
   }
-  if (JSON.stringify(page.hashes) !== JSON.stringify([...expected].sort())) {
-    problems.push(`${route}: inline scripts in the page do not match the hashed manifest`);
-  }
+  if (served.weakened) problems.push(`${route}: the served CSP weakens script-src with 'unsafe-inline', 'unsafe-eval' or '*'`);
+  if (served.hashes.length === 0) problems.push(`${route}: the served CSP has no script hashes`);
+
   for (const hash of page.hashes) {
-    if (!headerHashes.has(hash)) problems.push(`${route}: inline script ${hash} is not allowed by any CSP header (browser would block it)`);
+    if (!served.hashes.includes(hash)) {
+      problems.push(`${route}: inline script ${hash} is not permitted by the CSP served for this path (browser would block it)`);
+    }
   }
-}
 
-for (const route of manifestRoutes) {
-  // These two are covered by the global fallback header rather than their own.
-  if (route === "/_not-found" || route === "/_global-error") continue;
-  const expectedSet = [...new Set([...manifest[route], ...globalError])].sort().join(",");
-  if (!headerSets.has(expectedSet)) {
-    problems.push(`${route}: no CSP header in the build output matches this route's hashes (its header was not emitted)`);
-  }
-}
-
-for (const hash of headerHashes) {
-  if (!new Set(Object.values(manifest).flat()).has(hash)) {
-    problems.push(`header carries ${hash}, which is not in this build's manifest (stale hash from another build)`);
+  const expected = manifest[route];
+  if (expected) {
+    const missing = expected.filter((hash) => !page.hashes.includes(hash));
+    const extra = page.hashes.filter((hash) => !expected.includes(hash));
+    if (missing.length > 0 || extra.length > 0) problems.push(`${route}: inline scripts in the page do not match the hashed manifest`);
   }
 }
 
 for (const entry of unmapped) {
   for (const hash of entry.hashes) {
-    if (!headerHashes.has(hash)) problems.push(`${entry.file}: inline script ${hash} is not allowed by any CSP header`);
+    if (!fallbackParsed.hashes.includes(hash)) {
+      problems.push(`${entry.file}: inline script ${hash} is not permitted by the fallback CSP (browser would block it)`);
+    }
   }
+}
+
+const servedHashUnion = new Set();
+for (const route of manifestRoutes) {
+  const served = allowedHashes(route);
+  if (!served) {
+    problems.push(`${route}: no CSP is served for this manifest route`);
+    continue;
+  }
+  for (const hash of served.hashes) servedHashUnion.add(hash);
+  const missing = manifest[route].filter((hash) => !served.hashes.includes(hash));
+  if (missing.length > 0) problems.push(`${route}: manifest hash ${missing[0]} is not permitted by the CSP served for this path`);
+}
+
+const manifestHashes = new Set(Object.values(manifest).flat());
+for (const hash of servedHashUnion) {
+  if (!manifestHashes.has(hash)) problems.push(`a served header carries ${hash}, which is not in this build's manifest (stale hash from another build)`);
 }
 
 if (problems.length > 0) {
@@ -211,8 +264,8 @@ if (problems.length > 0) {
 
 console.log(
   `csp-output: ${pages.size} page(s) verified against ${manifestRoutes.length} manifest route(s); ` +
-    `${headerSets.size} distinct CSP header set(s); 0 mismatches`,
+    `${table.length} routing rule(s); 0 mismatches`,
 );
 if (unmapped.length > 0) {
-  console.log(`csp-output: ${unmapped.length} page(s) outside the manifest layout (checked against the header union only)`);
+  console.log(`csp-output: ${unmapped.length} page(s) mapped by fallback only (checked against the fallback CSP)`);
 }

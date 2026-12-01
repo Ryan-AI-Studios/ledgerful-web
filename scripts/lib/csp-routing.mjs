@@ -41,8 +41,6 @@ function compile(route) {
   }
 }
 
-// Every src rule, in file order, regardless of whether it carries a CSP. Used to
-// check that a manifest route is not captured by a terminal rule.
 // Edge middleware can rewrite paths and replace the CSP at runtime, so a build
 // that contains it is refused outright - checked over every route, including any
 // placed after a phase marker.

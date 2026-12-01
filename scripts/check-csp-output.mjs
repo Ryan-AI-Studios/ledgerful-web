@@ -226,6 +226,22 @@ for (const file of await walkFiles(outputDir, (name) => name.endsWith(".html")))
 
 if (pages.size === 0) fail("no prerendered pages found in the build output - nothing to verify");
 
+// Resolve every prefix of the link target and refuse as soon as a prefix's real
+// location leaves the output. This catches chained links that each stay inside
+// lexically but hop outside in reality.
+async function escapesThroughResolution(directory, linkTarget) {
+  let current = directory;
+  for (const segment of linkTarget.split(/[\\/]/)) {
+    if (segment === "" || segment === ".") continue;
+    current = path.resolve(current, segment);
+    const resolved = await realpath(current).catch(() => null);
+    if (resolved === null) continue;
+    const relative = path.relative(outputRoot, resolved);
+    if (relative === ".." || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative)) return true;
+  }
+  return false;
+}
+
 // True when walking the link's segments ever climbs above the archive root.
 // The archive stores the raw target, so a link may not climb out and back in.
 function escapesLexically(fromDirectory, linkTarget) {
@@ -279,7 +295,7 @@ async function auditOutputSecrets(directory, ancestors = new Set()) {
         continue;
       }
       const fromDirectory = path.relative(outputDir, path.dirname(target)).replaceAll("\\", "/");
-      if (escapesLexically(fromDirectory, linkTarget)) {
+      if (escapesLexically(fromDirectory, linkTarget) || await escapesThroughResolution(path.dirname(target), linkTarget)) {
         found.push(`symlink target leaves the build output: ${label} -> ${linkTarget}`);
         continue;
       }

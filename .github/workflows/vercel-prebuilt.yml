@@ -98,6 +98,9 @@ jobs:
             vercel build --yes
           fi
 
+      - name: Drop the pulled environment file before the post-build checks
+        run: rm -f ".vercel/.env.${TARGET}.local"
+
       - name: Run the checks that only mean anything with the pulled environment
         # These inspect the build that `vercel build` just produced in place
         # (`.next/`); the artifact itself is verified by check-csp-output.mjs.

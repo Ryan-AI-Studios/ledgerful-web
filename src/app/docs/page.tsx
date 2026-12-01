@@ -86,9 +86,8 @@ export default function DocsPage() {
         key={topic.title}
         href={topic.href}
         className="doc-card-link"
-        aria-label={`Open guide: ${topic.title}`}
       >
-        <article>{inner}</article>
+        <div className="doc-card-body">{inner}</div>
       </Link>
     ) : (
       <article key={topic.title} className="doc-card-static">{inner}</article>

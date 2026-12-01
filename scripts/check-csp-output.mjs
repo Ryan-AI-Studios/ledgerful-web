@@ -11,12 +11,12 @@
 // the per-route rules - a browser blocks the page's own hydration script and the
 // site breaks silently. That must fail here, before upload.
 //
-// Headers are resolved through scripts/lib/csp-routing.mjs, which replays the
-// build output's route table in order, so a page is compared against the header
-// actually served for its path rather than against a union of every header.
+// Headers come from scripts/lib/csp-routing.mjs, which reduces the route table
+// to the rules that carry a CSP and refuses to run when the preconditions that
+// make "the last matching rule wins" true do not hold.
 //
 // Fail-closed rules:
-//   - the routing table contains a construct this check cannot evaluate;
+//   - the route table contains a construct this check cannot evaluate;
 //   - zero prerendered pages;
 //   - a manifest route with no page (except the two error routes, which are
 //     served by the global fallback header);
@@ -24,7 +24,8 @@
 //   - a page whose scripts are not permitted by its served CSP, whether or not
 //     the route has a manifest entry;
 //   - any CSP rule with no script hashes, a weakened script-src, or a hash that
-//     is not in this build's manifest.
+//     is not in this build's manifest;
+//   - an environment file inside the build output.
 //
 // Usage: node scripts/check-csp-output.mjs [--root <dir>]
 // Exit codes: 0 self-consistent, 1 mismatch (never deploy), 2 missing input.
@@ -34,7 +35,7 @@ import { readdir, readFile, realpath, stat } from "node:fs/promises";
 import path from "node:path";
 import process from "node:process";
 import { parse } from "parse5";
-import { compileRoutes, headerValue, scriptSrc, servedCsp } from "./lib/csp-routing.mjs";
+import { compileRoutes, scriptSrc, servedCsp } from "./lib/csp-routing.mjs";
 
 const args = process.argv.slice(2);
 const rootFlag = args.indexOf("--root");
@@ -64,7 +65,13 @@ async function readJson(file, label) {
 
 const IGNORED_SEGMENTS = new Set(["_next", ".next", "diagnostics", "node_modules"]);
 
-async function htmlFiles(directory, seen = new Set()) {
+// Walk the tree once, cycle-safe: only the current path is tracked, so two
+// routes may symlink the same target without one being silently dropped.
+async function walkFiles(directory, matches, ancestors = new Set()) {
+  const resolved = await realpath(directory).catch(() => path.resolve(directory));
+  if (ancestors.has(resolved)) return [];
+  const nextAncestors = new Set(ancestors).add(resolved);
+
   let entries;
   try {
     entries = await readdir(directory, { withFileTypes: true });
@@ -73,34 +80,24 @@ async function htmlFiles(directory, seen = new Set()) {
     throw error;
   }
 
-  const files = [];
+  const found = [];
   for (const entry of entries) {
     if (IGNORED_SEGMENTS.has(entry.name)) continue;
     const target = path.join(directory, entry.name);
 
     let isDirectory = entry.isDirectory();
     let isFile = entry.isFile();
-    if (entry.isSymbolicLink() || isDirectory) {
-      // Build Output v3 symlinks shared function directories. Track real paths
-      // for every directory so a real dir and its symlink are walked once, in
-      // any order.
-      const resolved = await realpath(target).catch(() => null);
-      if (resolved) {
-        if (seen.has(resolved)) continue;
-        seen.add(resolved);
-      }
-      if (entry.isSymbolicLink()) {
-        const stats = await stat(target).catch(() => null);
-        if (!stats) continue;
-        isDirectory = stats.isDirectory();
-        isFile = stats.isFile();
-      }
+    if (entry.isSymbolicLink()) {
+      const stats = await stat(target).catch(() => null);
+      if (!stats) continue;
+      isDirectory = stats.isDirectory();
+      isFile = stats.isFile();
     }
 
-    if (isDirectory) files.push(...(await htmlFiles(target, seen)));
-    else if (isFile && entry.name.endsWith(".html")) files.push(target);
+    if (isDirectory) found.push(...(await walkFiles(target, matches, nextAncestors)));
+    else if (isFile && matches(entry.name)) found.push(target);
   }
-  return files;
+  return found;
 }
 
 // Map an emitted file to the path that serves it.
@@ -200,7 +197,7 @@ const pages = new Map();
 const collisions = [];
 const unmapped = [];
 
-for (const file of await htmlFiles(outputDir)) {
+for (const file of await walkFiles(outputDir, (name) => name.endsWith(".html"))) {
   const mapped = routeForFile(file);
   const hashes = inlineScriptHashes(await readFile(file, "utf8"));
   if (mapped === null) {
@@ -216,6 +213,11 @@ for (const file of await htmlFiles(outputDir)) {
 
 if (pages.size === 0) fail("no prerendered pages found in the build output - nothing to verify");
 for (const collision of collisions) problems.push(`two emitted files map to one route (${collision})`);
+
+// A pulled environment file must never be packaged into the artifact.
+for (const envFile of await walkFiles(outputDir, (name) => name === ".env" || name.startsWith(".env."))) {
+  problems.push(`build output contains an environment file: ${path.relative(outputDir, envFile)}`);
+}
 
 const ERROR_ROUTES = new Set(["/_not-found", "/_global-error"]);
 const missingPages = manifestRoutes.filter((route) => !ERROR_ROUTES.has(route) && !pages.has(route));
@@ -274,9 +276,7 @@ for (const route of manifestRoutes) {
 // Every CSP rule in the build - including rules for routes that no longer have
 // a page, error routes, and the fallback - must be clean.
 const manifestHashes = new Set(Object.values(manifest).flat());
-for (const { route } of table) {
-  const csp = headerValue(route);
-  if (csp === null) continue;
+for (const { route, csp } of table) {
   const parsed = scriptSrc(csp);
   const label = route.src;
   if (!parsed) {
@@ -299,7 +299,7 @@ if (problems.length > 0) {
 
 console.log(
   `csp-output: ${pages.size} page(s) verified against ${manifestRoutes.length} manifest route(s); ` +
-    `${table.length} routing rule(s); 0 mismatches`,
+    `${table.length} CSP rule(s); 0 mismatches`,
 );
 if (unmapped.length > 0) {
   console.log(`csp-output: ${unmapped.length} page(s) mapped by fallback only (checked against the fallback CSP)`);

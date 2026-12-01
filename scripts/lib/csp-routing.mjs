@@ -1,22 +1,22 @@
-// Resolve which Content-Security-Policy Vercel's build output will actually
-// serve for a given path, and read the script-src hashes out of it.
+// Read the Content-Security-Policy that a build output serves for a path, and
+// the script-src hashes out of it.
 //
-// The platform walks `routes` in order: every matching rule with
-// `continue: true` applies, a later rule overrides an earlier one for the same
-// header, and the first matching rule that does not continue ends the chain.
+// Design note: this does NOT emulate Vercel's routing phases (`handle`,
+// `hit`/`miss`/`error`), conditional rules (`has`/`missing`/`methods`), `dest`
+// rewrites or `important`. Emulating them partially produces confident wrong
+// answers, which is worse than refusing. Instead the route table is reduced to
+// the rules that carry a CSP and the caller asserts the preconditions that make
+// that reduction sound:
+//   - every CSP-bearing rule is unconditional, not `important`, and
+//     `continue: true`, so the serving rule is simply the last one that matches;
+//   - no rule without `src` carries headers;
+//   - every `src` compiles.
+// If a future build breaks any of those, the check fails and a human decides,
+// rather than the check guessing.
 //
-// This exists because comparing a page against a union of every header in the
-// build hides exactly the failures that matter: a header attached to the wrong
-// route, a route whose rule was dropped, a fallback that overrides the
-// per-route rules. But the emulation is deliberately narrow, and anything it
-// cannot model is an error rather than a guess:
-//   - a rule that cannot be compiled to a RegExp is an error;
-//   - a conditional rule (`has`, `missing`, `methods`) that carries a CSP is an
-//     error, because this check cannot prove it does or does not apply;
-//   - conditional rules without a CSP never apply to the plain GETs we check,
-//     so they are skipped;
-//   - phase markers (rules without `src`) carry no headers in this project's
-//     output; if one ever does, that is an error.
+// Scope boundary: routing that never produces a 200 (redirects, 404s) is not
+// modelled here. It is covered by the link crawl and the browser tests, and it
+// cannot change which CSP a served page receives.
 
 export function compileRoutes(config) {
   const table = [];
@@ -33,11 +33,18 @@ export function compileRoutes(config) {
     } catch {
       throw new Error(`route src cannot be evaluated: ${route.src}`);
     }
-    const conditional = Boolean(route.has || route.missing || route.methods);
-    if (conditional && headerValue(route)) {
+    const csp = headerValue(route);
+    if (csp === null) continue;
+    if (route.has || route.missing || route.methods) {
       throw new Error(`conditional CSP rule cannot be evaluated: ${route.src}`);
     }
-    table.push({ route, regex, conditional });
+    if (route.important) {
+      throw new Error(`CSP rule marked important cannot be ordered: ${route.src}`);
+    }
+    if (route.continue !== true) {
+      throw new Error(`CSP rule that terminates routing cannot be modelled: ${route.src}`);
+    }
+    table.push({ route, regex, csp });
   }
   return table;
 }
@@ -50,54 +57,65 @@ export function headerValue(route, name = "content-security-policy") {
   return null;
 }
 
+// The last matching rule wins, so this walks in order and keeps the last match.
 export function servedCsp(table, pathname) {
   let csp = null;
-  for (const { route, regex, conditional } of table) {
-    if (!regex.test(pathname)) continue;
-    if (conditional) continue; // a plain GET does not satisfy the predicate
-    const value = headerValue(route);
-    if (value !== null) csp = value;
-    if (route.continue === true) continue;
-    break;
+  for (const { regex, csp: value } of table) {
+    if (regex.test(pathname)) csp = value;
   }
   return csp;
 }
 
-// Browsers use `script-src-elem` in preference to `script-src` for <script>
-// elements, so a policy that sets it must be judged on it.
+// CSP Level 3 §2.2.1: within a policy, the first occurrence of a directive is
+// the one enforced; later duplicates are ignored.
+function firstDirective(directives, name) {
+  return directives.has(name) ? directives.get(name) : null;
+}
+
+function isWeakening(token) {
+  const normalised = token.toLowerCase();
+  return (
+    normalised === "'unsafe-inline'" ||
+    normalised === "'unsafe-eval'" ||
+    normalised === "'unsafe-hashes'" ||
+    normalised === "*" ||
+    normalised === "data:" ||
+    normalised === "blob:" ||
+    normalised === "http:" ||
+    normalised === "https:" ||
+    /^https?:\/\/\*/.test(normalised) ||
+    /^\*\./.test(normalised)
+  );
+}
+
+// Returns { hashes, weakened } or null when no script-src directive exists.
 //
-// Returns { hashes, weakened } or null when neither directive is present.
+// Element scripts are governed by `script-src-elem` when present, falling back
+// to `script-src`. `eval()` stays governed by `script-src`, and inline event
+// handlers by `script-src-attr` (falling back to `script-src`), so weakness is
+// judged across all three rather than only the directive that carries hashes.
 export function scriptSrc(csp) {
   const directives = new Map();
   for (const part of csp.split(";")) {
     const trimmed = part.trim();
     if (!trimmed) continue;
     const [name, ...tokens] = trimmed.split(/\s+/);
-    directives.set(name.toLowerCase(), tokens);
+    const key = name.toLowerCase();
+    if (!directives.has(key)) directives.set(key, tokens);
   }
-  const tokens = directives.get("script-src-elem") ?? directives.get("script-src");
-  if (!tokens) return null;
 
-  const hashes = tokens
+  const element = firstDirective(directives, "script-src-elem");
+  const fallback = firstDirective(directives, "script-src");
+  const attribute = firstDirective(directives, "script-src-attr");
+  const source = element ?? fallback;
+  if (!source) return null;
+
+  const hashes = source
     .filter((token) => /^'sha256-[A-Za-z0-9+/=]+'$/.test(token))
     .map((token) => token.slice(1, -1))
     .sort();
 
-  const weakened = tokens.some((token) => {
-    const normalised = token.toLowerCase();
-    return (
-      normalised === "'unsafe-inline'" ||
-      normalised === "'unsafe-eval'" ||
-      normalised === "'unsafe-hashes'" ||
-      normalised === "*" ||
-      normalised === "data:" ||
-      normalised === "blob:" ||
-      normalised === "http:" ||
-      normalised === "https:" ||
-      /^https?:\/\/\*/.test(normalised) ||
-      /^\*\./.test(normalised)
-    );
-  });
+  const weakened = [fallback, element, attribute].some((tokens) => tokens !== null && tokens.some(isWeakening));
 
   return { hashes, weakened };
 }

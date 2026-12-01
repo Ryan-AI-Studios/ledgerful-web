@@ -103,3 +103,19 @@ test("a missing pulled env file is exit 2, not an empty pass", () => {
   assert.equal(result.status, 2);
   assert.match(result.stderr, /cannot read \.vercel\/\.env\.production\.local/);
 });
+
+test("an escaped trailing backslash still closes the value", () => {
+  const root = fixture('NEXT_PUBLIC_PATH="C:\\\\temp\\\\"\nVERCEL_ENV="preview"\n');
+  const result = runScript(root, ["preview"]);
+
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.written, /^NEXT_PUBLIC_PATH='C:\\temp\\'$/m);
+});
+
+test("trailing content after the closing quote is refused", () => {
+  const root = fixture('VERCEL_ENV="preview" extra\n');
+  const result = runScript(root, ["preview"]);
+
+  assert.equal(result.status, 2);
+  assert.match(result.stderr, /trailing content after the closing quote/);
+});

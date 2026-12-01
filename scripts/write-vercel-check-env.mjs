@@ -40,11 +40,25 @@ function unescapeDouble(value) {
   return value.replace(/\\(["\\n])/g, (_match, escaped) => (escaped === "n" ? "\n" : escaped));
 }
 
+// Index of the closing quote, honouring backslash escapes (so `"abc\\"` closes
+// at the end rather than at the escaped backslash).
+function findClosingDoubleQuote(value) {
+  for (let index = 0; index < value.length; index += 1) {
+    if (value[index] === "\\") {
+      index += 1;
+      continue;
+    }
+    if (value[index] === '"') return index;
+  }
+  return -1;
+}
+
 // Minimal dotenv reader: skips comments, honours `export `, strips inline
 // comments on unquoted values. A quoted value that does not close on its own
 // line is refused rather than stitched together - Vercel writes single-line
 // values, and a "multiline" value that swallowed the following keys is exactly
-// how a foreign key could leak into this file.
+// how a foreign key could leak into this file. Trailing junk after the closing
+// quote is refused too, rather than silently discarded.
 function parseDotenv(body) {
   const entries = new Map();
   for (const rawLine of body.split(/\r?\n/)) {
@@ -54,22 +68,27 @@ function parseDotenv(body) {
     const equals = line.indexOf("=");
     if (equals === -1) continue;
     const key = line.slice(0, equals).trim();
-    let rest = line.slice(equals + 1).trim();
+    const rest = line.slice(equals + 1).trim();
 
     if (rest.startsWith('"') || rest.startsWith("'")) {
       const quote = rest[0];
-      const close = quote === '"' ? rest.slice(1).search(/(?<!\\)"/) : rest.slice(1).indexOf("'");
+      const inner = rest.slice(1);
+      const close = quote === '"' ? findClosingDoubleQuote(inner) : inner.indexOf("'");
       if (close === -1) {
         throw new Error(`value for ${key} is unterminated or spans lines`);
       }
-      const raw = rest.slice(1, close + 1);
+      const trailing = inner.slice(close + 1).trim();
+      if (trailing !== "" && !trailing.startsWith("#")) {
+        throw new Error(`value for ${key} has trailing content after the closing quote`);
+      }
+      const raw = inner.slice(0, close);
       entries.set(key, quote === '"' ? unescapeDouble(raw) : raw);
       continue;
     }
 
     const comment = rest.search(/\s#/);
-    if (comment !== -1) rest = rest.slice(0, comment);
-    entries.set(key, rest.trim());
+    const value = comment === -1 ? rest : rest.slice(0, comment);
+    entries.set(key, value.trim());
   }
   return entries;
 }

@@ -293,3 +293,61 @@ test("a conditional rule that carries a CSP is refused rather than guessed", () 
   assert.equal(result.status, 1);
   assert.match(result.stderr, /routing table cannot be evaluated: conditional CSP rule/);
 });
+
+test("a phase marker without headers does not disturb header resolution", () => {
+  const result = run(
+    buildFixture({
+      manifest: manifestBase,
+      pages: pagesBase,
+      routes: [fallback, { handle: "filesystem" }, home],
+    }),
+  );
+  assert.equal(result.status, 0, result.stderr);
+});
+
+test("a CSP rule that terminates routing is refused rather than mis-ordered", () => {
+  const route = cspRoute("^/(?:)?$", [H.ok, H.error]);
+  delete route.continue;
+  const result = run(buildFixture({ manifest: manifestBase, pages: pagesBase, routes: [fallback, route] }));
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /CSP rule that terminates routing cannot be modelled/);
+});
+
+test("an important CSP rule is refused rather than mis-ordered", () => {
+  const result = run(
+    buildFixture({
+      manifest: manifestBase,
+      pages: pagesBase,
+      routes: [fallback, cspRoute("^/(?:)?$", [H.ok, H.error], { important: true })],
+    }),
+  );
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /marked important cannot be ordered/);
+});
+
+test("a duplicated script-src is judged by the first directive, as browsers do", () => {
+  const route = cspRoute("^/(?:)?$", [H.ok, H.error]);
+  route.headers["Content-Security-Policy"] = route.headers["Content-Security-Policy"].replace(
+    "script-src 'self'",
+    "script-src 'self' 'unsafe-inline'; script-src 'self'",
+  );
+  const result = run(buildFixture({ manifest: manifestBase, pages: pagesBase, routes: [fallback, route] }));
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /weakens script-src/);
+});
+
+test("a weakened script-src-attr fails even when script-src carries good hashes", () => {
+  const route = cspRoute("^/(?:)?$", [H.ok, H.error]);
+  route.headers["Content-Security-Policy"] += "; script-src-attr 'unsafe-inline'";
+  const result = run(buildFixture({ manifest: manifestBase, pages: pagesBase, routes: [fallback, route] }));
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /weakens script-src/);
+});
+
+test("an environment file inside the build output fails", () => {
+  const root = buildFixture({ manifest: manifestBase, pages: pagesBase, routes: routesBase });
+  writeFileSync(path.join(root, ".vercel", "output", ".env.preview.local"), "SECRET=1\n");
+  const result = run(root);
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /build output contains an environment file/);
+});

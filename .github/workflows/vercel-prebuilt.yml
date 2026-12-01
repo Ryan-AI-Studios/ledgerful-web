@@ -99,7 +99,7 @@ jobs:
         run: |
           node scripts/write-vercel-check-env.mjs "$TARGET"
           set -a
-          . .env.filtered
+          . ./.env.filtered
           set +a
           rm -f .env.filtered
           npm run check:indexing

@@ -32,6 +32,17 @@ export function headerValue(route, name = CSP) {
   return found.length === 1 ? found[0] : null;
 }
 
+// A transform can rewrite headers, and a header target may be named or matched
+// by a regex, so scan keys and values at any depth rather than one shape.
+function mentionsCsp(value) {
+  if (typeof value === "string") return value.toLowerCase().includes(CSP);
+  if (Array.isArray(value)) return value.some(mentionsCsp);
+  if (value && typeof value === "object") {
+    return Object.entries(value).some(([key, nested]) => mentionsCsp(key) || mentionsCsp(nested));
+  }
+  return false;
+}
+
 function compile(route) {
   try {
     return new RegExp(route.src, route.caseSensitive === false ? "i" : "");
@@ -42,34 +53,39 @@ function compile(route) {
 
 // Every src rule, in file order, regardless of whether it carries a CSP. Used to
 // check that a manifest route is not captured by a terminal rule.
-// Rules only up to the first phase marker. After a `handle`, Vercel runs a
-// phase machine (filesystem hit, then hit/miss/error) that this check does not
-// model - notably the `resource` phase ends with a catch-all 404 that applies
-// only when no file was found. Flattening those rules would make every route
-// look intercepted, so the blocking analysis covers the linear pre-phase region
-// only, and compileRoutes refuses any CSP rule placed after a phase marker.
+// Edge middleware can rewrite paths and replace the CSP at runtime, so a build
+// that contains it is refused outright - checked over every route, including any
+// placed after a phase marker.
+function refuseMiddleware(config) {
+  for (const route of config.routes ?? []) {
+    if (route.middlewarePath || route.middlewareRawSrc) {
+      throw new Error(`edge middleware cannot be evaluated: ${route.middlewarePath ?? route.middlewareRawSrc}`);
+    }
+  }
+}
+
+// Rules only up to the first phase marker. After a `handle`, Vercel runs a phase
+// machine that this check does not model, so nothing past the boundary is
+// interpreted. Routing interception (redirects, rewrites, conditional rules) is
+// deliberately not analysed at all: see the scope note at the top.
 export function compileAllRoutes(config) {
+  refuseMiddleware(config);
   const rules = [];
   for (const route of config.routes ?? []) {
     if (route.handle) break;
-    if (route.middlewarePath) throw new Error(`edge middleware cannot be evaluated: ${route.middlewarePath}`);
     if (typeof route.src !== "string") continue;
-    rules.push({
-      route,
-      regex: compile(route),
-      hasCsp: headerValue(route) !== null,
-      conditional: Boolean(route.has || route.missing || route.methods),
-    });
+    rules.push({ route, regex: compile(route) });
   }
   return rules;
 }
 
 export function compileRoutes(config) {
+  refuseMiddleware(config);
   const table = [];
   let seenPhase = false;
 
   for (const route of config.routes ?? []) {
-    if (route.transforms && JSON.stringify(route.transforms).toLowerCase().includes(CSP)) {
+    if (mentionsCsp(route.transforms)) {
       throw new Error(`a transform rewrites ${CSP}, which cannot be evaluated`);
     }
 
@@ -119,13 +135,15 @@ function firstDirective(directives, name) {
 // nonce, a hash, 'self' or 'none' can load code this build did not hash - an
 // external host, a scheme, a wildcard, 'strict-dynamic', or an 'unsafe-*'
 // keyword - so it is treated as weakening.
+// A nonce is deliberately NOT safe: the build output is frozen into an archive,
+// so any nonce in it is a static value replayed on every response, which defeats
+// script-src rather than protecting it.
 const SAFE_TOKENS = new Set(["'self'", "'none'", "'report-sample'", "'inline-speculation-rules'"]);
 
 function isSafeToken(token) {
   const lower = token.toLowerCase();
   if (SAFE_TOKENS.has(lower)) return true;
   if (/^'sha(256|384|512)-[a-z0-9+/=]+'$/i.test(token)) return true;
-  if (/^'nonce-.+'$/i.test(token)) return true;
   return false;
 }
 

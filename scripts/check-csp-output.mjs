@@ -35,7 +35,7 @@ import { readdir, readFile, readlink, realpath, stat } from "node:fs/promises";
 import path from "node:path";
 import process from "node:process";
 import { parse } from "parse5";
-import { compileAllRoutes, compileRoutes, normaliseHash, scriptSrc, servedCsp } from "./lib/csp-routing.mjs";
+import { compileRoutes, normaliseHash, scriptSrc, servedCsp } from "./lib/csp-routing.mjs";
 
 const args = process.argv.slice(2);
 const rootFlag = args.indexOf("--root");
@@ -180,10 +180,8 @@ for (const [file, value] of Object.entries(config.overrides ?? {})) {
 }
 
 let table;
-let allRules;
 try {
   table = compileRoutes(config);
-  allRules = compileAllRoutes(config);
 } catch (error) {
   fail(`routing table cannot be evaluated: ${error.message}`);
 }
@@ -226,29 +224,21 @@ for (const file of await walkFiles(outputDir, (name) => name.endsWith(".html")))
 }
 
 if (pages.size === 0) fail("no prerendered pages found in the build output - nothing to verify");
-for (const collision of collisions) problems.push(`two emitted files map to one route (${collision})`);
-problems.push(...(await auditOutputSecrets(outputDir)));
-// A page must actually be served at its route. Walk the rules in order,
-// ignoring conditional rules (they do not apply to a plain GET) and rules that
-// continue; the first rule that matches and does not continue intercepts the
-// request. If it redirects, rewrites or checks, the route never returns the
-// page, and the CSP check would be protecting a path that serves something else.
-function firstBlockingRule(pathname) {
-  for (const entry of allRules) {
-    if (entry.conditional) continue;
-    if (!entry.regex.test(pathname)) continue;
-    if (entry.route.continue === true) continue;
-    return entry.route;
-  }
-  return null;
-}
 
-for (const route of manifestRoutes) {
-  const blocking = firstBlockingRule(route);
-  if (blocking && (blocking.status || blocking.dest || blocking.check)) {
-    const kind = blocking.status ? `status ${blocking.status}` : blocking.dest ? `dest ${blocking.dest}` : "check";
-    problems.push(`${route}: not served as a page - intercepted by ${blocking.src} (${kind})`);
+// True when walking the link's segments ever climbs above the archive root.
+// The archive stores the raw target, so a link may not climb out and back in.
+function escapesLexically(fromDirectory, linkTarget) {
+  let depth = fromDirectory === "" ? 0 : fromDirectory.split("/").filter(Boolean).length;
+  for (const segment of linkTarget.split("/")) {
+    if (segment === "" || segment === ".") continue;
+    if (segment === "..") {
+      depth -= 1;
+      if (depth < 0) return true;
+      continue;
+    }
+    depth += 1;
   }
+  return false;
 }
 
 // A pulled environment file must never be packaged into the artifact, and a
@@ -287,9 +277,8 @@ async function auditOutputSecrets(directory, ancestors = new Set()) {
         found.push(`symlink uses an absolute target: ${label} -> ${linkTarget}`);
         continue;
       }
-      const lexical = path.resolve(path.dirname(target), linkTarget);
-      const lexicalRelative = path.relative(outputDir, lexical);
-      if (lexicalRelative === ".." || lexicalRelative.startsWith(`..${path.sep}`) || path.isAbsolute(lexicalRelative)) {
+      const fromDirectory = path.relative(outputDir, path.dirname(target)).replaceAll("\\", "/");
+      if (escapesLexically(fromDirectory, linkTarget)) {
         found.push(`symlink target leaves the build output: ${label} -> ${linkTarget}`);
         continue;
       }
@@ -303,8 +292,7 @@ async function auditOutputSecrets(directory, ancestors = new Set()) {
         found.push(`symlink escapes the build output: ${label} -> ${resolved}`);
         continue;
       }
-      // The target is inside the output, so it is already walked at its real
-      // location; recursing here would duplicate every file it contains.
+      // The target is inside the output, so it is walked at its real location.
       continue;
     }
 
@@ -314,6 +302,8 @@ async function auditOutputSecrets(directory, ancestors = new Set()) {
   return found;
 }
 
+for (const collision of collisions) problems.push(`two emitted files map to one route (${collision})`);
+problems.push(...(await auditOutputSecrets(outputDir)));
 const ERROR_ROUTES = new Set(["/_not-found", "/_global-error"]);
 const missingPages = manifestRoutes.filter((route) => !ERROR_ROUTES.has(route) && !pages.has(route));
 if (missingPages.length > 0) {

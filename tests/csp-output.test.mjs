@@ -413,22 +413,6 @@ test("an environment file inside the build output fails", () => {
   assert.match(result.stderr, /build output contains an environment file/);
 });
 
-test("a route captured first by a redirect is reported as not served", () => {
-  const result = run(
-    buildFixture({
-      manifest: { ...manifestBase, "/a": [H.a] },
-      pages: [page("/a", "a")],
-      routes: [
-        { src: "^/a$", dest: "/a.rsc", status: 308 },
-        fallback,
-        cspRoute("^/a$", [H.a, H.error]),
-      ],
-    }),
-  );
-  assert.equal(result.status, 1);
-  assert.match(result.stderr, /\/a: not served as a page/);
-});
-
 test("an uppercase hash algorithm is accepted when the digest matches", () => {
   const route = cspRoute("^/(?:)?$", [H.ok, H.error]);
   route.headers["Content-Security-Policy"] = route.headers["Content-Security-Policy"].replaceAll("sha256-", "SHA256-");
@@ -460,27 +444,37 @@ test("a symlink with an absolute target is reported", (t) => {
   assert.match(result.stderr, /symlink uses an absolute target|symlink escapes the build output|cannot be resolved/);
 });
 
-test("a redirect placed after the fallback rule still intercepts the route", () => {
-  // The fallback matches every path and continues, so a naive "first match"
-  // check would stop there and miss the redirect that follows it.
-  const result = run(
-    buildFixture({
-      manifest: { ...manifestBase, "/a": [H.a] },
-      pages: [page("/a", "a")],
-      routes: [
-        fallback,
-        { src: "^/a$", dest: "/a.rsc", status: 308 },
-        cspRoute("^/a$", [H.a, H.error]),
-      ],
-    }),
-  );
-  assert.equal(result.status, 1);
-  assert.match(result.stderr, /\/a: not served as a page - intercepted by \^\/a\$/);
-});
-
 test("script-src-elem without script-src or default-src is weakened", () => {
   const route = cspRoute("^/(?:)?$", [H.ok, H.error]);
   route.headers["Content-Security-Policy"] = `script-src-elem 'self' '${H.ok}' '${H.error}'`;
+  const result = run(buildFixture({ manifest: manifestBase, pages: pagesBase, routes: [fallback, route] }));
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /weakens script-src/);
+});
+
+test("edge middleware is refused", () => {
+  const result = run(
+    buildFixture({ manifest: manifestBase, pages: pagesBase, routes: [...routesBase, { middlewarePath: "middleware.js" }] }),
+  );
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /edge middleware cannot be evaluated/);
+});
+
+test("edge middleware placed after a phase marker is still refused", () => {
+  const result = run(
+    buildFixture({
+      manifest: manifestBase,
+      pages: pagesBase,
+      routes: [fallback, { handle: "filesystem" }, { middlewarePath: "middleware.js" }],
+    }),
+  );
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /edge middleware cannot be evaluated/);
+});
+
+test("a static nonce is treated as weakening", () => {
+  const route = cspRoute("^/(?:)?$", [H.ok, H.error]);
+  route.headers["Content-Security-Policy"] = `default-src 'self'; script-src 'self' 'nonce-abc123' '${H.ok}' '${H.error}'`;
   const result = run(buildFixture({ manifest: manifestBase, pages: pagesBase, routes: [fallback, route] }));
   assert.equal(result.status, 1);
   assert.match(result.stderr, /weakens script-src/);

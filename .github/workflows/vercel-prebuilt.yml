@@ -87,6 +87,9 @@ jobs:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
         run: vercel pull --yes --environment="$TARGET"
 
+      - name: Prepare the pulled public environment for the post-build checks
+        run: node scripts/write-vercel-check-env.mjs "$TARGET"
+
       - name: vercel build (no deploy)
         run: |
           if [ "$TARGET" = "production" ]; then
@@ -101,7 +104,6 @@ jobs:
         # The pulled env file is never sourced directly: it holds the project's
         # real values, and a value containing shell syntax must not execute.
         run: |
-          node scripts/write-vercel-check-env.mjs "$TARGET"
           set -a
           . ./.env.filtered
           set +a

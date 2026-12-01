@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import process from "node:process";
@@ -364,7 +364,9 @@ test("a file served under an override path is judged by that path", () => {
   const failing = run(root);
   assert.equal(failing.status, 1);
   assert.match(failing.stderr, /\/404: inline script .* is not permitted by the CSP served for this path/);
-});test("a CSP rule that terminates routing is refused rather than mis-ordered", () => {
+});
+
+test("a CSP rule that terminates routing is refused rather than mis-ordered", () => {
   const route = cspRoute("^/(?:)?$", [H.ok, H.error]);
   delete route.continue;
   const result = run(buildFixture({ manifest: manifestBase, pages: pagesBase, routes: [fallback, route] }));
@@ -456,4 +458,30 @@ test("a symlink with an absolute target is reported", (t) => {
   const result = run(root);
   assert.equal(result.status, 1);
   assert.match(result.stderr, /symlink uses an absolute target|symlink escapes the build output|cannot be resolved/);
+});
+
+test("a redirect placed after the fallback rule still intercepts the route", () => {
+  // The fallback matches every path and continues, so a naive "first match"
+  // check would stop there and miss the redirect that follows it.
+  const result = run(
+    buildFixture({
+      manifest: { ...manifestBase, "/a": [H.a] },
+      pages: [page("/a", "a")],
+      routes: [
+        fallback,
+        { src: "^/a$", dest: "/a.rsc", status: 308 },
+        cspRoute("^/a$", [H.a, H.error]),
+      ],
+    }),
+  );
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /\/a: not served as a page - intercepted by \^\/a\$/);
+});
+
+test("script-src-elem without script-src or default-src is weakened", () => {
+  const route = cspRoute("^/(?:)?$", [H.ok, H.error]);
+  route.headers["Content-Security-Policy"] = `script-src-elem 'self' '${H.ok}' '${H.error}'`;
+  const result = run(buildFixture({ manifest: manifestBase, pages: pagesBase, routes: [fallback, route] }));
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /weakens script-src/);
 });

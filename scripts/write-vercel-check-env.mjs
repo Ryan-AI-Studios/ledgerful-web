@@ -89,6 +89,10 @@ function parseDotenv(body) {
       continue;
     }
 
+    if (rest.startsWith("#")) {
+      entries.set(key, "");
+      continue;
+    }
     const comment = rest.search(/\s#/);
     const value = comment === -1 ? rest : rest.slice(0, comment);
     entries.set(key, value.trim());

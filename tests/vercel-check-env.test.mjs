@@ -135,3 +135,11 @@ test("a backtick-quoted value is refused", () => {
   assert.equal(result.status, 2);
   assert.match(result.stderr, /backtick-quoted value for NEXT_PUBLIC_X/);
 });
+
+test("an empty unquoted value with a comment is empty, not the comment", () => {
+  const root = fixture('NEXT_PUBLIC_FOO= # comment\nVERCEL_ENV="preview"\n');
+  const result = runScript(root, ["preview"]);
+
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.written, /^NEXT_PUBLIC_FOO=''$/m);
+});

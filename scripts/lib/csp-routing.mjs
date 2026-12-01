@@ -24,10 +24,12 @@ const CSP = "content-security-policy";
 
 export function headerValue(route, name = CSP) {
   if (!route.headers) return null;
+  const found = [];
   for (const [key, value] of Object.entries(route.headers)) {
-    if (key.toLowerCase() === name) return value;
+    if (key.toLowerCase() === name) found.push(value);
   }
-  return null;
+  if (found.length > 1) throw new Error(`two case-variant ${name} headers on one rule cannot be ordered`);
+  return found.length === 1 ? found[0] : null;
 }
 
 function compile(route) {
@@ -40,12 +42,24 @@ function compile(route) {
 
 // Every src rule, in file order, regardless of whether it carries a CSP. Used to
 // check that a manifest route is not captured by a terminal rule.
+// Rules only up to the first phase marker. After a `handle`, Vercel runs a
+// phase machine (filesystem hit, then hit/miss/error) that this check does not
+// model - notably the `resource` phase ends with a catch-all 404 that applies
+// only when no file was found. Flattening those rules would make every route
+// look intercepted, so the blocking analysis covers the linear pre-phase region
+// only, and compileRoutes refuses any CSP rule placed after a phase marker.
 export function compileAllRoutes(config) {
   const rules = [];
   for (const route of config.routes ?? []) {
-    if (typeof route.src !== "string") continue;
+    if (route.handle) break;
     if (route.middlewarePath) throw new Error(`edge middleware cannot be evaluated: ${route.middlewarePath}`);
-    rules.push({ route, regex: compile(route), hasCsp: headerValue(route) !== null });
+    if (typeof route.src !== "string") continue;
+    rules.push({
+      route,
+      regex: compile(route),
+      hasCsp: headerValue(route) !== null,
+      conditional: Boolean(route.has || route.missing || route.methods),
+    });
   }
   return rules;
 }
@@ -161,7 +175,10 @@ export function scriptSrc(csp) {
 
   const hashes = scriptHashes(source);
   const policies = [fallback, element, attribute, defaultSrc].filter((tokens) => tokens !== null);
-  const weakened = policies.some((tokens) => tokens.some((token) => !isSafeToken(token)));
+  // With script-src-elem set but neither script-src nor default-src, eval() is
+  // unrestricted, so the policy is weakened even if every hash is good.
+  const missingEvalPolicy = element !== null && fallback === null && defaultSrc === null;
+  const weakened = missingEvalPolicy || policies.some((tokens) => tokens.some((token) => !isSafeToken(token)));
   // Every hash declared anywhere in the policy still has to belong to this
   // build, including stale ones left in script-src beside script-src-elem.
   const allHashes = [...new Set(policies.flatMap((tokens) => scriptHashes(tokens)))];

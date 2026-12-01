@@ -228,14 +228,26 @@ for (const file of await walkFiles(outputDir, (name) => name.endsWith(".html")))
 if (pages.size === 0) fail("no prerendered pages found in the build output - nothing to verify");
 for (const collision of collisions) problems.push(`two emitted files map to one route (${collision})`);
 problems.push(...(await auditOutputSecrets(outputDir)));
-// A page must actually be served at its route: if the first matching rule is a
-// redirect, a rewrite or a check, the CSP check would be protecting a path that
-// never returns the page.
+// A page must actually be served at its route. Walk the rules in order,
+// ignoring conditional rules (they do not apply to a plain GET) and rules that
+// continue; the first rule that matches and does not continue intercepts the
+// request. If it redirects, rewrites or checks, the route never returns the
+// page, and the CSP check would be protecting a path that serves something else.
+function firstBlockingRule(pathname) {
+  for (const entry of allRules) {
+    if (entry.conditional) continue;
+    if (!entry.regex.test(pathname)) continue;
+    if (entry.route.continue === true) continue;
+    return entry.route;
+  }
+  return null;
+}
+
 for (const route of manifestRoutes) {
-  const first = allRules.find((entry) => entry.regex.test(route));
-  if (first && !first.hasCsp && (first.route.status || first.route.dest || first.route.check)) {
-    const kind = first.route.status ? `status ${first.route.status}` : first.route.dest ? `dest ${first.route.dest}` : "check";
-    problems.push(`${route}: not served as a page - the first matching rule is ${first.route.src} (${kind})`);
+  const blocking = firstBlockingRule(route);
+  if (blocking && (blocking.status || blocking.dest || blocking.check)) {
+    const kind = blocking.status ? `status ${blocking.status}` : blocking.dest ? `dest ${blocking.dest}` : "check";
+    problems.push(`${route}: not served as a page - intercepted by ${blocking.src} (${kind})`);
   }
 }
 
@@ -267,8 +279,18 @@ async function auditOutputSecrets(directory, ancestors = new Set()) {
 
     if (entry.isSymbolicLink()) {
       const linkTarget = await readlink(target).catch(() => null);
-      if (linkTarget !== null && path.isAbsolute(linkTarget)) {
+      if (linkTarget === null) {
+        found.push(`symlink cannot be read: ${label}`);
+        continue;
+      }
+      if (path.isAbsolute(linkTarget)) {
         found.push(`symlink uses an absolute target: ${label} -> ${linkTarget}`);
+        continue;
+      }
+      const lexical = path.resolve(path.dirname(target), linkTarget);
+      const lexicalRelative = path.relative(outputDir, lexical);
+      if (lexicalRelative === ".." || lexicalRelative.startsWith(`..${path.sep}`) || path.isAbsolute(lexicalRelative)) {
+        found.push(`symlink target leaves the build output: ${label} -> ${linkTarget}`);
         continue;
       }
       const resolved = await realpath(target).catch(() => null);
@@ -281,8 +303,8 @@ async function auditOutputSecrets(directory, ancestors = new Set()) {
         found.push(`symlink escapes the build output: ${label} -> ${resolved}`);
         continue;
       }
-      const stats = await stat(target).catch(() => null);
-      if (stats?.isDirectory()) found.push(...(await auditOutputSecrets(target, nextAncestors)));
+      // The target is inside the output, so it is already walked at its real
+      // location; recursing here would duplicate every file it contains.
       continue;
     }
 

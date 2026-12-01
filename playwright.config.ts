@@ -1,6 +1,6 @@
 import { defineConfig, devices } from "@playwright/test";
 
-const port = 4173;
+const port = 4180;
 const deployedBaseUrl = process.env.PLAYWRIGHT_BASE_URL?.replace(/\/+$/, "");
 const previewBypass = process.env.VERCEL_AUTOMATION_BYPASS_SECRET;
 

@@ -58,6 +58,10 @@ jobs:
             echo "refusing: unexpected project id" >&2
             exit 1
           }
+          case "$TARGET" in
+            preview|production) ;;
+            *) echo "refusing: unknown target $TARGET" >&2; exit 1 ;;
+          esac
           if [ "$TARGET" = "production" ] && [ "$GITHUB_REF" != "refs/heads/main" ]; then
             echo "refusing: a production artifact must be built from refs/heads/main, not $GITHUB_REF" >&2
             exit 1

@@ -34,6 +34,15 @@ function page(route, name = "ok", prefix = "static") {
   return { relative, html: html(TEXTS[name]) };
 }
 
+const cspRoute = (src, hashes, extra = {}) => ({
+  src,
+  headers: {
+    "Content-Security-Policy": `default-src 'self'; script-src 'self' ${hashes.map((h) => `'${h}'`).join(" ")}; style-src 'self'`,
+  },
+  continue: true,
+  ...extra,
+});
+
 // The headers next.config.ts emits: a global fallback first, then one rule per
 // route, both with `continue: true`, so the later rule wins for its path.
 function buildFixture({ manifest, pages, routes, skipManifest = false }) {
@@ -51,19 +60,7 @@ function buildFixture({ manifest, pages, routes, skipManifest = false }) {
     writeFileSync(path.join(root, ".csp", "csp-script-hashes.json"), JSON.stringify(manifest));
   }
 
-  const config = {
-    version: 3,
-    routes: routes.map(({ src, hashes }) => ({
-      src,
-      headers: {
-        "Content-Security-Policy": `default-src 'self'; script-src 'self' ${hashes
-          .map((h) => `'${h}'`)
-          .join(" ")}; style-src 'self'`,
-      },
-      continue: true,
-    })),
-  };
-  writeFileSync(path.join(root, ".vercel", "output", "config.json"), JSON.stringify(config));
+  writeFileSync(path.join(root, ".vercel", "output", "config.json"), JSON.stringify({ version: 3, routes }));
 
   return root;
 }
@@ -74,9 +71,10 @@ function run(root, args = []) {
   return { status: result.status, stdout: result.stdout, stderr: result.stderr };
 }
 
-const fallback = { src: "^/(.*)$", hashes: [H.notFound, H.error] };
+const fallback = cspRoute("^/(.*)$", [H.notFound, H.error]);
+const home = cspRoute("^/(?:)?$", [H.ok, H.error]);
 const manifestBase = { "/": [H.ok], "/_not-found": [H.notFound], "/_global-error": [H.error] };
-const routesBase = [fallback, { src: "^/(?:)?$", hashes: [H.ok, H.error] }];
+const routesBase = [fallback, home];
 const pagesBase = [page("/")];
 
 test("a self-consistent build output passes", () => {
@@ -90,11 +88,7 @@ test("a header bound to the wrong route fails, even though the hash exists elsew
     buildFixture({
       manifest: { ...manifestBase, "/a": [H.a], "/b": [H.b] },
       pages: [page("/a", "a"), page("/b", "b")],
-      routes: [
-        fallback,
-        { src: "^/a$", hashes: [H.b, H.error] },
-        { src: "^/b$", hashes: [H.a, H.error] },
-      ],
+      routes: [fallback, cspRoute("^/a$", [H.b, H.error]), cspRoute("^/b$", [H.a, H.error])],
     }),
   );
   assert.equal(result.status, 1);
@@ -106,7 +100,7 @@ test("a fallback that lands after the per-route rule overrides it and fails", ()
     buildFixture({
       manifest: { ...manifestBase, "/a": [H.a] },
       pages: [page("/a", "a")],
-      routes: [{ src: "^/a$", hashes: [H.a, H.error] }, fallback],
+      routes: [cspRoute("^/a$", [H.a, H.error]), fallback],
     }),
   );
   assert.equal(result.status, 1);
@@ -118,7 +112,7 @@ test("an unmanifested page cannot borrow another route's hash", () => {
     buildFixture({
       manifest: { ...manifestBase, "/a": [H.a] },
       pages: [page("/a", "a"), page("/new", "fresh")],
-      routes: [fallback, { src: "^/a$", hashes: [H.a, H.error] }],
+      routes: [fallback, cspRoute("^/a$", [H.a, H.error])],
     }),
   );
   assert.equal(result.status, 1);
@@ -130,11 +124,23 @@ test("a stale header hash from another build fails", () => {
     buildFixture({
       manifest: manifestBase,
       pages: pagesBase,
-      routes: [fallback, { src: "^/(?:)?$", hashes: [H.ok, H.error, H.gone] }],
+      routes: [fallback, cspRoute("^/(?:)?$", [H.ok, H.error, H.gone])],
     }),
   );
   assert.equal(result.status, 1);
   assert.match(result.stderr, /stale hash from another build/);
+});
+
+test("a stale hash on a rule for a deleted page fails too", () => {
+  const result = run(
+    buildFixture({
+      manifest: manifestBase,
+      pages: pagesBase,
+      routes: [...routesBase, cspRoute("^/gone$", [H.gone, H.error])],
+    }),
+  );
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /rule \^\/gone\$: carries .*\(stale hash from another build\)/);
 });
 
 test("a manifest route with no prerendered page fails instead of passing quietly", () => {
@@ -142,7 +148,7 @@ test("a manifest route with no prerendered page fails instead of passing quietly
     buildFixture({
       manifest: { ...manifestBase, "/gone": [H.gone] },
       pages: pagesBase,
-      routes: [...routesBase, { src: "^/gone$", hashes: [H.gone, H.error] }],
+      routes: [...routesBase, cspRoute("^/gone$", [H.gone, H.error])],
     }),
   );
   assert.equal(result.status, 1);
@@ -154,7 +160,7 @@ test("a page that drifted from its manifest entry fails", () => {
     buildFixture({
       manifest: manifestBase,
       pages: [page("/", "changed")],
-      routes: [fallback, { src: "^/(?:)?$", hashes: [H.changed, H.ok, H.error] }],
+      routes: [fallback, cspRoute("^/(?:)?$", [H.changed, H.ok, H.error])],
     }),
   );
   assert.equal(result.status, 1);
@@ -163,27 +169,24 @@ test("a page that drifted from its manifest entry fails", () => {
 
 test("a missing global fallback fails", () => {
   const result = run(
-    buildFixture({
-      manifest: manifestBase,
-      pages: pagesBase,
-      routes: [{ src: "^/(?:)?$", hashes: [H.ok, H.error] }],
-    }),
+    buildFixture({ manifest: manifestBase, pages: pagesBase, routes: [home] }),
   );
   assert.equal(result.status, 1);
   assert.match(result.stderr, /no CSP applies to an unknown path/);
 });
 
 test("a weakened script-src fails", () => {
-  const root = buildFixture({
-    manifest: manifestBase,
-    pages: pagesBase,
-    routes: [fallback, { src: "^/(?:)?$", hashes: [H.ok, H.error] }],
-  });
-  const configPath = path.join(root, ".vercel", "output", "config.json");
-  const config = JSON.parse(readFileSync(configPath, "utf8"));
-  config.routes[1].headers["Content-Security-Policy"] = config.routes[1].headers["Content-Security-Policy"].replace("script-src 'self'", "script-src 'self' 'unsafe-inline'");
-  writeFileSync(configPath, JSON.stringify(config));
-  const result = run(root);
+  const route = cspRoute("^/(?:)?$", [H.ok, H.error]);
+  route.headers["Content-Security-Policy"] = route.headers["Content-Security-Policy"].replace("script-src 'self'", "script-src 'self' 'unsafe-inline'");
+  const result = run(buildFixture({ manifest: manifestBase, pages: pagesBase, routes: [fallback, route] }));
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /weakens script-src/);
+});
+
+test("script-src-elem is judged, not ignored in favour of script-src", () => {
+  const route = cspRoute("^/(?:)?$", [H.ok, H.error]);
+  route.headers["Content-Security-Policy"] += "; script-src-elem 'self' 'unsafe-inline'";
+  const result = run(buildFixture({ manifest: manifestBase, pages: pagesBase, routes: [fallback, route] }));
   assert.equal(result.status, 1);
   assert.match(result.stderr, /weakens script-src/);
 });
@@ -226,10 +229,10 @@ test("nested static index pages and functions layout are both mapped", () => {
       ],
       routes: [
         fallback,
-        { src: "^/(?:)?$", hashes: [H.ok, H.error] },
-        { src: "^/docs$", hashes: [H.a, H.error] },
-        { src: "^/changelog$", hashes: [H.b, H.error] },
-        { src: "^/blog$", hashes: [H.notFound, H.error] },
+        home,
+        cspRoute("^/docs$", [H.a, H.error]),
+        cspRoute("^/changelog$", [H.b, H.error]),
+        cspRoute("^/blog$", [H.notFound, H.error]),
       ],
     }),
   );
@@ -237,14 +240,56 @@ test("nested static index pages and functions layout are both mapped", () => {
   assert.match(result.stdout, /4 page\(s\) verified/);
 });
 
+test("traced assets inside a function folder are not mistaken for its page", () => {
+  const result = run(
+    buildFixture({
+      manifest: manifestBase,
+      pages: [page("/"), { relative: "functions/index.func/public/ledger/verifier.html", html: html(TEXTS.notFound) }],
+      routes: routesBase,
+    }),
+  );
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /1 page\(s\) verified/);
+});
+
 test("two files mapping to one route fail as ambiguous", () => {
   const result = run(
     buildFixture({
       manifest: { ...manifestBase, "/x": [H.ok] },
       pages: [page("/"), page("/x", "ok"), { relative: "functions/x.func/x.html", html: html(TEXTS.ok) }],
-      routes: [...routesBase, { src: "^/x$", hashes: [H.ok, H.error] }],
+      routes: [...routesBase, cspRoute("^/x$", [H.ok, H.error])],
     }),
   );
   assert.equal(result.status, 1);
   assert.match(result.stderr, /two emitted files map to one route/);
+});
+
+test("a conditional rule without a CSP does not terminate the search", () => {
+  const result = run(
+    buildFixture({
+      manifest: { "/a": [H.a], "/_not-found": [H.notFound], "/_global-error": [H.error] },
+      pages: [page("/a", "a")],
+      routes: [
+        fallback,
+        { src: "^/a$", has: [{ type: "header", key: "rsc" }], dest: "/a.rsc" },
+        cspRoute("^/a$", [H.a, H.error]),
+      ],
+    }),
+  );
+  assert.equal(result.status, 0, result.stderr);
+});
+
+test("a conditional rule that carries a CSP is refused rather than guessed", () => {
+  const result = run(
+    buildFixture({
+      manifest: { ...manifestBase, "/a": [H.a] },
+      pages: [page("/a", "a")],
+      routes: [
+        fallback,
+        cspRoute("^/a$", [H.a, H.error], { has: [{ type: "header", key: "rsc" }] }),
+      ],
+    }),
+  );
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /routing table cannot be evaluated: conditional CSP rule/);
 });

@@ -201,6 +201,7 @@ const problems = [];
 // per-route rule would be served without one.
 const fallbackParsed = allowedHashes("/__csp-fallback-probe__");
 if (!fallbackParsed) fail("no CSP applies to an unknown path - pages outside a per-route rule would be served without one");
+if (!allowedHashes("/__csp-fallback-probe__/nested")) fail("no CSP applies to an unknown nested path - a single-segment catch-all is not a fallback");
 if (fallbackParsed.hashes.length === 0) fail("the fallback CSP carries no script hashes");
 if (fallbackParsed.weakened) fail("the fallback CSP weakens script-src");
 if (fallbackParsed.multiPolicy) fail("the fallback CSP declares comma-separated policies, which this check does not evaluate");
@@ -229,7 +230,7 @@ if (pages.size === 0) fail("no prerendered pages found in the build output - not
 // The archive stores the raw target, so a link may not climb out and back in.
 function escapesLexically(fromDirectory, linkTarget) {
   let depth = fromDirectory === "" ? 0 : fromDirectory.split("/").filter(Boolean).length;
-  for (const segment of linkTarget.split("/")) {
+  for (const segment of linkTarget.split(/[\\/]/)) {
     if (segment === "" || segment === ".") continue;
     if (segment === "..") {
       depth -= 1;
@@ -305,6 +306,12 @@ async function auditOutputSecrets(directory, ancestors = new Set()) {
 for (const collision of collisions) problems.push(`two emitted files map to one route (${collision})`);
 problems.push(...(await auditOutputSecrets(outputDir)));
 const ERROR_ROUTES = new Set(["/_not-found", "/_global-error"]);
+// Error responses are served by the fallback header on arbitrary paths, so the
+// error routes must be permitted by it, not only by a dedicated rule.
+for (const route of ERROR_ROUTES) {
+  const missing = (manifest[route] ?? []).filter((hash) => !fallbackParsed.hashes.includes(hash));
+  if (missing.length > 0) problems.push(`${route}: error-route hash is not permitted by the fallback CSP`);
+}
 const missingPages = manifestRoutes.filter((route) => !ERROR_ROUTES.has(route) && !pages.has(route));
 if (missingPages.length > 0) {
   problems.push(

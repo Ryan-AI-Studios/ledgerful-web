@@ -88,7 +88,7 @@ jobs:
         run: vercel pull --yes --environment="$TARGET"
 
       - name: Prepare the pulled public environment for the post-build checks
-        run: node scripts/write-vercel-check-env.mjs "$TARGET"
+        run: node scripts/write-vercel-check-env.mjs "$TARGET" "$RUNNER_TEMP/vercel-check.env"
 
       - name: vercel build (no deploy)
         run: |
@@ -105,9 +105,9 @@ jobs:
         # real values, and a value containing shell syntax must not execute.
         run: |
           set -a
-          . ./.env.filtered
+          . "$RUNNER_TEMP/vercel-check.env"
           set +a
-          rm -f .env.filtered
+          rm -f "$RUNNER_TEMP/vercel-check.env"
           npm run check:indexing
           npm run check:bundle-secrets
 

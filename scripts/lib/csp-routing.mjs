@@ -10,15 +10,16 @@
 //   - every CSP-bearing rule is unconditional, not `important`, not an override,
 //     carries no `dest`/`status`/`check`, and is `continue: true`;
 //   - no CSP-bearing rule appears after a `handle` phase marker;
-//   - no route carries a `transforms` entry that touches Content-Security-Policy;
+//   - no route carries `transforms` at all (a transform can rewrite headers by
+//     pattern, which this check cannot evaluate);
 //   - no rule without `src` carries headers;
 //   - every `src` compiles.
-// In addition, the caller checks that no manifest route is captured first by a
-// terminal non-CSP rule (a redirect, a `dest` rewrite or a `check`), which would
-// mean the page is not served at that path at all.
 //
-// Scope boundary: edge middleware (`middlewarePath`) would be able to rewrite or
-// override the CSP at runtime; if a build ever contains it, this check refuses.
+// Scope boundary: routing interception is NOT analysed. A redirect, a `dest`
+// rewrite or a conditional rule can mean a page is served at a different path or
+// not at all; that is the link crawl's and the browser tests' job, and claiming
+// it here would require modelling the phase machine. Edge middleware would also
+// be able to replace the CSP at runtime, so a build containing it is refused.
 
 const CSP = "content-security-policy";
 
@@ -30,17 +31,6 @@ export function headerValue(route, name = CSP) {
   }
   if (found.length > 1) throw new Error(`two case-variant ${name} headers on one rule cannot be ordered`);
   return found.length === 1 ? found[0] : null;
-}
-
-// A transform can rewrite headers, and a header target may be named or matched
-// by a regex, so scan keys and values at any depth rather than one shape.
-function mentionsCsp(value) {
-  if (typeof value === "string") return value.toLowerCase().includes(CSP);
-  if (Array.isArray(value)) return value.some(mentionsCsp);
-  if (value && typeof value === "object") {
-    return Object.entries(value).some(([key, nested]) => mentionsCsp(key) || mentionsCsp(nested));
-  }
-  return false;
 }
 
 function compile(route) {
@@ -64,29 +54,14 @@ function refuseMiddleware(config) {
   }
 }
 
-// Rules only up to the first phase marker. After a `handle`, Vercel runs a phase
-// machine that this check does not model, so nothing past the boundary is
-// interpreted. Routing interception (redirects, rewrites, conditional rules) is
-// deliberately not analysed at all: see the scope note at the top.
-export function compileAllRoutes(config) {
-  refuseMiddleware(config);
-  const rules = [];
-  for (const route of config.routes ?? []) {
-    if (route.handle) break;
-    if (typeof route.src !== "string") continue;
-    rules.push({ route, regex: compile(route) });
-  }
-  return rules;
-}
-
 export function compileRoutes(config) {
   refuseMiddleware(config);
   const table = [];
   let seenPhase = false;
 
   for (const route of config.routes ?? []) {
-    if (mentionsCsp(route.transforms)) {
-      throw new Error(`a transform rewrites ${CSP}, which cannot be evaluated`);
+    if (route.transforms && route.transforms.length > 0) {
+      throw new Error("a route carries transforms, which cannot be evaluated");
     }
 
     if (typeof route.src !== "string") {

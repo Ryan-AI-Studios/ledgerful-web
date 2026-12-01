@@ -311,11 +311,14 @@ test("a transform that rewrites the CSP is refused", () => {
     buildFixture({
       manifest: manifestBase,
       pages: pagesBase,
-      routes: [...routesBase, { transforms: { response: { headers: { "Content-Security-Policy": { set: "default-src 'none'" } } } } }],
+      routes: [
+        ...routesBase,
+        { transforms: [{ type: "response.headers", op: "delete", target: { key: { pre: "content-security" } } }] },
+      ],
     }),
   );
   assert.equal(result.status, 1);
-  assert.match(result.stderr, /a transform rewrites content-security-policy/);
+  assert.match(result.stderr, /a route carries transforms/);
 });
 
 test("a comma-separated policy is reported rather than half-read", () => {
@@ -478,4 +481,20 @@ test("a static nonce is treated as weakening", () => {
   const result = run(buildFixture({ manifest: manifestBase, pages: pagesBase, routes: [fallback, route] }));
   assert.equal(result.status, 1);
   assert.match(result.stderr, /weakens script-src/);
+});
+
+test("a dangling symlink is reported", (t) => {
+  const root = buildFixture({ manifest: manifestBase, pages: pagesBase, routes: routesBase });
+  const link = path.join(root, ".vercel", "output", "static", "dangling");
+  try {
+    symlinkSync(path.join(root, ".vercel", "output", "static", "missing.html"), link);
+  } catch (error) {
+    if (!["EPERM", "EACCES", "EINVAL", "UNKNOWN"].includes(error.code)) throw error;
+    rmSync(root, { recursive: true, force: true });
+    t.skip("symlinks are unavailable on this host (permissions)");
+    return;
+  }
+  const result = run(root);
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /symlink cannot be resolved \(dangling or unreadable\)/);
 });

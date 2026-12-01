@@ -60,6 +60,20 @@ jobs:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
         run: npx --yes "vercel@${VERCEL_CLI_VERSION}" pull --yes --environment=preview
 
+      # Key names only. Values are never printed, and the pulled env files are
+      # never committed or uploaded.
+      - name: Record which pulled environment keys exist (names only)
+        run: |
+          ls -la .vercel
+          for f in .vercel/.env*; do
+            [ -f "$f" ] || continue
+            echo "env file: $f"
+            grep -vE '^[[:space:]]*(#|$)' "$f" \
+              | sed -E 's/^[[:space:]]*(export[[:space:]]+)?//' \
+              | cut -d= -f1 \
+              | sort -u
+          done
+
       - name: Layer 1 - next build
         run: npm run build
 
@@ -75,7 +89,15 @@ jobs:
       - name: Layer 2 - vercel build
         id: vercel_build
         continue-on-error: true
-        run: npx --yes "vercel@${VERCEL_CLI_VERSION}" build --yes
+        run: |
+          mkdir -p repro
+          set +e
+          npx --yes "vercel@${VERCEL_CLI_VERSION}" build --yes 2>&1 | tee repro/layer2-vercel-build.log
+          code=${PIPESTATUS[0]}
+          set -e
+          echo "vercel build exit code: ${code}" | tee -a repro/layer2-vercel-build.log
+          printf '%s\n' "${code}" > repro/layer2-vercel-build.exit
+          exit "${code}"
 
       - name: Snapshot the layer 2 manifests
         if: ${{ !cancelled() && steps.vercel_build.outcome != 'skipped' }}
@@ -87,6 +109,33 @@ jobs:
       - name: Compare layer 1 against layer 2
         if: ${{ !cancelled() && steps.vercel_build.outcome != 'skipped' }}
         run: node scripts/repro-compare.mjs
+
+      # Read-only summary of whatever final package the Linux build produced.
+      - name: Summarize the final package (no deploy)
+        if: ${{ !cancelled() && steps.vercel_build.outcome != 'skipped' }}
+        run: |
+          if [ -f .vercel/output/config.json ]; then
+            node -e '
+              const fs = require("node:fs");
+              const c = JSON.parse(fs.readFileSync(".vercel/output/config.json", "utf8"));
+              const routes = c.routes ?? [];
+              console.log("config.json: present");
+              console.log("version=" + c.version);
+              console.log("routes=" + routes.length);
+              console.log("overrides=" + JSON.stringify(c.overrides ?? null));
+              console.log("feed route present=" + JSON.stringify(routes).includes("/changelog/feed.xml"));
+              console.log("first routes: " + JSON.stringify(routes.slice(0, 3)));
+              console.log("last routes: " + JSON.stringify(routes.slice(-3)));
+            '
+          else
+            echo "config.json: absent"
+          fi
+          if [ -d .vercel/output/functions ]; then
+            echo "function entries: $(find .vercel/output/functions -mindepth 1 -maxdepth 1 | wc -l)"
+          else
+            echo "functions: absent"
+          fi
+          find .vercel/output -maxdepth 2 -type d 2>/dev/null | sort | head -40 || true
 
       - name: Upload diagnostics
         if: always()
@@ -101,6 +150,8 @@ jobs:
             repro/layer1-prerender.json
             repro/layer2-csp.json
             repro/layer2-prerender.json
+            repro/layer2-vercel-build.log
+            repro/layer2-vercel-build.exit
             .vercel/output/config.json
             .vercel/output/diagnostics/**
 

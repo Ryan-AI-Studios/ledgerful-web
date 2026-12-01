@@ -5,21 +5,20 @@
 // `hit`/`miss`/`error`), conditional rules (`has`/`missing`/`methods`), `dest`
 // rewrites or `override`. Emulating them partially produces confident wrong
 // answers, which is worse than refusing. Instead the route table is reduced to
-// the rules that carry a CSP and the caller asserts the preconditions that make
+// the rules that carry a CSP, and the caller asserts the preconditions that make
 // that reduction sound:
 //   - every CSP-bearing rule is unconditional, not `important`, not an override,
 //     carries no `dest`/`status`/`check`, and is `continue: true`;
-//   - no CSP-bearing rule appears after a `handle` phase marker, because a
-//     filesystem hit can jump over rules in ways this check does not model;
+//   - no CSP-bearing rule appears after a `handle` phase marker;
 //   - no route carries a `transforms` entry that touches Content-Security-Policy;
 //   - no rule without `src` carries headers;
 //   - every `src` compiles.
-// If a future build breaks any of those, the check fails and a human decides,
-// rather than the check guessing.
+// In addition, the caller checks that no manifest route is captured first by a
+// terminal non-CSP rule (a redirect, a `dest` rewrite or a `check`), which would
+// mean the page is not served at that path at all.
 //
-// Scope boundary: routing that never produces a 200 (redirects, 404s) is not
-// modelled here. It is covered by the link crawl and the browser tests, and it
-// cannot change which CSP a served page receives.
+// Scope boundary: edge middleware (`middlewarePath`) would be able to rewrite or
+// override the CSP at runtime; if a build ever contains it, this check refuses.
 
 const CSP = "content-security-policy";
 
@@ -29,6 +28,26 @@ export function headerValue(route, name = CSP) {
     if (key.toLowerCase() === name) return value;
   }
   return null;
+}
+
+function compile(route) {
+  try {
+    return new RegExp(route.src, route.caseSensitive === false ? "i" : "");
+  } catch {
+    throw new Error(`route src cannot be evaluated: ${route.src}`);
+  }
+}
+
+// Every src rule, in file order, regardless of whether it carries a CSP. Used to
+// check that a manifest route is not captured by a terminal rule.
+export function compileAllRoutes(config) {
+  const rules = [];
+  for (const route of config.routes ?? []) {
+    if (typeof route.src !== "string") continue;
+    if (route.middlewarePath) throw new Error(`edge middleware cannot be evaluated: ${route.middlewarePath}`);
+    rules.push({ route, regex: compile(route), hasCsp: headerValue(route) !== null });
+  }
+  return rules;
 }
 
 export function compileRoutes(config) {
@@ -51,13 +70,7 @@ export function compileRoutes(config) {
     const csp = headerValue(route);
     if (csp === null) continue;
 
-    let regex;
-    try {
-      regex = new RegExp(route.src);
-    } catch {
-      throw new Error(`route src cannot be evaluated: ${route.src}`);
-    }
-
+    const regex = compile(route);
     if (seenPhase) throw new Error(`CSP rule appears after a routing phase marker and cannot be ordered: ${route.src}`);
     if (route.has || route.missing || route.methods) throw new Error(`conditional CSP rule cannot be evaluated: ${route.src}`);
     if (route.important) throw new Error(`CSP rule marked important cannot be ordered: ${route.src}`);
@@ -88,30 +101,35 @@ function firstDirective(directives, name) {
   return directives.has(name) ? directives.get(name) : null;
 }
 
-function isWeakening(token) {
-  const normalised = token.toLowerCase();
-  return (
-    normalised === "'unsafe-inline'" ||
-    normalised === "'unsafe-eval'" ||
-    normalised === "'wasm-unsafe-eval'" ||
-    normalised === "'unsafe-hashes'" ||
-    normalised === "*" ||
-    normalised === "data:" ||
-    normalised === "blob:" ||
-    normalised === "filesystem:" ||
-    normalised === "http:" ||
-    normalised === "https:" ||
-    normalised === "ws:" ||
-    normalised === "wss:" ||
-    normalised === "*:80" ||
-    normalised === "*:443" ||
-    /^[a-z][a-z0-9+.-]*:\/\/\*/.test(normalised) ||
-    /^\*\./.test(normalised)
-  );
+// Allowlist rather than denylist: anything in a script directive that is not a
+// nonce, a hash, 'self' or 'none' can load code this build did not hash - an
+// external host, a scheme, a wildcard, 'strict-dynamic', or an 'unsafe-*'
+// keyword - so it is treated as weakening.
+const SAFE_TOKENS = new Set(["'self'", "'none'", "'report-sample'", "'inline-speculation-rules'"]);
+
+function isSafeToken(token) {
+  const lower = token.toLowerCase();
+  if (SAFE_TOKENS.has(lower)) return true;
+  if (/^'sha(256|384|512)-[a-z0-9+/=]+'$/i.test(token)) return true;
+  if (/^'nonce-.+'$/i.test(token)) return true;
+  return false;
 }
 
-// Returns { hashes, weakened, multiPolicy } or null when no script directive
-// exists at all.
+// Hashes are compared with a normalised algorithm prefix; the base64 digest is
+// case-sensitive and is left alone.
+export function normaliseHash(hash) {
+  return hash.replace(/^sha(256|384|512)-/i, (prefix) => prefix.toLowerCase());
+}
+
+function scriptHashes(tokens) {
+  return tokens
+    .filter((token) => /^'sha(256|384|512)-[a-z0-9+/=]+'$/i.test(token))
+    .map((token) => normaliseHash(token.slice(1, -1)))
+    .sort();
+}
+
+// Returns { hashes, weakened, multiPolicy, allHashes } or null when no script
+// directive exists at all.
 //
 // Element scripts are governed by `script-src-elem` when present, falling back
 // to `script-src` and then `default-src`. `eval()` stays governed by
@@ -141,13 +159,12 @@ export function scriptSrc(csp) {
   const source = element ?? fallback ?? defaultSrc;
   if (!source) return null;
 
-  const hashes = source
-    .filter((token) => /^'sha256-[A-Za-z0-9+/=]+'$/.test(token))
-    .map((token) => token.slice(1, -1))
-    .sort();
-
+  const hashes = scriptHashes(source);
   const policies = [fallback, element, attribute, defaultSrc].filter((tokens) => tokens !== null);
-  const weakened = policies.some((tokens) => tokens.some(isWeakening));
+  const weakened = policies.some((tokens) => tokens.some((token) => !isSafeToken(token)));
+  // Every hash declared anywhere in the policy still has to belong to this
+  // build, including stale ones left in script-src beside script-src-elem.
+  const allHashes = [...new Set(policies.flatMap((tokens) => scriptHashes(tokens)))];
 
-  return { hashes, weakened, multiPolicy };
+  return { hashes, weakened, multiPolicy, allHashes };
 }

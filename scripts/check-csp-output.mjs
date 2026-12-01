@@ -31,11 +31,11 @@
 // Exit codes: 0 self-consistent, 1 mismatch (never deploy), 2 missing input.
 
 import { createHash } from "node:crypto";
-import { readdir, readFile, realpath, stat } from "node:fs/promises";
+import { readdir, readFile, readlink, realpath, stat } from "node:fs/promises";
 import path from "node:path";
 import process from "node:process";
 import { parse } from "parse5";
-import { compileRoutes, scriptSrc, servedCsp } from "./lib/csp-routing.mjs";
+import { compileAllRoutes, compileRoutes, normaliseHash, scriptSrc, servedCsp } from "./lib/csp-routing.mjs";
 
 const args = process.argv.slice(2);
 const rootFlag = args.indexOf("--root");
@@ -46,6 +46,9 @@ if (rootFlag !== -1 && !args[rootFlag + 1]) {
 const root = path.resolve(rootFlag === -1 ? process.cwd() : args[rootFlag + 1]);
 
 const outputDir = path.join(root, ".vercel", "output");
+// Canonical root, so internal symlinks are not mistaken for escapes when the
+// checkout itself lives behind a symlink.
+const outputRoot = await realpath(outputDir).catch(() => path.resolve(outputDir));
 const configFile = path.join(outputDir, "config.json");
 const manifestFile = path.join(root, ".csp", "csp-script-hashes.json");
 
@@ -177,8 +180,10 @@ for (const [file, value] of Object.entries(config.overrides ?? {})) {
 }
 
 let table;
+let allRules;
 try {
   table = compileRoutes(config);
+  allRules = compileAllRoutes(config);
 } catch (error) {
   fail(`routing table cannot be evaluated: ${error.message}`);
 }
@@ -223,6 +228,16 @@ for (const file of await walkFiles(outputDir, (name) => name.endsWith(".html")))
 if (pages.size === 0) fail("no prerendered pages found in the build output - nothing to verify");
 for (const collision of collisions) problems.push(`two emitted files map to one route (${collision})`);
 problems.push(...(await auditOutputSecrets(outputDir)));
+// A page must actually be served at its route: if the first matching rule is a
+// redirect, a rewrite or a check, the CSP check would be protecting a path that
+// never returns the page.
+for (const route of manifestRoutes) {
+  const first = allRules.find((entry) => entry.regex.test(route));
+  if (first && !first.hasCsp && (first.route.status || first.route.dest || first.route.check)) {
+    const kind = first.route.status ? `status ${first.route.status}` : first.route.dest ? `dest ${first.route.dest}` : "check";
+    problems.push(`${route}: not served as a page - the first matching rule is ${first.route.src} (${kind})`);
+  }
+}
 
 // A pulled environment file must never be packaged into the artifact, and a
 // symlink must not point outside the tree that will be archived. This walk does
@@ -251,10 +266,18 @@ async function auditOutputSecrets(directory, ancestors = new Set()) {
     }
 
     if (entry.isSymbolicLink()) {
+      const linkTarget = await readlink(target).catch(() => null);
+      if (linkTarget !== null && path.isAbsolute(linkTarget)) {
+        found.push(`symlink uses an absolute target: ${label} -> ${linkTarget}`);
+        continue;
+      }
       const resolved = await realpath(target).catch(() => null);
-      if (!resolved) continue;
-      const relative = path.relative(outputDir, resolved);
-      if (relative.startsWith("..") || path.isAbsolute(relative)) {
+      if (!resolved) {
+        found.push(`symlink cannot be resolved (dangling or unreadable): ${label}`);
+        continue;
+      }
+      const relative = path.relative(outputRoot, resolved);
+      if (relative === ".." || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative)) {
         found.push(`symlink escapes the build output: ${label} -> ${resolved}`);
         continue;
       }
@@ -283,8 +306,9 @@ for (const [route, page] of pages) {
   const expected = manifest[route];
   // A page without a manifest entry is a public asset (or an error page) served
   // at its literal path, so judge it by the rule that serves that path.
-  const literal = page.overrideKey && overrides.has(page.overrideKey) ? overrides.get(page.overrideKey) : page.literal;
-  const served = allowedHashes(expected ? route : literal);
+  const hasOverride = Boolean(page.overrideKey && overrides.has(page.overrideKey));
+  const lookup = hasOverride ? overrides.get(page.overrideKey) : expected ? route : page.literal;
+  const served = allowedHashes(lookup);
   if (!served) {
     problems.push(`${route}: no Content-Security-Policy script-src applies to this path`);
     continue;
@@ -327,7 +351,7 @@ for (const route of manifestRoutes) {
 
 // Every CSP rule in the build - including rules for routes that no longer have
 // a page, error routes, and the fallback - must be clean.
-const manifestHashes = new Set(Object.values(manifest).flat());
+const manifestHashes = new Set(Object.values(manifest).flat().map(normaliseHash));
 for (const { route, csp } of table) {
   const parsed = scriptSrc(csp);
   const label = route.src;
@@ -338,8 +362,8 @@ for (const { route, csp } of table) {
   if (parsed.weakened) problems.push(`rule ${label}: script-src is weakened by 'unsafe-inline', 'unsafe-eval', 'unsafe-hashes', a scheme or a wildcard`);
   if (parsed.multiPolicy) problems.push(`rule ${label}: declares comma-separated policies, which this check does not evaluate`);
   if (parsed.hashes.length === 0) problems.push(`rule ${label}: script-src has no hashes`);
-  for (const hash of parsed.hashes) {
-    if (!manifestHashes.has(hash)) problems.push(`rule ${label}: carries ${hash}, which is not in this build's manifest (stale hash from another build)`);
+  for (const hash of parsed.allHashes) {
+    if (!manifestHashes.has(normaliseHash(hash))) problems.push(`rule ${label}: carries ${hash}, which is not in this build's manifest (stale hash from another build)`);
   }
 }
 

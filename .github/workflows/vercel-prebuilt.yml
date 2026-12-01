@@ -54,6 +54,10 @@ jobs:
           : "${VERCEL_ORG_ID:?VERCEL_ORG_ID is unset}"
           : "${VERCEL_PROJECT_ID:?VERCEL_PROJECT_ID is unset}"
           : "${VERCEL_TOKEN:?VERCEL_TOKEN is unset}"
+          test "$VERCEL_ORG_ID" = "team_o9nNTbdLvS8IZevdRRvRWbOu" || {
+            echo "refusing: unexpected org id" >&2
+            exit 1
+          }
           test "$VERCEL_PROJECT_ID" = "prj_hPZMXiFe9adD6YMuDQRNMIK9KLut" || {
             echo "refusing: unexpected project id" >&2
             exit 1

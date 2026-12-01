@@ -410,3 +410,50 @@ test("an environment file inside the build output fails", () => {
   assert.equal(result.status, 1);
   assert.match(result.stderr, /build output contains an environment file/);
 });
+
+test("a route captured first by a redirect is reported as not served", () => {
+  const result = run(
+    buildFixture({
+      manifest: { ...manifestBase, "/a": [H.a] },
+      pages: [page("/a", "a")],
+      routes: [
+        { src: "^/a$", dest: "/a.rsc", status: 308 },
+        fallback,
+        cspRoute("^/a$", [H.a, H.error]),
+      ],
+    }),
+  );
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /\/a: not served as a page/);
+});
+
+test("an uppercase hash algorithm is accepted when the digest matches", () => {
+  const route = cspRoute("^/(?:)?$", [H.ok, H.error]);
+  route.headers["Content-Security-Policy"] = route.headers["Content-Security-Policy"].replaceAll("sha256-", "SHA256-");
+  const result = run(buildFixture({ manifest: manifestBase, pages: pagesBase, routes: [fallback, route] }));
+  assert.equal(result.status, 0, result.stderr);
+});
+
+test("a third-party script host is treated as weakening", () => {
+  const route = cspRoute("^/(?:)?$", [H.ok, H.error]);
+  route.headers["Content-Security-Policy"] =
+    `default-src 'self'; script-src 'self' '${H.ok}' '${H.error}' https://cdn.example.com; style-src 'self'`;
+  const result = run(buildFixture({ manifest: manifestBase, pages: pagesBase, routes: [fallback, route] }));
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /weakens script-src/);
+});
+
+test("a symlink with an absolute target is reported", (t) => {
+  const root = buildFixture({ manifest: manifestBase, pages: pagesBase, routes: routesBase });
+  const link = path.join(root, ".vercel", "output", "static", "linked");
+  try {
+    symlinkSync(path.join(root, ".vercel", "output", "static"), link, "junction");
+  } catch {
+    rmSync(root, { recursive: true, force: true });
+    t.skip("symlinks are unavailable on this host");
+    return;
+  }
+  const result = run(root);
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /symlink uses an absolute target|symlink escapes the build output|cannot be resolved/);
+});

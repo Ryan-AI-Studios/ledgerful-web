@@ -114,8 +114,8 @@ jobs:
           export LC_ALL=C
           test -d .vercel/output || { echo "no prebuilt output produced" >&2; exit 1; }
 
-          # GNU tar writes the gzip container itself; gzip -n keeps the wall
-          # clock out of the header, so the archive is a function of the tree.
+          # tar streams the tree; gzip -n keeps the wall clock out of the gzip
+          # header, so the archive is a function of the tree.
           tar --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner \
             -cf - -C .vercel/output . | gzip -n > site.tgz
 

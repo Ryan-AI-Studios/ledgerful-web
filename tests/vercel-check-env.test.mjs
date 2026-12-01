@@ -119,3 +119,19 @@ test("trailing content after the closing quote is refused", () => {
   assert.equal(result.status, 2);
   assert.match(result.stderr, /trailing content after the closing quote/);
 });
+
+test("a duplicate key is refused instead of silently taking the last value", () => {
+  const root = fixture('VERCEL_ENV="preview"\nVERCEL_ENV="production"\n');
+  const result = runScript(root, ["preview"]);
+
+  assert.equal(result.status, 2);
+  assert.match(result.stderr, /duplicate key VERCEL_ENV/);
+});
+
+test("a backtick-quoted value is refused", () => {
+  const root = fixture('VERCEL_ENV="preview"\nNEXT_PUBLIC_X=`multi\nline`\n');
+  const result = runScript(root, ["preview"]);
+
+  assert.equal(result.status, 2);
+  assert.match(result.stderr, /backtick-quoted value for NEXT_PUBLIC_X/);
+});

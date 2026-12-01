@@ -294,7 +294,7 @@ test("a conditional rule that carries a CSP is refused rather than guessed", () 
   assert.match(result.stderr, /routing table cannot be evaluated: conditional CSP rule/);
 });
 
-test("a phase marker without headers does not disturb header resolution", () => {
+test("a CSP rule after a routing phase marker is refused, not silently reordered", () => {
   const result = run(
     buildFixture({
       manifest: manifestBase,
@@ -302,10 +302,69 @@ test("a phase marker without headers does not disturb header resolution", () => 
       routes: [fallback, { handle: "filesystem" }, home],
     }),
   );
-  assert.equal(result.status, 0, result.stderr);
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /appears after a routing phase marker/);
 });
 
-test("a CSP rule that terminates routing is refused rather than mis-ordered", () => {
+test("a transform that rewrites the CSP is refused", () => {
+  const result = run(
+    buildFixture({
+      manifest: manifestBase,
+      pages: pagesBase,
+      routes: [...routesBase, { transforms: { response: { headers: { "Content-Security-Policy": { set: "default-src 'none'" } } } } }],
+    }),
+  );
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /a transform rewrites content-security-policy/);
+});
+
+test("a comma-separated policy is reported rather than half-read", () => {
+  const route = cspRoute("^/(?:)?$", [H.ok, H.error]);
+  route.headers["Content-Security-Policy"] += ", default-src 'none'";
+  const result = run(buildFixture({ manifest: manifestBase, pages: pagesBase, routes: [fallback, route] }));
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /comma-separated policies/);
+});
+
+test("a weakened default-src is caught even when script-src-elem is strong", () => {
+  const route = cspRoute("^/(?:)?$", [H.ok, H.error]);
+  route.headers["Content-Security-Policy"] = `default-src 'self' 'unsafe-inline'; script-src-elem 'self' '${H.ok}' '${H.error}'`;
+  const result = run(buildFixture({ manifest: manifestBase, pages: pagesBase, routes: [fallback, route] }));
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /weakens script-src/);
+});
+
+test("an environment file inside a build-internal directory is still caught", () => {
+  const root = buildFixture({ manifest: manifestBase, pages: pagesBase, routes: routesBase });
+  mkdirSync(path.join(root, ".vercel", "output", "static", "_next"), { recursive: true });
+  writeFileSync(path.join(root, ".vercel", "output", "static", "_next", ".env.production.local"), "SECRET=1\n");
+  const result = run(root);
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /build output contains an environment file: static\/_next\/\.env\.production\.local/);
+});
+
+test("a file served under an override path is judged by that path", () => {
+  // 404.html carries the not-found hashes. The fallback allows them, so the
+  // file passes when judged at /404.html - and must fail when judged at the
+  // clean path /404, whose rule allows only the error hash.
+  const base = {
+    manifest: manifestBase,
+    pages: [page("/"), { relative: "static/404.html", html: html(TEXTS.notFound) }],
+    routes: [...routesBase, cspRoute("^/404$", [H.error])],
+  };
+
+  const passing = run(buildFixture(base));
+  assert.equal(passing.status, 0, passing.stderr);
+
+  const root = buildFixture(base);
+  const configPath = path.join(root, ".vercel", "output", "config.json");
+  const config = JSON.parse(readFileSync(configPath, "utf8"));
+  config.overrides = { "404.html": { path: "404" } };
+  writeFileSync(configPath, JSON.stringify(config));
+  const failing = run(root);
+  assert.equal(failing.status, 1);
+  assert.match(failing.stderr, /\/404: inline script .* is not permitted by the CSP served for this path/);
+});test("a CSP rule that terminates routing is refused rather than mis-ordered", () => {
   const route = cspRoute("^/(?:)?$", [H.ok, H.error]);
   delete route.continue;
   const result = run(buildFixture({ manifest: manifestBase, pages: pagesBase, routes: [fallback, route] }));

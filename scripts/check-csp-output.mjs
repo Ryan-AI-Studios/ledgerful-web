@@ -115,8 +115,9 @@ function routeForFile(file) {
   };
 
   if (relative.startsWith("static/")) {
-    const page = relative.slice("static/".length, -".html".length);
-    return { page: asRoute(page), literal: `/${page}.html` };
+    const key = relative.slice("static/".length);
+    const page = key.slice(0, -".html".length);
+    return { page: asRoute(page), literal: `/${key}`, overrideKey: key };
   }
 
   if (relative.startsWith("functions/")) {
@@ -125,7 +126,7 @@ function routeForFile(file) {
     if (rest.endsWith(".prerender-fallback.html")) {
       const page = rest.slice(0, -".prerender-fallback.html".length);
       const route = page.includes("[") ? null : asRoute(page);
-      return route === null ? null : { page: route, literal: route };
+      return route === null ? null : { page: route, literal: route, overrideKey: null };
     }
 
     const funcIndex = rest.indexOf(".func/");
@@ -168,6 +169,13 @@ const manifest = await readJson(manifestFile, "the generated CSP manifest");
 const manifestRoutes = Object.keys(manifest);
 if (manifestRoutes.length === 0) fail("the CSP manifest is empty - the build produced no hashes");
 
+// Build Output v3 may serve a static file at a clean path declared in
+// `overrides` (404.html -> /404), so that path's rules apply too.
+const overrides = new Map();
+for (const [file, value] of Object.entries(config.overrides ?? {})) {
+  if (value && typeof value.path === "string") overrides.set(file, `/${value.path.replace(/^\/+/, "")}`);
+}
+
 let table;
 try {
   table = compileRoutes(config);
@@ -192,6 +200,7 @@ const fallbackParsed = allowedHashes("/__csp-fallback-probe__");
 if (!fallbackParsed) fail("no CSP applies to an unknown path - pages outside a per-route rule would be served without one");
 if (fallbackParsed.hashes.length === 0) fail("the fallback CSP carries no script hashes");
 if (fallbackParsed.weakened) fail("the fallback CSP weakens script-src");
+if (fallbackParsed.multiPolicy) fail("the fallback CSP declares comma-separated policies, which this check does not evaluate");
 
 const pages = new Map();
 const collisions = [];
@@ -208,15 +217,56 @@ for (const file of await walkFiles(outputDir, (name) => name.endsWith(".html")))
     collisions.push(`${mapped.page}: ${path.relative(outputDir, pages.get(mapped.page).file)} and ${path.relative(outputDir, file)}`);
     continue;
   }
-  pages.set(mapped.page, { file, hashes, literal: mapped.literal });
+  pages.set(mapped.page, { file, hashes, literal: mapped.literal, overrideKey: mapped.overrideKey });
 }
 
 if (pages.size === 0) fail("no prerendered pages found in the build output - nothing to verify");
 for (const collision of collisions) problems.push(`two emitted files map to one route (${collision})`);
+problems.push(...(await auditOutputSecrets(outputDir)));
 
-// A pulled environment file must never be packaged into the artifact.
-for (const envFile of await walkFiles(outputDir, (name) => name === ".env" || name.startsWith(".env."))) {
-  problems.push(`build output contains an environment file: ${path.relative(outputDir, envFile)}`);
+// A pulled environment file must never be packaged into the artifact, and a
+// symlink must not point outside the tree that will be archived. This walk does
+// not skip build-internal directories, because `site.tgz` archives them too.
+async function auditOutputSecrets(directory, ancestors = new Set()) {
+  const found = [];
+  const resolvedDir = await realpath(directory).catch(() => path.resolve(directory));
+  if (ancestors.has(resolvedDir)) return found;
+  const nextAncestors = new Set(ancestors).add(resolvedDir);
+
+  let entries;
+  try {
+    entries = await readdir(directory, { withFileTypes: true });
+  } catch (error) {
+    if (error.code === "ENOENT") return found;
+    throw error;
+  }
+
+  for (const entry of entries) {
+    const target = path.join(directory, entry.name);
+    const label = path.relative(outputDir, target).replaceAll("\\", "/");
+
+    if (entry.name === ".env" || entry.name.startsWith(".env.")) {
+      found.push(`build output contains an environment file: ${label}`);
+      continue;
+    }
+
+    if (entry.isSymbolicLink()) {
+      const resolved = await realpath(target).catch(() => null);
+      if (!resolved) continue;
+      const relative = path.relative(outputDir, resolved);
+      if (relative.startsWith("..") || path.isAbsolute(relative)) {
+        found.push(`symlink escapes the build output: ${label} -> ${resolved}`);
+        continue;
+      }
+      const stats = await stat(target).catch(() => null);
+      if (stats?.isDirectory()) found.push(...(await auditOutputSecrets(target, nextAncestors)));
+      continue;
+    }
+
+    if (entry.isDirectory()) found.push(...(await auditOutputSecrets(target, nextAncestors)));
+  }
+
+  return found;
 }
 
 const ERROR_ROUTES = new Set(["/_not-found", "/_global-error"]);
@@ -233,12 +283,14 @@ for (const [route, page] of pages) {
   const expected = manifest[route];
   // A page without a manifest entry is a public asset (or an error page) served
   // at its literal path, so judge it by the rule that serves that path.
-  const served = allowedHashes(expected ? route : page.literal);
+  const literal = page.overrideKey && overrides.has(page.overrideKey) ? overrides.get(page.overrideKey) : page.literal;
+  const served = allowedHashes(expected ? route : literal);
   if (!served) {
     problems.push(`${route}: no Content-Security-Policy script-src applies to this path`);
     continue;
   }
   if (served.weakened) problems.push(`${route}: the served CSP weakens script-src`);
+  if (served.multiPolicy) problems.push(`${route}: the served CSP declares comma-separated policies, which this check does not evaluate`);
   if (served.hashes.length === 0) problems.push(`${route}: the served CSP has no script hashes`);
 
   for (const hash of page.hashes) {
@@ -284,6 +336,7 @@ for (const { route, csp } of table) {
     continue;
   }
   if (parsed.weakened) problems.push(`rule ${label}: script-src is weakened by 'unsafe-inline', 'unsafe-eval', 'unsafe-hashes', a scheme or a wildcard`);
+  if (parsed.multiPolicy) problems.push(`rule ${label}: declares comma-separated policies, which this check does not evaluate`);
   if (parsed.hashes.length === 0) problems.push(`rule ${label}: script-src has no hashes`);
   for (const hash of parsed.hashes) {
     if (!manifestHashes.has(hash)) problems.push(`rule ${label}: carries ${hash}, which is not in this build's manifest (stale hash from another build)`);

@@ -66,9 +66,12 @@ function parseDotenv(body) {
     if (!line || line.startsWith("#")) continue;
     if (line.startsWith("export ")) line = line.slice("export ".length);
     const equals = line.indexOf("=");
-    if (equals === -1) continue;
+    if (equals === -1) throw new Error(`line without an assignment cannot be parsed: ${line.slice(0, 40)}`);
     const key = line.slice(0, equals).trim();
     const rest = line.slice(equals + 1).trim();
+    if (rest.startsWith("`")) throw new Error(`backtick-quoted value for ${key} is not supported`);
+
+    if (entries.has(key)) throw new Error(`duplicate key ${key}`);
 
     if (rest.startsWith('"') || rest.startsWith("'")) {
       const quote = rest[0];

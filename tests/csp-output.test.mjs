@@ -498,3 +498,34 @@ test("a dangling symlink is reported", (t) => {
   assert.equal(result.status, 1);
   assert.match(result.stderr, /symlink cannot be resolved \(dangling or unreadable\)/);
 });
+
+test("a relative symlink that climbs out of the output is reported", (t) => {
+  const root = buildFixture({ manifest: manifestBase, pages: pagesBase, routes: routesBase });
+  const link = path.join(root, ".vercel", "output", "static", "escape");
+  try {
+    symlinkSync("../../outside.html", link);
+  } catch (error) {
+    if (!["EPERM", "EACCES", "EINVAL", "UNKNOWN"].includes(error.code)) throw error;
+    rmSync(root, { recursive: true, force: true });
+    t.skip("symlinks are unavailable on this host (permissions)");
+    return;
+  }
+  const result = run(root);
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /symlink target leaves the build output/);
+});
+
+test("a valid internal relative symlink is accepted", (t) => {
+  const root = buildFixture({ manifest: manifestBase, pages: pagesBase, routes: routesBase });
+  const link = path.join(root, ".vercel", "output", "static", "alias.txt");
+  try {
+    symlinkSync("index.html", link);
+  } catch (error) {
+    if (!["EPERM", "EACCES", "EINVAL", "UNKNOWN"].includes(error.code)) throw error;
+    rmSync(root, { recursive: true, force: true });
+    t.skip("symlinks are unavailable on this host (permissions)");
+    return;
+  }
+  const result = run(root);
+  assert.equal(result.status, 0, result.stderr);
+});

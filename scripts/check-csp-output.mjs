@@ -66,7 +66,7 @@ async function readJson(file, label) {
   }
 }
 
-const IGNORED_SEGMENTS = new Set(["_next", ".next", "diagnostics", "node_modules"]);
+const IGNORED_SEGMENTS = new Set(["_next", ".next", "node_modules"]);
 
 // Walk the tree once, cycle-safe: only the current path is tracked, so two
 // routes may symlink the same target without one being silently dropped.
@@ -86,6 +86,7 @@ async function walkFiles(directory, matches, ancestors = new Set()) {
   const found = [];
   for (const entry of entries) {
     if (IGNORED_SEGMENTS.has(entry.name)) continue;
+    if (directory === outputDir && entry.name === "diagnostics") continue;
     const target = path.join(directory, entry.name);
 
     let isDirectory = entry.isDirectory();
@@ -197,6 +198,10 @@ function allowedHashes(pathname) {
 
 const problems = [];
 
+// Audit the raw tree first: a symlink must be validated before any walker
+// follows it and reads its target.
+problems.push(...(await auditOutputSecrets(outputDir)));
+
 // A path no rule names must still receive a policy, or every page outside a
 // per-route rule would be served without one.
 const fallbackParsed = allowedHashes("/__csp-fallback-probe__");
@@ -226,22 +231,26 @@ for (const file of await walkFiles(outputDir, (name) => name.endsWith(".html")))
 
 if (pages.size === 0) fail("no prerendered pages found in the build output - nothing to verify");
 
-// Resolve every prefix of the link target and refuse as soon as a prefix's real
-// location leaves the output. This catches chained links that each stay inside
-// lexically but hop outside in reality.
+// Resolve every prefix of the link target, stepping from the canonical location
+// of each hop, and refuse as soon as a prefix's real location leaves the output.
+// This catches chained links that each stay inside lexically but hop outside in
+// reality. A prefix that does not exist yet cannot contain a link, so the walk
+// continues lexically from there; the dangling case is reported separately.
 async function escapesThroughResolution(directory, linkTarget) {
-  let current = directory;
+  let current = await realpath(directory).catch(() => path.resolve(directory));
   for (const segment of linkTarget.split(/[\\/]/)) {
     if (segment === "" || segment === ".") continue;
-    current = path.resolve(current, segment);
-    const resolved = await realpath(current).catch(() => null);
-    if (resolved === null) continue;
-    const relative = path.relative(outputRoot, resolved);
+    if (segment === "..") {
+      current = path.dirname(current);
+    } else {
+      const candidate = path.resolve(current, segment);
+      current = (await realpath(candidate).catch(() => null)) ?? candidate;
+    }
+    const relative = path.relative(outputRoot, current);
     if (relative === ".." || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative)) return true;
   }
   return false;
 }
-
 // True when walking the link's segments ever climbs above the archive root.
 // The archive stores the raw target, so a link may not climb out and back in.
 function escapesLexically(fromDirectory, linkTarget) {
@@ -320,13 +329,19 @@ async function auditOutputSecrets(directory, ancestors = new Set()) {
 }
 
 for (const collision of collisions) problems.push(`two emitted files map to one route (${collision})`);
-problems.push(...(await auditOutputSecrets(outputDir)));
 const ERROR_ROUTES = new Set(["/_not-found", "/_global-error"]);
 // Error responses are served by the fallback header on arbitrary paths, so the
 // error routes must be permitted by it, not only by a dedicated rule.
+const nestedFallback = allowedHashes("/__csp-fallback-probe__/nested");
 for (const route of ERROR_ROUTES) {
-  const missing = (manifest[route] ?? []).filter((hash) => !fallbackParsed.hashes.includes(hash));
-  if (missing.length > 0) problems.push(`${route}: error-route hash is not permitted by the fallback CSP`);
+  if (!manifest[route]) {
+    problems.push(`${route}: missing from the CSP manifest`);
+    continue;
+  }
+  const missing = manifest[route].filter(
+    (hash) => !fallbackParsed.hashes.includes(hash) || !nestedFallback.hashes.includes(hash),
+  );
+  if (missing.length > 0) problems.push(`${route}: error-route hash is not permitted by the fallback CSP on nested paths`);
 }
 const missingPages = manifestRoutes.filter((route) => !ERROR_ROUTES.has(route) && !pages.has(route));
 if (missingPages.length > 0) {

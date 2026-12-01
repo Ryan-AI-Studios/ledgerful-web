@@ -99,6 +99,7 @@ jobs:
           fi
 
       - name: Drop the pulled environment file before the post-build checks
+        if: always()
         run: rm -f ".vercel/.env.${TARGET}.local"
 
       - name: Run the checks that only mean anything with the pulled environment

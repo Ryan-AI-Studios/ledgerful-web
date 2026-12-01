@@ -584,6 +584,81 @@ test("docs index links to golden-path guide", async ({ page }) => {
   await expect(page).toHaveURL(/\/docs\/golden-path/);
 });
 
+function escapeForRegExp(value: string) {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+// WEB-0080 — /docs linked cards must take their accessible name from the
+// visible card content. The pre-fix markup wrote
+// `aria-label={"Open guide: " + title}`, announcing a name that dropped the
+// visible summary and status and did not contain the visible text (WCAG 2.5.3
+// Label in Name; voice control cannot say "click Open guide"). axe's
+// label-content-name-mismatch rule is experimental and off by default, so these
+// explicit assertions are the regression guard: restoring the old aria-label
+// fails the "no author-supplied name" check and the "name contains the visible
+// title" check below.
+test("docs card links derive unique accessible names from visible card text", async ({
+  page,
+}) => {
+  await page.goto("/docs");
+
+  // 11 of the 12 docTopics are linked; "SOC 2 control-evidence mapping" is a
+  // static card (no href) and must stay out of the link-name set.
+  const cards = page.locator("main a.doc-card-link");
+  await expect(cards).toHaveCount(11);
+
+  const accessibleNames: string[] = [];
+
+  for (const card of await cards.all()) {
+    const title = (await card.locator("h3").first().innerText()).trim();
+    expect(title.length, "card title is not empty").toBeGreaterThan(0);
+
+    // No author-supplied name may shadow the visible card text.
+    await expect(card).not.toHaveAttribute("aria-label");
+    await expect(card).not.toHaveAttribute("aria-labelledby");
+
+    // The browser-computed name contains the visible <h3> title.
+    await expect(card).toHaveAccessibleName(new RegExp(escapeForRegExp(title), "i"));
+
+    // Playwright quotes the node when the name contains punctuation, e.g.
+    // `- 'link "MCP setup Available · Runs locally ..."':`.
+    const snapshot = await card.ariaSnapshot();
+    const name = snapshot.match(/- '?link "([^"]*)"/)?.[1];
+    expect(name, `no accessible name in snapshot:\n${snapshot}`).toBeTruthy();
+
+    // The browser's computed name is exactly the tree snapshot, it contains
+    // the visible <h3> title, and only this card answers to it.
+    await expect(card).toHaveAccessibleName(name!);
+    expect(name!).toContain(title);
+    await expect(
+      page.locator("main").getByRole("link", { name: name!, exact: true }),
+    ).toHaveCount(1);
+
+    accessibleNames.push(name!);
+  }
+
+  expect(accessibleNames).toHaveLength(11);
+  expect(new Set(accessibleNames).size).toBe(11);
+});
+
+test("docs card links raise no label-content-name-mismatch violations", async ({ page }) => {
+  await page.goto("/docs");
+
+  // The rule is experimental and off by default, so enable it only where the
+  // regression lives (the card grids) instead of widening the default tags.
+  const results = await new AxeBuilder({ page })
+    .include(".doc-grid")
+    .options({ rules: { "label-content-name-mismatch": { enabled: true } } })
+    .analyze();
+
+  expect(
+    results.violations.map(({ id, nodes }) => ({
+      id,
+      targets: nodes.map((node) => node.target),
+    })),
+  ).toEqual([]);
+});
+
 // WEB-0024 — recomposed /docs/security adds the reads/writes/uploads boundary
 // table, the supply-chain attestation components table, and splits the
 // subprocessor list into two. Seven `.table-scroll` wrappers in total:

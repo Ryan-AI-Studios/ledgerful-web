@@ -196,7 +196,13 @@ jobs:
         run: |
           mkdir -p attempt
           set +e
-          npx --yes "vercel@${VERCEL_CLI_VERSION}" deploy --prebuilt --yes \
+          # 2026-12-01: the plain upload was rejected with
+          #   Error: Too many requests - try again in 24 hours (more than 5000, code: "api-upload-free").
+          #   Try using `--archive=tgz` to limit the amount of files you upload.
+          # The package has 97 function entries + static output, so the per-file upload blows the
+          # 5000-file project cap. --archive=tgz sends one tarball; it changes only the transfer
+          # form, not the built bytes. Still Preview-only: no --prod.
+          npx --yes "vercel@${VERCEL_CLI_VERSION}" deploy --prebuilt --yes --archive=tgz \
             --token "$VERCEL_TOKEN" \
             >attempt/deploy.stdout 2>attempt/deploy.stderr
           code=$?

@@ -24,7 +24,7 @@ export default function DocsSyncPage() {
         <StatusPill maturity="beta" deployment="runs-locally" />
         <p>
           Ledgerful sync writes signed, encrypted bundles to a directory you
-          control. No cloud transport is involved by default.
+          control. No cloud transport is built in.
         </p>
       </section>
 

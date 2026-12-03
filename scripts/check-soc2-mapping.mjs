@@ -14,7 +14,12 @@ import { parse } from "parse5";
 // Parser in this script must stay in sync with src/lib/content/soc2-mapping.ts.
 
 const VENDOR_MAPPINGS_PATH = path.join(process.cwd(), "src", "lib", "content", "soc2-mapping.toml");
-const ENGINE_MAPPINGS_PATH = "C:\\dev\\ledgerful\\mappings\\soc2.toml";
+// Portable instead of a Windows-only absolute path: the sibling engine checkout
+// by default, overridable for CI or a non-standard layout.
+const ENGINE_MAPPINGS_OVERRIDE = process.env.LEDGERFUL_ENGINE_MAPPINGS?.trim();
+const ENGINE_MAPPINGS_PATH =
+  ENGINE_MAPPINGS_OVERRIDE ||
+  path.resolve(process.cwd(), "..", "ledgerful", "mappings", "soc2.toml");
 const BUILT_HTML_PATH = ".next/server/app/docs/soc2-mapping.html";
 
 const NEGATION_MARKERS = [
@@ -219,7 +224,15 @@ function assertVendorMatchesEngine() {
   let engineRaw;
   try {
     engineRaw = readFileSync(ENGINE_MAPPINGS_PATH);
-  } catch {
+  } catch (error) {
+    // Only an absent file is a legitimate soft-pass. An override that exists but
+    // cannot be read (wrong path, directory, permissions) must fail, not silently
+    // certify the vendored copy against nothing.
+    if (ENGINE_MAPPINGS_OVERRIDE || error?.code !== "ENOENT") {
+      throw new Error(
+        `Failed to read engine SOC 2 mapping at ${ENGINE_MAPPINGS_PATH}: ${error?.message ?? error}`,
+      );
+    }
     console.log("Vendored soc2-mapping.toml is the source of truth (engine source not available).");
     return;
   }

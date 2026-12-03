@@ -213,7 +213,7 @@ jobs:
           # The package has 97 function entries + static output, so the per-file upload blows the
           # 5000-file project cap. --archive=tgz sends one tarball; it changes only the transfer
           # form, not the built bytes. The token comes from the environment, not argv.
-          npx --yes "vercel@${VERCEL_CLI_VERSION}" deploy --prebuilt --yes --archive=tgz --environment=preview \
+          npx --yes "vercel@${VERCEL_CLI_VERSION}" deploy --prebuilt --yes --archive=tgz --target=preview \
             >attempt/deploy.stdout 2>attempt/deploy.stderr
           code=$?
           set -e
@@ -304,12 +304,16 @@ jobs:
               const after = parse("attempt/deployments-after.json", "deployments", true);
               const beforeIds = new Set(before.items.map((d) => d.uid));
               let added;
-              if (after.hasNext) {
-                const firstOverlap = after.items.findIndex((d) => beforeIds.has(d.uid));
-                if (firstOverlap === -1) {
+              if (after.hasNext || before.hasNext) {
+                // Anchor on the LAST deployment that also exists in the baseline:
+                // everything before it was created after the baseline. Anchoring on
+                // the first overlap would drop a concurrent deployment that sorts
+                // after it; ignoring pagination would misreport a shifted tail.
+                const lastOverlap = after.items.findLastIndex((d) => beforeIds.has(d.uid));
+                if (lastOverlap === -1) {
                   throw new Error("attempt/deployments-after.json: more new deployments than one page can show since the baseline; comparison is inconclusive");
                 }
-                added = after.items.slice(0, firstOverlap);
+                added = after.items.slice(0, lastOverlap).filter((d) => !beforeIds.has(d.uid));
               } else {
                 added = after.items.filter((d) => !beforeIds.has(d.uid));
               }

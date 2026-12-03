@@ -6,14 +6,25 @@
 #   2. do the environment variables that `vercel pull` brings in change the
 #      inline-script hashes versus a plain CI build?
 #
-# It NEVER deploys: no `vercel deploy`, no `--prebuilt` upload, no project or
-# domain change. Layer 1 (plain `next build`) and layer 2 (`vercel build`, which
-# re-runs the build with the pulled environment) are snapshotted separately so
-# the two hash sets can be compared afterwards.
+# By default it NEVER deploys: no `vercel deploy`, no `--prebuilt` upload, no
+# project or domain change. Layer 1 (plain `next build`) and layer 2
+# (`vercel build`, which re-runs the build with the pulled environment) are
+# snapshotted separately so the two hash sets can be compared afterwards.
+#
+# `preview_attempt: true` opts into exactly one extra step pair: a single
+# `vercel deploy --prebuilt` of the layer 2 package as a Preview. It never
+# passes `--prod`, and it snapshots deployments, aliases and project domains
+# before and after the submission with read-only API reads. The owner approved
+# Preview attempts on 2026-12-01; Production needs separate authority.
 name: Hosted build repro (manual)
 
 on:
   workflow_dispatch:
+    inputs:
+      preview_attempt:
+        description: "Submit ONE prebuilt Preview of the layer 2 package (never production)"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -60,6 +71,24 @@ jobs:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
         run: npx --yes "vercel@${VERCEL_CLI_VERSION}" pull --yes --environment=preview
 
+      # Key names only. Values are never printed, and the pulled env files are
+      # never committed or uploaded. Parsed with `util.parseEnv` rather than
+      # grep/cut: a multiline value must never leak, and a comment-only file must
+      # not abort the job under `bash -e` (an empty grep exits 1).
+      - name: Record which pulled environment keys exist (names only)
+        run: |
+          ls -la .vercel
+          for f in .vercel/.env*; do
+            [ -f "$f" ] || continue
+            echo "env file: $f"
+            node -e '
+              const fs = require("node:fs");
+              const { parseEnv } = require("node:util");
+              const text = fs.readFileSync(process.argv[1], "utf8");
+              for (const key of Object.keys(parseEnv(text)).sort()) console.log(key);
+            ' "$f"
+          done
+
       - name: Layer 1 - next build
         run: npm run build
 
@@ -75,7 +104,15 @@ jobs:
       - name: Layer 2 - vercel build
         id: vercel_build
         continue-on-error: true
-        run: npx --yes "vercel@${VERCEL_CLI_VERSION}" build --yes
+        run: |
+          mkdir -p repro
+          set +e
+          npx --yes "vercel@${VERCEL_CLI_VERSION}" build --yes 2>&1 | tee repro/layer2-vercel-build.log
+          code=${PIPESTATUS[0]}
+          set -e
+          echo "vercel build exit code: ${code}" | tee -a repro/layer2-vercel-build.log
+          printf '%s\n' "${code}" > repro/layer2-vercel-build.exit
+          exit "${code}"
 
       - name: Snapshot the layer 2 manifests
         if: ${{ !cancelled() && steps.vercel_build.outcome != 'skipped' }}
@@ -87,6 +124,242 @@ jobs:
       - name: Compare layer 1 against layer 2
         if: ${{ !cancelled() && steps.vercel_build.outcome != 'skipped' }}
         run: node scripts/repro-compare.mjs
+
+      # Read-only summary of whatever final package the Linux build produced.
+      - name: Summarize the final package (no deploy)
+        if: ${{ !cancelled() && steps.vercel_build.outcome != 'skipped' }}
+        run: |
+          if [ -f .vercel/output/config.json ]; then
+            node -e '
+              const fs = require("node:fs");
+              const c = JSON.parse(fs.readFileSync(".vercel/output/config.json", "utf8"));
+              const routes = c.routes ?? [];
+              console.log("config.json: present");
+              console.log("version=" + c.version);
+              console.log("routes=" + routes.length);
+              console.log("overrides=" + JSON.stringify(c.overrides ?? null));
+              console.log("feed route present=" + JSON.stringify(routes).includes("/changelog/feed.xml"));
+              console.log("first routes: " + JSON.stringify(routes.slice(0, 3)));
+              console.log("last routes: " + JSON.stringify(routes.slice(-3)));
+            '
+          else
+            echo "config.json: absent"
+          fi
+          if [ -d .vercel/output/functions ]; then
+            echo "function entries: $(find .vercel/output/functions -mindepth 1 -maxdepth 1 | wc -l)"
+          else
+            echo "functions: absent"
+          fi
+          find .vercel/output -maxdepth 2 -type d 2>/dev/null | sort | head -40 || true
+
+      # ---- Opt-in single Preview submission (preview_attempt=true only) ----
+      # Read-only provider baseline, captured before any submission. `success()`
+      # rather than `!cancelled()`: a status function disables the implicit
+      # success check, which would let a submission run after the compare or
+      # summary step already failed.
+      - name: Snapshot provider state before the Preview attempt (read-only)
+        id: preview_before
+        if: ${{ success() && inputs.preview_attempt == true && steps.vercel_build.outcome == 'success' }}
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        run: |
+          mkdir -p attempt
+          api="https://api.vercel.com"
+          curl -sS --fail-with-body --max-time 30 -H "Authorization: Bearer ${VERCEL_TOKEN}" \
+            "${api}/v6/deployments?projectId=${VERCEL_PROJECT_ID}&teamId=${VERCEL_ORG_ID}&limit=100" \
+            -o attempt/deployments-before.json
+          curl -sS --fail-with-body --max-time 30 -H "Authorization: Bearer ${VERCEL_TOKEN}" \
+            "${api}/v4/aliases?projectId=${VERCEL_PROJECT_ID}&teamId=${VERCEL_ORG_ID}&limit=100" \
+            -o attempt/aliases-before.json
+          curl -sS --fail-with-body --max-time 30 -H "Authorization: Bearer ${VERCEL_TOKEN}" \
+            "${api}/v9/projects/${VERCEL_PROJECT_ID}/domains?teamId=${VERCEL_ORG_ID}&limit=100" \
+            -o attempt/domains-before.json
+          node -e '
+            const fs = require("node:fs");
+            const load = (p, key, allowPaginated = false) => {
+              const body = JSON.parse(fs.readFileSync(p, "utf8"));
+              if (body?.error) throw new Error(`${p}: ${JSON.stringify(body.error)}`);
+              if (!Array.isArray(body?.[key])) throw new Error(`${p}: no ${key} array`);
+              if (body?.pagination?.next && !allowPaginated) {
+                throw new Error(`${p}: result is paginated; raise the limit before trusting the comparison`);
+              }
+              return body[key];
+            };
+            const dv = load("attempt/deployments-before.json", "deployments", true);
+            console.log("[before] deployments=" + dv.length);
+            for (const d of dv)
+              console.log("  " + d.uid + " target=" + (d.target ?? "preview") + " state=" + (d.readyState ?? d.state) + " sha=" + (d.meta?.githubCommitSha ?? "-"));
+            const al = load("attempt/aliases-before.json", "aliases");
+            console.log("[before] aliases=" + al.length);
+            for (const a of al) console.log("  " + a.alias + " -> " + (a.deploymentId ?? "-") + " branch=" + (a.gitBranch ?? "-"));
+            const dm = load("attempt/domains-before.json", "domains");
+            console.log("[before] project domains=" + dm.length);
+            for (const d of dm) console.log("  " + d.name);
+          '
+
+      - name: Submit exactly one prebuilt Preview (never production)
+        id: preview_deploy
+        # `--target=preview` is explicit; `--prod` must never appear here.
+        if: ${{ success() && inputs.preview_attempt == true && steps.vercel_build.outcome == 'success' && steps.preview_before.outcome == 'success' }}
+        continue-on-error: true
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        run: |
+          mkdir -p attempt
+          set +e
+          # 2026-12-01: the plain upload was rejected with
+          #   Error: Too many requests - try again in 24 hours (more than 5000, code: "api-upload-free").
+          #   Try using `--archive=tgz` to limit the amount of files you upload.
+          # The package has 97 function entries + static output, so the per-file upload blows the
+          # 5000-file project cap. --archive=tgz sends one tarball; it changes only the transfer
+          # form, not the built bytes. The token comes from the environment, not argv.
+          npx --yes "vercel@${VERCEL_CLI_VERSION}" deploy --prebuilt --yes --archive=tgz --target=preview \
+            >attempt/deploy.stdout 2>attempt/deploy.stderr
+          code=$?
+          set -e
+          echo "deploy exit code: ${code}" | tee attempt/deploy.exit
+          echo "--- deploy stdout ---"
+          cat attempt/deploy.stdout
+          echo "--- deploy stderr ---"
+          cat attempt/deploy.stderr
+          exit "${code}"
+
+      - name: Record the deployment URL when one was returned
+        if: ${{ always() && inputs.preview_attempt == true && steps.preview_deploy.outcome != 'skipped' }}
+        run: |
+          mkdir -p attempt
+          url=""
+          if [ -f attempt/deploy.stdout ]; then
+            url=$(grep -Eo 'https://[A-Za-z0-9._-]+' attempt/deploy.stdout | head -1 || true)
+          fi
+          echo "deployment url: ${url:-<none>}"
+          printf '%s\n' "${url}" > attempt/deploy.url
+
+      # Runs after a failed submission too (the after-state is the evidence), but
+      # never when the submission was skipped: a comparison against an absent
+      # baseline would report every existing deployment as new.
+      - name: Snapshot provider state after the Preview attempt (read-only)
+        if: ${{ always() && inputs.preview_attempt == true && steps.preview_deploy.outcome != 'skipped' }}
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        run: |
+          mkdir -p attempt
+          api="https://api.vercel.com"
+          curl -sS --fail-with-body --max-time 30 -H "Authorization: Bearer ${VERCEL_TOKEN}" \
+            "${api}/v6/deployments?projectId=${VERCEL_PROJECT_ID}&teamId=${VERCEL_ORG_ID}&limit=100" \
+            -o attempt/deployments-after.json
+          curl -sS --fail-with-body --max-time 30 -H "Authorization: Bearer ${VERCEL_TOKEN}" \
+            "${api}/v4/aliases?projectId=${VERCEL_PROJECT_ID}&teamId=${VERCEL_ORG_ID}&limit=100" \
+            -o attempt/aliases-after.json
+          curl -sS --fail-with-body --max-time 30 -H "Authorization: Bearer ${VERCEL_TOKEN}" \
+            "${api}/v9/projects/${VERCEL_PROJECT_ID}/domains?teamId=${VERCEL_ORG_ID}&limit=100" \
+            -o attempt/domains-after.json
+          node -e '
+            const fs = require("node:fs");
+            const load = (p, key, allowPaginated = false) => {
+              const body = JSON.parse(fs.readFileSync(p, "utf8"));
+              if (body?.error) throw new Error(`${p}: ${JSON.stringify(body.error)}`);
+              if (!Array.isArray(body?.[key])) throw new Error(`${p}: no ${key} array`);
+              if (body?.pagination?.next && !allowPaginated) {
+                throw new Error(`${p}: result is paginated; raise the limit before trusting the comparison`);
+              }
+              return body[key];
+            };
+            const dv = load("attempt/deployments-after.json", "deployments", true);
+            console.log("[after] deployments=" + dv.length);
+            for (const d of dv)
+              console.log("  " + d.uid + " target=" + (d.target ?? "preview") + " state=" + (d.readyState ?? d.state) + " sha=" + (d.meta?.githubCommitSha ?? "-"));
+            const al = load("attempt/aliases-after.json", "aliases");
+            console.log("[after] aliases=" + al.length);
+            for (const a of al) console.log("  " + a.alias + " -> " + (a.deploymentId ?? "-") + " branch=" + (a.gitBranch ?? "-"));
+            const dm = load("attempt/domains-after.json", "domains");
+            console.log("[after] project domains=" + dm.length);
+            for (const d of dm) console.log("  " + d.name);
+          '
+
+      # Fails the run when the attempt changed Production, an alias or a domain
+      # assignment. Silence here is the dangerous outcome: an API error, a
+      # missing file or an over-full page must be inconclusive, never "0 changes".
+      # `/v6/deployments` is a history log, so it may legitimately paginate; the
+      # comparison anchors on the LAST deployment that also exists in the
+      # baseline (everything before it was created after the baseline) instead
+      # of demanding the whole log.
+      - name: Compare before against after (read-only)
+        if: ${{ always() && inputs.preview_attempt == true && steps.preview_deploy.outcome != 'skipped' && steps.preview_before.outcome == 'success' }}
+        run: |
+          node -e '
+            const fs = require("node:fs");
+            const parse = (p, key, allowPaginated = false) => {
+              const body = JSON.parse(fs.readFileSync(p, "utf8"));
+              if (body?.error) throw new Error(`${p}: ${JSON.stringify(body.error)}`);
+              if (!Array.isArray(body?.[key])) throw new Error(`${p}: no ${key} array`);
+              const hasNext = Boolean(body?.pagination?.next);
+              if (hasNext && !allowPaginated) {
+                throw new Error(`${p}: result is paginated; raise the limit before trusting the comparison`);
+              }
+              return { items: body[key], hasNext };
+            };
+            try {
+              const bad = [];
+              const before = parse("attempt/deployments-before.json", "deployments", true);
+              const after = parse("attempt/deployments-after.json", "deployments", true);
+              const beforeIds = new Set(before.items.map((d) => d.uid));
+              let added;
+              if (after.hasNext || before.hasNext) {
+                // Anchor on the LAST deployment that also exists in the baseline:
+                // everything before it was created after the baseline. Anchoring on
+                // the first overlap would drop a concurrent deployment that sorts
+                // after it; ignoring pagination would misreport a shifted tail.
+                const lastOverlap = after.items.findLastIndex((d) => beforeIds.has(d.uid));
+                if (lastOverlap === -1) {
+                  throw new Error("attempt/deployments-after.json: more new deployments than one page can show since the baseline; comparison is inconclusive");
+                }
+                added = after.items.slice(0, lastOverlap).filter((d) => !beforeIds.has(d.uid));
+              } else {
+                added = after.items.filter((d) => !beforeIds.has(d.uid));
+              }
+              console.log("new deployments after attempt: " + added.length);
+              for (const d of added)
+                console.log("  " + d.uid + " target=" + (d.target ?? "preview") + " state=" + (d.readyState ?? d.state) + " url=" + d.url + " sha=" + (d.meta?.githubCommitSha ?? "-"));
+              const prodAdded = added.filter((d) => d.target === "production");
+              console.log("new PRODUCTION deployments: " + prodAdded.length);
+              if (prodAdded.length > 0) bad.push(`${prodAdded.length} new production deployment(s)`);
+
+              const bm = new Map(parse("attempt/aliases-before.json", "aliases").items.map((x) => [x.alias, x.deploymentId ?? null]));
+              const am = new Map(parse("attempt/aliases-after.json", "aliases").items.map((x) => [x.alias, x.deploymentId ?? null]));
+              let changed = 0;
+              for (const [k, v] of am) {
+                if (!bm.has(k) || bm.get(k) !== v) {
+                  changed += 1;
+                  console.log("  alias change: " + k + " " + (bm.get(k) ?? "<none>") + " -> " + v);
+                }
+              }
+              for (const [k, v] of bm) {
+                if (!am.has(k)) {
+                  changed += 1;
+                  console.log("  alias removed: " + k + " " + v);
+                }
+              }
+              console.log("alias changes: " + changed);
+              if (changed > 0) bad.push(`${changed} alias change(s)`);
+
+              const domainFields = (d) => JSON.stringify([d.gitBranch ?? null, d.redirect ?? null, d.redirectStatusCode ?? null, d.customEnvironmentId ?? null]);
+              const bd = new Map(parse("attempt/domains-before.json", "domains").items.map((d) => [d.name, domainFields(d)]));
+              const ad = new Map(parse("attempt/domains-after.json", "domains").items.map((d) => [d.name, domainFields(d)]));
+              const domainDiff = [...new Set([...bd.keys(), ...ad.keys()])].filter((n) => bd.get(n) !== ad.get(n));
+              console.log("domain assignment changes: " + domainDiff.length + (domainDiff.length ? " " + domainDiff.join(",") : ""));
+              if (domainDiff.length > 0) bad.push(`${domainDiff.length} domain change(s)`);
+
+              if (bad.length > 0) {
+                console.error("::error::Preview attempt changed provider state: " + bad.join("; "));
+                process.exit(1);
+              }
+              console.log("Provider state unchanged: no production deployment, alias or domain change.");
+            } catch (error) {
+              console.error("::error::Provider comparison is inconclusive: " + (error?.message ?? error));
+              process.exit(1);
+            }
+          '
 
       - name: Upload diagnostics
         if: always()
@@ -101,6 +374,9 @@ jobs:
             repro/layer1-prerender.json
             repro/layer2-csp.json
             repro/layer2-prerender.json
+            repro/layer2-vercel-build.log
+            repro/layer2-vercel-build.exit
+            attempt/**
             .vercel/output/config.json
             .vercel/output/diagnostics/**
 
@@ -108,4 +384,10 @@ jobs:
         if: ${{ !cancelled() && steps.vercel_build.outcome == 'failure' }}
         run: |
           echo "vercel build failed on Linux; see the uploaded artifacts before concluding anything about the builder" >&2
+          exit 1
+
+      - name: Surface a failed Preview submission
+        if: ${{ !cancelled() && inputs.preview_attempt == true && steps.preview_deploy.outcome == 'failure' }}
+        run: |
+          echo "prebuilt Preview submission exited non-zero; the stderr above is the deliverable" >&2
           exit 1

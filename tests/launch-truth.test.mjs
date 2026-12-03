@@ -4,7 +4,7 @@ import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
 import ts from "typescript";
-import { checkLaunchTruth, evaluateStaleness } from "../scripts/check-launch-truth.mjs";
+import { actionsOutput, checkLaunchTruth, evaluateStaleness } from "../scripts/check-launch-truth.mjs";
 
 const source = await readFile(new URL("../src/lib/content/launch-facts.ts", import.meta.url), "utf8");
 const { outputText } = ts.transpileModule(source, {
@@ -156,4 +156,26 @@ test("workflow reporter emits the category and propagates the checker exit", () 
     assert.match(output, diagnostic);
     if (code !== 1) assert.doesNotMatch(output, /DRIFT/);
   }
+});
+
+test("actionsOutput annotates warnings and errors for GitHub Actions", () => {
+  const seen = [];
+  const out = actionsOutput(
+    {
+      log: (m) => seen.push(`log:${m}`),
+      warn: (m) => seen.push(`warn:${m}`),
+      error: (m) => seen.push(`error:${m}`),
+    },
+    (line) => seen.push(`annotation:${line}`),
+  );
+  out.log("plain");
+  out.warn("baseline older than 14 days");
+  out.error("STALE - older than 30 days.\nretry 50%");
+  assert.deepEqual(seen, [
+    "log:plain",
+    "warn:baseline older than 14 days",
+    "annotation:::warning::baseline older than 14 days",
+    "error:STALE - older than 30 days.\nretry 50%",
+    "annotation:::error::STALE - older than 30 days.%0Aretry 50%25",
+  ]);
 });

@@ -14,7 +14,11 @@ import { parse } from "parse5";
 // Parser in this script must stay in sync with src/lib/content/soc2-mapping.ts.
 
 const VENDOR_MAPPINGS_PATH = path.join(process.cwd(), "src", "lib", "content", "soc2-mapping.toml");
-const ENGINE_MAPPINGS_PATH = "C:\\dev\\ledgerful\\mappings\\soc2.toml";
+// Portable instead of a Windows-only absolute path: the sibling engine checkout
+// by default, overridable for CI or a non-standard layout.
+const ENGINE_MAPPINGS_PATH =
+  process.env.LEDGERFUL_ENGINE_MAPPINGS ??
+  path.resolve(process.cwd(), "..", "ledgerful", "mappings", "soc2.toml");
 const BUILT_HTML_PATH = ".next/server/app/docs/soc2-mapping.html";
 
 const NEGATION_MARKERS = [

@@ -2,57 +2,136 @@ name: Deployed runtime smoke
 
 on:
   deployment_status:
-    types: [success]
   workflow_dispatch:
     inputs:
-      deployment_url:
-        description: Vercel Preview or production URL
+      deployment_id:
+        description: GitHub deployment ID
         required: true
         type: string
+      status_id:
+        description: Successful GitHub deployment status ID
+        required: true
+        type: string
+      target:
+        description: Deployment destination
+        required: true
+        type: choice
+        options:
+          - immutable
+          - public-alias
 
-permissions:
-  contents: read
-
-concurrency:
-  group: deployed-runtime-${{ github.event.deployment.id || inputs.deployment_url }}
-  cancel-in-progress: true
+permissions: {}
 
 jobs:
-  runtime:
+  resolve:
     if: >-
-      github.event_name == 'workflow_dispatch' ||
-      github.event.deployment_status.state == 'success'
+      github.repository == 'Ryan-AI-Studios/ledgerful-web' &&
+      ((github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+      github.event.deployment_status.state == 'success')
+    permissions:
+      contents: read
+      deployments: read
     runs-on: ubuntu-latest
-    env:
-      PLAYWRIGHT_BASE_URL: >-
-        ${{ github.event.deployment_status.environment_url || inputs.deployment_url }}
-      VERCEL_AUTOMATION_BYPASS_SECRET: >-
-        ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
+    outputs:
+      sha: ${{ steps.target.outputs.sha }}
+      url: ${{ steps.target.outputs.base_url }}
+      immutable_origin: ${{ steps.target.outputs.immutable_origin }}
+      environment: ${{ steps.target.outputs.environment }}
+      expect_indexing: ${{ steps.target.outputs.expect_indexing }}
+      deployment_id: ${{ steps.target.outputs.deployment_id }}
+      status_id: ${{ steps.target.outputs.status_id }}
+      target: ${{ steps.target.outputs.target }}
     steps:
-      - name: Checkout deployed revision
+      - name: Checkout trusted resolver
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event.deployment.sha || github.sha }}
+          ref: refs/heads/main
+          persist-credentials: false
 
       - name: Set up Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24'
+
+      - name: Resolve exact deployment without a bypass credential
+        id: target
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/resolve-deployment-target.mjs
+
+  runtime:
+    needs: resolve
+    if: >-
+      github.workflow_ref == 'Ryan-AI-Studios/ledgerful-web/.github/workflows/deploy-smoke.yml@refs/heads/main' ||
+      (needs.resolve.outputs.environment == 'Production' && github.workflow_sha == needs.resolve.outputs.sha)
+    permissions:
+      contents: read
+      pull-requests: read
+      statuses: read
+    runs-on: ubuntu-latest
+    concurrency:
+      group: deployed-runtime-${{ needs.resolve.outputs.deployment_id }}-${{ needs.resolve.outputs.status_id }}-${{ needs.resolve.outputs.target }}
+      cancel-in-progress: false
+    env:
+      DEPLOYMENT_SHA: ${{ needs.resolve.outputs.sha }}
+      DEPLOYMENT_ENVIRONMENT: ${{ needs.resolve.outputs.environment }}
+      DEPLOYMENT_ID: ${{ needs.resolve.outputs.deployment_id }}
+      DEPLOYMENT_STATUS_ID: ${{ needs.resolve.outputs.status_id }}
+    steps:
+      - name: Checkout trusted source check
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/heads/main
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
           node-version: '24'
           cache: npm
 
+      - name: Verify deployed source before running it
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/verify-deployment-source.mjs
+
+      - name: Checkout deployed revision
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.resolve.outputs.sha }}
+          persist-credentials: false
+
+      - name: Confirm exact checkout
+        run: test "$(git rev-parse HEAD)" = "$DEPLOYMENT_SHA"
+
       - name: Install dependencies
         run: npm ci
+
+      - name: Build an exact-source route inventory
+        env:
+          VERCEL_ENV: ${{ needs.resolve.outputs.environment == 'Production' && 'production' || 'preview' }}
+          VERCEL_GIT_COMMIT_SHA: ${{ needs.resolve.outputs.sha }}
+          NEXT_PUBLIC_ALLOW_INDEXING: 'true'
+        run: npm run build
 
       - name: Install Playwright Chromium
         run: npx playwright install --with-deps chromium
 
-      - name: Check deployed scripts and browser runtime
-        run: npm run check:deploy
+      - name: Check deployed scripts and anonymous browser runtime
+        env:
+          PLAYWRIGHT_BASE_URL: ${{ needs.resolve.outputs.url }}
+          EXPECT_INDEXING: ${{ needs.resolve.outputs.expect_indexing }}
+          DEPLOYMENT_IMMUTABLE_ORIGIN: ${{ needs.resolve.outputs.immutable_origin }}
+          VERCEL_DEPLOYMENT_READ_TOKEN: ${{ needs.resolve.outputs.target == 'public-alias' && secrets.VERCEL_DEPLOYMENT_READ_TOKEN || '' }}
+        run: node scripts/run-deployment-smoke.mjs
 
       - name: Upload Playwright report
         if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: deployed-runtime-playwright-report
-          path: playwright-report/
+          path: |
+            playwright-report/
+            output/deploy-smoke/
           retention-days: 14

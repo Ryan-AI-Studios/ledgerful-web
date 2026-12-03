@@ -603,9 +603,11 @@ test("docs card links derive unique accessible names from visible card text", as
   await page.goto("/docs");
 
   // 11 of the 12 docTopics are linked; "SOC 2 control-evidence mapping" is a
-  // static card (no href) and must stay out of the link-name set.
+  // static card (no href) and must stay out of the link-name set. Keep the
+  // number in one place: it is asserted three times below.
+  const EXPECTED_LINKED_DOC_CARDS = 11;
   const cards = page.locator("main a.doc-card-link");
-  await expect(cards).toHaveCount(11);
+  await expect(cards).toHaveCount(EXPECTED_LINKED_DOC_CARDS);
 
   const accessibleNames: string[] = [];
 
@@ -623,32 +625,36 @@ test("docs card links derive unique accessible names from visible card text", as
     // Playwright quotes the node when the name contains punctuation, e.g.
     // `- 'link "MCP setup Available · Runs locally ..."':`.
     const snapshot = await card.ariaSnapshot();
-    const name = snapshot.match(/- '?link "([^"]*)"/)?.[1];
-    expect(name, `no accessible name in snapshot:\n${snapshot}`).toBeTruthy();
+    // Tolerate the quoted and bare forms, and unescape any embedded `\"`, so a
+    // future card title containing a double quote cannot yield `undefined`.
+    const rawName = snapshot.match(/- (?:')?link "((?:[^"\\]|\\.)*)"/)?.[1];
+    expect(rawName, `no accessible name in snapshot:\n${snapshot}`).toBeTruthy();
+    const name = rawName!.replace(/\\(["\\])/g, "$1");
 
     // The browser's computed name is exactly the tree snapshot, it contains
     // the visible <h3> title, and only this card answers to it.
-    await expect(card).toHaveAccessibleName(name!);
-    expect(name!).toContain(title);
+    await expect(card).toHaveAccessibleName(name);
+    expect(name).toContain(title);
     await expect(
-      page.locator("main").getByRole("link", { name: name!, exact: true }),
+      page.locator("main").getByRole("link", { name, exact: true }),
     ).toHaveCount(1);
 
-    accessibleNames.push(name!);
+    accessibleNames.push(name);
   }
 
-  expect(accessibleNames).toHaveLength(11);
-  expect(new Set(accessibleNames).size).toBe(11);
+  expect(accessibleNames).toHaveLength(EXPECTED_LINKED_DOC_CARDS);
+  expect(new Set(accessibleNames).size).toBe(EXPECTED_LINKED_DOC_CARDS);
 });
 
 test("docs card links raise no label-content-name-mismatch violations", async ({ page }) => {
   await page.goto("/docs");
 
-  // The rule is experimental and off by default, so enable it only where the
-  // regression lives (the card grids) instead of widening the default tags.
+  // The rule is experimental and off by default. `.withRules` runs *only* that
+  // rule, so this test pins exactly the regression it names and cannot start
+  // failing because a future axe best-practice rule was added to the defaults.
   const results = await new AxeBuilder({ page })
     .include(".doc-grid")
-    .options({ rules: { "label-content-name-mismatch": { enabled: true } } })
+    .withRules(["label-content-name-mismatch"])
     .analyze();
 
   expect(

@@ -281,8 +281,9 @@ jobs:
       # assignment. Silence here is the dangerous outcome: an API error, a
       # missing file or an over-full page must be inconclusive, never "0 changes".
       # `/v6/deployments` is a history log, so it may legitimately paginate; the
-      # comparison anchors on the first deployment that also exists in the
-      # baseline instead of demanding the whole log.
+      # comparison anchors on the LAST deployment that also exists in the
+      # baseline (everything before it was created after the baseline) instead
+      # of demanding the whole log.
       - name: Compare before against after (read-only)
         if: ${{ always() && inputs.preview_attempt == true && steps.preview_deploy.outcome != 'skipped' && steps.preview_before.outcome == 'success' }}
         run: |

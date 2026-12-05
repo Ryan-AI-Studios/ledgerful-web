@@ -220,7 +220,7 @@ jobs:
               text=False,
               check=False,
           )
-          placeholder_bytes = placeholder.stdout.encode() if placeholder.returncode == 0 else None
+          placeholder_bytes = placeholder.stdout if placeholder.returncode == 0 else None
 
           # 1. Collect the unique sources and validate each one.
           sources = {}
@@ -278,6 +278,12 @@ jobs:
                   if not os.path.isfile(source_real):
                       failures.append(f"{config_path}: source is not a regular file: {source!r}")
                       continue
+                  resolved_relative = os.path.relpath(source_real, project).replace(os.sep, "/")
+                  if not allowed_source(resolved_relative):
+                      failures.append(
+                          f"{config_path}: source resolves to a blocked path: {resolved_relative!r}"
+                      )
+                      continue
                   if os.stat(source_real).st_nlink > 1:
                       failures.append(f"{config_path}: source is hardlinked: {source!r}")
                       continue
@@ -289,6 +295,7 @@ jobs:
 
           # 2. Stage each unique source once, preserving its mode.
           mapped_root = os.path.join(project, MAPPED)
+          os.makedirs(mapped_root, exist_ok=True)
           total = 0
           for source, source_real in sources.items():
               size = os.path.getsize(source_real)
@@ -351,6 +358,13 @@ jobs:
               for destination, source in (config.get("filePathMap") or {}).items():
                   if not isinstance(source, str) or not source.startswith(f"{MAPPED}/"):
                       failures.append(f"{config_path}: unmapped source {source!r}")
+                      continue
+                  if ".." in source.split("/"):
+                      failures.append(f"{config_path}: traversing source {source!r}")
+                      continue
+                  stripped = source[len(MAPPED) + 1:]
+                  if stripped not in sources:
+                      failures.append(f"{config_path}: source was not staged by this run: {source!r}")
                       continue
                   staged = os.path.join(project, source)
                   if not os.path.isfile(staged):
@@ -501,7 +515,18 @@ jobs:
               except Budget as error:
                   failures.append(str(error))
               else:
-                  print(f"output materializes {materialized_members} members, {materialized_bytes} bytes")
+                  if materialized_members > 200_000:
+                      failures.append(
+                          f"the archive would exceed the member budget ({materialized_members} members)"
+                      )
+                  elif materialized_bytes > (4 << 30):
+                      failures.append(
+                          f"the archive would exceed the byte budget ({materialized_bytes} bytes)"
+                      )
+                  else:
+                      print(
+                          f"output materializes {materialized_members} members, {materialized_bytes} bytes"
+                      )
 
           if failures:
               print("refusing: links in the build output cannot be materialized", file=sys.stderr)

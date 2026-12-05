@@ -257,6 +257,14 @@ jobs:
                           fail(f"member {name!r} has no path")
                       if any(part == ".." for part in parts):
                           fail(f"traversing member path {name!r}")
+                      key = "/".join(parts)
+                      if not (
+                          key == ".vercel"
+                          or key.startswith(".vercel/output")
+                          or key == "_mapped"
+                          or key.startswith("_mapped/")
+                      ):
+                          fail(f"member outside the frozen layout: {name!r}")
                       if member.issparse():
                           fail(f"sparse member {name!r}")
                       if any(key.lower().startswith("gnu.sparse.") for key in member.pax_headers):
@@ -378,7 +386,16 @@ jobs:
                   if os.path.isabs(destination) or ".." in destination.split("/"):
                       offenders.append(f"{path}: unsafe map destination: {destination!r}")
                       continue
-                  if not os.path.isfile(os.path.join(os.environ["DEPLOY_DIR"], source)):
+                  if ".." in source.split("/"):
+                      offenders.append(f"{path}: traversing map source: {source!r}")
+                      continue
+                  deploy_root = os.environ["DEPLOY_DIR"]
+                  resolved = os.path.realpath(os.path.join(deploy_root, source))
+                  mapped_root = os.path.realpath(os.path.join(deploy_root, "_mapped"))
+                  if os.path.commonpath([mapped_root, resolved]) != mapped_root:
+                      offenders.append(f"{path}: map source escapes _mapped: {source!r}")
+                      continue
+                  if not os.path.isfile(resolved):
                       offenders.append(f"{path}: staged source missing: {source!r}")
 
           if offenders:

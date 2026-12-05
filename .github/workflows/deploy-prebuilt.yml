@@ -324,44 +324,69 @@ jobs:
           main()
           PY
 
-      - name: Refuse an artifact that still needs project files
-        # A pre-#97 artifact still carries `filePathMap` entries, which Vercel
-        # resolves against the project root at deploy time. The extractor would
-        # accept it and the deploy would fail on the first missing module.
+      - name: Refuse an artifact whose maps point outside the frozen tree
+        # A pre-#97 artifact carries `filePathMap` entries pointing at project
+        # files, which Vercel resolves from the project root and which the
+        # archive does not cover. A self-contained artifact rewrites every
+        # source to `.vercel/output/_mapped/...`; anything else is refused.
         run: |
           set -euo pipefail
           python3 - <<'PY'
           import json
           import os
+          import stat
           import sys
 
-          root = os.path.join(os.environ["DEPLOY_DIR"], ".vercel", "output")
+          root = os.environ["DEPLOY_DIR"]
+          prefix = ".vercel/output/_mapped/"
           offenders = []
 
 
           def reject_constant(value):
               raise ValueError(f"non-JSON constant {value}")
-          for dirpath, dirnames, filenames in os.walk(root):
+
+
+          for dirpath, dirnames, filenames in os.walk(os.path.join(root, ".vercel", "output")):
               if ".vc-config.json" in dirnames:
-                  offenders.append(os.path.join(dirpath, ".vc-config.json"))
-              if ".vc-config.json" in filenames:
-                  path = os.path.join(dirpath, ".vc-config.json")
-                  try:
-                      with open(path, encoding="utf-8") as handle:
-                          parsed = json.loads(handle.read(), parse_constant=reject_constant)
-                  except ValueError as error:
-                      offenders.append(f"{path}: {error}")
+                  offenders.append(f"{dirpath}/.vc-config.json is a directory")
+              if ".vc-config.json" not in filenames:
+                  continue
+              path = os.path.join(dirpath, ".vc-config.json")
+              info = os.lstat(path)
+              if not stat.S_ISREG(info.st_mode):
+                  offenders.append(f"{path}: config is not a regular file")
+                  continue
+              try:
+                  with open(path, encoding="utf-8") as handle:
+                      parsed = json.loads(handle.read(), parse_constant=reject_constant)
+              except ValueError as error:
+                  offenders.append(f"{path}: {error}")
+                  continue
+              if not isinstance(parsed, dict):
+                  offenders.append(f"{path}: config is not a JSON object")
+                  continue
+              mapping = parsed.get("filePathMap")
+              if mapping is None:
+                  continue
+              if not isinstance(mapping, dict):
+                  offenders.append(f"{path}: filePathMap is not a JSON object")
+                  continue
+              for destination, source in mapping.items():
+                  if not isinstance(source, str) or not source.startswith(prefix):
+                      offenders.append(f"{path}: map source outside the frozen tree: {source!r}")
                       continue
-                  if not isinstance(parsed, dict):
-                      offenders.append(f"{path}: config is not a JSON object")
-                  elif "filePathMap" in parsed:
-                      offenders.append(path)
+                  if os.path.isabs(destination) or ".." in destination.split("/"):
+                      offenders.append(f"{path}: unsafe map destination: {destination!r}")
+                      continue
+                  if not os.path.isfile(os.path.join(root, source)):
+                      offenders.append(f"{path}: staged source missing: {source!r}")
+
           if offenders:
               print("refusing: the artifact still needs files outside itself", file=sys.stderr)
               for offender in offenders[:20]:
                   print(f"  {offender}", file=sys.stderr)
               sys.exit(1)
-          print("artifact is self-contained: no filePathMap remains")
+          print("artifact is self-contained: every map source is staged inside it")
           PY
 
       - name: Inventory the extracted tree before deploying

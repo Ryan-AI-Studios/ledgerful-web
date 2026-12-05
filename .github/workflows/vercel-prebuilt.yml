@@ -229,6 +229,7 @@ jobs:
 
           # 1. Collect the unique sources and validate each one.
           sources = {}
+          hardlinked = set()
           declared_destinations = {}
           configs = 0
           for dirpath, dirnames, filenames in os.walk(os.path.join(root, "functions")):
@@ -327,8 +328,18 @@ jobs:
                       continue
                   if resolved_relative == ".env.example":
                       try:
+                          if placeholder_bytes is None:
+                              failures.append(
+                                  f"{config_path}: .env.example has no committed placeholder"
+                              )
+                              continue
+                          if os.path.getsize(source_real) > len(placeholder_bytes):
+                              failures.append(
+                                  f"{config_path}: .env.example differs from the committed placeholder"
+                              )
+                              continue
                           with open(source_real, "rb") as handle:
-                              if placeholder_bytes is None or handle.read() != placeholder_bytes:
+                              if handle.read(len(placeholder_bytes) + 1) != placeholder_bytes:
                                   failures.append(
                                       f"{config_path}: .env.example differs from the committed placeholder"
                                   )
@@ -401,6 +412,8 @@ jobs:
                               f"{config_path}: destination already has different bytes: {destination!r}"
                           )
                           continue
+                  if os.stat(source_real).st_nlink > 1:
+                      hardlinked.add(source)
                   sources[source] = source_real
 
           # A destination that is a parent of another is caught by checking
@@ -432,6 +445,31 @@ jobs:
               os.makedirs(os.path.dirname(destination), exist_ok=True)
               shutil.copy2(source_real, destination)
               os.chmod(destination, os.stat(source_real).st_mode & 0o777)
+              if source in hardlinked:
+                  # Re-verify the copy: the validation above closed the file,
+                  # and a write through another link could have changed it.
+                  reader = subprocess.Popen(
+                      ["git", "cat-file", "blob", f"HEAD:{source}"],
+                      stdout=subprocess.PIPE,
+                      stderr=subprocess.DEVNULL,
+                  )
+                  matches = True
+                  try:
+                      with open(destination, "rb") as handle:
+                          while True:
+                              left = handle.read(1 << 20)
+                              right = reader.stdout.read(1 << 20)
+                              if left != right:
+                                  matches = False
+                                  break
+                              if not left:
+                                  break
+                  finally:
+                      reader.stdout.close()
+                      reader.wait()
+                  if not matches:
+                      failures.append(f"staged copy is not the committed blob: {source!r}")
+                      continue
 
           # 3. Rewrite each map's source value to the staged copy.
           rewritten_entries = 0

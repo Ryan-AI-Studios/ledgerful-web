@@ -353,6 +353,7 @@ jobs:
           offenders = []
           referenced = set()
           destinations = {}
+          destination_sources = {}
 
           if not os.path.isdir(output_root):
               offenders.append(f"{output_root}: output tree is missing")
@@ -401,6 +402,7 @@ jobs:
                       offenders.append(f"{path}: unsafe map destination: {destination!r}")
                       continue
                   destinations.setdefault(dirpath, set()).add(destination)
+                  destination_sources.setdefault(dirpath, {})[destination] = source
                   if any(part in ("", ".", "..") for part in source.split("/")):
                       offenders.append(f"{path}: map source is not canonical: {source!r}")
                       continue
@@ -425,6 +427,30 @@ jobs:
                       offenders.append(
                           f"{function_dir}: destination {destination!r} is an existing directory"
                       )
+                  existing = os.path.join(function_dir, destination)
+                  staged = os.path.realpath(
+                      os.path.join(
+                          os.environ["DEPLOY_DIR"],
+                          destination_sources.get(function_dir, {}).get(destination, ""),
+                      )
+                  )
+                  if os.path.isfile(existing) and os.path.isfile(staged):
+                      if os.path.getsize(existing) != os.path.getsize(staged):
+                          offenders.append(
+                              f"{function_dir}: destination {destination!r} already has different bytes"
+                          )
+                      else:
+                          with open(existing, "rb") as have, open(staged, "rb") as want:
+                              while True:
+                                  left = have.read(1 << 20)
+                                  right = want.read(1 << 20)
+                                  if left != right:
+                                      offenders.append(
+                                          f"{function_dir}: destination {destination!r} already has different bytes"
+                                      )
+                                      break
+                                  if not left:
+                                      break
                   for ancestor in ancestors(destination):
                       if ancestor in declared:
                           offenders.append(

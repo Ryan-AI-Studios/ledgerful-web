@@ -181,38 +181,40 @@ jobs:
               if real in memo:
                   return memo[real]
               visiting.add(real)
-              files = 0
+              # The directory itself is an archive member, so an empty alias
+              # chain still costs one member per materialized path.
+              members = 1
               size = 0
               with os.scandir(directory) as entries:
                   for entry in entries:
                       try:
                           if entry.is_dir(follow_symlinks=True):
-                              child_files, child_size = totals(entry.path)
-                              files += child_files
+                              child_members, child_size = totals(entry.path)
+                              members += child_members
                               size += child_size
                           elif entry.is_file(follow_symlinks=True):
                               child_size = entry.stat(follow_symlinks=True).st_size
                               if child_size > MAX_FILE_BYTES:
                                   raise Budget(f"{entry.path}: file is too large ({child_size} bytes)")
-                              files += 1
+                              members += 1
                               size += child_size
                       except OSError as error:
                           raise Budget(f"{entry.path}: {error}")
-                  visiting.discard(real)
-              if files > MAX_MEMBERS:
-                  raise Budget(f"dereferencing exceeds the member budget ({files} files)")
+              visiting.discard(real)
+              if members > MAX_MEMBERS:
+                  raise Budget(f"dereferencing exceeds the member budget ({members} members)")
               if size > MAX_TOTAL_BYTES:
                   raise Budget(f"dereferencing exceeds the total byte budget ({size} bytes)")
-              memo[real] = (files, size)
-              return files, size
+              memo[real] = (members, size)
+              return members, size
 
           if not failures:
               try:
-                  materialized_files, materialized_bytes = totals(root)
+                  materialized_members, materialized_bytes = totals(root)
               except Budget as error:
                   failures.append(str(error))
               else:
-                  print(f"output materializes {materialized_files} files, {materialized_bytes} bytes")
+                  print(f"output materializes {materialized_members} members, {materialized_bytes} bytes")
 
           if failures:
               print("refusing: links in the build output cannot be materialized", file=sys.stderr)

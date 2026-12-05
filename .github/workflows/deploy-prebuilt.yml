@@ -401,6 +401,9 @@ jobs:
                   ):
                       offenders.append(f"{path}: unsafe map destination: {destination!r}")
                       continue
+                  if any(ord(ch) < 0x20 or ord(ch) == 0x7F for ch in destination):
+                      offenders.append(f"{path}: control character in destination {destination!r}")
+                      continue
                   destinations.setdefault(dirpath, set()).add(destination)
                   destination_sources.setdefault(dirpath, {})[destination] = source
                   if any(part in ("", ".", "..") for part in source.split("/")):

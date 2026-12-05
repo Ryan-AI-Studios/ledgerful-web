@@ -659,6 +659,22 @@ jobs:
           # Passing the two top-level entries lets tar recurse, and no `.`
           # member is emitted.
           test -d _mapped || { echo "no staged sources produced" >&2; exit 1; }
+          # Vercel's packer applies the process umask when it repacks the tree,
+          # so normalize the frozen modes to what it will upload.
+          python3 - <<'PY'
+          import os
+          import stat
+
+          mask = 0o022
+          for root in (".vercel/output", "_mapped"):
+              for dirpath, dirnames, filenames in os.walk(root):
+                  for name in dirnames + filenames:
+                      target = os.path.join(dirpath, name)
+                      if os.path.islink(target):
+                          continue
+                      mode = stat.S_IMODE(os.lstat(target).st_mode)
+                      os.chmod(target, mode & ~mask)
+          PY
           tar --dereference --hard-dereference \
             --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner \
             -cf - .vercel/output _mapped | gzip -n > site.tgz

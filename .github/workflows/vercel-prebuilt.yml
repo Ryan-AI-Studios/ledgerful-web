@@ -129,6 +129,7 @@ jobs:
 
           root = os.path.realpath(".vercel/output")
           project = os.path.realpath(".")
+          node_modules = os.path.realpath(os.path.join(project, "node_modules"))
           materialized = 0
           configs = 0
           total = 0
@@ -208,9 +209,21 @@ jobs:
                       continue
                   # Every mapping Next emits names an installed dependency. A
                   # source outside node_modules could be a file the repository
-                  # excludes from uploads (a local .env, say), so refuse it.
+                  # excludes from uploads (a local .env, say), so refuse it -
+                  # and check where the source *resolves*, because a symlink
+                  # under node_modules can point at `src/.env`.
                   if not source.startswith("node_modules/"):
                       failures.append(f"{config_path}: source is outside node_modules: {source!r}")
+                      config_failed = True
+                      continue
+                  if not inside(node_modules, source_real):
+                      failures.append(
+                          f"{config_path}: source resolves outside node_modules: {source!r}"
+                      )
+                      config_failed = True
+                      continue
+                  if os.lstat(os.path.join(project, source)).st_nlink > 1:
+                      failures.append(f"{config_path}: source is hardlinked: {source!r}")
                       config_failed = True
                       continue
                   size = os.path.getsize(source_real)

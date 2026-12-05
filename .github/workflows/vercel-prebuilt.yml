@@ -102,6 +102,89 @@ jobs:
         if: always()
         run: rm -f ".vercel/.env.${TARGET}.local"
 
+      - name: Materialize the files Vercel would otherwise upload from the project
+        # A Next.js prebuilt output leaves `filePathMap` entries in each
+        # function's `.vc-config.json` pointing at project-relative
+        # `node_modules/...` files, and `vercel deploy --prebuilt` uploads those
+        # files from the project root at deploy time. That makes the deployed
+        # payload larger than the frozen archive and unbound by its digest.
+        # Copy every mapped source to its destination inside the function, drop
+        # the mapping, and fail closed on anything that cannot be materialized.
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json
+          import os
+          import shutil
+          import sys
+
+          root = os.path.abspath(".vercel/output")
+          project = os.path.abspath(".")
+          materialized = 0
+          configs = 0
+          failures = []
+
+          def inside(base, path):
+              return os.path.commonpath([base, os.path.abspath(path)]) == base
+
+          for dirpath, dirnames, filenames in os.walk(os.path.join(root, "functions")):
+              if ".vc-config.json" not in filenames:
+                  continue
+              config_path = os.path.join(dirpath, ".vc-config.json")
+              with open(config_path, encoding="utf-8") as handle:
+                  config = json.load(handle)
+              mapping = config.get("filePathMap") or {}
+              if not mapping:
+                  continue
+              configs += 1
+              for destination, source in mapping.items():
+                  if os.path.isabs(destination) or ".." in destination.split("/"):
+                      failures.append(f"{config_path}: unsafe destination {destination!r}")
+                      continue
+                  if os.path.isabs(source) or ".." in source.split("/"):
+                      failures.append(f"{config_path}: unsafe source {source!r}")
+                      continue
+                  src = os.path.join(project, source)
+                  dst = os.path.join(dirpath, destination)
+                  if not inside(project, src):
+                      failures.append(f"{config_path}: source escapes the project: {source!r}")
+                      continue
+                  if not inside(dirpath, dst):
+                      failures.append(f"{config_path}: destination escapes the function: {destination!r}")
+                      continue
+                  if not os.path.isfile(src):
+                      failures.append(f"{config_path}: missing source {source!r}")
+                      continue
+                  os.makedirs(os.path.dirname(dst), exist_ok=True)
+                  if os.path.exists(dst):
+                      with open(dst, "rb") as have, open(src, "rb") as want:
+                          if have.read() != want.read():
+                              failures.append(
+                                  f"{config_path}: destination already has different bytes: {destination!r}"
+                              )
+                              continue
+                  else:
+                      shutil.copy2(src, dst)
+                  materialized += 1
+              config.pop("filePathMap", None)
+              with open(config_path, "w", encoding="utf-8", newline="\n") as handle:
+                  json.dump(config, handle, indent=2)
+                  handle.write("\n")
+
+          for dirpath, dirnames, filenames in os.walk(root):
+              if ".vc-config.json" in filenames:
+                  with open(os.path.join(dirpath, ".vc-config.json"), encoding="utf-8") as handle:
+                      if "filePathMap" in json.load(handle):
+                          failures.append(f"{dirpath}/.vc-config.json still declares filePathMap")
+
+          if failures:
+              print("refusing: the build output cannot be made self-contained", file=sys.stderr)
+              for failure in failures:
+                  print(f"  {failure}", file=sys.stderr)
+              sys.exit(1)
+          print(f"materialized {materialized} mapped files across {configs} function configs")
+          PY
+
       - name: Run the checks that only mean anything with the pulled environment
         # These inspect the build that `vercel build` just produced in place
         # (`.next/`); the artifact itself is verified by check-csp-output.mjs.

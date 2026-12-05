@@ -102,41 +102,46 @@ jobs:
         if: always()
         run: rm -f ".vercel/.env.${TARGET}.local"
 
-      - name: Materialize the files Vercel would otherwise upload from the project
-        # A Next.js prebuilt output leaves `filePathMap` entries in each
-        # function's `.vc-config.json` pointing at project-relative
-        # `node_modules/...` files, and `vercel deploy --prebuilt` uploads those
-        # files from the project root at deploy time. That makes the deployed
-        # payload larger than the frozen archive and unbound by its digest.
-        # Copy every mapped source to its destination inside the function, drop
-        # the mapping, and fail closed on anything that cannot be materialized.
+      - name: Stage the files Vercel would otherwise upload from the project
+        # A Next.js prebuilt output keeps `filePathMap` entries in each
+        # function's `.vc-config.json`; `vercel deploy --prebuilt` uploads those
+        # sources from the project root at deploy time, so the frozen archive
+        # would not cover the deployed payload. The unique sources are small
+        # (243 on the first real build, referenced 693,090 times), so stage each
+        # one once under `.vercel/output/_mapped/` and rewrite the map's source
+        # value to point there. The maps stay in place, so Vercel still places
+        # each file at its function destination, and the inventory and
+        # attestation now cover every byte that is uploaded.
         run: |
           set -euo pipefail
+          # Fresh staging every run: a stale file here would ship in the
+          # archive and in Vercel's walk.
+          rm -rf _mapped
           python3 - <<'PY'
           import json
           import os
           import shutil
           import stat
+          import subprocess
           import sys
           import tempfile
 
           MAX_FILE_BYTES = 1 << 30
-          MAX_TOTAL_BYTES = 4 << 30
+          MAX_MAPPED_BYTES = 4 << 30
+          MAPPED = "_mapped"
+          ALLOWED_PREFIXES = ("node_modules/", ".next/", "public/", "src/")
+          ALLOWED_ROOT_FILES = {"package.json", ".env.example"}
 
           for candidate in (".vercel", ".vercel/output", ".vercel/output/functions"):
               if os.path.islink(candidate):
                   print(f"refusing: {candidate} is a symlink", file=sys.stderr)
                   sys.exit(1)
+          if os.path.islink("node_modules"):
+              print("refusing: node_modules is a symlink", file=sys.stderr)
+              sys.exit(1)
 
           root = os.path.realpath(".vercel/output")
           project = os.path.realpath(".")
-          if os.path.islink(os.path.join(project, "node_modules")):
-              print("refusing: node_modules is a symlink", file=sys.stderr)
-              sys.exit(1)
-          node_modules = os.path.realpath(os.path.join(project, "node_modules"))
-          materialized = 0
-          configs = 0
-          total = 0
           failures = []
 
 
@@ -159,6 +164,73 @@ jobs:
               return None
 
 
+          CREDENTIAL_NAMES = {
+              ".npmrc",
+              ".netrc",
+              ".git-credentials",
+              "id_rsa",
+              "id_ed25519",
+          }
+          CREDENTIAL_SUFFIXES = (".pem", ".key", ".p12", ".pfx", ".keystore")
+
+
+          def original_source(source):
+              prefix = f"{MAPPED}/"
+              return source[len(prefix):] if source.startswith(prefix) else source
+
+
+          def ancestor_paths(path):
+              parts = path.split("/")
+              return ["/".join(parts[: index ]) for index in range(1, len(parts))]
+
+
+          def allowed_source(source):
+              name = source.rsplit("/", 1)[-1]
+              if name.startswith(".env") and source != ".env.example":
+                  return False
+              if name in CREDENTIAL_NAMES or name.endswith(CREDENTIAL_SUFFIXES):
+                  return False
+              if source in ALLOWED_ROOT_FILES:
+                  return True
+              return any(source.startswith(prefix) for prefix in ALLOWED_PREFIXES)
+
+
+          def read_config(config_path):
+              config_stat = os.lstat(config_path)
+              if stat.S_ISLNK(config_stat.st_mode):
+                  raise ValueError("config is a symlink")
+              if not stat.S_ISREG(config_stat.st_mode):
+                  raise ValueError("config is not a regular file")
+              with open(config_path, encoding="utf-8") as handle:
+                  parsed = json.loads(handle.read(), parse_constant=reject_constant)
+              if not isinstance(parsed, dict):
+                  raise ValueError("config is not a JSON object")
+              return parsed
+
+
+          def write_config(config_path, config):
+              descriptor, temporary = tempfile.mkstemp(
+                  dir=os.path.dirname(config_path), prefix=".vc-config.", suffix=".tmp"
+              )
+              with os.fdopen(descriptor, "w", encoding="utf-8", newline="\n") as handle:
+                  json.dump(config, handle, indent=2, allow_nan=False)
+                  handle.write("\n")
+              os.replace(temporary, config_path)
+
+
+          # The committed placeholder is the only dotenv-shaped file allowed.
+          placeholder = subprocess.run(
+              ["git", "show", "HEAD:.env.example"],
+              capture_output=True,
+              text=False,
+              check=False,
+          )
+          placeholder_bytes = placeholder.stdout if placeholder.returncode == 0 else None
+
+          # 1. Collect the unique sources and validate each one.
+          sources = {}
+          declared_destinations = {}
+          configs = 0
           for dirpath, dirnames, filenames in os.walk(os.path.join(root, "functions")):
               if ".vc-config.json" in dirnames:
                   failures.append(f"{dirpath}/.vc-config.json is a directory")
@@ -166,21 +238,10 @@ jobs:
               if ".vc-config.json" not in filenames:
                   continue
               config_path = os.path.join(dirpath, ".vc-config.json")
-              config_stat = os.lstat(config_path)
-              if stat.S_ISLNK(config_stat.st_mode):
-                  failures.append(f"{config_path}: config is a symlink")
-                  continue
-              if not stat.S_ISREG(config_stat.st_mode):
-                  failures.append(f"{config_path}: config is not a regular file")
-                  continue
               try:
-                  with open(config_path, encoding="utf-8") as handle:
-                      config = json.loads(handle.read(), parse_constant=reject_constant)
+                  config = read_config(config_path)
               except ValueError as error:
                   failures.append(f"{config_path}: {error}")
-                  continue
-              if not isinstance(config, dict):
-                  failures.append(f"{config_path}: config is not a JSON object")
                   continue
               if "filePathMap" not in config:
                   continue
@@ -188,182 +249,237 @@ jobs:
               if not isinstance(mapping, dict):
                   failures.append(f"{config_path}: filePathMap is not a JSON object")
                   continue
-              if not mapping:
-                  # An empty map names no external files; drop the key so the
-                  # final scan does not reject it.
-                  rewritten = dict(config)
-                  rewritten.pop("filePathMap", None)
-                  descriptor, temporary = tempfile.mkstemp(
-                      dir=dirpath, prefix=".vc-config.", suffix=".tmp"
-                  )
-                  with os.fdopen(descriptor, "w", encoding="utf-8", newline="\n") as handle:
-                      json.dump(rewritten, handle, indent=2, allow_nan=False)
-                      handle.write("\n")
-                  os.replace(temporary, config_path)
-                  continue
               configs += 1
-              rewritten = dict(config)
-              config_failed = False
-              stop = False
               for destination, source in mapping.items():
                   if not isinstance(destination, str) or not isinstance(source, str):
                       failures.append(f"{config_path}: non-string mapping entry")
-                      config_failed = True
                       continue
                   if os.path.isabs(destination) or ".." in destination.split("/"):
                       failures.append(f"{config_path}: unsafe destination {destination!r}")
-                      config_failed = True
                       continue
+                  if any(part in ("", ".") for part in destination.split("/")):
+                      failures.append(f"{config_path}: destination is not a canonical path: {destination!r}")
+                      continue
+                  destination_path = os.path.join(dirpath, destination)
+                  if os.path.isdir(destination_path):
+                      failures.append(f"{config_path}: destination collides with a directory: {destination!r}")
+                      continue
+                  parent_collision = False
+                  ancestor = os.path.dirname(destination_path)
+                  while ancestor and ancestor != dirpath and ancestor.startswith(dirpath):
+                      if os.path.exists(ancestor) and not os.path.isdir(ancestor):
+                          parent_collision = True
+                          break
+                      ancestor = os.path.dirname(ancestor)
+                  if parent_collision:
+                      failures.append(
+                          f"{config_path}: destination parent is not a directory: {destination!r}"
+                      )
+                      continue
+                  declared = declared_destinations.setdefault(dirpath, set())
+                  if destination in declared:
+                      failures.append(f"{config_path}: duplicate destination {destination!r}")
+                      continue
+                  if any(part in ("", ".", "..") for part in destination.split("/")):
+                      failures.append(f"{config_path}: destination is not canonical: {destination!r}")
+                      continue
+                  if any(ord(ch) < 0x20 or 0x7F <= ord(ch) <= 0x9F for ch in destination):
+                      failures.append(f"{config_path}: control character in destination {destination!r}")
+                      continue
+                  if any(ancestor in declared for ancestor in ancestor_paths(destination)):
+                      failures.append(
+                          f"{config_path}: destination is nested under another destination: {destination!r}"
+                      )
+                      continue
+                  declared.add(destination)
                   if os.path.isabs(source) or ".." in source.split("/"):
                       failures.append(f"{config_path}: unsafe source {source!r}")
-                      config_failed = True
                       continue
+                  source = original_source(source)
+                  if any(part in ("", ".", "..") for part in source.split("/")):
+                      failures.append(f"{config_path}: source is not a canonical path: {source!r}")
+                      continue
+                  if not allowed_source(source):
+                      failures.append(f"{config_path}: source is not an allowed build file: {source!r}")
+                      continue
+
                   try:
                       source_real = os.path.realpath(os.path.join(project, source), strict=True)
                   except OSError as error:
                       failures.append(f"{config_path}: source {source!r}: {error}")
-                      config_failed = True
                       continue
                   if not inside(project, source_real):
                       failures.append(f"{config_path}: source escapes the project: {source!r}")
-                      config_failed = True
                       continue
                   if not os.path.isfile(source_real):
                       failures.append(f"{config_path}: source is not a regular file: {source!r}")
-                      config_failed = True
                       continue
-                  # Every mapping Next emits names an installed dependency. A
-                  # source outside node_modules could be a file the repository
-                  # excludes from uploads (a local .env, say), so refuse it -
-                  # and check where the source *resolves*, because a symlink
-                  # under node_modules can point at `src/.env`.
-                  if not source.startswith("node_modules/"):
-                      failures.append(f"{config_path}: source is outside node_modules: {source!r}")
-                      config_failed = True
-                      continue
-                  if not inside(node_modules, source_real):
+                  resolved_relative = os.path.relpath(source_real, project).replace(os.sep, "/")
+                  if not allowed_source(resolved_relative):
                       failures.append(
-                          f"{config_path}: source resolves outside node_modules: {source!r}"
+                          f"{config_path}: source resolves to a blocked path: {resolved_relative!r}"
                       )
-                      config_failed = True
                       continue
-                  # The copy reads the resolved file, so the link count must
-                  # come from that inode, not from a symlink on the way to it.
+                  if source == ".env.example" and resolved_relative != ".env.example":
+                      failures.append(
+                          f"{config_path}: .env.example resolves to {resolved_relative!r}"
+                      )
+                      continue
+                  if resolved_relative == ".env.example":
+                      try:
+                          with open(source_real, "rb") as handle:
+                              if placeholder_bytes is None or handle.read() != placeholder_bytes:
+                                  failures.append(
+                                      f"{config_path}: .env.example differs from the committed placeholder"
+                                  )
+                                  continue
+                      except OSError as error:
+                          failures.append(f"{config_path}: .env.example: {error}")
+                          continue
                   if os.stat(source_real).st_nlink > 1:
                       failures.append(f"{config_path}: source is hardlinked: {source!r}")
-                      config_failed = True
                       continue
                   size = os.path.getsize(source_real)
                   if size > MAX_FILE_BYTES:
                       failures.append(f"{config_path}: source is too large: {source!r}")
-                      config_failed = True
                       continue
-                  total += size
-                  if total > MAX_TOTAL_BYTES:
-                      failures.append("materialized files exceed the total byte budget")
-                      config_failed = True
-                      stop = True
-                      break
-                  destination_path = os.path.join(dirpath, destination)
-                  if not inside(dirpath, destination_path):
-                      failures.append(f"{config_path}: destination escapes the function: {destination!r}")
-                      config_failed = True
-                      continue
-                  clash = symlink_in_path(dirpath, os.path.dirname(destination_path))
-                  if clash:
-                      failures.append(f"{config_path}: destination passes through a symlink: {clash}")
-                      config_failed = True
-                      continue
-                  if os.path.islink(destination_path):
-                      failures.append(f"{config_path}: destination is a symlink: {destination!r}")
-                      config_failed = True
-                      continue
-                  # Directories are archive members too: count the ones this
-                  # copy would create, plus the file, before creating them.
-                  missing = []
-                  parent = os.path.dirname(destination_path)
-                  while parent and not os.path.exists(parent):
-                      missing.append(parent)
-                      parent = os.path.dirname(parent)
-                  materialized += len(missing) + 1
-                  if materialized > 200_000:
-                      failures.append("materialized files exceed the member budget")
-                      config_failed = True
-                      stop = True
-                      break
-                  os.makedirs(os.path.dirname(destination_path), exist_ok=True)
-                  if os.path.exists(destination_path):
-                      if not os.path.isfile(destination_path):
-                          failures.append(f"{config_path}: destination is not a file: {destination!r}")
-                          config_failed = True
-                          continue
-                      if os.lstat(destination_path).st_nlink > 1:
-                          failures.append(
-                              f"{config_path}: destination is hardlinked: {destination!r}"
-                          )
-                          config_failed = True
-                          continue
-                      if os.path.getsize(destination_path) != size:
+                  if os.path.isfile(destination_path):
+                      if os.path.getsize(destination_path) != os.path.getsize(source_real):
                           failures.append(
                               f"{config_path}: destination already has different bytes: {destination!r}"
                           )
-                          config_failed = True
                           continue
+                      differs = False
                       with open(destination_path, "rb") as have, open(source_real, "rb") as want:
                           while True:
                               left = have.read(1 << 20)
                               right = want.read(1 << 20)
                               if left != right:
-                                  failures.append(
-                                      f"{config_path}: destination already has different bytes: {destination!r}"
-                                  )
-                                  config_failed = True
+                                  differs = True
                                   break
                               if not left:
                                   break
-                      if config_failed:
+                      if differs:
+                          failures.append(
+                              f"{config_path}: destination already has different bytes: {destination!r}"
+                          )
                           continue
-                      os.chmod(destination_path, os.stat(source_real).st_mode & 0o777)
-                  else:
-                      shutil.copy2(source_real, destination_path)
+                  sources[source] = source_real
 
-              if stop:
+          # A destination that is a parent of another is caught by checking
+          # each entry's ancestors against the whole set: O(destinations x
+          # depth), not the quadratic pair check (693,090 entries).
+          for function_dir, destinations in declared_destinations.items():
+              for destination in destinations:
+                  for ancestor in ancestor_paths(destination):
+                      if ancestor in destinations:
+                          failures.append(
+                              f"{function_dir}: destination {ancestor!r} is a parent of {destination!r}"
+                          )
+                          break
+
+          # 2. Stage each unique source once, preserving its mode.
+          mapped_root = os.path.join(project, MAPPED)
+          os.makedirs(mapped_root, exist_ok=True)
+          total = 0
+          for source, source_real in sources.items():
+              size = os.path.getsize(source_real)
+              total += size
+              if total > MAX_MAPPED_BYTES:
+                  failures.append("mapped sources exceed the total byte budget")
                   break
-              if config_failed:
+              destination = os.path.join(mapped_root, source)
+              if not inside(mapped_root, destination):
+                  failures.append(f"mapped destination escapes the staging root: {source!r}")
                   continue
-              rewritten.pop("filePathMap", None)
-              descriptor, temporary = tempfile.mkstemp(dir=dirpath, prefix=".vc-config.", suffix=".tmp")
-              with os.fdopen(descriptor, "w", encoding="utf-8", newline="\n") as handle:
-                  json.dump(rewritten, handle, indent=2, allow_nan=False)
-                  handle.write("\n")
-              os.replace(temporary, config_path)
+              os.makedirs(os.path.dirname(destination), exist_ok=True)
+              shutil.copy2(source_real, destination)
+              os.chmod(destination, os.stat(source_real).st_mode & 0o777)
 
+          # 3. Rewrite each map's source value to the staged copy.
+          rewritten_entries = 0
+          for dirpath, dirnames, filenames in os.walk(os.path.join(root, "functions")):
+              if ".vc-config.json" not in filenames:
+                  continue
+              config_path = os.path.join(dirpath, ".vc-config.json")
+              try:
+                  config = read_config(config_path)
+              except ValueError as error:
+                  failures.append(f"{config_path}: {error}")
+                  continue
+              mapping = config.get("filePathMap")
+              if not isinstance(mapping, dict):
+                  continue
+              rewritten = dict(config)
+              rewritten_map = dict(mapping)
+              failed = False
+              for destination, source in mapping.items():
+                  original = original_source(source)
+                  staged = f"{MAPPED}/{original}"
+                  if original not in sources:
+                      failures.append(f"{config_path}: source was not staged: {original!r}")
+                      failed = True
+                      continue
+                  rewritten_map[destination] = staged
+                  rewritten_entries += 1
+              if failed:
+                  continue
+              rewritten["filePathMap"] = rewritten_map
+              if rewritten != config:
+                  write_config(config_path, rewritten)
+
+          # 4. Every map must now point into the staging tree.
           for dirpath, dirnames, filenames in os.walk(root):
               if ".vc-config.json" in dirnames:
                   failures.append(f"{dirpath}/.vc-config.json is a directory")
-              if ".vc-config.json" in filenames:
-                  config_path = os.path.join(dirpath, ".vc-config.json")
-                  config_stat = os.lstat(config_path)
-                  if not stat.S_ISREG(config_stat.st_mode):
-                      failures.append(f"{config_path}: config is not a regular file")
+              if ".vc-config.json" not in filenames:
+                  continue
+              config_path = os.path.join(dirpath, ".vc-config.json")
+              try:
+                  config = read_config(config_path)
+              except ValueError as error:
+                  failures.append(f"{config_path}: {error}")
+                  continue
+              if "filePathMap" not in config:
+                  continue
+              mapping = config["filePathMap"]
+              if not isinstance(mapping, dict):
+                  failures.append(f"{config_path}: filePathMap is not a JSON object")
+                  continue
+              for destination, source in mapping.items():
+                  if not isinstance(destination, str):
+                      failures.append(f"{config_path}: non-string destination")
                       continue
-                  try:
-                      with open(config_path, encoding="utf-8") as handle:
-                          parsed = json.loads(handle.read(), parse_constant=reject_constant)
-                  except ValueError as error:
-                      failures.append(f"{config_path}: {error}")
+                  if os.path.isabs(destination) or any(
+                      part in ("", ".", "..") for part in destination.split("/")
+                  ):
+                      failures.append(f"{config_path}: destination is not canonical: {destination!r}")
                       continue
-                  if not isinstance(parsed, dict):
-                      failures.append(f"{config_path}: config is not a JSON object")
-                  elif "filePathMap" in parsed:
-                      failures.append(f"{config_path} still declares filePathMap")
+                  if any(ord(ch) < 0x20 or 0x7F <= ord(ch) <= 0x9F for ch in destination):
+                      failures.append(f"{config_path}: control character in destination {destination!r}")
+                      continue
+                  if not isinstance(source, str) or not source.startswith(f"{MAPPED}/"):
+                      failures.append(f"{config_path}: unmapped source {source!r}")
+                      continue
+                  if ".." in source.split("/"):
+                      failures.append(f"{config_path}: traversing source {source!r}")
+                      continue
+                  stripped = source[len(MAPPED) + 1:]
+                  if stripped not in sources:
+                      failures.append(f"{config_path}: source was not staged by this run: {source!r}")
+                      continue
+                  staged = os.path.join(project, source)
+                  if not os.path.isfile(staged):
+                      failures.append(f"{config_path}: staged source missing: {source!r}")
 
           if failures:
               print("refusing: the build output cannot be made self-contained", file=sys.stderr)
               for failure in failures:
                   print(f"  {failure}", file=sys.stderr)
               sys.exit(1)
-          print(f"materialized {materialized} mapped files across {configs} function configs")
+          print(
+              f"staged {len(sources)} unique sources for {rewritten_entries} map entries across {configs} configs"
+          )
           PY
 
       - name: Run the checks that only mean anything with the pulled environment
@@ -404,6 +520,12 @@ jobs:
                   print(f"refusing: {candidate} is a symlink", file=sys.stderr)
                   sys.exit(1)
           root = os.path.realpath(output)
+          roots = [root]
+          if os.path.islink("_mapped"):
+              print("refusing: _mapped is a symlink", file=sys.stderr)
+              sys.exit(1)
+          if os.path.isdir("_mapped"):
+              roots.append(os.path.realpath("_mapped"))
           checkout = os.path.realpath(os.getcwd())
           if os.path.commonpath([checkout, root]) != checkout:
               print(f"refusing: {output} resolves outside the checkout", file=sys.stderr)
@@ -416,18 +538,19 @@ jobs:
           # 1. Every link must resolve, strictly, to something inside the
           #    output. strict=True turns a dangling link and a direct
           #    link-to-link loop into an OSError instead of a silent path.
-          for dirpath, dirnames, filenames in os.walk(root, followlinks=False):
-              for name in dirnames + filenames:
-                  path = os.path.join(dirpath, name)
-                  if not os.path.islink(path):
-                      continue
-                  try:
-                      target = os.path.realpath(path, strict=True)
-                  except OSError as error:
-                      failures.append(f"{path}: {error}")
-                      continue
-                  if os.path.commonpath([root, target]) != root:
-                      failures.append(f"{path}: target escapes the output tree")
+          for tree in roots:
+              for dirpath, dirnames, filenames in os.walk(tree, followlinks=False):
+                  for name in dirnames + filenames:
+                      path = os.path.join(dirpath, name)
+                      if not os.path.islink(path):
+                          continue
+                      try:
+                          target = os.path.realpath(path, strict=True)
+                      except OSError as error:
+                          failures.append(f"{path}: {error}")
+                          continue
+                      if os.path.commonpath([tree, target]) != tree:
+                          failures.append(f"{path}: target escapes the output tree")
 
           # 2. No directory cycle, which tar --dereference cannot detect: it
           #    would recurse through `self -> .` or `a/to_b -> ../b` until the
@@ -488,11 +611,27 @@ jobs:
 
           if not failures:
               try:
-                  materialized_members, materialized_bytes = totals(root)
+                  materialized_members = 0
+                  materialized_bytes = 0
+                  for tree in roots:
+                      members, size = totals(tree)
+                      materialized_members += members
+                      materialized_bytes += size
               except Budget as error:
                   failures.append(str(error))
               else:
-                  print(f"output materializes {materialized_members} members, {materialized_bytes} bytes")
+                  if materialized_members > 200_000:
+                      failures.append(
+                          f"the archive would exceed the member budget ({materialized_members} members)"
+                      )
+                  elif materialized_bytes > (4 << 30):
+                      failures.append(
+                          f"the archive would exceed the byte budget ({materialized_bytes} bytes)"
+                      )
+                  else:
+                      print(
+                          f"output materializes {materialized_members} members, {materialized_bytes} bytes"
+                      )
 
           if failures:
               print("refusing: links in the build output cannot be materialized", file=sys.stderr)
@@ -514,16 +653,32 @@ jobs:
           # header, so the archive is a function of the tree. --dereference and
           # --hard-dereference materialize links as regular files.
           #
-          # The entries are passed explicitly instead of `.`: a `.` member is an
-          # archive root entry that the deploy-side extractor rejects, and
-          # `-maxdepth 1` lets tar do the recursion without listing each file
-          # twice.
-          (
-            cd .vercel/output
-            find . -mindepth 1 -maxdepth 1 -print0 | LC_ALL=C sort -z \
-              | tar --null -T - --dereference --hard-dereference \
-                  --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner -cf -
-          ) | gzip -n > site.tgz
+          # The two top-level roots are passed explicitly: a `.` member would be
+          # an archive root entry the deploy-side extractor rejects.
+          # The project-root layout: the output tree plus the staged sources.
+          # Passing the two top-level entries lets tar recurse, and no `.`
+          # member is emitted.
+          test -d _mapped || { echo "no staged sources produced" >&2; exit 1; }
+          # Vercel's packer applies the process umask when it repacks the tree,
+          # so normalize the frozen modes to what it will upload.
+          python3 - <<'PY'
+          import os
+          import stat
+
+          mask = 0o022
+          for root in (".vercel/output", "_mapped"):
+              os.chmod(root, stat.S_IMODE(os.lstat(root).st_mode) & 0o777 & ~mask)
+              for dirpath, dirnames, filenames in os.walk(root):
+                  for name in dirnames + filenames:
+                      target = os.path.join(dirpath, name)
+                      if os.path.islink(target):
+                          continue
+                      mode = stat.S_IMODE(os.lstat(target).st_mode)
+                      os.chmod(target, mode & 0o777 & ~mask)
+          PY
+          tar --dereference --hard-dereference \
+            --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner \
+            -cf - .vercel/output _mapped | gzip -n > site.tgz
 
           # Validate the archive with the rules the deploy side applies: only
           # regular files and directories, no absolute or traversing paths, no

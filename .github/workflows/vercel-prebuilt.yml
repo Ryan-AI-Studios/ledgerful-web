@@ -132,10 +132,18 @@ jobs:
           import sys
 
           output = ".vercel/output"
-          if os.path.islink(output):
-              print("refusing: .vercel/output is a symlink", file=sys.stderr)
-              sys.exit(1)
+          # The output tree must be the one inside this checkout. A symlink at
+          # either level would move the containment boundary to its target and
+          # let files outside the build tree be archived as regular members.
+          for candidate in (".vercel", output):
+              if os.path.islink(candidate):
+                  print(f"refusing: {candidate} is a symlink", file=sys.stderr)
+                  sys.exit(1)
           root = os.path.realpath(output)
+          checkout = os.path.realpath(os.getcwd())
+          if os.path.commonpath([checkout, root]) != checkout:
+              print(f"refusing: {output} resolves outside the checkout", file=sys.stderr)
+              sys.exit(1)
           if not os.path.isdir(root):
               print("refusing: .vercel/output is not a directory", file=sys.stderr)
               sys.exit(1)

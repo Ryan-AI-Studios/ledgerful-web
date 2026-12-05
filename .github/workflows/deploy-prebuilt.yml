@@ -213,54 +213,104 @@ jobs:
           deploy_dir=$(mktemp -d "$RUNNER_TEMP/deploy-XXXXXX")
           echo "DEPLOY_DIR=$deploy_dir" >> "$GITHUB_ENV"
 
-      - name: Refuse an archive whose headers are not plain files and directories
+      - name: Validate and extract the archive with one parser
         run: |
           set -euo pipefail
-          python3 - "$ARCHIVE" <<'PY'
+          python3 - "$ARCHIVE" "$DEPLOY_DIR/.vercel/output" <<'PY'
+          import os
           import sys
           import tarfile
+
+          MAX_MEMBERS = 200_000
+          MAX_FILE_BYTES = 1 << 30
+          MAX_TOTAL_BYTES = 4 << 30
+
 
           def fail(message):
               print(f"refusing: {message}", file=sys.stderr)
               sys.exit(1)
 
-          def normalise(name):
-              parts = [part for part in name.split("/") if part not in ("", ".")]
-              return "/".join(parts)
 
-          archive = sys.argv[1]
-          seen = set()
-          files = 0
-          with tarfile.open(archive, "r:gz") as tf:
-              for member in tf:
-                  name = member.name
-                  if not name:
-                      fail("empty member name")
-                  if any(ch in name for ch in ("\x00", "\r", "\n", "\\")):
-                      fail(f"control character or backslash in member name {name!r}")
-                  if name.startswith("/"):
-                      fail(f"absolute member path {name!r}")
-                  if ".." in name.split("/"):
-                      fail(f"traversing member path {name!r}")
-                  if not (member.isfile() or member.isdir()):
-                      fail(f"member {name!r} is not a plain file or directory")
-                  key = normalise(name)
-                  if key in seen:
-                      fail(f"duplicate member {key!r}")
-                  seen.add(key)
-                  if member.isfile():
+          def extract(archive, root):
+              root = os.path.abspath(root)
+              os.makedirs(root, exist_ok=True)
+              seen = set()
+              files = 0
+              total = 0
+
+              # Validate and extract from the *same* TarInfo objects. Handing
+              # the archive to a second parser (GNU tar) would reintroduce a
+              # name-precedence differential between the two: PAX `path`,
+              # `GNU.sparse.name` and GNU long-name headers do not resolve the
+              # same way in every implementation.
+              with tarfile.open(archive, "r:gz") as tf:
+                  for member in tf:
+                      name = member.name
+                      if not name:
+                          fail("empty member name")
+                      if any(ch in name for ch in ("\x00", "\r", "\n", "\\")):
+                          fail(f"control character or backslash in member name {name!r}")
+                      if name.startswith("/"):
+                          fail(f"absolute member path {name!r}")
+                      parts = [part for part in name.split("/") if part not in ("", ".")]
+                      if not parts:
+                          fail(f"member {name!r} has no path")
+                      if any(part == ".." for part in parts):
+                          fail(f"traversing member path {name!r}")
+                      if member.issparse():
+                          fail(f"sparse member {name!r}")
+                      if any(key.lower().startswith("gnu.sparse.") for key in member.pax_headers):
+                          fail(f"sparse PAX header on {name!r}")
+                      pax_path = member.pax_headers.get("path")
+                      if pax_path is not None and pax_path != name:
+                          fail(f"PAX path {pax_path!r} disagrees with member name {name!r}")
+                      if member.type not in (tarfile.REGTYPE, tarfile.AREGTYPE, tarfile.DIRTYPE):
+                          fail(f"member {name!r} is not a plain file or directory")
+                      key = "/".join(parts)
+                      if key in seen:
+                          fail(f"duplicate member {key!r}")
+                      seen.add(key)
+                      if len(seen) > MAX_MEMBERS:
+                          fail("archive has too many members")
+                      target = os.path.join(root, *parts)
+                      if os.path.commonpath([root, os.path.abspath(target)]) != root:
+                          fail(f"member {name!r} escapes the extraction root")
+                      if member.isdir():
+                          os.makedirs(target, exist_ok=True)
+                          continue
+                      if member.size > MAX_FILE_BYTES:
+                          fail(f"member {name!r} is too large ({member.size} bytes)")
+                      total += member.size
+                      if total > MAX_TOTAL_BYTES:
+                          fail("archive exceeds the total extraction budget")
+                      os.makedirs(os.path.dirname(target), exist_ok=True)
+                      source = tf.extractfile(member)
+                      if source is None:
+                          fail(f"member {name!r} has no content")
+                      with source, open(target, "wb") as out:
+                          for chunk in iter(lambda: source.read(1 << 20), b""):
+                              out.write(chunk)
                       files += 1
-          if files == 0:
-              fail("archive contains no files")
-          print(f"archive headers ok: members={len(seen)} files={files}")
+              return files, len(seen), total
+
+
+          def main():
+              archive, root = sys.argv[1], sys.argv[2]
+              try:
+                  files, members, total = extract(archive, root)
+              except (tarfile.TarError, ValueError, EOFError, OSError) as error:
+                  fail(f"archive could not be parsed: {error}")
+              if files == 0:
+                  fail("archive contains no files")
+              print(f"archive ok: members={members} files={files} bytes={total}")
+
+
+          main()
           PY
 
-      - name: Extract and inventory before deploying
+      - name: Inventory the extracted tree before deploying
         run: |
           set -euo pipefail
-          mkdir -p "$DEPLOY_DIR/.vercel/output"
-          tar -xzf "$ARCHIVE" -C "$DEPLOY_DIR/.vercel/output" \
-            --no-same-owner --no-same-permissions
           # `collectInventory` refuses symlinks, hardlinks and unsafe names, so
           # an artifact 3.2 could not verify is rejected before anything is
           # published.

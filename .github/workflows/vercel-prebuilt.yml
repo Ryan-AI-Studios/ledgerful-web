@@ -386,11 +386,12 @@ jobs:
                       finally:
                           reader.stdout.close()
                           reader.wait()
-                      if not matches:
+                      if not matches or reader.returncode != 0:
                           failures.append(
                               f"{config_path}: hardlinked source is not the committed blob: {source!r}"
                           )
                           continue
+                      hardlinked.add(source)
                   if os.path.isfile(destination_path):
                       if os.path.getsize(destination_path) != os.path.getsize(source_real):
                           failures.append(
@@ -412,8 +413,6 @@ jobs:
                               f"{config_path}: destination already has different bytes: {destination!r}"
                           )
                           continue
-                  if os.stat(source_real).st_nlink > 1:
-                      hardlinked.add(source)
                   sources[source] = source_real
 
           # A destination that is a parent of another is caught by checking
@@ -467,7 +466,7 @@ jobs:
                   finally:
                       reader.stdout.close()
                       reader.wait()
-                  if not matches:
+                  if not matches or reader.returncode != 0:
                       failures.append(f"staged copy is not the committed blob: {source!r}")
                       continue
 

@@ -115,15 +115,12 @@ jobs:
           npm run check:indexing
           npm run check:bundle-secrets
 
-      - name: Verify the CSP headers match the pages that will be served
-        run: node scripts/check-csp-output.mjs
-
-      - name: Freeze the artifact and record its identity
+      - name: Refuse output links that cannot be materialized
+        # Runs before the CSP walk, which follows every alias path: an
+        # over-budget alias tree must be refused before that walk spends the
+        # runner's time on it.
         run: |
           set -euo pipefail
-          export LC_ALL=C
-          test -d .vercel/output || { echo "no prebuilt output produced" >&2; exit 1; }
-
           # Vercel's output can alias a function directory with a symlink (for
           # example `functions/x.rsc.func -> x.func`). The deploy-side extractor
           # in `deploy-prebuilt.yml` refuses symlinks and hardlinks, as 0612
@@ -198,6 +195,8 @@ jobs:
                                   raise Budget(f"{entry.path}: file is too large ({child_size} bytes)")
                               members += 1
                               size += child_size
+                          else:
+                              raise Budget(f"{entry.path}: unsupported entry type")
                       except OSError as error:
                           raise Budget(f"{entry.path}: {error}")
               visiting.discard(real)
@@ -222,6 +221,15 @@ jobs:
                   print(f"  {failure}", file=sys.stderr)
               sys.exit(1)
           PY
+
+      - name: Verify the CSP headers match the pages that will be served
+        run: node scripts/check-csp-output.mjs
+
+      - name: Freeze the artifact and record its identity
+        run: |
+          set -euo pipefail
+          export LC_ALL=C
+          test -d .vercel/output || { echo "no prebuilt output produced" >&2; exit 1; }
 
           # tar streams the tree; gzip -n keeps the wall clock out of the gzip
           # header, so the archive is a function of the tree. --dereference and

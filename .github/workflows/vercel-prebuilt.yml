@@ -283,7 +283,7 @@ jobs:
                   if any(part in ("", ".", "..") for part in destination.split("/")):
                       failures.append(f"{config_path}: destination is not canonical: {destination!r}")
                       continue
-                  if any(ord(ch) < 0x20 or ord(ch) == 0x7F for ch in destination):
+                  if any(ord(ch) < 0x20 or 0x7F <= ord(ch) <= 0x9F for ch in destination):
                       failures.append(f"{config_path}: control character in destination {destination!r}")
                       continue
                   if any(ancestor in declared for ancestor in ancestor_paths(destination)):
@@ -455,7 +455,7 @@ jobs:
                   ):
                       failures.append(f"{config_path}: destination is not canonical: {destination!r}")
                       continue
-                  if any(ord(ch) < 0x20 or ord(ch) == 0x7F for ch in destination):
+                  if any(ord(ch) < 0x20 or 0x7F <= ord(ch) <= 0x9F for ch in destination):
                       failures.append(f"{config_path}: control character in destination {destination!r}")
                       continue
                   if not isinstance(source, str) or not source.startswith(f"{MAPPED}/"):

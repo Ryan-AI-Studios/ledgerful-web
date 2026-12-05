@@ -129,6 +129,9 @@ jobs:
 
           root = os.path.realpath(".vercel/output")
           project = os.path.realpath(".")
+          if os.path.islink(os.path.join(project, "node_modules")):
+              print("refusing: node_modules is a symlink", file=sys.stderr)
+              sys.exit(1)
           node_modules = os.path.realpath(os.path.join(project, "node_modules"))
           materialized = 0
           configs = 0
@@ -222,7 +225,9 @@ jobs:
                       )
                       config_failed = True
                       continue
-                  if os.lstat(os.path.join(project, source)).st_nlink > 1:
+                  # The copy reads the resolved file, so the link count must
+                  # come from that inode, not from a symlink on the way to it.
+                  if os.stat(source_real).st_nlink > 1:
                       failures.append(f"{config_path}: source is hardlinked: {source!r}")
                       config_failed = True
                       continue

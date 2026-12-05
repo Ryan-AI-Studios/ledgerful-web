@@ -216,7 +216,7 @@ jobs:
       - name: Validate and extract the archive with one parser
         run: |
           set -euo pipefail
-          python3 - "$ARCHIVE" "$DEPLOY_DIR/.vercel/output" <<'PY'
+          python3 - "$ARCHIVE" "$DEPLOY_DIR" <<'PY'
           import os
           import sys
           import tarfile
@@ -338,7 +338,7 @@ jobs:
           import sys
 
           root = os.environ["DEPLOY_DIR"]
-          prefix = ".vercel/output/_mapped/"
+          prefix = "_mapped/"
           offenders = []
 
 
@@ -378,7 +378,7 @@ jobs:
                   if os.path.isabs(destination) or ".." in destination.split("/"):
                       offenders.append(f"{path}: unsafe map destination: {destination!r}")
                       continue
-                  if not os.path.isfile(os.path.join(root, source)):
+                  if not os.path.isfile(os.path.join(os.environ["DEPLOY_DIR"], source)):
                       offenders.append(f"{path}: staged source missing: {source!r}")
 
           if offenders:
@@ -397,7 +397,7 @@ jobs:
           # published.
           node --input-type=module -e '
             import { collectInventory } from "./scripts/lib/deployment-manifest.mjs";
-            const entries = collectInventory(process.env.DEPLOY_DIR + "/.vercel/output");
+            const entries = collectInventory(process.env.DEPLOY_DIR);
             if (entries.length === 0) {
               console.error("refusing: the extracted artifact contains no files");
               process.exit(1);
@@ -457,7 +457,7 @@ jobs:
         run: |
           set -euo pipefail
           node scripts/write-deployment-manifest.mjs deployment-manifest.json \
-            --root "$DEPLOY_DIR/.vercel/output" \
+            --root "$DEPLOY_DIR" \
             --deployment-id "$DEPLOYMENT_ID" \
             --source-sha "$SOURCE_SHA" \
             --archive-sha256 "$ARCHIVE_SHA256" \

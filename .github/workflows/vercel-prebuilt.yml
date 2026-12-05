@@ -114,6 +114,9 @@ jobs:
         # attestation now cover every byte that is uploaded.
         run: |
           set -euo pipefail
+          # Fresh staging every run: a stale file here would ship in the
+          # archive and in Vercel's walk.
+          rm -rf _mapped
           python3 - <<'PY'
           import json
           import os
@@ -172,7 +175,7 @@ jobs:
 
 
           def original_source(source):
-              prefix = f".vercel/output/{MAPPED}/"
+              prefix = f"{MAPPED}/"
               return source[len(prefix):] if source.startswith(prefix) else source
 
 
@@ -214,7 +217,7 @@ jobs:
           placeholder = subprocess.run(
               ["git", "show", "HEAD:.env.example"],
               capture_output=True,
-              text=True,
+              text=False,
               check=False,
           )
           placeholder_bytes = placeholder.stdout.encode() if placeholder.returncode == 0 else None
@@ -285,7 +288,7 @@ jobs:
                   sources[source] = source_real
 
           # 2. Stage each unique source once, preserving its mode.
-          mapped_root = os.path.join(root, MAPPED)
+          mapped_root = os.path.join(project, MAPPED)
           total = 0
           for source, source_real in sources.items():
               size = os.path.getsize(source_real)
@@ -320,7 +323,7 @@ jobs:
               failed = False
               for destination, source in mapping.items():
                   original = original_source(source)
-                  staged = f".vercel/output/{MAPPED}/{original}"
+                  staged = f"{MAPPED}/{original}"
                   if original not in sources:
                       failures.append(f"{config_path}: source was not staged: {original!r}")
                       failed = True
@@ -346,7 +349,7 @@ jobs:
                   failures.append(f"{config_path}: {error}")
                   continue
               for destination, source in (config.get("filePathMap") or {}).items():
-                  if not isinstance(source, str) or not source.startswith(f".vercel/output/{MAPPED}/"):
+                  if not isinstance(source, str) or not source.startswith(f"{MAPPED}/"):
                       failures.append(f"{config_path}: unmapped source {source!r}")
                       continue
                   staged = os.path.join(project, source)
@@ -401,6 +404,9 @@ jobs:
                   print(f"refusing: {candidate} is a symlink", file=sys.stderr)
                   sys.exit(1)
           root = os.path.realpath(output)
+          roots = [root]
+          if os.path.isdir("_mapped"):
+              roots.append(os.path.realpath("_mapped"))
           checkout = os.path.realpath(os.getcwd())
           if os.path.commonpath([checkout, root]) != checkout:
               print(f"refusing: {output} resolves outside the checkout", file=sys.stderr)
@@ -413,18 +419,19 @@ jobs:
           # 1. Every link must resolve, strictly, to something inside the
           #    output. strict=True turns a dangling link and a direct
           #    link-to-link loop into an OSError instead of a silent path.
-          for dirpath, dirnames, filenames in os.walk(root, followlinks=False):
-              for name in dirnames + filenames:
-                  path = os.path.join(dirpath, name)
-                  if not os.path.islink(path):
-                      continue
-                  try:
-                      target = os.path.realpath(path, strict=True)
-                  except OSError as error:
-                      failures.append(f"{path}: {error}")
-                      continue
-                  if os.path.commonpath([root, target]) != root:
-                      failures.append(f"{path}: target escapes the output tree")
+          for tree in roots:
+              for dirpath, dirnames, filenames in os.walk(tree, followlinks=False):
+                  for name in dirnames + filenames:
+                      path = os.path.join(dirpath, name)
+                      if not os.path.islink(path):
+                          continue
+                      try:
+                          target = os.path.realpath(path, strict=True)
+                      except OSError as error:
+                          failures.append(f"{path}: {error}")
+                          continue
+                      if os.path.commonpath([tree, target]) != tree:
+                          failures.append(f"{path}: target escapes the output tree")
 
           # 2. No directory cycle, which tar --dereference cannot detect: it
           #    would recurse through `self -> .` or `a/to_b -> ../b` until the
@@ -485,7 +492,12 @@ jobs:
 
           if not failures:
               try:
-                  materialized_members, materialized_bytes = totals(root)
+                  materialized_members = 0
+                  materialized_bytes = 0
+                  for tree in roots:
+                      members, size = totals(tree)
+                      materialized_members += members
+                      materialized_bytes += size
               except Budget as error:
                   failures.append(str(error))
               else:
@@ -515,12 +527,13 @@ jobs:
           # archive root entry that the deploy-side extractor rejects, and
           # `-maxdepth 1` lets tar do the recursion without listing each file
           # twice.
-          (
-            cd .vercel/output
-            find . -mindepth 1 -maxdepth 1 -print0 | LC_ALL=C sort -z \
-              | tar --null -T - --dereference --hard-dereference \
-                  --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner -cf -
-          ) | gzip -n > site.tgz
+          # The project-root layout: the output tree plus the staged sources.
+          # Passing the two top-level entries lets tar recurse, and no `.`
+          # member is emitted.
+          test -d _mapped || { echo "no staged sources produced" >&2; exit 1; }
+          tar --dereference --hard-dereference \
+            --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner \
+            -cf - .vercel/output _mapped | gzip -n > site.tgz
 
           # Validate the archive with the rules the deploy side applies: only
           # regular files and directories, no absolute or traversing paths, no

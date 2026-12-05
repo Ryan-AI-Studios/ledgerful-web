@@ -335,7 +335,7 @@ jobs:
           import os
           import sys
 
-          root = ".vercel/output"
+          root = os.path.join(os.environ["DEPLOY_DIR"], ".vercel", "output")
           offenders = []
           for dirpath, dirnames, filenames in os.walk(root):
               if ".vc-config.json" in filenames:

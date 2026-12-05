@@ -160,7 +160,7 @@ function assertInternalBaseline(launchTruth, launchFacts) {
   assert.equal(
     launchTruth.facts.telemetry.inDefaultBuild,
     false,
-    "The default engine build must not imply compiled-in usage metrics",
+    "usage-metrics must stay out of Cargo's default feature set (telemetry.inDefaultBuild=false); whether a prebuilt release includes the feature is a separate, separately verified public claim",
   );
   assert.equal(
     launchTruth.facts.license.status,
@@ -432,6 +432,26 @@ function assertPublicLedgerBundle(output) {
   );
 }
 
+// GitHub Actions renders `::warning::` / `::error::` workflow commands as
+// annotations. Percent, CR and LF must be escaped inside the message.
+function escapeAnnotation(message) {
+  return String(message).replace(/%/g, "%25").replace(/\r/g, "%0D").replace(/\n/g, "%0A");
+}
+
+export function actionsOutput(base = console, annotate = (line) => console.log(line)) {
+  return {
+    log: (message) => base.log(message),
+    warn: (message) => {
+      base.warn(message);
+      annotate(`::warning::${escapeAnnotation(message)}`);
+    },
+    error: (message) => {
+      base.error(message);
+      annotate(`::error::${escapeAnnotation(message)}`);
+    },
+  };
+}
+
 export async function checkLaunchTruth({ launchTruth, launchFacts, now, live, fetchResponse, output = console }) {
   const { ageDays, staleReason } = evaluateStaleness(launchTruth.verifiedAt, now);
   if (ageDays > 14) {
@@ -476,5 +496,9 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     now: new Date(),
     live: process.env.LAUNCH_TRUTH_LIVE === "1",
     fetchResponse: (url, options) => fetch(resolveRequestUrl(url), options),
+    // Offline truth used to print a plain stale message while the live workflow
+    // also produced an Actions annotation. Emit the annotation from the CLI too,
+    // so a required offline run is as visible as the live one.
+    output: process.env.GITHUB_ACTIONS === "true" ? actionsOutput() : console,
   });
 }

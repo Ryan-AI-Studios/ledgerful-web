@@ -337,13 +337,22 @@ jobs:
 
           root = os.path.join(os.environ["DEPLOY_DIR"], ".vercel", "output")
           offenders = []
+
+
+          def reject_constant(value):
+              raise ValueError(f"non-JSON constant {value}")
           for dirpath, dirnames, filenames in os.walk(root):
               if ".vc-config.json" in dirnames:
                   offenders.append(os.path.join(dirpath, ".vc-config.json"))
               if ".vc-config.json" in filenames:
                   path = os.path.join(dirpath, ".vc-config.json")
-                  with open(path, encoding="utf-8") as handle:
-                      if "filePathMap" in json.load(handle):
+                  try:
+                      with open(path, encoding="utf-8") as handle:
+                          parsed = json.loads(handle.read(), parse_constant=reject_constant)
+                  except ValueError as error:
+                      offenders.append(f"{path}: {error}")
+                      continue
+                  if "filePathMap" in parsed:
                           offenders.append(path)
           if offenders:
               print("refusing: the artifact still needs files outside itself", file=sys.stderr)

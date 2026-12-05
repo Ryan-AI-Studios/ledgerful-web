@@ -140,6 +140,10 @@ jobs:
           failures = []
 
 
+          def reject_constant(value):
+              raise ValueError(f"non-JSON constant {value}")
+
+
           def inside(base, path):
               return os.path.commonpath([base, os.path.abspath(path)]) == base
 
@@ -169,8 +173,12 @@ jobs:
               if not stat.S_ISREG(config_stat.st_mode):
                   failures.append(f"{config_path}: config is not a regular file")
                   continue
-              with open(config_path, encoding="utf-8") as handle:
-                  config = json.load(handle)
+              try:
+                  with open(config_path, encoding="utf-8") as handle:
+                      config = json.loads(handle.read(), parse_constant=reject_constant)
+              except ValueError as error:
+                  failures.append(f"{config_path}: {error}")
+                  continue
               if "filePathMap" not in config:
                   continue
               mapping = config.get("filePathMap") or {}
@@ -333,8 +341,13 @@ jobs:
                   if not stat.S_ISREG(config_stat.st_mode):
                       failures.append(f"{config_path}: config is not a regular file")
                       continue
-                  with open(config_path, encoding="utf-8") as handle:
-                      if "filePathMap" in json.load(handle):
+                  try:
+                      with open(config_path, encoding="utf-8") as handle:
+                          parsed = json.loads(handle.read(), parse_constant=reject_constant)
+                  except ValueError as error:
+                      failures.append(f"{config_path}: {error}")
+                      continue
+                  if "filePathMap" in parsed:
                           failures.append(f"{config_path} still declares filePathMap")
 
           if failures:

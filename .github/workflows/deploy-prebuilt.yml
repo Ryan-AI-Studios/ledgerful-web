@@ -1,0 +1,249 @@
+# Deploy the frozen prebuilt artifact and emit its deployment manifest.
+#
+# This is the deploy half of the prebuilt path. The build half
+# (`vercel-prebuilt.yml`, web PR #85) freezes `.vercel/output` into `site.tgz`
+# and records its identity; this workflow only ever deploys an artifact that
+# already exists on a previous run, so the bytes Vercel serves are the bytes CI
+# hashed.
+#
+# It exists because 0612 section 3.1 needs a manifest keyed by the `dpl_...`
+# the deploy returned, and that id does not exist until the deploy has
+# happened. Both the archive and the manifest are attested by this run, so a
+# verifier can fetch both by this run id and check the pinned signer workflow.
+#
+# Nothing here runs automatically: it is dispatch-only, and a production deploy
+# additionally needs the confirmation phrase and `refs/heads/main`.
+name: Deploy prebuilt artifact
+
+on:
+  workflow_dispatch:
+    inputs:
+      build_run_id:
+        description: Run id of the "Vercel prebuilt artifact" workflow run that produced the artifact
+        required: true
+        type: string
+      target:
+        description: Vercel environment to deploy to
+        type: choice
+        options:
+          - preview
+          - production
+        default: preview
+      confirm:
+        description: For production only, type deploy-production
+        required: false
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+  actions: read
+  attestations: write
+  id-token: write
+
+jobs:
+  deploy:
+    name: Deploy the frozen artifact and write its manifest
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: vercel-web # protected: holds VERCEL_TOKEN
+    env:
+      VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ vars.VERCEL_PROJECT_ID }}
+      VERCEL_CLI_VERSION: "58.1.0"
+      TARGET: ${{ inputs.target }}
+      BUILD_RUN_ID: ${{ inputs.build_run_id }}
+    steps:
+      - name: Refuse an unauthorised or unconfirmed deploy
+        env:
+          CONFIRM: ${{ inputs.confirm }}
+        run: |
+          set -euo pipefail
+          case "$TARGET" in
+            preview|production) ;;
+            *) echo "refusing: unknown target $TARGET" >&2; exit 1 ;;
+          esac
+          case "$BUILD_RUN_ID" in
+            ""|*[!0-9]*) echo "refusing: build_run_id must be numeric" >&2; exit 1 ;;
+          esac
+          if [ "$TARGET" = "production" ]; then
+            test "$CONFIRM" = "deploy-production" || {
+              echo "refusing: production needs confirm=deploy-production" >&2
+              exit 1
+            }
+            test "$GITHUB_REF" = "refs/heads/main" || {
+              echo "refusing: a production deploy must run from refs/heads/main, not $GITHUB_REF" >&2
+              exit 1
+            }
+          fi
+          : "${VERCEL_ORG_ID:?VERCEL_ORG_ID is unset}"
+          : "${VERCEL_PROJECT_ID:?VERCEL_PROJECT_ID is unset}"
+          test "$VERCEL_ORG_ID" = "team_o9nNTbdLvS8IZevdRRvRWbOu" || {
+            echo "refusing: unexpected org id" >&2
+            exit 1
+          }
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+
+      - name: Test the manifest writer
+        run: node --test tests/deployment-manifest.test.mjs
+
+      - name: Fetch the frozen artifact from the build run
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$BUILD_RUN_ID" > build-run.json
+          node --input-type=module -e '
+            import { readFileSync } from "node:fs";
+            const run = JSON.parse(readFileSync("build-run.json", "utf8"));
+            if (run.name !== "Vercel prebuilt artifact") {
+              console.error(`refusing: run ${run.id} is ${JSON.stringify(run.name)}, not the prebuilt artifact workflow`);
+              process.exit(1);
+            }
+            if (run.status !== "completed" || run.conclusion !== "success") {
+              console.error(`refusing: run ${run.id} is ${run.status}/${run.conclusion}`);
+              process.exit(1);
+            }
+          '
+          mkdir -p build
+          gh run download "$BUILD_RUN_ID" --repo "$GITHUB_REPOSITORY" \
+            --pattern "vercel-prebuilt-${TARGET}-*" --dir build
+          # `--pattern` keeps each artifact in a directory named after it, so
+          # lift the two files this workflow uses to a known path and refuse a
+          # run that produced more than one matching artifact.
+          mapfile -t archives < <(find build -name site.tgz)
+          test "${#archives[@]}" -eq 1 || {
+            echo "refusing: expected exactly one site.tgz, found ${#archives[@]}" >&2
+            exit 1
+          }
+          record=$(find build -name deploy-record.json)
+          test -n "$record" || { echo "refusing: no deploy-record.json" >&2; exit 1; }
+          cp "${archives[0]}" build/site.tgz
+          cp "$record" build/deploy-record.json
+
+      - name: Verify the artifact matches its recorded identity
+        run: |
+          set -euo pipefail
+          test -f build/site.tgz || { echo "no site.tgz in the artifact" >&2; exit 1; }
+          test -f build/deploy-record.json || { echo "no deploy-record.json in the artifact" >&2; exit 1; }
+          archive_sha=$(sha256sum build/site.tgz | cut -d' ' -f1)
+          node --input-type=module -e '
+            import { readFileSync, writeFileSync } from "node:fs";
+            const record = JSON.parse(readFileSync("build/deploy-record.json", "utf8"));
+            const run = JSON.parse(readFileSync("build-run.json", "utf8"));
+            const expectedArchive = process.argv[1];
+            const target = process.env.TARGET;
+            const fail = (message) => { console.error(`refusing: ${message}`); process.exit(1); };
+            if (record.target !== target) fail(`artifact target ${record.target} != ${target}`);
+            if (record.archive?.sha256 !== expectedArchive) fail("archive sha256 differs from deploy-record.json");
+            if (!/^[0-9a-f]{40}$/.test(record.commit ?? "")) fail("deploy-record commit is not a 40-hex sha");
+            if (record.commit !== run.head_sha) fail(`artifact commit ${record.commit} != run head ${run.head_sha}`);
+            writeFileSync("artifact-identity.env",
+              `SOURCE_SHA=${record.commit}\nARCHIVE_SHA256=${expectedArchive}\n`);
+          ' "$archive_sha"
+          cat artifact-identity.env >> "$GITHUB_ENV"
+          echo "archive sha256=$archive_sha"
+
+      - name: Refuse an archive that is not safe to extract
+        run: |
+          set -euo pipefail
+          if tar -tzf build/site.tgz | grep -Eq '(^/|(^|/)\.\.(/|$))'; then
+            echo "refusing: archive contains an absolute or traversing path" >&2
+            tar -tzf build/site.tgz | grep -E '(^/|(^|/)\.\.(/|$))' | head -20 >&2
+            exit 1
+          fi
+
+      - name: Extract into a fresh directory
+        run: |
+          set -euo pipefail
+          mkdir -p deploy/.vercel/output
+          tar -xzf build/site.tgz -C deploy/.vercel/output --no-same-owner --no-same-permissions
+
+      - name: Install the pinned Vercel CLI without a token in scope
+        run: |
+          npm install --global --no-audit --no-fund "vercel@${VERCEL_CLI_VERSION}"
+          vercel --version
+
+      - name: Deploy the frozen artifact
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        run: |
+          set -euo pipefail
+          args=(deploy --prebuilt --archive=tgz --yes)
+          if [ "$TARGET" = "production" ]; then
+            args+=(--prod)
+          fi
+          ( cd deploy && vercel "${args[@]}" --token "$VERCEL_TOKEN" ) | tee deploy.log
+          url=$(grep -Eo 'https://[A-Za-z0-9._-]+\.vercel\.app' deploy.log | tail -1)
+          test -n "$url" || { echo "refusing: the deploy printed no deployment url" >&2; exit 1; }
+          echo "deployment url=$url"
+          echo "DEPLOYMENT_URL=$url" >> "$GITHUB_ENV"
+
+      - name: Resolve the deployment id Vercel created
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        run: |
+          set -euo pipefail
+          curl -fsS -H "Authorization: Bearer $VERCEL_TOKEN" \
+            "https://api.vercel.com/v13/deployments/$DEPLOYMENT_URL" > deployment.json
+          deployment_id=$(node --input-type=module -e '
+            import { readFileSync } from "node:fs";
+            const deployment = JSON.parse(readFileSync("deployment.json", "utf8"));
+            if (!/^dpl_[A-Za-z0-9]+$/.test(deployment.id ?? "")) {
+              console.error(`refusing: unexpected deployment id ${JSON.stringify(deployment.id)}`);
+              process.exit(1);
+            }
+            console.log(deployment.id);
+          ')
+          echo "DEPLOYMENT_ID=$deployment_id" >> "$GITHUB_ENV"
+          echo "deployment id=$deployment_id"
+
+      - name: Write the deployment manifest
+        run: |
+          set -euo pipefail
+          node scripts/write-deployment-manifest.mjs deployment-manifest.json \
+            --root deploy/.vercel/output \
+            --deployment-id "$DEPLOYMENT_ID" \
+            --source-sha "$SOURCE_SHA" \
+            --archive-sha256 "$ARCHIVE_SHA256" \
+            --workflow-ref "$GITHUB_WORKFLOW_REF" \
+            --workflow-run-id "$GITHUB_RUN_ID" \
+            --target "$TARGET"
+
+      - name: Attest the archive and the manifest
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: |
+            build/site.tgz
+            deployment-manifest.json
+
+      - name: Upload the manifest and the archive for this run
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: deployment-manifest-${{ inputs.target }}-${{ env.DEPLOYMENT_ID }}-r${{ github.run_id }}
+          retention-days: 30
+          if-no-files-found: error
+          path: |
+            deployment-manifest.json
+            build/site.tgz
+
+      - name: Summarise
+        run: |
+          {
+            echo "### Deployment manifest"
+            echo ""
+            echo "| field | value |"
+            echo "| --- | --- |"
+            echo "| deployment | \`$DEPLOYMENT_ID\` |"
+            echo "| target | \`$TARGET\` |"
+            echo "| source | \`$SOURCE_SHA\` |"
+            echo "| archive sha256 | \`$ARCHIVE_SHA256\` |"
+            echo ""
+            echo '```json'
+            cat deployment-manifest.json
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

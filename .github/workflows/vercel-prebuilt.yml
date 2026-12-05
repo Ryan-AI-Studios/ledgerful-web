@@ -136,27 +136,58 @@ jobs:
 
           root = os.path.realpath(".vercel/output")
           failures = []
+
+          # 1. Every link must resolve, strictly, to something inside the
+          #    output. strict=True turns a dangling link and a direct
+          #    link-to-link loop into an OSError instead of a silent path.
           for dirpath, dirnames, filenames in os.walk(root, followlinks=False):
               for name in dirnames + filenames:
                   path = os.path.join(dirpath, name)
                   if not os.path.islink(path):
                       continue
                   try:
-                      target = os.path.realpath(path)
+                      target = os.path.realpath(path, strict=True)
                   except OSError as error:
                       failures.append(f"{path}: {error}")
                       continue
-                  if not os.path.exists(target):
-                      failures.append(f"{path}: dangling symlink")
-                      continue
                   if os.path.commonpath([root, target]) != root:
                       failures.append(f"{path}: target escapes the output tree")
+
+          # 2. No directory cycle, which tar --dereference cannot detect: it
+          #    would recurse through `self -> .` or `a/to_b -> ../b` until the
+          #    path length or the disk gives out. A 3-colour walk over the
+          #    canonical directories rejects every ancestor and mutual cycle
+          #    while still allowing a DAG alias such as `x.rsc.func -> x.func`.
+          visiting = set()
+          visited = set()
+
+          def walk(directory):
+              real = os.path.realpath(directory)
+              if real in visiting:
+                  failures.append(f"{directory}: directory cycle through {real}")
+                  return
+              if real in visited:
+                  return
+              visiting.add(real)
+              try:
+                  with os.scandir(directory) as entries:
+                      for entry in entries:
+                          if entry.is_dir(follow_symlinks=True):
+                              walk(entry.path)
+              except OSError as error:
+                  failures.append(f"{directory}: {error}")
+              finally:
+                  visiting.discard(real)
+                  visited.add(real)
+
+          walk(root)
+
           if failures:
               print("refusing: links in the build output cannot be materialized", file=sys.stderr)
               for failure in failures:
                   print(f"  {failure}", file=sys.stderr)
               sys.exit(1)
-          print("output links ok: none that dangle, loop or escape")
+          print("output links ok: every link resolves inside the tree and no directory cycle exists")
           PY
 
           # tar streams the tree; gzip -n keeps the wall clock out of the gzip
@@ -207,7 +238,7 @@ jobs:
                       name = member.name
                       if not name:
                           fail("empty member name")
-                      if any(ch in name for ch in ("\x00", "\r", "\n", "\\")):
+                      if any(ord(ch) < 0x20 or ord(ch) == 0x7F or ch == "\\" for ch in name):
                           fail(f"control character or backslash in member name {name!r}")
                       if name.startswith("/"):
                           fail(f"absolute member path {name!r}")
@@ -279,7 +310,15 @@ jobs:
           # once, as the regular file that will be served.
           ( cd "$frozen" && LC_ALL=C find . -type f -print0 | sort -z | xargs -0 -r sha256sum ) \
             | sed 's/  /\t/' > inventory.tsv
-          # The archive is proven link-free above, so the report is empty.
+          # Belt and braces: inspect the archive itself, not a file that was
+          # just truncated. GNU tar lists type `l` for a symlink and `h` for a
+          # hardlink member.
+          if tar -tvzf site.tgz | grep -qE '^[lh]'; then
+            echo "refusing: link members survived dereferencing" >&2
+            tar -tvzf site.tgz | grep -E '^[lh]' | head -20 >&2
+            exit 1
+          fi
+          # The archive is proven link-free, so the report is empty.
           : > symlinks.tsv
 
           archive_sha=$(sha256sum site.tgz | cut -d' ' -f1)
@@ -288,10 +327,6 @@ jobs:
           symlinks_sha=$(sha256sum symlinks.tsv | cut -d' ' -f1)
           members=$(wc -l < inventory.tsv)
           symlinks=$(wc -l < symlinks.tsv)
-          test "$symlinks" -eq 0 || {
-            echo "refusing: $symlinks link members survived dereferencing" >&2
-            exit 1
-          }
 
           node --input-type=module -e '
             import { writeFileSync } from "node:fs";

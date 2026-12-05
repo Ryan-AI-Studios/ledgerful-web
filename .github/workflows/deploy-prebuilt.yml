@@ -11,8 +11,12 @@
 # happened. Both the archive and the manifest are attested by this run, so a
 # verifier can fetch both by this run id and check the pinned signer workflow.
 #
+# Order matters: the artifact is validated and its inventory computed *before*
+# the deploy, so an artifact this workflow cannot describe is never published.
+#
 # Nothing here runs automatically: it is dispatch-only, and a production deploy
-# additionally needs the confirmation phrase and `refs/heads/main`.
+# additionally needs the confirmation phrase and a build run of
+# `refs/heads/main`.
 name: Deploy prebuilt artifact
 
 on:
@@ -35,11 +39,7 @@ on:
         type: string
         default: ""
 
-permissions:
-  contents: read
-  actions: read
-  attestations: write
-  id-token: write
+permissions: {}
 
 jobs:
   deploy:
@@ -47,6 +47,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     environment: vercel-web # protected: holds VERCEL_TOKEN
+    permissions:
+      contents: read
+      actions: read
+      attestations: write
+      id-token: write
     env:
       VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID }}
       VERCEL_PROJECT_ID: ${{ vars.VERCEL_PROJECT_ID }}
@@ -66,24 +71,26 @@ jobs:
           case "$BUILD_RUN_ID" in
             ""|*[!0-9]*) echo "refusing: build_run_id must be numeric" >&2; exit 1 ;;
           esac
-          if [ "$TARGET" = "production" ]; then
-            test "$CONFIRM" = "deploy-production" || {
-              echo "refusing: production needs confirm=deploy-production" >&2
-              exit 1
-            }
-            test "$GITHUB_REF" = "refs/heads/main" || {
-              echo "refusing: a production deploy must run from refs/heads/main, not $GITHUB_REF" >&2
-              exit 1
-            }
-          fi
           : "${VERCEL_ORG_ID:?VERCEL_ORG_ID is unset}"
           : "${VERCEL_PROJECT_ID:?VERCEL_PROJECT_ID is unset}"
           test "$VERCEL_ORG_ID" = "team_o9nNTbdLvS8IZevdRRvRWbOu" || {
             echo "refusing: unexpected org id" >&2
             exit 1
           }
+          test "$VERCEL_PROJECT_ID" = "prj_hPZMXiFe9adD6YMuDQRNMIK9KLut" || {
+            echo "refusing: unexpected project id" >&2
+            exit 1
+          }
+          if [ "$TARGET" = "production" ]; then
+            test "$CONFIRM" = "deploy-production" || {
+              echo "refusing: production needs confirm=deploy-production" >&2
+              exit 1
+            }
+          fi
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24
@@ -91,81 +98,142 @@ jobs:
       - name: Test the manifest writer
         run: node --test tests/deployment-manifest.test.mjs
 
-      - name: Fetch the frozen artifact from the build run
+      - name: Identify the build run this artifact must come from
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           gh api "repos/$GITHUB_REPOSITORY/actions/runs/$BUILD_RUN_ID" > build-run.json
           node --input-type=module -e '
-            import { readFileSync } from "node:fs";
+            import { readFileSync, writeFileSync } from "node:fs";
             const run = JSON.parse(readFileSync("build-run.json", "utf8"));
-            if (run.name !== "Vercel prebuilt artifact") {
-              console.error(`refusing: run ${run.id} is ${JSON.stringify(run.name)}, not the prebuilt artifact workflow`);
-              process.exit(1);
+            const target = process.env.TARGET;
+            const fail = (message) => { console.error(`refusing: ${message}`); process.exit(1); };
+            if (run.path !== ".github/workflows/vercel-prebuilt.yml") {
+              fail(`run ${run.id} is ${JSON.stringify(run.path)}, not the prebuilt artifact workflow`);
+            }
+            if (run.head_repository?.full_name !== process.env.GITHUB_REPOSITORY) {
+              fail(`run ${run.id} belongs to ${JSON.stringify(run.head_repository?.full_name)}`);
+            }
+            if (run.event !== "workflow_dispatch") {
+              fail(`run ${run.id} was triggered by ${JSON.stringify(run.event)}`);
             }
             if (run.status !== "completed" || run.conclusion !== "success") {
-              console.error(`refusing: run ${run.id} is ${run.status}/${run.conclusion}`);
-              process.exit(1);
+              fail(`run ${run.id} is ${run.status}/${run.conclusion}`);
             }
+            if (!/^[0-9a-f]{40}$/.test(run.head_sha ?? "")) {
+              fail(`run ${run.id} has no usable head sha`);
+            }
+            if (target === "production" && run.head_branch !== "main") {
+              fail(`a production artifact must be built from main, not ${JSON.stringify(run.head_branch)}`);
+            }
+            if (!/^[0-9]+$/.test(String(run.run_attempt ?? ""))) {
+              fail(`run ${run.id} has no usable attempt`);
+            }
+            writeFileSync("build-run.env",
+              `BUILD_HEAD_SHA=${run.head_sha}\n` +
+              `BUILD_ATTEMPT=${run.run_attempt}\n` +
+              `BUILD_ARTIFACT=vercel-prebuilt-${target}-${run.head_sha}-r${run.id}-${run.run_attempt}\n`);
           '
-          mkdir -p build
+          cat build-run.env >> "$GITHUB_ENV"
+          echo "build artifact=$BUILD_ARTIFACT"
+
+      - name: Fetch exactly that artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p build-raw
           gh run download "$BUILD_RUN_ID" --repo "$GITHUB_REPOSITORY" \
-            --pattern "vercel-prebuilt-${TARGET}-*" --dir build
-          # `--pattern` keeps each artifact in a directory named after it, so
-          # lift the two files this workflow uses to a known path and refuse a
-          # run that produced more than one matching artifact.
-          mapfile -t archives < <(find build -name site.tgz)
+            --name "$BUILD_ARTIFACT" --dir build-raw
+          mapfile -t archives < <(find build-raw -type f -name site.tgz)
+          mapfile -t records < <(find build-raw -type f -name deploy-record.json)
           test "${#archives[@]}" -eq 1 || {
             echo "refusing: expected exactly one site.tgz, found ${#archives[@]}" >&2
             exit 1
           }
-          record=$(find build -name deploy-record.json)
-          test -n "$record" || { echo "refusing: no deploy-record.json" >&2; exit 1; }
-          cp "${archives[0]}" build/site.tgz
-          cp "$record" build/deploy-record.json
+          test "${#records[@]}" -eq 1 || {
+            echo "refusing: expected exactly one deploy-record.json, found ${#records[@]}" >&2
+            exit 1
+          }
+          test "$(dirname "${archives[0]}")" = "$(dirname "${records[0]}")" || {
+            echo "refusing: archive and record come from different artifacts" >&2
+            exit 1
+          }
+          printf 'ARCHIVE=%s\nRECORD=%s\n' "${archives[0]}" "${records[0]}" >> "$GITHUB_ENV"
 
       - name: Verify the artifact matches its recorded identity
         run: |
           set -euo pipefail
-          test -f build/site.tgz || { echo "no site.tgz in the artifact" >&2; exit 1; }
-          test -f build/deploy-record.json || { echo "no deploy-record.json in the artifact" >&2; exit 1; }
-          archive_sha=$(sha256sum build/site.tgz | cut -d' ' -f1)
+          archive_sha=$(sha256sum "$ARCHIVE" | cut -d' ' -f1)
           node --input-type=module -e '
             import { readFileSync, writeFileSync } from "node:fs";
-            const record = JSON.parse(readFileSync("build/deploy-record.json", "utf8"));
+            const record = JSON.parse(readFileSync(process.env.RECORD, "utf8"));
             const run = JSON.parse(readFileSync("build-run.json", "utf8"));
             const expectedArchive = process.argv[1];
             const target = process.env.TARGET;
+            const headSha = process.env.BUILD_HEAD_SHA;
             const fail = (message) => { console.error(`refusing: ${message}`); process.exit(1); };
             if (record.target !== target) fail(`artifact target ${record.target} != ${target}`);
             if (record.archive?.sha256 !== expectedArchive) fail("archive sha256 differs from deploy-record.json");
-            if (!/^[0-9a-f]{40}$/.test(record.commit ?? "")) fail("deploy-record commit is not a 40-hex sha");
-            if (record.commit !== run.head_sha) fail(`artifact commit ${record.commit} != run head ${run.head_sha}`);
+            if (record.commit !== headSha) fail(`artifact commit ${record.commit} != run head ${headSha}`);
+            if (String(record.run?.id) !== String(run.id)) fail("deploy record names a different run");
+            if (String(record.run?.attempt) !== String(run.run_attempt)) fail("deploy record names a different attempt");
+            if (target === "production" && record.ref !== "refs/heads/main") {
+              fail(`production artifact ref is ${JSON.stringify(record.ref)}`);
+            }
             writeFileSync("artifact-identity.env",
-              `SOURCE_SHA=${record.commit}\nARCHIVE_SHA256=${expectedArchive}\n`);
+              `SOURCE_SHA=${record.commit}\nSOURCE_REF=${record.ref}\nARCHIVE_SHA256=${expectedArchive}\n`);
           ' "$archive_sha"
           cat artifact-identity.env >> "$GITHUB_ENV"
-          echo "archive sha256=$archive_sha"
+          echo "archive sha256=$archive_sha source=$SOURCE_SHA ref=$SOURCE_REF"
+
+      - name: Prepare a fresh extraction directory outside the workspace
+        run: |
+          set -euo pipefail
+          deploy_dir=$(mktemp -d "$RUNNER_TEMP/deploy-XXXXXX")
+          echo "DEPLOY_DIR=$deploy_dir" >> "$GITHUB_ENV"
 
       - name: Refuse an archive that is not safe to extract
         run: |
           set -euo pipefail
-          if tar -tzf build/site.tgz | grep -Eq '(^/|(^|/)\.\.(/|$))'; then
+          names=$(mktemp)
+          tar -tzf "$ARCHIVE" > "$names"
+          test -s "$names" || { echo "refusing: empty archive" >&2; exit 1; }
+          if grep -Eq '(^/|(^|/)\.\.(/|$))' "$names"; then
             echo "refusing: archive contains an absolute or traversing path" >&2
-            tar -tzf build/site.tgz | grep -E '(^/|(^|/)\.\.(/|$))' | head -20 >&2
+            grep -E '(^/|(^|/)\.\.(/|$))' "$names" | head -20 >&2
+            exit 1
+          fi
+          if LC_ALL=C grep -q '[[:cntrl:]]' "$names"; then
+            echo "refusing: archive contains a control character in a path" >&2
+            exit 1
+          fi
+          duplicates=$(LC_ALL=C sort "$names" | uniq -d)
+          if [ -n "$duplicates" ]; then
+            echo "refusing: archive contains duplicate entries" >&2
+            printf '%s\n' "$duplicates" | head -20 >&2
             exit 1
           fi
 
-      - name: Extract into a fresh directory
+      - name: Extract and inventory before deploying
         run: |
           set -euo pipefail
-          mkdir -p deploy/.vercel/output
-          tar -xzf build/site.tgz -C deploy/.vercel/output --no-same-owner --no-same-permissions
+          mkdir -p "$DEPLOY_DIR/.vercel/output"
+          tar -xzf "$ARCHIVE" -C "$DEPLOY_DIR/.vercel/output" \
+            --no-same-owner --no-same-permissions
+          # `collectInventory` refuses symlinks, hardlinks and unsafe names, so
+          # an artifact 3.2 could not verify is rejected before anything is
+          # published.
+          node --input-type=module -e '
+            import { collectInventory } from "./scripts/lib/deployment-manifest.mjs";
+            const entries = collectInventory(process.env.DEPLOY_DIR + "/.vercel/output");
+            console.log(`inventory entries=${entries.length}`);
+          '
 
       - name: Install the pinned Vercel CLI without a token in scope
         run: |
-          npm install --global --no-audit --no-fund "vercel@${VERCEL_CLI_VERSION}"
+          npm install --global --no-audit --no-fund --ignore-scripts "vercel@${VERCEL_CLI_VERSION}"
           vercel --version
 
       - name: Deploy the frozen artifact
@@ -177,11 +245,17 @@ jobs:
           if [ "$TARGET" = "production" ]; then
             args+=(--prod)
           fi
-          ( cd deploy && vercel "${args[@]}" --token "$VERCEL_TOKEN" ) | tee deploy.log
-          url=$(grep -Eo 'https://[A-Za-z0-9._-]+\.vercel\.app' deploy.log | tail -1)
-          test -n "$url" || { echo "refusing: the deploy printed no deployment url" >&2; exit 1; }
-          echo "deployment url=$url"
-          echo "DEPLOYMENT_URL=$url" >> "$GITHUB_ENV"
+          args+=(-m "githubCommitSha=$SOURCE_SHA" -m "githubCommitRef=$SOURCE_REF" -m "githubDeployment=1")
+          ( cd "$DEPLOY_DIR" && vercel "${args[@]}" --token "$VERCEL_TOKEN" ) | tee deploy.log
+          urls=$(grep -Eo 'https://[A-Za-z0-9._-]+\.vercel\.app' deploy.log | sort -u)
+          test "$(printf '%s\n' "$urls" | grep -c .)" -eq 1 || {
+            echo "refusing: expected one deployment url, got:" >&2
+            printf '%s\n' "$urls" >&2
+            exit 1
+          }
+          host=${urls#https://}
+          echo "deployment host=$host"
+          echo "DEPLOYMENT_HOST=$host" >> "$GITHUB_ENV"
 
       - name: Resolve the deployment id Vercel created
         env:
@@ -189,13 +263,16 @@ jobs:
         run: |
           set -euo pipefail
           curl -fsS -H "Authorization: Bearer $VERCEL_TOKEN" \
-            "https://api.vercel.com/v13/deployments/$DEPLOYMENT_URL" > deployment.json
+            "https://api.vercel.com/v13/deployments/$DEPLOYMENT_HOST?teamId=$VERCEL_ORG_ID" > deployment.json
           deployment_id=$(node --input-type=module -e '
             import { readFileSync } from "node:fs";
             const deployment = JSON.parse(readFileSync("deployment.json", "utf8"));
-            if (!/^dpl_[A-Za-z0-9]+$/.test(deployment.id ?? "")) {
-              console.error(`refusing: unexpected deployment id ${JSON.stringify(deployment.id)}`);
-              process.exit(1);
+            const fail = (message) => { console.error(`refusing: ${message}`); process.exit(1); };
+            if (!/^dpl_[A-Za-z0-9]+$/.test(deployment.id ?? "")) fail(`unexpected deployment id ${JSON.stringify(deployment.id)}`);
+            if (deployment.url !== process.env.DEPLOYMENT_HOST) fail(`deployment url ${deployment.url} != ${process.env.DEPLOYMENT_HOST}`);
+            if (deployment.projectId !== process.env.VERCEL_PROJECT_ID) fail(`deployment project ${deployment.projectId} != ${process.env.VERCEL_PROJECT_ID}`);
+            if (String(deployment.meta?.githubCommitSha ?? "").toLowerCase() !== process.env.SOURCE_SHA) {
+              fail(`deployment commit ${deployment.meta?.githubCommitSha} != ${process.env.SOURCE_SHA}`);
             }
             console.log(deployment.id);
           ')
@@ -206,7 +283,7 @@ jobs:
         run: |
           set -euo pipefail
           node scripts/write-deployment-manifest.mjs deployment-manifest.json \
-            --root deploy/.vercel/output \
+            --root "$DEPLOY_DIR/.vercel/output" \
             --deployment-id "$DEPLOYMENT_ID" \
             --source-sha "$SOURCE_SHA" \
             --archive-sha256 "$ARCHIVE_SHA256" \
@@ -218,18 +295,21 @@ jobs:
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-path: |
-            build/site.tgz
+            ${{ env.ARCHIVE }}
             deployment-manifest.json
 
-      - name: Upload the manifest and the archive for this run
+      - name: Upload the manifest and the archive under the deployment id
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: deployment-manifest-${{ inputs.target }}-${{ env.DEPLOYMENT_ID }}-r${{ github.run_id }}
+          # Named by `dpl_...` because GitHub's artifact lookup is an exact
+          # match: 3.2 starts from the deployment id and must be able to find
+          # the manifest without paging the repository.
+          name: deployment-manifest-${{ env.DEPLOYMENT_ID }}
           retention-days: 30
           if-no-files-found: error
           path: |
             deployment-manifest.json
-            build/site.tgz
+            ${{ env.ARCHIVE }}
 
       - name: Summarise
         run: |

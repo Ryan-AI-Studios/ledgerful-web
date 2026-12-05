@@ -421,10 +421,20 @@ jobs:
 
           for function_dir, declared in destinations.items():
               for destination in declared:
+                  if os.path.isdir(os.path.join(function_dir, destination)):
+                      offenders.append(
+                          f"{function_dir}: destination {destination!r} is an existing directory"
+                      )
                   for ancestor in ancestors(destination):
                       if ancestor in declared:
                           offenders.append(
                               f"{function_dir}: destination {ancestor!r} is a parent of {destination!r}"
+                          )
+                          break
+                      present = os.path.join(function_dir, ancestor)
+                      if os.path.exists(present) and not os.path.isdir(present):
+                          offenders.append(
+                              f"{function_dir}: destination {destination!r} sits under a file"
                           )
                           break
 

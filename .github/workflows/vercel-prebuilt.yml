@@ -179,9 +179,15 @@ jobs:
               except ValueError as error:
                   failures.append(f"{config_path}: {error}")
                   continue
+              if not isinstance(config, dict):
+                  failures.append(f"{config_path}: config is not a JSON object")
+                  continue
               if "filePathMap" not in config:
                   continue
-              mapping = config.get("filePathMap") or {}
+              mapping = config.get("filePathMap")
+              if not isinstance(mapping, dict):
+                  failures.append(f"{config_path}: filePathMap is not a JSON object")
+                  continue
               if not mapping:
                   # An empty map names no external files; drop the key so the
                   # final scan does not reject it.
@@ -191,7 +197,7 @@ jobs:
                       dir=dirpath, prefix=".vc-config.", suffix=".tmp"
                   )
                   with os.fdopen(descriptor, "w", encoding="utf-8", newline="\n") as handle:
-                      json.dump(rewritten, handle, indent=2)
+                      json.dump(rewritten, handle, indent=2, allow_nan=False)
                       handle.write("\n")
                   os.replace(temporary, config_path)
                   continue
@@ -328,7 +334,7 @@ jobs:
               rewritten.pop("filePathMap", None)
               descriptor, temporary = tempfile.mkstemp(dir=dirpath, prefix=".vc-config.", suffix=".tmp")
               with os.fdopen(descriptor, "w", encoding="utf-8", newline="\n") as handle:
-                  json.dump(rewritten, handle, indent=2)
+                  json.dump(rewritten, handle, indent=2, allow_nan=False)
                   handle.write("\n")
               os.replace(temporary, config_path)
 
@@ -347,8 +353,10 @@ jobs:
                   except ValueError as error:
                       failures.append(f"{config_path}: {error}")
                       continue
-                  if "filePathMap" in parsed:
-                          failures.append(f"{config_path} still declares filePathMap")
+                  if not isinstance(parsed, dict):
+                      failures.append(f"{config_path}: config is not a JSON object")
+                  elif "filePathMap" in parsed:
+                      failures.append(f"{config_path} still declares filePathMap")
 
           if failures:
               print("refusing: the build output cannot be made self-contained", file=sys.stderr)

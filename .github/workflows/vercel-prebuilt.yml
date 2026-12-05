@@ -1,0 +1,442 @@
+# Build the exact prebuilt output that will be uploaded, verify it, and freeze it.
+#
+# This is the artifact path for hosted previews: `vercel build` runs here on
+# Linux, the CSP/page consistency check must pass, and the resulting
+# `.vercel/output` tree is packed into a normalised archive whose SHA-256 and
+# file inventory are recorded **before** anything is uploaded. Deploying is a
+# separate, explicitly authorised step - this workflow has no deploy path at all
+# and never writes to Vercel beyond `vercel pull` (which fetches project
+# settings) and the local `vercel build`.
+#
+# Why a prebuilt archive instead of letting Vercel build from source:
+#   - `vercel build` is not reproducible on this project's Windows host
+#     ("Unable to find lambda for route: /changelog/feed.xml"); it succeeds on
+#     ubuntu-latest (run 46418065371), so CI is the canonical build platform.
+#   - A prebuilt deploy uploads bytes we have hashed, not a source tree the
+#     provider rebuilds into different bytes than CI produced.
+name: Vercel prebuilt artifact
+
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: Vercel environment to build for
+        type: choice
+        options:
+          - preview
+          - production
+        default: preview
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build, verify and freeze the prebuilt output
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    environment: vercel-web # protected: holds VERCEL_TOKEN
+    env:
+      VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ vars.VERCEL_PROJECT_ID }}
+      VERCEL_CLI_VERSION: "58.1.0"
+      TARGET: ${{ inputs.target }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+
+      - name: Fail fast when the project coordinates or token are missing
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        run: |
+          : "${VERCEL_ORG_ID:?VERCEL_ORG_ID is unset}"
+          : "${VERCEL_PROJECT_ID:?VERCEL_PROJECT_ID is unset}"
+          : "${VERCEL_TOKEN:?VERCEL_TOKEN is unset}"
+          test "$VERCEL_ORG_ID" = "team_o9nNTbdLvS8IZevdRRvRWbOu" || {
+            echo "refusing: unexpected org id" >&2
+            exit 1
+          }
+          test "$VERCEL_PROJECT_ID" = "prj_hPZMXiFe9adD6YMuDQRNMIK9KLut" || {
+            echo "refusing: unexpected project id" >&2
+            exit 1
+          }
+          case "$TARGET" in
+            preview|production) ;;
+            *) echo "refusing: unknown target $TARGET" >&2; exit 1 ;;
+          esac
+          if [ "$TARGET" = "production" ] && [ "$GITHUB_REF" != "refs/heads/main" ]; then
+            echo "refusing: a production artifact must be built from refs/heads/main, not $GITHUB_REF" >&2
+            exit 1
+          fi
+
+      - name: Install the pinned Vercel CLI without a token in scope
+        run: |
+          npm install --global --no-audit --no-fund "vercel@${VERCEL_CLI_VERSION}"
+          vercel --version
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Test the checks themselves
+        run: node --test tests/csp-output.test.mjs tests/vercel-check-env.test.mjs
+
+      - name: Pull project settings and environment
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        run: vercel pull --yes --environment="$TARGET"
+
+      - name: Prepare the pulled public environment for the post-build checks
+        run: node scripts/write-vercel-check-env.mjs "$TARGET" "$RUNNER_TEMP/vercel-check.env"
+
+      - name: vercel build (no deploy)
+        run: |
+          if [ "$TARGET" = "production" ]; then
+            vercel build --yes --prod
+          else
+            vercel build --yes
+          fi
+
+      - name: Drop the pulled environment file before the post-build checks
+        if: always()
+        run: rm -f ".vercel/.env.${TARGET}.local"
+
+      - name: Run the checks that only mean anything with the pulled environment
+        # These inspect the build that `vercel build` just produced in place
+        # (`.next/`); the artifact itself is verified by check-csp-output.mjs.
+        # The pulled env file is never sourced directly: it holds the project's
+        # real values, and a value containing shell syntax must not execute.
+        run: |
+          set -a
+          . "$RUNNER_TEMP/vercel-check.env"
+          set +a
+          rm -f "$RUNNER_TEMP/vercel-check.env"
+          npm run check:indexing
+          npm run check:bundle-secrets
+
+      - name: Refuse output links that cannot be materialized
+        # Runs before the CSP walk, which follows every alias path: an
+        # over-budget alias tree must be refused before that walk spends the
+        # runner's time on it.
+        run: |
+          set -euo pipefail
+          # Vercel's output can alias a function directory with a symlink (for
+          # example `functions/x.rsc.func -> x.func`). The deploy-side extractor
+          # in `deploy-prebuilt.yml` refuses symlinks and hardlinks, as 0612
+          # section 3.2 requires, so the archive must contain neither. Reject a
+          # link that dangles, loops or points outside the output first, then
+          # dereference while packing so aliases are materialized as files.
+          python3 - <<'PY'
+          import os
+          import sys
+
+          output = ".vercel/output"
+          # The output tree must be the one inside this checkout. A symlink at
+          # either level would move the containment boundary to its target and
+          # let files outside the build tree be archived as regular members.
+          for candidate in (".vercel", output):
+              if os.path.islink(candidate):
+                  print(f"refusing: {candidate} is a symlink", file=sys.stderr)
+                  sys.exit(1)
+          root = os.path.realpath(output)
+          checkout = os.path.realpath(os.getcwd())
+          if os.path.commonpath([checkout, root]) != checkout:
+              print(f"refusing: {output} resolves outside the checkout", file=sys.stderr)
+              sys.exit(1)
+          if not os.path.isdir(root):
+              print("refusing: .vercel/output is not a directory", file=sys.stderr)
+              sys.exit(1)
+          failures = []
+
+          # 1. Every link must resolve, strictly, to something inside the
+          #    output. strict=True turns a dangling link and a direct
+          #    link-to-link loop into an OSError instead of a silent path.
+          for dirpath, dirnames, filenames in os.walk(root, followlinks=False):
+              for name in dirnames + filenames:
+                  path = os.path.join(dirpath, name)
+                  if not os.path.islink(path):
+                      continue
+                  try:
+                      target = os.path.realpath(path, strict=True)
+                  except OSError as error:
+                      failures.append(f"{path}: {error}")
+                      continue
+                  if os.path.commonpath([root, target]) != root:
+                      failures.append(f"{path}: target escapes the output tree")
+
+          # 2. No directory cycle, which tar --dereference cannot detect: it
+          #    would recurse through `self -> .` or `a/to_b -> ../b` until the
+          #    path length or the disk gives out. The same walk adds up what
+          #    dereferencing will actually materialize: a chain of alias
+          #    directories multiplies the tree at every level, and the archive
+          #    budgets only apply after packing, so an acyclic DAG can exhaust
+          #    the runner first.
+          #
+          #    Each canonical directory's own totals are memoized, so the walk
+          #    stays O(directories + links); a parent sums one contribution per
+          #    edge, which is exactly what tar will copy for that alias.
+          MAX_MEMBERS = 200_000
+          MAX_FILE_BYTES = 1 << 30
+          MAX_TOTAL_BYTES = 4 << 30
+
+          class Budget(Exception):
+              pass
+
+          visiting = set()
+          memo = {}
+
+          def totals(directory):
+              real = os.path.realpath(directory)
+              if real in visiting:
+                  raise Budget(f"{directory}: directory cycle through {real}")
+              if real in memo:
+                  return memo[real]
+              visiting.add(real)
+              # The directory itself is an archive member, so an empty alias
+              # chain still costs one member per materialized path.
+              members = 1
+              size = 0
+              with os.scandir(directory) as entries:
+                  for entry in entries:
+                      try:
+                          if entry.is_dir(follow_symlinks=True):
+                              child_members, child_size = totals(entry.path)
+                              members += child_members
+                              size += child_size
+                          elif entry.is_file(follow_symlinks=True):
+                              child_size = entry.stat(follow_symlinks=True).st_size
+                              if child_size > MAX_FILE_BYTES:
+                                  raise Budget(f"{entry.path}: file is too large ({child_size} bytes)")
+                              members += 1
+                              size += child_size
+                          else:
+                              raise Budget(f"{entry.path}: unsupported entry type")
+                      except OSError as error:
+                          raise Budget(f"{entry.path}: {error}")
+              visiting.discard(real)
+              if members > MAX_MEMBERS:
+                  raise Budget(f"dereferencing exceeds the member budget ({members} members)")
+              if size > MAX_TOTAL_BYTES:
+                  raise Budget(f"dereferencing exceeds the total byte budget ({size} bytes)")
+              memo[real] = (members, size)
+              return members, size
+
+          if not failures:
+              try:
+                  materialized_members, materialized_bytes = totals(root)
+              except Budget as error:
+                  failures.append(str(error))
+              else:
+                  print(f"output materializes {materialized_members} members, {materialized_bytes} bytes")
+
+          if failures:
+              print("refusing: links in the build output cannot be materialized", file=sys.stderr)
+              for failure in failures:
+                  print(f"  {failure}", file=sys.stderr)
+              sys.exit(1)
+          PY
+
+      - name: Verify the CSP headers match the pages that will be served
+        run: node scripts/check-csp-output.mjs
+
+      - name: Freeze the artifact and record its identity
+        run: |
+          set -euo pipefail
+          export LC_ALL=C
+          test -d .vercel/output || { echo "no prebuilt output produced" >&2; exit 1; }
+
+          # tar streams the tree; gzip -n keeps the wall clock out of the gzip
+          # header, so the archive is a function of the tree. --dereference and
+          # --hard-dereference materialize links as regular files.
+          #
+          # The entries are passed explicitly instead of `.`: a `.` member is an
+          # archive root entry that the deploy-side extractor rejects, and
+          # `-maxdepth 1` lets tar do the recursion without listing each file
+          # twice.
+          (
+            cd .vercel/output
+            find . -mindepth 1 -maxdepth 1 -print0 | LC_ALL=C sort -z \
+              | tar --null -T - --dereference --hard-dereference \
+                  --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner -cf -
+          ) | gzip -n > site.tgz
+
+          # Validate the archive with the rules the deploy side applies: only
+          # regular files and directories, no absolute or traversing paths, no
+          # control characters, no duplicates after normalization, no sparse
+          # members, at least one file. Extracting here is also how materialized
+          # alias paths enter the inventory.
+          frozen="$RUNNER_TEMP/frozen-output"
+          rm -rf "$frozen"
+          python3 - site.tgz "$frozen" <<'PY'
+          import os
+          import sys
+          import tarfile
+
+          MAX_MEMBERS = 200_000
+          MAX_FILE_BYTES = 1 << 30
+          MAX_TOTAL_BYTES = 4 << 30
+
+
+          def fail(message):
+              print(f"refusing: {message}", file=sys.stderr)
+              sys.exit(1)
+
+
+          def extract(archive, root):
+              root = os.path.abspath(root)
+              os.makedirs(root, exist_ok=True)
+              seen = set()
+              files = 0
+              total = 0
+              with tarfile.open(archive, "r:gz") as tf:
+                  for member in tf:
+                      name = member.name
+                      if not name:
+                          fail("empty member name")
+                      if any(ord(ch) < 0x20 or ord(ch) == 0x7F or ch == "\\" for ch in name):
+                          fail(f"control character or backslash in member name {name!r}")
+                      if name.startswith("/"):
+                          fail(f"absolute member path {name!r}")
+                      parts = [part for part in name.split("/") if part not in ("", ".")]
+                      if not parts:
+                          fail(f"member {name!r} has no path")
+                      if any(part == ".." for part in parts):
+                          fail(f"traversing member path {name!r}")
+                      if member.issparse():
+                          fail(f"sparse member {name!r}")
+                      if any(key.lower().startswith("gnu.sparse.") for key in member.pax_headers):
+                          fail(f"sparse PAX header on {name!r}")
+                      pax_path = member.pax_headers.get("path")
+                      if pax_path is not None and pax_path != name:
+                          fail(f"PAX path {pax_path!r} disagrees with member name {name!r}")
+                      if member.type not in (tarfile.REGTYPE, tarfile.AREGTYPE, tarfile.DIRTYPE):
+                          fail(f"member {name!r} is not a plain file or directory")
+                      key = "/".join(parts)
+                      if key in seen:
+                          fail(f"duplicate member {key!r}")
+                      seen.add(key)
+                      if len(seen) > MAX_MEMBERS:
+                          fail("archive has too many members")
+                      target = os.path.join(root, *parts)
+                      if os.path.commonpath([root, os.path.abspath(target)]) != root:
+                          fail(f"member {name!r} escapes the extraction root")
+                      if member.isdir():
+                          os.makedirs(target, exist_ok=True)
+                          continue
+                      if member.size < 0:
+                          fail(f"member {name!r} declares a negative size")
+                      if member.size > MAX_FILE_BYTES:
+                          fail(f"member {name!r} is too large ({member.size} bytes)")
+                      os.makedirs(os.path.dirname(target), exist_ok=True)
+                      source = tf.extractfile(member)
+                      if source is None:
+                          fail(f"member {name!r} has no content")
+                      written = 0
+                      with source, open(target, "wb") as out:
+                          for chunk in iter(lambda: source.read(1 << 20), b""):
+                              written += len(chunk)
+                              if written > MAX_FILE_BYTES:
+                                  fail(f"member {name!r} exceeds the per-file budget")
+                              total += len(chunk)
+                              if total > MAX_TOTAL_BYTES:
+                                  fail("archive exceeds the total extraction budget")
+                              out.write(chunk)
+                      if written != member.size:
+                          fail(f"member {name!r} wrote {written} bytes but declared {member.size}")
+                      files += 1
+              return files, len(seen), total
+
+
+          def main():
+              archive, root = sys.argv[1], sys.argv[2]
+              try:
+                  files, members, total = extract(archive, root)
+              except (tarfile.TarError, ValueError, EOFError, OSError) as error:
+                  fail(f"archive could not be parsed: {error}")
+              if files == 0:
+                  fail("archive contains no files")
+              print(f"archive ok: members={members} files={files} bytes={total}")
+
+
+          main()
+          PY
+
+          # Inventory the extracted tree so a materialized alias path is counted
+          # once, as the regular file that will be served.
+          ( cd "$frozen" && LC_ALL=C find . -type f -print0 | sort -z | xargs -0 -r sha256sum ) \
+            | sed 's/  /\t/' > inventory.tsv
+          # Belt and braces: inspect the archive itself, not a file that was
+          # just truncated. GNU tar lists type `l` for a symlink and `h` for a
+          # hardlink member. The listing goes to a file first: `tar | grep -q`
+          # under `pipefail` can return 141 (SIGPIPE) and make the test fail
+          # open when the archive listing is larger than the pipe buffer.
+          tar -tvzf site.tgz > "$RUNNER_TEMP/site.list"
+          if grep -qE '^[lh]' "$RUNNER_TEMP/site.list"; then
+            echo "refusing: link members survived dereferencing" >&2
+            grep -m 20 -E '^[lh]' "$RUNNER_TEMP/site.list" >&2
+            exit 1
+          fi
+          # The archive is proven link-free, so the report is empty.
+          : > symlinks.tsv
+
+          archive_sha=$(sha256sum site.tgz | cut -d' ' -f1)
+          archive_bytes=$(stat -c %s site.tgz)
+          inventory_sha=$(sha256sum inventory.tsv | cut -d' ' -f1)
+          symlinks_sha=$(sha256sum symlinks.tsv | cut -d' ' -f1)
+          members=$(wc -l < inventory.tsv)
+          symlinks=$(wc -l < symlinks.tsv)
+
+          node --input-type=module -e '
+            import { writeFileSync } from "node:fs";
+            const [commit, ref, runId, runAttempt, target, archiveSha, archiveBytes, inventorySha, symlinksSha, members, symlinks, cli, nodeVersion] =
+              process.argv.slice(1);
+            writeFileSync(
+              "deploy-record.json",
+              JSON.stringify(
+                {
+                  commit,
+                  ref,
+                  run: { id: runId, attempt: runAttempt },
+                  target,
+                  builtAt: new Date().toISOString(),
+                  archive: { name: "site.tgz", bytes: Number(archiveBytes), sha256: archiveSha, members: Number(members) },
+                  inventory: { name: "inventory.tsv", sha256: inventorySha },
+                  symlinks: { name: "symlinks.tsv", sha256: symlinksSha, count: Number(symlinks) },
+                  toolchain: { node: nodeVersion, vercelCli: cli, runner: "ubuntu-latest" },
+                },
+                null,
+                2,
+              ) + "\n",
+            );
+          ' "$(git rev-parse HEAD)" "$GITHUB_REF" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "$TARGET" \
+            "$archive_sha" "$archive_bytes" "$inventory_sha" "$symlinks_sha" "$members" "$symlinks" \
+            "$VERCEL_CLI_VERSION" "$(node --version)"
+
+          echo "archive sha256=$archive_sha bytes=$archive_bytes members=$members symlinks=$symlinks"
+          echo "inventory sha256=$inventory_sha symlinks sha256=$symlinks_sha"
+          {
+            echo "### Prebuilt artifact"
+            echo ""
+            echo "| field | value |"
+            echo "| --- | --- |"
+            echo "| commit | \`$(git rev-parse HEAD)\` |"
+            echo "| target | \`$TARGET\` |"
+            echo "| site.tgz sha256 | \`$archive_sha\` |"
+            echo "| site.tgz bytes | $archive_bytes |"
+            echo "| members | $members |"
+            echo "| symlinks | $symlinks (materialized; archive is link-free) |"
+            echo "| inventory sha256 | \`$inventory_sha\` |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the frozen artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: vercel-prebuilt-${{ inputs.target }}-${{ github.sha }}-r${{ github.run_id }}-${{ github.run_attempt }}
+          retention-days: 30
+          if-no-files-found: error
+          path: |
+            site.tgz
+            inventory.tsv
+            symlinks.tsv
+            deploy-record.json

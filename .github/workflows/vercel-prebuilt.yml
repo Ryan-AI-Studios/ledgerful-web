@@ -667,6 +667,7 @@ jobs:
 
           mask = 0o022
           for root in (".vercel/output", "_mapped"):
+              os.chmod(root, stat.S_IMODE(os.lstat(root).st_mode) & 0o777 & ~mask)
               for dirpath, dirnames, filenames in os.walk(root):
                   for name in dirnames + filenames:
                       target = os.path.join(dirpath, name)

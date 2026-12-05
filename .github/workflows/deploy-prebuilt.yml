@@ -237,6 +237,7 @@ jobs:
               seen = set()
               files = 0
               total = 0
+              directory_modes = []
 
               # Validate and extract from the *same* TarInfo objects. Handing
               # the archive to a second parser (GNU tar) would reintroduce a
@@ -286,7 +287,9 @@ jobs:
                           fail(f"member {name!r} escapes the extraction root")
                       if member.isdir():
                           os.makedirs(target, exist_ok=True)
-                          os.chmod(target, member.mode & 0o777)
+                          # Apply directory modes after the children exist: a
+                          # read-only directory would block its own contents.
+                          directory_modes.append((target, member.mode & 0o777))
                           continue
                       if member.size < 0:
                           fail(f"member {name!r} declares a negative size")
@@ -317,6 +320,8 @@ jobs:
                       # uploads it, even though the inventory is byte-based.
                       os.chmod(target, member.mode & 0o777)
                       files += 1
+              for target, mode in reversed(directory_modes):
+                  os.chmod(target, mode)
               return files, len(seen), total
 
 

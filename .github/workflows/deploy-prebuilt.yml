@@ -352,6 +352,7 @@ jobs:
           prefix = "_mapped/"
           offenders = []
           referenced = set()
+          destinations = {}
 
           if not os.path.isdir(output_root):
               offenders.append(f"{output_root}: output tree is missing")
@@ -394,9 +395,12 @@ jobs:
                   if not isinstance(source, str) or not source.startswith(prefix):
                       offenders.append(f"{path}: map source outside the frozen tree: {source!r}")
                       continue
-                  if os.path.isabs(destination) or ".." in destination.split("/"):
+                  if os.path.isabs(destination) or any(
+                      part in ("", ".", "..") for part in destination.split("/")
+                  ):
                       offenders.append(f"{path}: unsafe map destination: {destination!r}")
                       continue
+                  destinations.setdefault(dirpath, set()).add(destination)
                   if any(part in ("", ".", "..") for part in source.split("/")):
                       offenders.append(f"{path}: map source is not canonical: {source!r}")
                       continue
@@ -409,6 +413,14 @@ jobs:
                       continue
                   if not os.path.isfile(resolved):
                       offenders.append(f"{path}: staged source missing: {source!r}")
+
+          for function_dir, declared in destinations.items():
+              ordered = sorted(declared)
+              for previous, current in zip(ordered, ordered[1:]):
+                  if current.startswith(previous + "/"):
+                      offenders.append(
+                          f"{function_dir}: destination {previous!r} is a parent of {current!r}"
+                      )
 
           if os.path.isdir(mapped_root):
               for dirpath, dirnames, filenames in os.walk(mapped_root):
@@ -432,6 +444,15 @@ jobs:
         run: |
           set -euo pipefail
           test -f build-raw/inventory.tsv || { echo "refusing: no build inventory" >&2; exit 1; }
+          expected_inventory=$(node --input-type=module -e '
+            import { readFileSync } from "node:fs";
+            console.log(JSON.parse(readFileSync("build-raw/deploy-record.json", "utf8")).inventory.sha256);
+          ')
+          actual_inventory=$(sha256sum build-raw/inventory.tsv | cut -d" " -f1)
+          test "$expected_inventory" = "$actual_inventory" || {
+            echo "refusing: inventory.tsv does not match deploy-record.json" >&2
+            exit 1
+          }
           (
             cd "$DEPLOY_DIR"
             LC_ALL=C find . -type f -print0 | LC_ALL=C sort -z | xargs -0 -r sha256sum

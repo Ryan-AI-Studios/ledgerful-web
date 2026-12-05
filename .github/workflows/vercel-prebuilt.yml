@@ -179,6 +179,11 @@ jobs:
               return source[len(prefix):] if source.startswith(prefix) else source
 
 
+          def ancestor_paths(path):
+              parts = path.split("/")
+              return ["/".join(parts[: index ]) for index in range(1, len(parts))]
+
+
           def allowed_source(source):
               name = source.rsplit("/", 1)[-1]
               if name.startswith(".env") and source != ".env.example":
@@ -275,17 +280,15 @@ jobs:
                   if destination in declared:
                       failures.append(f"{config_path}: duplicate destination {destination!r}")
                       continue
-                  conflict = next(
-                      (
-                          other
-                          for other in declared
-                          if other.startswith(destination + "/") or destination.startswith(other + "/")
-                      ),
-                      None,
-                  )
-                  if conflict is not None:
+                  if any(part in ("", ".", "..") for part in destination.split("/")):
+                      failures.append(f"{config_path}: destination is not canonical: {destination!r}")
+                      continue
+                  if any(ord(ch) < 0x20 or ord(ch) == 0x7F for ch in destination):
+                      failures.append(f"{config_path}: control character in destination {destination!r}")
+                      continue
+                  if any(ancestor in declared for ancestor in ancestor_paths(destination)):
                       failures.append(
-                          f"{config_path}: destination {destination!r} conflicts with {conflict!r}"
+                          f"{config_path}: destination is nested under another destination: {destination!r}"
                       )
                       continue
                   declared.add(destination)
@@ -363,6 +366,16 @@ jobs:
                           continue
                   sources[source] = source_real
 
+          # A destination that is a parent of another is caught by one sorted
+          # pass instead of a quadratic pair check (693,090 entries).
+          for function_dir, destinations in declared_destinations.items():
+              ordered = sorted(destinations)
+              for previous, current in zip(ordered, ordered[1:]):
+                  if current.startswith(previous + "/"):
+                      failures.append(
+                          f"{function_dir}: destination {previous!r} is a parent of {current!r}"
+                      )
+
           # 2. Stage each unique source once, preserving its mode.
           mapped_root = os.path.join(project, MAPPED)
           os.makedirs(mapped_root, exist_ok=True)
@@ -439,6 +452,9 @@ jobs:
                       part in ("", ".", "..") for part in destination.split("/")
                   ):
                       failures.append(f"{config_path}: destination is not canonical: {destination!r}")
+                      continue
+                  if any(ord(ch) < 0x20 or ord(ch) == 0x7F for ch in destination):
+                      failures.append(f"{config_path}: control character in destination {destination!r}")
                       continue
                   if not isinstance(source, str) or not source.startswith(f"{MAPPED}/"):
                       failures.append(f"{config_path}: unmapped source {source!r}")

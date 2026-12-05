@@ -357,6 +357,8 @@ jobs:
               offenders.append(f"{output_root}: output tree is missing")
           elif not os.path.isfile(os.path.join(output_root, "config.json")):
               offenders.append(f"{output_root}: output config.json is missing")
+          if os.path.exists(mapped_root) and not os.path.isdir(mapped_root):
+              offenders.append(f"{mapped_root}: _mapped is not a directory")
 
 
           def reject_constant(value):

@@ -224,6 +224,7 @@ jobs:
 
           # 1. Collect the unique sources and validate each one.
           sources = {}
+          declared_destinations = {}
           configs = 0
           for dirpath, dirnames, filenames in os.walk(os.path.join(root, "functions")):
               if ".vc-config.json" in dirnames:
@@ -258,6 +259,23 @@ jobs:
                   if os.path.isdir(destination_path):
                       failures.append(f"{config_path}: destination collides with a directory: {destination!r}")
                       continue
+                  parent_collision = False
+                  ancestor = os.path.dirname(destination_path)
+                  while ancestor and ancestor != dirpath and ancestor.startswith(dirpath):
+                      if os.path.exists(ancestor) and not os.path.isdir(ancestor):
+                          parent_collision = True
+                          break
+                      ancestor = os.path.dirname(ancestor)
+                  if parent_collision:
+                      failures.append(
+                          f"{config_path}: destination parent is not a directory: {destination!r}"
+                      )
+                      continue
+                  declared = declared_destinations.setdefault(dirpath, set())
+                  if destination in declared:
+                      failures.append(f"{config_path}: duplicate destination {destination!r}")
+                      continue
+                  declared.add(destination)
                   if os.path.isabs(source) or ".." in source.split("/"):
                       failures.append(f"{config_path}: unsafe source {source!r}")
                       continue
@@ -286,6 +304,11 @@ jobs:
                           f"{config_path}: source resolves to a blocked path: {resolved_relative!r}"
                       )
                       continue
+                  if source == ".env.example" and resolved_relative != ".env.example":
+                      failures.append(
+                          f"{config_path}: .env.example resolves to {resolved_relative!r}"
+                      )
+                      continue
                   if resolved_relative == ".env.example":
                       try:
                           with open(source_real, "rb") as handle:
@@ -305,12 +328,26 @@ jobs:
                       failures.append(f"{config_path}: source is too large: {source!r}")
                       continue
                   if os.path.isfile(destination_path):
+                      if os.path.getsize(destination_path) != os.path.getsize(source_real):
+                          failures.append(
+                              f"{config_path}: destination already has different bytes: {destination!r}"
+                          )
+                          continue
+                      differs = False
                       with open(destination_path, "rb") as have, open(source_real, "rb") as want:
-                          if have.read() != want.read():
-                              failures.append(
-                                  f"{config_path}: destination already has different bytes: {destination!r}"
-                              )
-                              continue
+                          while True:
+                              left = have.read(1 << 20)
+                              right = want.read(1 << 20)
+                              if left != right:
+                                  differs = True
+                                  break
+                              if not left:
+                                  break
+                      if differs:
+                          failures.append(
+                              f"{config_path}: destination already has different bytes: {destination!r}"
+                          )
+                          continue
                   sources[source] = source_real
 
           # 2. Stage each unique source once, preserving its mode.
@@ -375,9 +412,9 @@ jobs:
               except ValueError as error:
                   failures.append(f"{config_path}: {error}")
                   continue
-              mapping = config.get("filePathMap")
-              if mapping is None:
+              if "filePathMap" not in config:
                   continue
+              mapping = config["filePathMap"]
               if not isinstance(mapping, dict):
                   failures.append(f"{config_path}: filePathMap is not a JSON object")
                   continue
@@ -445,6 +482,9 @@ jobs:
                   sys.exit(1)
           root = os.path.realpath(output)
           roots = [root]
+          if os.path.islink("_mapped"):
+              print("refusing: _mapped is a symlink", file=sys.stderr)
+              sys.exit(1)
           if os.path.isdir("_mapped"):
               roots.append(os.path.realpath("_mapped"))
           checkout = os.path.realpath(os.getcwd())

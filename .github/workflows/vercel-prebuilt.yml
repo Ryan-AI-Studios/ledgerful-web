@@ -155,40 +155,70 @@ jobs:
 
           # 2. No directory cycle, which tar --dereference cannot detect: it
           #    would recurse through `self -> .` or `a/to_b -> ../b` until the
-          #    path length or the disk gives out. A 3-colour walk over the
-          #    canonical directories rejects every ancestor and mutual cycle
-          #    while still allowing a DAG alias such as `x.rsc.func -> x.func`.
-          visiting = set()
-          visited = set()
+          #    path length or the disk gives out. The same walk adds up what
+          #    dereferencing will actually materialize: a chain of alias
+          #    directories multiplies the tree at every level, and the archive
+          #    budgets only apply after packing, so an acyclic DAG can exhaust
+          #    the runner first.
+          #
+          #    Each canonical directory's own totals are memoized, so the walk
+          #    stays O(directories + links); a parent sums one contribution per
+          #    edge, which is exactly what tar will copy for that alias.
+          MAX_MEMBERS = 200_000
+          MAX_FILE_BYTES = 1 << 30
+          MAX_TOTAL_BYTES = 4 << 30
 
-          def walk(directory):
+          class Budget(Exception):
+              pass
+
+          visiting = set()
+          memo = {}
+
+          def totals(directory):
               real = os.path.realpath(directory)
               if real in visiting:
-                  failures.append(f"{directory}: directory cycle through {real}")
-                  return
-              if real in visited:
-                  return
+                  raise Budget(f"{directory}: directory cycle through {real}")
+              if real in memo:
+                  return memo[real]
               visiting.add(real)
-              try:
-                  with os.scandir(directory) as entries:
-                      for entry in entries:
+              files = 0
+              size = 0
+              with os.scandir(directory) as entries:
+                  for entry in entries:
+                      try:
                           if entry.is_dir(follow_symlinks=True):
-                              walk(entry.path)
-              except OSError as error:
-                  failures.append(f"{directory}: {error}")
-              finally:
+                              child_files, child_size = totals(entry.path)
+                              files += child_files
+                              size += child_size
+                          elif entry.is_file(follow_symlinks=True):
+                              child_size = entry.stat(follow_symlinks=True).st_size
+                              if child_size > MAX_FILE_BYTES:
+                                  raise Budget(f"{entry.path}: file is too large ({child_size} bytes)")
+                              files += 1
+                              size += child_size
+                      except OSError as error:
+                          raise Budget(f"{entry.path}: {error}")
                   visiting.discard(real)
-                  visited.add(real)
+              if files > MAX_MEMBERS:
+                  raise Budget(f"dereferencing exceeds the member budget ({files} files)")
+              if size > MAX_TOTAL_BYTES:
+                  raise Budget(f"dereferencing exceeds the total byte budget ({size} bytes)")
+              memo[real] = (files, size)
+              return files, size
 
           if not failures:
-              walk(root)
+              try:
+                  materialized_files, materialized_bytes = totals(root)
+              except Budget as error:
+                  failures.append(str(error))
+              else:
+                  print(f"output materializes {materialized_files} files, {materialized_bytes} bytes")
 
           if failures:
               print("refusing: links in the build output cannot be materialized", file=sys.stderr)
               for failure in failures:
                   print(f"  {failure}", file=sys.stderr)
               sys.exit(1)
-          print("output links ok: every link resolves inside the tree and no directory cycle exists")
           PY
 
           # tar streams the tree; gzip -n keeps the wall clock out of the gzip

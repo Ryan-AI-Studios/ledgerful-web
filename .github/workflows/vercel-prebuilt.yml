@@ -366,15 +366,17 @@ jobs:
                           continue
                   sources[source] = source_real
 
-          # A destination that is a parent of another is caught by one sorted
-          # pass instead of a quadratic pair check (693,090 entries).
+          # A destination that is a parent of another is caught by checking
+          # each entry's ancestors against the whole set: O(destinations x
+          # depth), not the quadratic pair check (693,090 entries).
           for function_dir, destinations in declared_destinations.items():
-              ordered = sorted(destinations)
-              for previous, current in zip(ordered, ordered[1:]):
-                  if current.startswith(previous + "/"):
-                      failures.append(
-                          f"{function_dir}: destination {previous!r} is a parent of {current!r}"
-                      )
+              for destination in destinations:
+                  for ancestor in ancestor_paths(destination):
+                      if ancestor in destinations:
+                          failures.append(
+                              f"{function_dir}: destination {ancestor!r} is a parent of {destination!r}"
+                          )
+                          break
 
           # 2. Stage each unique source once, preserving its mode.
           mapped_root = os.path.join(project, MAPPED)

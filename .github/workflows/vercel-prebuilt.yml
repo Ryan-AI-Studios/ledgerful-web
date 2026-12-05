@@ -336,27 +336,50 @@ jobs:
                       except OSError as error:
                           failures.append(f"{config_path}: .env.example: {error}")
                           continue
-                  # A hardlinked source is allowed only when its bytes are the
-                  # committed blob at that path: the real Next build hardlinks
-                  # public assets, and a link to an untracked secret must still
-                  # be refused.
-                  if os.stat(source_real).st_nlink > 1:
-                      tracked = subprocess.run(
-                          ["git", "show", f"HEAD:{source}"],
-                          capture_output=True,
-                          text=False,
-                          check=False,
-                      )
-                      with open(source_real, "rb") as handle:
-                          if tracked.returncode != 0 or handle.read() != tracked.stdout:
-                              failures.append(
-                                  f"{config_path}: hardlinked source is not the committed blob: {source!r}"
-                              )
-                              continue
                   size = os.path.getsize(source_real)
                   if size > MAX_FILE_BYTES:
                       failures.append(f"{config_path}: source is too large: {source!r}")
                       continue
+                  # A hardlinked source is allowed only when its bytes are the
+                  # committed blob at that path: the real Next build hardlinks
+                  # public assets, and a link to an untracked secret must still
+                  # be refused. Compare in bounded chunks after the size check.
+                  if os.stat(source_real).st_nlink > 1:
+                      tracked_size = subprocess.run(
+                          ["git", "cat-file", "-s", f"HEAD:{source}"],
+                          capture_output=True,
+                          text=True,
+                          check=False,
+                      )
+                      if tracked_size.returncode != 0 or tracked_size.stdout.strip() != str(size):
+                          failures.append(
+                              f"{config_path}: hardlinked source is not the committed blob: {source!r}"
+                          )
+                          continue
+                      reader = subprocess.Popen(
+                          ["git", "cat-file", "blob", f"HEAD:{source}"],
+                          stdout=subprocess.PIPE,
+                          stderr=subprocess.DEVNULL,
+                      )
+                      matches = True
+                      try:
+                          with open(source_real, "rb") as handle:
+                              while True:
+                                  left = handle.read(1 << 20)
+                                  right = reader.stdout.read(1 << 20)
+                                  if left != right:
+                                      matches = False
+                                      break
+                                  if not left:
+                                      break
+                      finally:
+                          reader.stdout.close()
+                          reader.wait()
+                      if not matches:
+                          failures.append(
+                              f"{config_path}: hardlinked source is not the committed blob: {source!r}"
+                          )
+                          continue
                   if os.path.isfile(destination_path):
                       if os.path.getsize(destination_path) != os.path.getsize(source_real):
                           failures.append(

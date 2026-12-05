@@ -11,8 +11,9 @@
 # happened. Both the archive and the manifest are attested by this run, so a
 # verifier can fetch both by this run id and check the pinned signer workflow.
 #
-# Order matters: the artifact is validated and its inventory computed *before*
-# the deploy, so an artifact this workflow cannot describe is never published.
+# Order matters: the archive headers are inspected and its inventory computed
+# *before* the deploy, so an artifact this workflow cannot describe is never
+# published.
 #
 # Nothing here runs automatically: it is dispatch-only, and a production deploy
 # additionally needs the confirmation phrase and a build run of
@@ -58,6 +59,11 @@ jobs:
       VERCEL_CLI_VERSION: "58.1.0"
       TARGET: ${{ inputs.target }}
       BUILD_RUN_ID: ${{ inputs.build_run_id }}
+      # The artifact is downloaded flat by name, so these are fixed rather than
+      # discovered: a path taken from artifact content must never reach
+      # `$GITHUB_ENV`.
+      ARCHIVE: build-raw/site.tgz
+      RECORD: build-raw/deploy-record.json
     steps:
       - name: Refuse an unauthorised or unconfirmed deploy
         env:
@@ -124,17 +130,27 @@ jobs:
             if (!/^[0-9a-f]{40}$/.test(run.head_sha ?? "")) {
               fail(`run ${run.id} has no usable head sha`);
             }
-            if (target === "production" && run.head_branch !== "main") {
-              fail(`a production artifact must be built from main, not ${JSON.stringify(run.head_branch)}`);
-            }
             if (!/^[0-9]+$/.test(String(run.run_attempt ?? ""))) {
               fail(`run ${run.id} has no usable attempt`);
             }
+            if (!/^[A-Za-z0-9._/-]+$/.test(run.head_branch ?? "")) {
+              fail(`run ${run.id} has no usable head branch`);
+            }
+            if (target === "production" && run.head_branch !== "main") {
+              fail(`a production artifact must be built from main, not ${JSON.stringify(run.head_branch)}`);
+            }
             writeFileSync("build-run.env",
               `BUILD_HEAD_SHA=${run.head_sha}\n` +
+              `BUILD_HEAD_BRANCH=${run.head_branch}\n` +
               `BUILD_ATTEMPT=${run.run_attempt}\n` +
               `BUILD_ARTIFACT=vercel-prebuilt-${target}-${run.head_sha}-r${run.id}-${run.run_attempt}\n`);
           '
+          # Same shell: source the values this step just validated, then hand
+          # them to later steps. (Appending to GITHUB_ENV does not define them
+          # here, and `set -u` would abort on expansion.)
+          set -a
+          . ./build-run.env
+          set +a
           cat build-run.env >> "$GITHUB_ENV"
           echo "build artifact=$BUILD_ARTIFACT"
 
@@ -146,21 +162,17 @@ jobs:
           mkdir -p build-raw
           gh run download "$BUILD_RUN_ID" --repo "$GITHUB_REPOSITORY" \
             --name "$BUILD_ARTIFACT" --dir build-raw
-          mapfile -t archives < <(find build-raw -type f -name site.tgz)
-          mapfile -t records < <(find build-raw -type f -name deploy-record.json)
-          test "${#archives[@]}" -eq 1 || {
-            echo "refusing: expected exactly one site.tgz, found ${#archives[@]}" >&2
+          test -f "$ARCHIVE" || { echo "refusing: no site.tgz in the artifact" >&2; exit 1; }
+          test -f "$RECORD" || { echo "refusing: no deploy-record.json in the artifact" >&2; exit 1; }
+          # The build artifact has exactly four members; anything else means the
+          # artifact is not the shape this workflow expects.
+          expected=$(printf '%s\n' deploy-record.json inventory.tsv site.tgz symlinks.tsv | sort)
+          actual=$(find build-raw -type f -printf '%f\n' | sort)
+          test "$actual" = "$expected" || {
+            echo "refusing: unexpected artifact contents:" >&2
+            printf '%s\n' "$actual" >&2
             exit 1
           }
-          test "${#records[@]}" -eq 1 || {
-            echo "refusing: expected exactly one deploy-record.json, found ${#records[@]}" >&2
-            exit 1
-          }
-          test "$(dirname "${archives[0]}")" = "$(dirname "${records[0]}")" || {
-            echo "refusing: archive and record come from different artifacts" >&2
-            exit 1
-          }
-          printf 'ARCHIVE=%s\nRECORD=%s\n' "${archives[0]}" "${records[0]}" >> "$GITHUB_ENV"
 
       - name: Verify the artifact matches its recorded identity
         run: |
@@ -179,14 +191,21 @@ jobs:
             if (record.commit !== headSha) fail(`artifact commit ${record.commit} != run head ${headSha}`);
             if (String(record.run?.id) !== String(run.id)) fail("deploy record names a different run");
             if (String(record.run?.attempt) !== String(run.run_attempt)) fail("deploy record names a different attempt");
+            // The ref is written into a GITHUB_ENV file below, so it is
+            // validated as a ref and tied to the run before it can reach it.
+            const expectedRef = `refs/heads/${process.env.BUILD_HEAD_BRANCH}`;
+            if (record.ref !== expectedRef) fail(`artifact ref ${JSON.stringify(record.ref)} != ${expectedRef}`);
             if (target === "production" && record.ref !== "refs/heads/main") {
               fail(`production artifact ref is ${JSON.stringify(record.ref)}`);
             }
             writeFileSync("artifact-identity.env",
               `SOURCE_SHA=${record.commit}\nSOURCE_REF=${record.ref}\nARCHIVE_SHA256=${expectedArchive}\n`);
           ' "$archive_sha"
+          set -a
+          . ./artifact-identity.env
+          set +a
           cat artifact-identity.env >> "$GITHUB_ENV"
-          echo "archive sha256=$archive_sha source=$SOURCE_SHA ref=$SOURCE_REF"
+          echo "archive sha256=$ARCHIVE_SHA256 source=$SOURCE_SHA ref=$SOURCE_REF"
 
       - name: Prepare a fresh extraction directory outside the workspace
         run: |
@@ -194,27 +213,47 @@ jobs:
           deploy_dir=$(mktemp -d "$RUNNER_TEMP/deploy-XXXXXX")
           echo "DEPLOY_DIR=$deploy_dir" >> "$GITHUB_ENV"
 
-      - name: Refuse an archive that is not safe to extract
+      - name: Refuse an archive whose headers are not plain files and directories
         run: |
           set -euo pipefail
-          names=$(mktemp)
-          tar -tzf "$ARCHIVE" > "$names"
-          test -s "$names" || { echo "refusing: empty archive" >&2; exit 1; }
-          if grep -Eq '(^/|(^|/)\.\.(/|$))' "$names"; then
-            echo "refusing: archive contains an absolute or traversing path" >&2
-            grep -E '(^/|(^|/)\.\.(/|$))' "$names" | head -20 >&2
-            exit 1
-          fi
-          if LC_ALL=C grep -q '[[:cntrl:]]' "$names"; then
-            echo "refusing: archive contains a control character in a path" >&2
-            exit 1
-          fi
-          duplicates=$(LC_ALL=C sort "$names" | uniq -d)
-          if [ -n "$duplicates" ]; then
-            echo "refusing: archive contains duplicate entries" >&2
-            printf '%s\n' "$duplicates" | head -20 >&2
-            exit 1
-          fi
+          python3 - "$ARCHIVE" <<'PY'
+          import sys
+          import tarfile
+
+          def fail(message):
+              print(f"refusing: {message}", file=sys.stderr)
+              sys.exit(1)
+
+          def normalise(name):
+              parts = [part for part in name.split("/") if part not in ("", ".")]
+              return "/".join(parts)
+
+          archive = sys.argv[1]
+          seen = set()
+          files = 0
+          with tarfile.open(archive, "r:gz") as tf:
+              for member in tf:
+                  name = member.name
+                  if not name:
+                      fail("empty member name")
+                  if any(ch in name for ch in ("\x00", "\r", "\n", "\\")):
+                      fail(f"control character or backslash in member name {name!r}")
+                  if name.startswith("/"):
+                      fail(f"absolute member path {name!r}")
+                  if ".." in name.split("/"):
+                      fail(f"traversing member path {name!r}")
+                  if not (member.isfile() or member.isdir()):
+                      fail(f"member {name!r} is not a plain file or directory")
+                  key = normalise(name)
+                  if key in seen:
+                      fail(f"duplicate member {key!r}")
+                  seen.add(key)
+                  if member.isfile():
+                      files += 1
+          if files == 0:
+              fail("archive contains no files")
+          print(f"archive headers ok: members={len(seen)} files={files}")
+          PY
 
       - name: Extract and inventory before deploying
         run: |
@@ -228,6 +267,10 @@ jobs:
           node --input-type=module -e '
             import { collectInventory } from "./scripts/lib/deployment-manifest.mjs";
             const entries = collectInventory(process.env.DEPLOY_DIR + "/.vercel/output");
+            if (entries.length === 0) {
+              console.error("refusing: the extracted artifact contains no files");
+              process.exit(1);
+            }
             console.log(`inventory entries=${entries.length}`);
           '
 

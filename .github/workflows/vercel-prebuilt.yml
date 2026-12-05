@@ -131,7 +131,14 @@ jobs:
           import os
           import sys
 
-          root = os.path.realpath(".vercel/output")
+          output = ".vercel/output"
+          if os.path.islink(output):
+              print("refusing: .vercel/output is a symlink", file=sys.stderr)
+              sys.exit(1)
+          root = os.path.realpath(output)
+          if not os.path.isdir(root):
+              print("refusing: .vercel/output is not a directory", file=sys.stderr)
+              sys.exit(1)
           failures = []
 
           # 1. Every link must resolve, strictly, to something inside the

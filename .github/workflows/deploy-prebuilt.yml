@@ -278,18 +278,30 @@ jobs:
                       if member.isdir():
                           os.makedirs(target, exist_ok=True)
                           continue
+                      if member.size < 0:
+                          fail(f"member {name!r} declares a negative size")
                       if member.size > MAX_FILE_BYTES:
                           fail(f"member {name!r} is too large ({member.size} bytes)")
-                      total += member.size
-                      if total > MAX_TOTAL_BYTES:
-                          fail("archive exceeds the total extraction budget")
                       os.makedirs(os.path.dirname(target), exist_ok=True)
                       source = tf.extractfile(member)
                       if source is None:
                           fail(f"member {name!r} has no content")
+                      # Account for the bytes actually written: a declared size
+                      # can be rewritten by a PAX global header after the ustar
+                      # block is validated, so the declaration alone cannot be
+                      # trusted to bound the write.
+                      written = 0
                       with source, open(target, "wb") as out:
                           for chunk in iter(lambda: source.read(1 << 20), b""):
+                              written += len(chunk)
+                              if written > MAX_FILE_BYTES:
+                                  fail(f"member {name!r} exceeds the per-file budget")
+                              total += len(chunk)
+                              if total > MAX_TOTAL_BYTES:
+                                  fail("archive exceeds the total extraction budget")
                               out.write(chunk)
+                      if written != member.size:
+                          fail(f"member {name!r} wrote {written} bytes but declared {member.size}")
                       files += 1
               return files, len(seen), total
 

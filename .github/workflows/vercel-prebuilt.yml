@@ -673,7 +673,7 @@ jobs:
                       if os.path.islink(target):
                           continue
                       mode = stat.S_IMODE(os.lstat(target).st_mode)
-                      os.chmod(target, mode & ~mask)
+                      os.chmod(target, mode & 0o777 & ~mask)
           PY
           tar --dereference --hard-dereference \
             --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner \

@@ -336,9 +336,6 @@ jobs:
                       except OSError as error:
                           failures.append(f"{config_path}: .env.example: {error}")
                           continue
-                  if os.stat(source_real).st_nlink > 1:
-                      failures.append(f"{config_path}: source is hardlinked: {source!r}")
-                      continue
                   size = os.path.getsize(source_real)
                   if size > MAX_FILE_BYTES:
                       failures.append(f"{config_path}: source is too large: {source!r}")

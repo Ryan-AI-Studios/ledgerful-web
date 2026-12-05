@@ -207,16 +207,29 @@ jobs:
           cat artifact-identity.env >> "$GITHUB_ENV"
           echo "archive sha256=$ARCHIVE_SHA256 source=$SOURCE_SHA ref=$SOURCE_REF"
 
-      - name: Prepare a fresh extraction directory outside the workspace
+      - name: Check out the commit the artifact was built from
+        # A Next.js prebuilt output carries a `filePathMap` whose keys are
+        # project-relative `node_modules/...` paths; the CLI resolves them
+        # against the project root at deploy time. The tree must therefore be
+        # the same commit and carry the same installed dependencies, or the
+        # deploy fails on the first missing module.
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.SOURCE_SHA }}
+          persist-credentials: false
+          # Keep the artifact and run metadata downloaded before this step.
+          clean: false
+
+      - name: Install the dependencies the output references
         run: |
           set -euo pipefail
-          deploy_dir=$(mktemp -d "$RUNNER_TEMP/deploy-XXXXXX")
-          echo "DEPLOY_DIR=$deploy_dir" >> "$GITHUB_ENV"
+          test -f package-lock.json || { echo "refusing: no package-lock.json at the build commit" >&2; exit 1; }
+          npm ci --ignore-scripts --no-audit --no-fund
 
       - name: Validate and extract the archive with one parser
         run: |
           set -euo pipefail
-          python3 - "$ARCHIVE" "$DEPLOY_DIR/.vercel/output" <<'PY'
+          python3 - "$ARCHIVE" ".vercel/output" <<'PY'
           import os
           import sys
           import tarfile
@@ -328,7 +341,7 @@ jobs:
           # published.
           node --input-type=module -e '
             import { collectInventory } from "./scripts/lib/deployment-manifest.mjs";
-            const entries = collectInventory(process.env.DEPLOY_DIR + "/.vercel/output");
+            const entries = collectInventory(".vercel/output");
             if (entries.length === 0) {
               console.error("refusing: the extracted artifact contains no files");
               process.exit(1);
@@ -351,7 +364,7 @@ jobs:
             args+=(--prod)
           fi
           args+=(-m "githubCommitSha=$SOURCE_SHA" -m "githubCommitRef=$SOURCE_REF" -m "githubDeployment=1")
-          ( cd "$DEPLOY_DIR" && vercel "${args[@]}" --token "$VERCEL_TOKEN" ) | tee deploy.log
+          vercel "${args[@]}" --token "$VERCEL_TOKEN" | tee deploy.log
           urls=$(grep -Eo 'https://[A-Za-z0-9._-]+\.vercel\.app' deploy.log | sort -u)
           test "$(printf '%s\n' "$urls" | grep -c .)" -eq 1 || {
             echo "refusing: expected one deployment url, got:" >&2
@@ -388,7 +401,7 @@ jobs:
         run: |
           set -euo pipefail
           node scripts/write-deployment-manifest.mjs deployment-manifest.json \
-            --root "$DEPLOY_DIR/.vercel/output" \
+            --root .vercel/output \
             --deployment-id "$DEPLOYMENT_ID" \
             --source-sha "$SOURCE_SHA" \
             --archive-sha256 "$ARCHIVE_SHA256" \

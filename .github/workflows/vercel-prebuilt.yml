@@ -124,15 +124,163 @@ jobs:
           export LC_ALL=C
           test -d .vercel/output || { echo "no prebuilt output produced" >&2; exit 1; }
 
-          # tar streams the tree; gzip -n keeps the wall clock out of the gzip
-          # header, so the archive is a function of the tree.
-          tar --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner \
-            -cf - -C .vercel/output . | gzip -n > site.tgz
+          # Vercel's output can alias a function directory with a symlink (for
+          # example `functions/x.rsc.func -> x.func`). The deploy-side extractor
+          # in `deploy-prebuilt.yml` refuses symlinks and hardlinks, as 0612
+          # section 3.2 requires, so the archive must contain neither. Reject a
+          # link that dangles, loops or points outside the output first, then
+          # dereference while packing so aliases are materialized as files.
+          python3 - <<'PY'
+          import os
+          import sys
 
-          # Per-member inventory: files by content hash, symlinks by target.
-          ( cd .vercel/output && LC_ALL=C find . -type f -print0 | sort -z | xargs -0 -r sha256sum ) \
+          root = os.path.realpath(".vercel/output")
+          failures = []
+          for dirpath, dirnames, filenames in os.walk(root, followlinks=False):
+              for name in dirnames + filenames:
+                  path = os.path.join(dirpath, name)
+                  if not os.path.islink(path):
+                      continue
+                  try:
+                      target = os.path.realpath(path)
+                  except OSError as error:
+                      failures.append(f"{path}: {error}")
+                      continue
+                  if not os.path.exists(target):
+                      failures.append(f"{path}: dangling symlink")
+                      continue
+                  if os.path.commonpath([root, target]) != root:
+                      failures.append(f"{path}: target escapes the output tree")
+          if failures:
+              print("refusing: links in the build output cannot be materialized", file=sys.stderr)
+              for failure in failures:
+                  print(f"  {failure}", file=sys.stderr)
+              sys.exit(1)
+          print("output links ok: none that dangle, loop or escape")
+          PY
+
+          # tar streams the tree; gzip -n keeps the wall clock out of the gzip
+          # header, so the archive is a function of the tree. --dereference and
+          # --hard-dereference materialize links as regular files.
+          #
+          # The entries are passed explicitly instead of `.`: a `.` member is an
+          # archive root entry that the deploy-side extractor rejects, and
+          # `-maxdepth 1` lets tar do the recursion without listing each file
+          # twice.
+          (
+            cd .vercel/output
+            find . -mindepth 1 -maxdepth 1 -print0 | LC_ALL=C sort -z \
+              | tar --null -T - --dereference --hard-dereference \
+                  --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner -cf -
+          ) | gzip -n > site.tgz
+
+          # Validate the archive with the rules the deploy side applies: only
+          # regular files and directories, no absolute or traversing paths, no
+          # control characters, no duplicates after normalization, no sparse
+          # members, at least one file. Extracting here is also how materialized
+          # alias paths enter the inventory.
+          frozen="$RUNNER_TEMP/frozen-output"
+          rm -rf "$frozen"
+          python3 - site.tgz "$frozen" <<'PY'
+          import os
+          import sys
+          import tarfile
+
+          MAX_MEMBERS = 200_000
+          MAX_FILE_BYTES = 1 << 30
+          MAX_TOTAL_BYTES = 4 << 30
+
+
+          def fail(message):
+              print(f"refusing: {message}", file=sys.stderr)
+              sys.exit(1)
+
+
+          def extract(archive, root):
+              root = os.path.abspath(root)
+              os.makedirs(root, exist_ok=True)
+              seen = set()
+              files = 0
+              total = 0
+              with tarfile.open(archive, "r:gz") as tf:
+                  for member in tf:
+                      name = member.name
+                      if not name:
+                          fail("empty member name")
+                      if any(ch in name for ch in ("\x00", "\r", "\n", "\\")):
+                          fail(f"control character or backslash in member name {name!r}")
+                      if name.startswith("/"):
+                          fail(f"absolute member path {name!r}")
+                      parts = [part for part in name.split("/") if part not in ("", ".")]
+                      if not parts:
+                          fail(f"member {name!r} has no path")
+                      if any(part == ".." for part in parts):
+                          fail(f"traversing member path {name!r}")
+                      if member.issparse():
+                          fail(f"sparse member {name!r}")
+                      if any(key.lower().startswith("gnu.sparse.") for key in member.pax_headers):
+                          fail(f"sparse PAX header on {name!r}")
+                      pax_path = member.pax_headers.get("path")
+                      if pax_path is not None and pax_path != name:
+                          fail(f"PAX path {pax_path!r} disagrees with member name {name!r}")
+                      if member.type not in (tarfile.REGTYPE, tarfile.AREGTYPE, tarfile.DIRTYPE):
+                          fail(f"member {name!r} is not a plain file or directory")
+                      key = "/".join(parts)
+                      if key in seen:
+                          fail(f"duplicate member {key!r}")
+                      seen.add(key)
+                      if len(seen) > MAX_MEMBERS:
+                          fail("archive has too many members")
+                      target = os.path.join(root, *parts)
+                      if os.path.commonpath([root, os.path.abspath(target)]) != root:
+                          fail(f"member {name!r} escapes the extraction root")
+                      if member.isdir():
+                          os.makedirs(target, exist_ok=True)
+                          continue
+                      if member.size < 0:
+                          fail(f"member {name!r} declares a negative size")
+                      if member.size > MAX_FILE_BYTES:
+                          fail(f"member {name!r} is too large ({member.size} bytes)")
+                      os.makedirs(os.path.dirname(target), exist_ok=True)
+                      source = tf.extractfile(member)
+                      if source is None:
+                          fail(f"member {name!r} has no content")
+                      written = 0
+                      with source, open(target, "wb") as out:
+                          for chunk in iter(lambda: source.read(1 << 20), b""):
+                              written += len(chunk)
+                              if written > MAX_FILE_BYTES:
+                                  fail(f"member {name!r} exceeds the per-file budget")
+                              total += len(chunk)
+                              if total > MAX_TOTAL_BYTES:
+                                  fail("archive exceeds the total extraction budget")
+                              out.write(chunk)
+                      if written != member.size:
+                          fail(f"member {name!r} wrote {written} bytes but declared {member.size}")
+                      files += 1
+              return files, len(seen), total
+
+
+          def main():
+              archive, root = sys.argv[1], sys.argv[2]
+              try:
+                  files, members, total = extract(archive, root)
+              except (tarfile.TarError, ValueError, EOFError, OSError) as error:
+                  fail(f"archive could not be parsed: {error}")
+              if files == 0:
+                  fail("archive contains no files")
+              print(f"archive ok: members={members} files={files} bytes={total}")
+
+
+          main()
+          PY
+
+          # Inventory the extracted tree so a materialized alias path is counted
+          # once, as the regular file that will be served.
+          ( cd "$frozen" && LC_ALL=C find . -type f -print0 | sort -z | xargs -0 -r sha256sum ) \
             | sed 's/  /\t/' > inventory.tsv
-          ( cd .vercel/output && LC_ALL=C find . -type l -printf '%p\t%l\n' | sort ) > symlinks.tsv
+          # The archive is proven link-free above, so the report is empty.
+          : > symlinks.tsv
 
           archive_sha=$(sha256sum site.tgz | cut -d' ' -f1)
           archive_bytes=$(stat -c %s site.tgz)
@@ -140,6 +288,10 @@ jobs:
           symlinks_sha=$(sha256sum symlinks.tsv | cut -d' ' -f1)
           members=$(wc -l < inventory.tsv)
           symlinks=$(wc -l < symlinks.tsv)
+          test "$symlinks" -eq 0 || {
+            echo "refusing: $symlinks link members survived dereferencing" >&2
+            exit 1
+          }
 
           node --input-type=module -e '
             import { writeFileSync } from "node:fs";
@@ -179,7 +331,7 @@ jobs:
             echo "| site.tgz sha256 | \`$archive_sha\` |"
             echo "| site.tgz bytes | $archive_bytes |"
             echo "| members | $members |"
-            echo "| symlinks | $symlinks |"
+            echo "| symlinks | $symlinks (materialized; archive is link-free) |"
             echo "| inventory sha256 | \`$inventory_sha\` |"
           } >> "$GITHUB_STEP_SUMMARY"
 

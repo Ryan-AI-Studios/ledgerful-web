@@ -338,6 +338,8 @@ jobs:
           root = os.path.join(os.environ["DEPLOY_DIR"], ".vercel", "output")
           offenders = []
           for dirpath, dirnames, filenames in os.walk(root):
+              if ".vc-config.json" in dirnames:
+                  offenders.append(os.path.join(dirpath, ".vc-config.json"))
               if ".vc-config.json" in filenames:
                   path = os.path.join(dirpath, ".vc-config.json")
                   with open(path, encoding="utf-8") as handle:

@@ -156,6 +156,9 @@ jobs:
 
 
           for dirpath, dirnames, filenames in os.walk(os.path.join(root, "functions")):
+              if ".vc-config.json" in dirnames:
+                  failures.append(f"{dirpath}/.vc-config.json is a directory")
+                  continue
               if ".vc-config.json" not in filenames:
                   continue
               config_path = os.path.join(dirpath, ".vc-config.json")
@@ -322,6 +325,8 @@ jobs:
               os.replace(temporary, config_path)
 
           for dirpath, dirnames, filenames in os.walk(root):
+              if ".vc-config.json" in dirnames:
+                  failures.append(f"{dirpath}/.vc-config.json is a directory")
               if ".vc-config.json" in filenames:
                   config_path = os.path.join(dirpath, ".vc-config.json")
                   config_stat = os.lstat(config_path)

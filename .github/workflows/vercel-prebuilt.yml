@@ -251,22 +251,24 @@ jobs:
                   if os.path.isabs(destination) or ".." in destination.split("/"):
                       failures.append(f"{config_path}: unsafe destination {destination!r}")
                       continue
+                  if any(part in ("", ".") for part in destination.split("/")):
+                      failures.append(f"{config_path}: destination is not a canonical path: {destination!r}")
+                      continue
+                  destination_path = os.path.join(dirpath, destination)
+                  if os.path.isdir(destination_path):
+                      failures.append(f"{config_path}: destination collides with a directory: {destination!r}")
+                      continue
                   if os.path.isabs(source) or ".." in source.split("/"):
                       failures.append(f"{config_path}: unsafe source {source!r}")
                       continue
                   source = original_source(source)
+                  if any(part in ("", ".", "..") for part in source.split("/")):
+                      failures.append(f"{config_path}: source is not a canonical path: {source!r}")
+                      continue
                   if not allowed_source(source):
                       failures.append(f"{config_path}: source is not an allowed build file: {source!r}")
                       continue
-                  if source == ".env.example":
-                      try:
-                          with open(os.path.join(project, source), "rb") as handle:
-                              if placeholder_bytes is None or handle.read() != placeholder_bytes:
-                                  failures.append(f"{config_path}: .env.example differs from the committed placeholder")
-                                  continue
-                      except OSError as error:
-                          failures.append(f"{config_path}: .env.example: {error}")
-                          continue
+
                   try:
                       source_real = os.path.realpath(os.path.join(project, source), strict=True)
                   except OSError as error:
@@ -284,6 +286,17 @@ jobs:
                           f"{config_path}: source resolves to a blocked path: {resolved_relative!r}"
                       )
                       continue
+                  if resolved_relative == ".env.example":
+                      try:
+                          with open(source_real, "rb") as handle:
+                              if placeholder_bytes is None or handle.read() != placeholder_bytes:
+                                  failures.append(
+                                      f"{config_path}: .env.example differs from the committed placeholder"
+                                  )
+                                  continue
+                      except OSError as error:
+                          failures.append(f"{config_path}: .env.example: {error}")
+                          continue
                   if os.stat(source_real).st_nlink > 1:
                       failures.append(f"{config_path}: source is hardlinked: {source!r}")
                       continue
@@ -291,6 +304,13 @@ jobs:
                   if size > MAX_FILE_BYTES:
                       failures.append(f"{config_path}: source is too large: {source!r}")
                       continue
+                  if os.path.isfile(destination_path):
+                      with open(destination_path, "rb") as have, open(source_real, "rb") as want:
+                          if have.read() != want.read():
+                              failures.append(
+                                  f"{config_path}: destination already has different bytes: {destination!r}"
+                              )
+                              continue
                   sources[source] = source_real
 
           # 2. Stage each unique source once, preserving its mode.
@@ -355,7 +375,13 @@ jobs:
               except ValueError as error:
                   failures.append(f"{config_path}: {error}")
                   continue
-              for destination, source in (config.get("filePathMap") or {}).items():
+              mapping = config.get("filePathMap")
+              if mapping is None:
+                  continue
+              if not isinstance(mapping, dict):
+                  failures.append(f"{config_path}: filePathMap is not a JSON object")
+                  continue
+              for destination, source in mapping.items():
                   if not isinstance(source, str) or not source.startswith(f"{MAPPED}/"):
                       failures.append(f"{config_path}: unmapped source {source!r}")
                       continue
@@ -548,10 +574,8 @@ jobs:
           # header, so the archive is a function of the tree. --dereference and
           # --hard-dereference materialize links as regular files.
           #
-          # The entries are passed explicitly instead of `.`: a `.` member is an
-          # archive root entry that the deploy-side extractor rejects, and
-          # `-maxdepth 1` lets tar do the recursion without listing each file
-          # twice.
+          # The two top-level roots are passed explicitly: a `.` member would be
+          # an archive root entry the deploy-side extractor rejects.
           # The project-root layout: the output tree plus the staged sources.
           # Passing the two top-level entries lets tar recurse, and no `.`
           # member is emitted.

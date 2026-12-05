@@ -260,7 +260,8 @@ jobs:
                       key = "/".join(parts)
                       if not (
                           key == ".vercel"
-                          or key.startswith(".vercel/output")
+                          or key == ".vercel/output"
+                          or key.startswith(".vercel/output/")
                           or key == "_mapped"
                           or key.startswith("_mapped/")
                       ):
@@ -336,7 +337,7 @@ jobs:
         # A pre-#97 artifact carries `filePathMap` entries pointing at project
         # files, which Vercel resolves from the project root and which the
         # archive does not cover. A self-contained artifact rewrites every
-        # source to `.vercel/output/_mapped/...`; anything else is refused.
+        # source to `_mapped/...` beside `.vercel/output`; anything else is refused.
         run: |
           set -euo pipefail
           python3 - <<'PY'
@@ -346,8 +347,16 @@ jobs:
           import sys
 
           root = os.environ["DEPLOY_DIR"]
+          output_root = os.path.join(root, ".vercel", "output")
+          mapped_root = os.path.join(root, "_mapped")
           prefix = "_mapped/"
           offenders = []
+          referenced = set()
+
+          if not os.path.isdir(output_root):
+              offenders.append(f"{output_root}: output tree is missing")
+          elif not os.path.isfile(os.path.join(output_root, "config.json")):
+              offenders.append(f"{output_root}: output config.json is missing")
 
 
           def reject_constant(value):
@@ -386,9 +395,10 @@ jobs:
                   if os.path.isabs(destination) or ".." in destination.split("/"):
                       offenders.append(f"{path}: unsafe map destination: {destination!r}")
                       continue
-                  if ".." in source.split("/"):
-                      offenders.append(f"{path}: traversing map source: {source!r}")
+                  if any(part in ("", ".", "..") for part in source.split("/")):
+                      offenders.append(f"{path}: map source is not canonical: {source!r}")
                       continue
+                  referenced.add(source)
                   deploy_root = os.environ["DEPLOY_DIR"]
                   resolved = os.path.realpath(os.path.join(deploy_root, source))
                   mapped_root = os.path.realpath(os.path.join(deploy_root, "_mapped"))
@@ -397,6 +407,13 @@ jobs:
                       continue
                   if not os.path.isfile(resolved):
                       offenders.append(f"{path}: staged source missing: {source!r}")
+
+          if os.path.isdir(mapped_root):
+              for dirpath, dirnames, filenames in os.walk(mapped_root):
+                  for name in filenames:
+                      staged = os.path.relpath(os.path.join(dirpath, name), root).replace(os.sep, "/")
+                      if staged not in referenced:
+                          offenders.append(f"{staged}: staged file is not referenced by a map")
 
           if offenders:
               print("refusing: the artifact still needs files outside itself", file=sys.stderr)

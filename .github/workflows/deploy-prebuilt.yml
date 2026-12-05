@@ -425,6 +425,23 @@ jobs:
           print("artifact is self-contained: every map source is staged inside it")
           PY
 
+      - name: Compare the extracted tree with the build inventory
+        # The build records every frozen file's hash; the deploy must receive
+        # exactly that tree, not a subset that happens to match the archive
+        # checksum.
+        run: |
+          set -euo pipefail
+          test -f build-raw/inventory.tsv || { echo "refusing: no build inventory" >&2; exit 1; }
+          (
+            cd "$DEPLOY_DIR"
+            LC_ALL=C find . -type f -print0 | LC_ALL=C sort -z | xargs -0 -r sha256sum
+          ) | sed 's/  /\t/' > "$RUNNER_TEMP/recomputed-inventory.tsv"
+          if ! diff -u <(LC_ALL=C sort build-raw/inventory.tsv) <(LC_ALL=C sort "$RUNNER_TEMP/recomputed-inventory.tsv"); then
+            echo "refusing: the extracted tree does not match the build inventory" >&2
+            exit 1
+          fi
+          echo "extracted tree matches the build inventory ($(wc -l < build-raw/inventory.tsv) files)"
+
       - name: Inventory the extracted tree before deploying
         run: |
           set -euo pipefail

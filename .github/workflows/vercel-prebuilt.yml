@@ -275,6 +275,19 @@ jobs:
                   if destination in declared:
                       failures.append(f"{config_path}: duplicate destination {destination!r}")
                       continue
+                  conflict = next(
+                      (
+                          other
+                          for other in declared
+                          if other.startswith(destination + "/") or destination.startswith(other + "/")
+                      ),
+                      None,
+                  )
+                  if conflict is not None:
+                      failures.append(
+                          f"{config_path}: destination {destination!r} conflicts with {conflict!r}"
+                      )
+                      continue
                   declared.add(destination)
                   if os.path.isabs(source) or ".." in source.split("/"):
                       failures.append(f"{config_path}: unsafe source {source!r}")
@@ -419,6 +432,14 @@ jobs:
                   failures.append(f"{config_path}: filePathMap is not a JSON object")
                   continue
               for destination, source in mapping.items():
+                  if not isinstance(destination, str):
+                      failures.append(f"{config_path}: non-string destination")
+                      continue
+                  if os.path.isabs(destination) or any(
+                      part in ("", ".", "..") for part in destination.split("/")
+                  ):
+                      failures.append(f"{config_path}: destination is not canonical: {destination!r}")
+                      continue
                   if not isinstance(source, str) or not source.startswith(f"{MAPPED}/"):
                       failures.append(f"{config_path}: unmapped source {source!r}")
                       continue

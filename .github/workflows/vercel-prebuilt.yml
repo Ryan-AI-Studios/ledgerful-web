@@ -180,7 +180,8 @@ jobs:
                   visiting.discard(real)
                   visited.add(real)
 
-          walk(root)
+          if not failures:
+              walk(root)
 
           if failures:
               print("refusing: links in the build output cannot be materialized", file=sys.stderr)
@@ -312,10 +313,13 @@ jobs:
             | sed 's/  /\t/' > inventory.tsv
           # Belt and braces: inspect the archive itself, not a file that was
           # just truncated. GNU tar lists type `l` for a symlink and `h` for a
-          # hardlink member.
-          if tar -tvzf site.tgz | grep -qE '^[lh]'; then
+          # hardlink member. The listing goes to a file first: `tar | grep -q`
+          # under `pipefail` can return 141 (SIGPIPE) and make the test fail
+          # open when the archive listing is larger than the pipe buffer.
+          tar -tvzf site.tgz > "$RUNNER_TEMP/site.list"
+          if grep -qE '^[lh]' "$RUNNER_TEMP/site.list"; then
             echo "refusing: link members survived dereferencing" >&2
-            tar -tvzf site.tgz | grep -E '^[lh]' | head -20 >&2
+            grep -m 20 -E '^[lh]' "$RUNNER_TEMP/site.list" >&2
             exit 1
           fi
           # The archive is proven link-free, so the report is empty.

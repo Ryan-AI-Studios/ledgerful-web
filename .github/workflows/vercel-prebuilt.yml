@@ -118,64 +118,117 @@ jobs:
           import shutil
           import sys
 
-          root = os.path.abspath(".vercel/output")
-          project = os.path.abspath(".")
+          MAX_FILE_BYTES = 1 << 30
+          MAX_TOTAL_BYTES = 4 << 30
+
+          root = os.path.realpath(".vercel/output")
+          project = os.path.realpath(".")
           materialized = 0
           configs = 0
+          total = 0
           failures = []
+
 
           def inside(base, path):
               return os.path.commonpath([base, os.path.abspath(path)]) == base
+
+
+          def symlink_in_path(base, path):
+              current = os.path.abspath(base)
+              for part in os.path.relpath(os.path.abspath(path), current).split(os.sep):
+                  if part in ("", "."):
+                      continue
+                  current = os.path.join(current, part)
+                  if os.path.islink(current):
+                      return current
+              return None
+
 
           for dirpath, dirnames, filenames in os.walk(os.path.join(root, "functions")):
               if ".vc-config.json" not in filenames:
                   continue
               config_path = os.path.join(dirpath, ".vc-config.json")
+              if os.path.islink(config_path):
+                  failures.append(f"{config_path}: config is a symlink")
+                  continue
               with open(config_path, encoding="utf-8") as handle:
                   config = json.load(handle)
               mapping = config.get("filePathMap") or {}
               if not mapping:
                   continue
               configs += 1
+              rewritten = dict(config)
+              stop = False
               for destination, source in mapping.items():
+                  if not isinstance(destination, str) or not isinstance(source, str):
+                      failures.append(f"{config_path}: non-string mapping entry")
+                      continue
                   if os.path.isabs(destination) or ".." in destination.split("/"):
                       failures.append(f"{config_path}: unsafe destination {destination!r}")
                       continue
                   if os.path.isabs(source) or ".." in source.split("/"):
                       failures.append(f"{config_path}: unsafe source {source!r}")
                       continue
-                  src = os.path.join(project, source)
-                  dst = os.path.join(dirpath, destination)
-                  if not inside(project, src):
+                  try:
+                      source_real = os.path.realpath(os.path.join(project, source), strict=True)
+                  except OSError as error:
+                      failures.append(f"{config_path}: source {source!r}: {error}")
+                      continue
+                  if not inside(project, source_real):
                       failures.append(f"{config_path}: source escapes the project: {source!r}")
                       continue
-                  if not inside(dirpath, dst):
+                  if not os.path.isfile(source_real):
+                      failures.append(f"{config_path}: source is not a regular file: {source!r}")
+                      continue
+                  size = os.path.getsize(source_real)
+                  if size > MAX_FILE_BYTES:
+                      failures.append(f"{config_path}: source is too large: {source!r}")
+                      continue
+                  total += size
+                  if total > MAX_TOTAL_BYTES:
+                      failures.append("materialized files exceed the total byte budget")
+                      stop = True
+                      break
+                  destination_path = os.path.join(dirpath, destination)
+                  if not inside(dirpath, destination_path):
                       failures.append(f"{config_path}: destination escapes the function: {destination!r}")
                       continue
-                  if not os.path.isfile(src):
-                      failures.append(f"{config_path}: missing source {source!r}")
+                  clash = symlink_in_path(dirpath, os.path.dirname(destination_path))
+                  if clash:
+                      failures.append(f"{config_path}: destination passes through a symlink: {clash}")
                       continue
-                  os.makedirs(os.path.dirname(dst), exist_ok=True)
-                  if os.path.exists(dst):
-                      with open(dst, "rb") as have, open(src, "rb") as want:
+                  if os.path.islink(destination_path):
+                      failures.append(f"{config_path}: destination is a symlink: {destination!r}")
+                      continue
+                  os.makedirs(os.path.dirname(destination_path), exist_ok=True)
+                  if os.path.exists(destination_path):
+                      if not os.path.isfile(destination_path):
+                          failures.append(f"{config_path}: destination is not a file: {destination!r}")
+                          continue
+                      with open(destination_path, "rb") as have, open(source_real, "rb") as want:
                           if have.read() != want.read():
                               failures.append(
                                   f"{config_path}: destination already has different bytes: {destination!r}"
                               )
                               continue
                   else:
-                      shutil.copy2(src, dst)
+                      shutil.copy2(source_real, destination_path)
                   materialized += 1
-              config.pop("filePathMap", None)
-              with open(config_path, "w", encoding="utf-8", newline="\n") as handle:
-                  json.dump(config, handle, indent=2)
+              if stop:
+                  break
+              rewritten.pop("filePathMap", None)
+              temporary = f"{config_path}.tmp"
+              with open(temporary, "w", encoding="utf-8", newline="\n") as handle:
+                  json.dump(rewritten, handle, indent=2)
                   handle.write("\n")
+              os.replace(temporary, config_path)
 
           for dirpath, dirnames, filenames in os.walk(root):
               if ".vc-config.json" in filenames:
-                  with open(os.path.join(dirpath, ".vc-config.json"), encoding="utf-8") as handle:
+                  config_path = os.path.join(dirpath, ".vc-config.json")
+                  with open(config_path, encoding="utf-8") as handle:
                       if "filePathMap" in json.load(handle):
-                          failures.append(f"{dirpath}/.vc-config.json still declares filePathMap")
+                          failures.append(f"{config_path} still declares filePathMap")
 
           if failures:
               print("refusing: the build output cannot be made self-contained", file=sys.stderr)

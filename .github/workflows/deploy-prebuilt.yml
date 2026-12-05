@@ -302,6 +302,10 @@ jobs:
                               out.write(chunk)
                       if written != member.size:
                           fail(f"member {name!r} wrote {written} bytes but declared {member.size}")
+                      # Keep the ordinary permission bits: a materialized
+                      # executable must still be executable when Vercel
+                      # uploads it, even though the inventory is byte-based.
+                      os.chmod(target, member.mode & 0o777)
                       files += 1
               return files, len(seen), total
 
@@ -318,6 +322,33 @@ jobs:
 
 
           main()
+          PY
+
+      - name: Refuse an artifact that still needs project files
+        # A pre-#97 artifact still carries `filePathMap` entries, which Vercel
+        # resolves against the project root at deploy time. The extractor would
+        # accept it and the deploy would fail on the first missing module.
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json
+          import os
+          import sys
+
+          root = ".vercel/output"
+          offenders = []
+          for dirpath, dirnames, filenames in os.walk(root):
+              if ".vc-config.json" in filenames:
+                  path = os.path.join(dirpath, ".vc-config.json")
+                  with open(path, encoding="utf-8") as handle:
+                      if json.load(handle).get("filePathMap"):
+                          offenders.append(path)
+          if offenders:
+              print("refusing: the artifact still needs files outside itself", file=sys.stderr)
+              for offender in offenders[:20]:
+                  print(f"  {offender}", file=sys.stderr)
+              sys.exit(1)
+          print("artifact is self-contained: no filePathMap remains")
           PY
 
       - name: Inventory the extracted tree before deploying

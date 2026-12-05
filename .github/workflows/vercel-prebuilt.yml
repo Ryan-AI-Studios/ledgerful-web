@@ -116,6 +116,7 @@ jobs:
           import json
           import os
           import shutil
+          import stat
           import sys
           import tempfile
 
@@ -158,8 +159,12 @@ jobs:
               if ".vc-config.json" not in filenames:
                   continue
               config_path = os.path.join(dirpath, ".vc-config.json")
-              if os.path.islink(config_path):
+              config_stat = os.lstat(config_path)
+              if stat.S_ISLNK(config_stat.st_mode):
                   failures.append(f"{config_path}: config is a symlink")
+                  continue
+              if not stat.S_ISREG(config_stat.st_mode):
+                  failures.append(f"{config_path}: config is not a regular file")
                   continue
               with open(config_path, encoding="utf-8") as handle:
                   config = json.load(handle)
@@ -292,6 +297,11 @@ jobs:
                   else:
                       shutil.copy2(source_real, destination_path)
                   materialized += 1
+                  if materialized > 200_000:
+                      failures.append("materialized files exceed the member budget")
+                      config_failed = True
+                      stop = True
+                      break
               if stop:
                   break
               if config_failed:
@@ -306,6 +316,10 @@ jobs:
           for dirpath, dirnames, filenames in os.walk(root):
               if ".vc-config.json" in filenames:
                   config_path = os.path.join(dirpath, ".vc-config.json")
+                  config_stat = os.lstat(config_path)
+                  if not stat.S_ISREG(config_stat.st_mode):
+                      failures.append(f"{config_path}: config is not a regular file")
+                      continue
                   with open(config_path, encoding="utf-8") as handle:
                       if "filePathMap" in json.load(handle):
                           failures.append(f"{config_path} still declares filePathMap")

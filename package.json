@@ -43,8 +43,8 @@
     "test:policy": "node --test tests/indexing-policy.test.mjs tests/positioning-terms.test.mjs tests/csp-output.test.mjs tests/vercel-check-env.test.mjs"
   },
   "dependencies": {
-    "lucide-react": "1.83.0",
-    "next": "16.4.6",
+    "lucide-react": "1.87.0",
+    "next": "16.5.0",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },

@@ -1010,6 +1010,36 @@ test("install page leads with command, package managers, OS tabs, then five numb
   expect(order.oldSmokeTestGone).toBe(true);
 });
 
+test("install page OS tabs switch panels with arrow keys (0051)", async ({ page }) => {
+  await page.goto("/install");
+
+  const linux = page.locator("#os-tab-linux");
+  const macos = page.locator("#os-tab-macos");
+  const linuxPanel = page.locator("#os-panel-linux");
+  const macosPanel = page.locator("#os-panel-macos");
+
+  // The group is a native radio group: the checked radio is the tab stop.
+  await linux.focus();
+  await expect(linux).toBeChecked();
+  await expect(linuxPanel).toBeVisible();
+  await expect(macosPanel).toBeHidden();
+
+  // Keyboard focus paints the visible label, not just the hidden input.
+  const linuxLabel = page.locator("#os-tab-label-linux");
+  await expect(linuxLabel).toHaveCSS("outline-style", "solid");
+
+  await page.keyboard.press("ArrowRight");
+  await expect(macos).toBeChecked();
+  await expect(linux).not.toBeChecked();
+  await expect(macosPanel).toBeVisible();
+  await expect(linuxPanel).toBeHidden();
+
+  await page.keyboard.press("ArrowLeft");
+  await expect(linux).toBeChecked();
+  await expect(linuxPanel).toBeVisible();
+  await expect(macosPanel).toBeHidden();
+});
+
 test("install page documents live package managers including winget (0051)", async ({
   page,
 }) => {

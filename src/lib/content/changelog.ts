@@ -23,6 +23,14 @@ export function changelogSlug(date: string, title: string): string {
 
 const rawEntries: Omit<ChangelogEntry, "slug">[] = [
   {
+    date: "2026-12-08",
+    area: "Public web",
+    title: "Launch facts refreshed for v0.2.20",
+    state: "completed",
+    details:
+      "Launch facts now reflect GitHub Latest v0.2.20, npm @ledgerful/mcp-server 0.1.29 (engine pin v0.2.20), and the winget catalog showing 0.2.20 on December 8, 2026 after the VCRedist dependency correction merged. The refresh is a data-only change checked in without a Vercel build, because a facts-only diff must not promote the site while the separate production CSP recovery is still open.",
+  },
+  {
     date: "2026-11-30",
     area: "Public web",
     title: "Launch facts refreshed for v0.2.19",

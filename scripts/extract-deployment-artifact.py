@@ -69,14 +69,15 @@ def extract(archive, root):
     with zipfile.ZipFile(archive) as zf:
         for info in zf.infolist():
             name = info.filename
-            if not name:
-                fail("archive-entry-rejected", "empty member name")
             # zipfile resolves a NUL truncation, a 0x7075 Unicode Path extra
-            # field and, on Windows, backslash separators before this point.
+            # field and, on Windows, backslash separators before this point,
+            # so a divergence is refused first and reported by its raw name.
             if info.orig_filename != name:
                 fail("archive-entry-rejected",
                      f"member name {info.orig_filename!r} disagrees with {name!r}",
                      info.orig_filename)
+            if not name:
+                fail("archive-entry-rejected", "empty member name")
             if unsafe(name):
                 fail("archive-entry-rejected",
                      f"control character or backslash in member name {name!r}", name)

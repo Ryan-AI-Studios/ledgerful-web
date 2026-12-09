@@ -445,7 +445,7 @@ test("case 1/10/11: the artifact zip parser enforces the member set and entry ty
   ].join("\n"));
   const encryptedCase = outcome(() => extractArtifactZip(encrypted, path.join(work, "enc-out")));
   assert.equal(encryptedCase.code, undefined, "an unreadable member is not a member verdict");
-  assert.match(encryptedCase.message, /encrypted|could not be extracted/);
+  assert.match(encryptedCase.message, /could not be extracted:.*encrypted/);
 });
 
 test("case 7a/7b: a symlinked root and a symlink inside the tree are refused", async (t) => {

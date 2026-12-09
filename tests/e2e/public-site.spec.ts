@@ -1010,6 +1010,48 @@ test("install page leads with command, package managers, OS tabs, then five numb
   expect(order.oldSmokeTestGone).toBe(true);
 });
 
+test("install page OS tabs switch panels with arrow keys (0051)", async ({ page }) => {
+  await page.goto("/install");
+
+  const linux = page.locator("#os-tab-linux");
+  const macos = page.locator("#os-tab-macos");
+  const windows = page.locator("#os-tab-windows");
+  const linuxPanel = page.locator("#os-panel-linux");
+  const macosPanel = page.locator("#os-panel-macos");
+  const windowsPanel = page.locator("#os-panel-windows");
+
+  // The group is a native radio group: the checked radio is the tab stop.
+  await linux.focus();
+  await expect(linux).toBeChecked();
+  await expect(linuxPanel).toBeVisible();
+  await expect(macosPanel).toBeHidden();
+  await expect(windowsPanel).toBeHidden();
+
+  // Arrow keys are genuine keyboard input, so the visible label must paint the
+  // :focus-visible ring; Chrome does not apply it for programmatic focus.
+  await page.keyboard.press("ArrowRight");
+  await expect(macos).toBeChecked();
+  await expect(linux).not.toBeChecked();
+  await expect(macosPanel).toBeVisible();
+  await expect(linuxPanel).toBeHidden();
+  await expect(page.locator("#os-tab-label-macos")).toHaveCSS(
+    "outline-style",
+    "solid",
+  );
+
+  // Every panel association is checked, including the last tab.
+  await page.keyboard.press("ArrowRight");
+  await expect(windows).toBeChecked();
+  await expect(windowsPanel).toBeVisible();
+  await expect(macosPanel).toBeHidden();
+
+  await page.keyboard.press("ArrowLeft");
+  await page.keyboard.press("ArrowLeft");
+  await expect(linux).toBeChecked();
+  await expect(linuxPanel).toBeVisible();
+  await expect(windowsPanel).toBeHidden();
+});
+
 test("install page documents live package managers including winget (0051)", async ({
   page,
 }) => {

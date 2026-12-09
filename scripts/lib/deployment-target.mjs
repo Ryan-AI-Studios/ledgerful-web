@@ -55,6 +55,11 @@ export function deploymentRequest(eventName, event) {
   }
 
   if (eventName === "workflow_dispatch") {
+    // The workflow gates this too; checking it here means a future workflow that
+    // forgets the gate cannot resolve a non-main dispatch.
+    if (event.ref !== undefined && event.ref !== "refs/heads/main") {
+      throw new Error("Deployment verification dispatches only from refs/heads/main");
+    }
     const target = event.inputs?.target;
     if (target !== "immutable" && target !== "public-alias") {
       throw new Error("Expected an immutable or public-alias target");
@@ -70,6 +75,9 @@ export function deploymentRequest(eventName, event) {
 }
 
 export function verifyDeployment(request, deployment, status) {
+  if (request?.target !== "immutable" && request?.target !== "public-alias") {
+    throw new Error("Expected an immutable or public-alias target");
+  }
   const deploymentUrl = `${repositoryApi}/deployments/${request.deploymentId}`;
   if (
     id(deployment.id) !== request.deploymentId ||
@@ -145,6 +153,15 @@ export function verifyDeployment(request, deployment, status) {
 }
 
 export async function githubGet(path, token, fetchImpl = fetch) {
+  // Defense in depth for direct callers: the CLI always validates first, but an
+  // authenticated GET to an unintended path (or with an undefined token) must be
+  // impossible from this helper.
+  if (typeof token !== "string" || token.length === 0) {
+    throw new Error("A GitHub read token is required");
+  }
+  if (typeof path !== "string" || path.length === 0 || path.includes("..") || path.startsWith("/")) {
+    throw new Error("Invalid GitHub API path");
+  }
   const response = await fetchImpl(`${repositoryApi}/${path}`, {
     headers: {
       Accept: "application/vnd.github+json",
@@ -158,12 +175,16 @@ export async function githubGet(path, token, fetchImpl = fetch) {
 }
 
 export async function resolveDeployment(request, token, fetchImpl = fetch) {
-  const path = `deployments/${request.deploymentId}`;
+  // Re-validate the IDs here rather than trusting a caller: `id()` is what keeps
+  // a `/` or traversal out of the authenticated request path.
+  const deploymentId = id(request?.deploymentId);
+  const statusId = id(request?.statusId);
+  const path = `deployments/${deploymentId}`;
   const [deployment, status] = await Promise.all([
     githubGet(path, token, fetchImpl),
-    githubGet(`${path}/statuses/${request.statusId}`, token, fetchImpl),
+    githubGet(`${path}/statuses/${statusId}`, token, fetchImpl),
   ]);
-  return verifyDeployment(request, deployment, status);
+  return verifyDeployment({ ...request, deploymentId, statusId }, deployment, status);
 }
 
 export function isReviewedPreview(sha, pulls, statuses) {

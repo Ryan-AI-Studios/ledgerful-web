@@ -1,0 +1,628 @@
+# Deploy the frozen prebuilt artifact and emit its deployment manifest.
+#
+# This is the deploy half of the prebuilt path. The build half
+# (`vercel-prebuilt.yml`, web PR #85) freezes `.vercel/output` into `site.tgz`
+# and records its identity; this workflow only ever deploys an artifact that
+# already exists on a previous run, so the bytes Vercel serves are the bytes CI
+# hashed.
+#
+# It exists because 0612 section 3.1 needs a manifest keyed by the `dpl_...`
+# the deploy returned, and that id does not exist until the deploy has
+# happened. Both the archive and the manifest are attested by this run, so a
+# verifier can fetch both by this run id and check the pinned signer workflow.
+#
+# Order matters: the archive headers are inspected and its inventory computed
+# *before* the deploy, so an artifact this workflow cannot describe is never
+# published.
+#
+# Nothing here runs automatically: it is dispatch-only, and a production deploy
+# additionally needs the confirmation phrase and a build run of
+# `refs/heads/main`.
+name: Deploy prebuilt artifact
+
+on:
+  workflow_dispatch:
+    inputs:
+      build_run_id:
+        description: Run id of the "Vercel prebuilt artifact" workflow run that produced the artifact
+        required: true
+        type: string
+      target:
+        description: Vercel environment to deploy to
+        type: choice
+        options:
+          - preview
+          - production
+        default: preview
+      confirm:
+        description: For production only, type deploy-production
+        required: false
+        type: string
+        default: ""
+
+permissions: {}
+
+jobs:
+  deploy:
+    name: Deploy the frozen artifact and write its manifest
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: vercel-web # protected: holds VERCEL_TOKEN
+    permissions:
+      contents: read
+      actions: read
+      attestations: write
+      id-token: write
+    env:
+      VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ vars.VERCEL_PROJECT_ID }}
+      VERCEL_CLI_VERSION: "58.1.0"
+      TARGET: ${{ inputs.target }}
+      BUILD_RUN_ID: ${{ inputs.build_run_id }}
+      # The artifact is downloaded flat by name, so these are fixed rather than
+      # discovered: a path taken from artifact content must never reach
+      # `$GITHUB_ENV`.
+      ARCHIVE: build-raw/site.tgz
+      RECORD: build-raw/deploy-record.json
+    steps:
+      - name: Refuse an unauthorised or unconfirmed deploy
+        env:
+          CONFIRM: ${{ inputs.confirm }}
+        run: |
+          set -euo pipefail
+          case "$TARGET" in
+            preview|production) ;;
+            *) echo "refusing: unknown target $TARGET" >&2; exit 1 ;;
+          esac
+          case "$BUILD_RUN_ID" in
+            ""|*[!0-9]*) echo "refusing: build_run_id must be numeric" >&2; exit 1 ;;
+          esac
+          : "${VERCEL_ORG_ID:?VERCEL_ORG_ID is unset}"
+          : "${VERCEL_PROJECT_ID:?VERCEL_PROJECT_ID is unset}"
+          test "$VERCEL_ORG_ID" = "team_o9nNTbdLvS8IZevdRRvRWbOu" || {
+            echo "refusing: unexpected org id" >&2
+            exit 1
+          }
+          test "$VERCEL_PROJECT_ID" = "prj_hPZMXiFe9adD6YMuDQRNMIK9KLut" || {
+            echo "refusing: unexpected project id" >&2
+            exit 1
+          }
+          if [ "$TARGET" = "production" ]; then
+            test "$CONFIRM" = "deploy-production" || {
+              echo "refusing: production needs confirm=deploy-production" >&2
+              exit 1
+            }
+          fi
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+
+      - name: Test the manifest writer
+        run: node --test tests/deployment-manifest.test.mjs
+
+      - name: Identify the build run this artifact must come from
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$BUILD_RUN_ID" > build-run.json
+          node --input-type=module -e '
+            import { readFileSync, writeFileSync } from "node:fs";
+            const run = JSON.parse(readFileSync("build-run.json", "utf8"));
+            const target = process.env.TARGET;
+            const fail = (message) => { console.error(`refusing: ${message}`); process.exit(1); };
+            if (run.path !== ".github/workflows/vercel-prebuilt.yml") {
+              fail(`run ${run.id} is ${JSON.stringify(run.path)}, not the prebuilt artifact workflow`);
+            }
+            if (run.head_repository?.full_name !== process.env.GITHUB_REPOSITORY) {
+              fail(`run ${run.id} belongs to ${JSON.stringify(run.head_repository?.full_name)}`);
+            }
+            if (run.event !== "workflow_dispatch") {
+              fail(`run ${run.id} was triggered by ${JSON.stringify(run.event)}`);
+            }
+            if (run.status !== "completed" || run.conclusion !== "success") {
+              fail(`run ${run.id} is ${run.status}/${run.conclusion}`);
+            }
+            if (!/^[0-9a-f]{40}$/.test(run.head_sha ?? "")) {
+              fail(`run ${run.id} has no usable head sha`);
+            }
+            if (!/^[0-9]+$/.test(String(run.run_attempt ?? ""))) {
+              fail(`run ${run.id} has no usable attempt`);
+            }
+            if (!/^[A-Za-z0-9._/-]+$/.test(run.head_branch ?? "")) {
+              fail(`run ${run.id} has no usable head branch`);
+            }
+            if (target === "production" && run.head_branch !== "main") {
+              fail(`a production artifact must be built from main, not ${JSON.stringify(run.head_branch)}`);
+            }
+            writeFileSync("build-run.env",
+              `BUILD_HEAD_SHA=${run.head_sha}\n` +
+              `BUILD_HEAD_BRANCH=${run.head_branch}\n` +
+              `BUILD_ATTEMPT=${run.run_attempt}\n` +
+              `BUILD_ARTIFACT=vercel-prebuilt-${target}-${run.head_sha}-r${run.id}-${run.run_attempt}\n`);
+          '
+          # Same shell: source the values this step just validated, then hand
+          # them to later steps. (Appending to GITHUB_ENV does not define them
+          # here, and `set -u` would abort on expansion.)
+          set -a
+          . ./build-run.env
+          set +a
+          cat build-run.env >> "$GITHUB_ENV"
+          echo "build artifact=$BUILD_ARTIFACT"
+
+      - name: Fetch exactly that artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p build-raw
+          gh run download "$BUILD_RUN_ID" --repo "$GITHUB_REPOSITORY" \
+            --name "$BUILD_ARTIFACT" --dir build-raw
+          test -f "$ARCHIVE" || { echo "refusing: no site.tgz in the artifact" >&2; exit 1; }
+          test -f "$RECORD" || { echo "refusing: no deploy-record.json in the artifact" >&2; exit 1; }
+          # The build artifact has exactly four members; anything else means the
+          # artifact is not the shape this workflow expects.
+          expected=$(printf '%s\n' deploy-record.json inventory.tsv site.tgz symlinks.tsv | sort)
+          actual=$(find build-raw -type f -printf '%f\n' | sort)
+          test "$actual" = "$expected" || {
+            echo "refusing: unexpected artifact contents:" >&2
+            printf '%s\n' "$actual" >&2
+            exit 1
+          }
+
+      - name: Verify the artifact matches its recorded identity
+        run: |
+          set -euo pipefail
+          archive_sha=$(sha256sum "$ARCHIVE" | cut -d' ' -f1)
+          node --input-type=module -e '
+            import { readFileSync, writeFileSync } from "node:fs";
+            const record = JSON.parse(readFileSync(process.env.RECORD, "utf8"));
+            const run = JSON.parse(readFileSync("build-run.json", "utf8"));
+            const expectedArchive = process.argv[1];
+            const target = process.env.TARGET;
+            const headSha = process.env.BUILD_HEAD_SHA;
+            const fail = (message) => { console.error(`refusing: ${message}`); process.exit(1); };
+            if (record.target !== target) fail(`artifact target ${record.target} != ${target}`);
+            if (record.archive?.sha256 !== expectedArchive) fail("archive sha256 differs from deploy-record.json");
+            if (record.commit !== headSha) fail(`artifact commit ${record.commit} != run head ${headSha}`);
+            if (String(record.run?.id) !== String(run.id)) fail("deploy record names a different run");
+            if (String(record.run?.attempt) !== String(run.run_attempt)) fail("deploy record names a different attempt");
+            // The ref is written into a GITHUB_ENV file below, so it is
+            // validated as a ref and tied to the run before it can reach it.
+            const expectedRef = `refs/heads/${process.env.BUILD_HEAD_BRANCH}`;
+            if (record.ref !== expectedRef) fail(`artifact ref ${JSON.stringify(record.ref)} != ${expectedRef}`);
+            if (target === "production" && record.ref !== "refs/heads/main") {
+              fail(`production artifact ref is ${JSON.stringify(record.ref)}`);
+            }
+            writeFileSync("artifact-identity.env",
+              `SOURCE_SHA=${record.commit}\nSOURCE_REF=${record.ref}\nARCHIVE_SHA256=${expectedArchive}\n`);
+          ' "$archive_sha"
+          set -a
+          . ./artifact-identity.env
+          set +a
+          cat artifact-identity.env >> "$GITHUB_ENV"
+          echo "archive sha256=$ARCHIVE_SHA256 source=$SOURCE_SHA ref=$SOURCE_REF"
+
+      - name: Prepare a fresh extraction directory outside the workspace
+        run: |
+          set -euo pipefail
+          deploy_dir=$(mktemp -d "$RUNNER_TEMP/deploy-XXXXXX")
+          echo "DEPLOY_DIR=$deploy_dir" >> "$GITHUB_ENV"
+
+      - name: Validate and extract the archive with one parser
+        run: |
+          set -euo pipefail
+          python3 - "$ARCHIVE" "$DEPLOY_DIR" <<'PY'
+          import os
+          import sys
+          import tarfile
+
+          MAX_MEMBERS = 200_000
+          MAX_FILE_BYTES = 1 << 30
+          MAX_TOTAL_BYTES = 4 << 30
+
+
+          def fail(message):
+              print(f"refusing: {message}", file=sys.stderr)
+              sys.exit(1)
+
+
+          def extract(archive, root):
+              root = os.path.abspath(root)
+              os.makedirs(root, exist_ok=True)
+              seen = set()
+              files = 0
+              total = 0
+              directory_modes = []
+
+              # Validate and extract from the *same* TarInfo objects. Handing
+              # the archive to a second parser (GNU tar) would reintroduce a
+              # name-precedence differential between the two: PAX `path`,
+              # `GNU.sparse.name` and GNU long-name headers do not resolve the
+              # same way in every implementation.
+              with tarfile.open(archive, "r:gz") as tf:
+                  for member in tf:
+                      name = member.name
+                      if not name:
+                          fail("empty member name")
+                      if any(ch in name for ch in ("\x00", "\r", "\n", "\\")):
+                          fail(f"control character or backslash in member name {name!r}")
+                      if name.startswith("/"):
+                          fail(f"absolute member path {name!r}")
+                      parts = [part for part in name.split("/") if part not in ("", ".")]
+                      if not parts:
+                          fail(f"member {name!r} has no path")
+                      if any(part == ".." for part in parts):
+                          fail(f"traversing member path {name!r}")
+                      key = "/".join(parts)
+                      if not (
+                          key == ".vercel"
+                          or key == ".vercel/output"
+                          or key.startswith(".vercel/output/")
+                          or key == "_mapped"
+                          or key.startswith("_mapped/")
+                      ):
+                          fail(f"member outside the frozen layout: {name!r}")
+                      if member.issparse():
+                          fail(f"sparse member {name!r}")
+                      if any(key.lower().startswith("gnu.sparse.") for key in member.pax_headers):
+                          fail(f"sparse PAX header on {name!r}")
+                      pax_path = member.pax_headers.get("path")
+                      if pax_path is not None and pax_path != name:
+                          fail(f"PAX path {pax_path!r} disagrees with member name {name!r}")
+                      if member.type not in (tarfile.REGTYPE, tarfile.AREGTYPE, tarfile.DIRTYPE):
+                          fail(f"member {name!r} is not a plain file or directory")
+                      key = "/".join(parts)
+                      if key in seen:
+                          fail(f"duplicate member {key!r}")
+                      seen.add(key)
+                      if len(seen) > MAX_MEMBERS:
+                          fail("archive has too many members")
+                      target = os.path.join(root, *parts)
+                      if os.path.commonpath([root, os.path.abspath(target)]) != root:
+                          fail(f"member {name!r} escapes the extraction root")
+                      if member.isdir():
+                          os.makedirs(target, exist_ok=True)
+                          # Apply directory modes after the children exist: a
+                          # read-only directory would block its own contents.
+                          directory_modes.append((target, member.mode & 0o777))
+                          continue
+                      if member.size < 0:
+                          fail(f"member {name!r} declares a negative size")
+                      if member.size > MAX_FILE_BYTES:
+                          fail(f"member {name!r} is too large ({member.size} bytes)")
+                      os.makedirs(os.path.dirname(target), exist_ok=True)
+                      source = tf.extractfile(member)
+                      if source is None:
+                          fail(f"member {name!r} has no content")
+                      # Account for the bytes actually written: a declared size
+                      # can be rewritten by a PAX global header after the ustar
+                      # block is validated, so the declaration alone cannot be
+                      # trusted to bound the write.
+                      written = 0
+                      with source, open(target, "wb") as out:
+                          for chunk in iter(lambda: source.read(1 << 20), b""):
+                              written += len(chunk)
+                              if written > MAX_FILE_BYTES:
+                                  fail(f"member {name!r} exceeds the per-file budget")
+                              total += len(chunk)
+                              if total > MAX_TOTAL_BYTES:
+                                  fail("archive exceeds the total extraction budget")
+                              out.write(chunk)
+                      if written != member.size:
+                          fail(f"member {name!r} wrote {written} bytes but declared {member.size}")
+                      # Keep the ordinary permission bits: a materialized
+                      # executable must still be executable when Vercel
+                      # uploads it, even though the inventory is byte-based.
+                      os.chmod(target, member.mode & 0o777)
+                      files += 1
+              for target, mode in reversed(directory_modes):
+                  os.chmod(target, mode)
+              return files, len(seen), total
+
+
+          def main():
+              archive, root = sys.argv[1], sys.argv[2]
+              try:
+                  files, members, total = extract(archive, root)
+              except (tarfile.TarError, ValueError, EOFError, OSError) as error:
+                  fail(f"archive could not be parsed: {error}")
+              if files == 0:
+                  fail("archive contains no files")
+              print(f"archive ok: members={members} files={files} bytes={total}")
+
+
+          main()
+          PY
+
+      - name: Refuse an artifact whose maps point outside the frozen tree
+        # A pre-#97 artifact carries `filePathMap` entries pointing at project
+        # files, which Vercel resolves from the project root and which the
+        # archive does not cover. A self-contained artifact rewrites every
+        # source to `_mapped/...` beside `.vercel/output`; anything else is refused.
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json
+          import os
+          import stat
+          import sys
+
+          root = os.environ["DEPLOY_DIR"]
+          output_root = os.path.join(root, ".vercel", "output")
+          mapped_root = os.path.join(root, "_mapped")
+          prefix = "_mapped/"
+          offenders = []
+          referenced = set()
+          destinations = {}
+          destination_sources = {}
+
+          if not os.path.isdir(output_root):
+              offenders.append(f"{output_root}: output tree is missing")
+          elif not os.path.isfile(os.path.join(output_root, "config.json")):
+              offenders.append(f"{output_root}: output config.json is missing")
+          if os.path.exists(mapped_root) and not os.path.isdir(mapped_root):
+              offenders.append(f"{mapped_root}: _mapped is not a directory")
+
+
+          def reject_constant(value):
+              raise ValueError(f"non-JSON constant {value}")
+
+
+          for dirpath, dirnames, filenames in os.walk(os.path.join(root, ".vercel", "output")):
+              if ".vc-config.json" in dirnames:
+                  offenders.append(f"{dirpath}/.vc-config.json is a directory")
+              if ".vc-config.json" not in filenames:
+                  continue
+              path = os.path.join(dirpath, ".vc-config.json")
+              info = os.lstat(path)
+              if not stat.S_ISREG(info.st_mode):
+                  offenders.append(f"{path}: config is not a regular file")
+                  continue
+              try:
+                  with open(path, encoding="utf-8") as handle:
+                      parsed = json.loads(handle.read(), parse_constant=reject_constant)
+              except ValueError as error:
+                  offenders.append(f"{path}: {error}")
+                  continue
+              if not isinstance(parsed, dict):
+                  offenders.append(f"{path}: config is not a JSON object")
+                  continue
+              mapping = parsed.get("filePathMap")
+              if mapping is None:
+                  continue
+              if not isinstance(mapping, dict):
+                  offenders.append(f"{path}: filePathMap is not a JSON object")
+                  continue
+              for destination, source in mapping.items():
+                  if not isinstance(source, str) or not source.startswith(prefix):
+                      offenders.append(f"{path}: map source outside the frozen tree: {source!r}")
+                      continue
+                  if os.path.isabs(destination) or any(
+                      part in ("", ".", "..") for part in destination.split("/")
+                  ):
+                      offenders.append(f"{path}: unsafe map destination: {destination!r}")
+                      continue
+                  if any(ord(ch) < 0x20 or 0x7F <= ord(ch) <= 0x9F for ch in destination):
+                      offenders.append(f"{path}: control character in destination {destination!r}")
+                      continue
+                  destinations.setdefault(dirpath, set()).add(destination)
+                  destination_sources.setdefault(dirpath, {})[destination] = source
+                  if any(part in ("", ".", "..") for part in source.split("/")):
+                      offenders.append(f"{path}: map source is not canonical: {source!r}")
+                      continue
+                  referenced.add(source)
+                  deploy_root = os.environ["DEPLOY_DIR"]
+                  resolved = os.path.realpath(os.path.join(deploy_root, source))
+                  mapped_root = os.path.realpath(os.path.join(deploy_root, "_mapped"))
+                  if os.path.commonpath([mapped_root, resolved]) != mapped_root:
+                      offenders.append(f"{path}: map source escapes _mapped: {source!r}")
+                      continue
+                  if not os.path.isfile(resolved):
+                      offenders.append(f"{path}: staged source missing: {source!r}")
+
+          def ancestors(path):
+              parts = path.split("/")
+              return ["/".join(parts[: index]) for index in range(1, len(parts))]
+
+
+          for function_dir, declared in destinations.items():
+              for destination in declared:
+                  if os.path.isdir(os.path.join(function_dir, destination)):
+                      offenders.append(
+                          f"{function_dir}: destination {destination!r} is an existing directory"
+                      )
+                  existing = os.path.join(function_dir, destination)
+                  staged = os.path.realpath(
+                      os.path.join(
+                          os.environ["DEPLOY_DIR"],
+                          destination_sources.get(function_dir, {}).get(destination, ""),
+                      )
+                  )
+                  if os.path.isfile(existing) and os.path.isfile(staged):
+                      if os.path.getsize(existing) != os.path.getsize(staged):
+                          offenders.append(
+                              f"{function_dir}: destination {destination!r} already has different bytes"
+                          )
+                      else:
+                          with open(existing, "rb") as have, open(staged, "rb") as want:
+                              while True:
+                                  left = have.read(1 << 20)
+                                  right = want.read(1 << 20)
+                                  if left != right:
+                                      offenders.append(
+                                          f"{function_dir}: destination {destination!r} already has different bytes"
+                                      )
+                                      break
+                                  if not left:
+                                      break
+                  for ancestor in ancestors(destination):
+                      if ancestor in declared:
+                          offenders.append(
+                              f"{function_dir}: destination {ancestor!r} is a parent of {destination!r}"
+                          )
+                          break
+                      present = os.path.join(function_dir, ancestor)
+                      if os.path.exists(present) and not os.path.isdir(present):
+                          offenders.append(
+                              f"{function_dir}: destination {destination!r} sits under a file"
+                          )
+                          break
+
+          if os.path.isdir(mapped_root):
+              for dirpath, dirnames, filenames in os.walk(mapped_root):
+                  for name in filenames:
+                      staged = os.path.relpath(os.path.join(dirpath, name), root).replace(os.sep, "/")
+                      if staged not in referenced:
+                          offenders.append(f"{staged}: staged file is not referenced by a map")
+
+          if offenders:
+              print("refusing: the artifact still needs files outside itself", file=sys.stderr)
+              for offender in offenders[:20]:
+                  print(f"  {offender}", file=sys.stderr)
+              sys.exit(1)
+          print("artifact is self-contained: every map source is staged inside it")
+          PY
+
+      - name: Compare the extracted tree with the build inventory
+        # The build records every frozen file's hash; the deploy must receive
+        # exactly that tree, not a subset that happens to match the archive
+        # checksum.
+        run: |
+          set -euo pipefail
+          test -f build-raw/inventory.tsv || { echo "refusing: no build inventory" >&2; exit 1; }
+          expected_inventory=$(node --input-type=module -e '
+            import { readFileSync } from "node:fs";
+            console.log(JSON.parse(readFileSync("build-raw/deploy-record.json", "utf8")).inventory.sha256);
+          ')
+          actual_inventory=$(sha256sum build-raw/inventory.tsv | cut -d" " -f1)
+          test "$expected_inventory" = "$actual_inventory" || {
+            echo "refusing: inventory.tsv does not match deploy-record.json" >&2
+            exit 1
+          }
+          (
+            cd "$DEPLOY_DIR"
+            LC_ALL=C find . -type f -print0 | LC_ALL=C sort -z | xargs -0 -r sha256sum
+          ) | sed 's/  /\t/' > "$RUNNER_TEMP/recomputed-inventory.tsv"
+          if ! diff -u <(LC_ALL=C sort build-raw/inventory.tsv) <(LC_ALL=C sort "$RUNNER_TEMP/recomputed-inventory.tsv"); then
+            echo "refusing: the extracted tree does not match the build inventory" >&2
+            exit 1
+          fi
+          echo "extracted tree matches the build inventory ($(wc -l < build-raw/inventory.tsv) files)"
+
+      - name: Inventory the extracted tree before deploying
+        run: |
+          set -euo pipefail
+          # `collectInventory` refuses symlinks, hardlinks and unsafe names, so
+          # an artifact 3.2 could not verify is rejected before anything is
+          # published.
+          node --input-type=module -e '
+            import { collectInventory } from "./scripts/lib/deployment-manifest.mjs";
+            const entries = collectInventory(process.env.DEPLOY_DIR);
+            if (entries.length === 0) {
+              console.error("refusing: the extracted artifact contains no files");
+              process.exit(1);
+            }
+            console.log(`inventory entries=${entries.length}`);
+          '
+
+      - name: Install the pinned Vercel CLI without a token in scope
+        run: |
+          npm install --global --no-audit --no-fund --ignore-scripts "vercel@${VERCEL_CLI_VERSION}"
+          vercel --version
+
+      - name: Deploy the frozen artifact
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        run: |
+          set -euo pipefail
+          args=(deploy --prebuilt --archive=tgz --yes)
+          if [ "$TARGET" = "production" ]; then
+            args+=(--prod)
+          fi
+          args+=(-m "githubCommitSha=$SOURCE_SHA" -m "githubCommitRef=$SOURCE_REF" -m "githubDeployment=1")
+          ( cd "$DEPLOY_DIR" && vercel "${args[@]}" --token "$VERCEL_TOKEN" ) | tee deploy.log
+          urls=$(grep -Eo 'https://[A-Za-z0-9._-]+\.vercel\.app' deploy.log | sort -u)
+          test "$(printf '%s\n' "$urls" | grep -c .)" -eq 1 || {
+            echo "refusing: expected one deployment url, got:" >&2
+            printf '%s\n' "$urls" >&2
+            exit 1
+          }
+          host=${urls#https://}
+          echo "deployment host=$host"
+          echo "DEPLOYMENT_HOST=$host" >> "$GITHUB_ENV"
+
+      - name: Resolve the deployment id Vercel created
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        run: |
+          set -euo pipefail
+          curl -fsS -H "Authorization: Bearer $VERCEL_TOKEN" \
+            "https://api.vercel.com/v13/deployments/$DEPLOYMENT_HOST?teamId=$VERCEL_ORG_ID" > deployment.json
+          deployment_id=$(node --input-type=module -e '
+            import { readFileSync } from "node:fs";
+            const deployment = JSON.parse(readFileSync("deployment.json", "utf8"));
+            const fail = (message) => { console.error(`refusing: ${message}`); process.exit(1); };
+            if (!/^dpl_[A-Za-z0-9]+$/.test(deployment.id ?? "")) fail(`unexpected deployment id ${JSON.stringify(deployment.id)}`);
+            if (deployment.url !== process.env.DEPLOYMENT_HOST) fail(`deployment url ${deployment.url} != ${process.env.DEPLOYMENT_HOST}`);
+            if (deployment.projectId !== process.env.VERCEL_PROJECT_ID) fail(`deployment project ${deployment.projectId} != ${process.env.VERCEL_PROJECT_ID}`);
+            if (String(deployment.meta?.githubCommitSha ?? "").toLowerCase() !== process.env.SOURCE_SHA) {
+              fail(`deployment commit ${deployment.meta?.githubCommitSha} != ${process.env.SOURCE_SHA}`);
+            }
+            console.log(deployment.id);
+          ')
+          echo "DEPLOYMENT_ID=$deployment_id" >> "$GITHUB_ENV"
+          echo "deployment id=$deployment_id"
+
+      - name: Write the deployment manifest
+        run: |
+          set -euo pipefail
+          node scripts/write-deployment-manifest.mjs deployment-manifest.json \
+            --root "$DEPLOY_DIR" \
+            --deployment-id "$DEPLOYMENT_ID" \
+            --source-sha "$SOURCE_SHA" \
+            --archive-sha256 "$ARCHIVE_SHA256" \
+            --workflow-ref "$GITHUB_WORKFLOW_REF" \
+            --workflow-run-id "$GITHUB_RUN_ID" \
+            --target "$TARGET"
+
+      - name: Attest the archive and the manifest
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: |
+            ${{ env.ARCHIVE }}
+            deployment-manifest.json
+
+      - name: Upload the manifest and the archive under the deployment id
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          # Named by `dpl_...` because GitHub's artifact lookup is an exact
+          # match: 3.2 starts from the deployment id and must be able to find
+          # the manifest without paging the repository.
+          name: deployment-manifest-${{ env.DEPLOYMENT_ID }}
+          retention-days: 30
+          if-no-files-found: error
+          path: |
+            deployment-manifest.json
+            ${{ env.ARCHIVE }}
+
+      - name: Summarise
+        run: |
+          {
+            echo "### Deployment manifest"
+            echo ""
+            echo "| field | value |"
+            echo "| --- | --- |"
+            echo "| deployment | \`$DEPLOYMENT_ID\` |"
+            echo "| target | \`$TARGET\` |"
+            echo "| source | \`$SOURCE_SHA\` |"
+            echo "| archive sha256 | \`$ARCHIVE_SHA256\` |"
+            echo ""
+            echo '```json'
+            cat deployment-manifest.json
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

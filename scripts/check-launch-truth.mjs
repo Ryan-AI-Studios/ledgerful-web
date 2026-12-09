@@ -160,7 +160,7 @@ function assertInternalBaseline(launchTruth, launchFacts) {
   assert.equal(
     launchTruth.facts.telemetry.inDefaultBuild,
     false,
-    "The default engine build must not imply compiled-in usage metrics",
+    "usage-metrics must stay out of Cargo's default feature set (telemetry.inDefaultBuild=false); whether a prebuilt release includes the feature is a separate, separately verified public claim",
   );
   assert.equal(
     launchTruth.facts.license.status,

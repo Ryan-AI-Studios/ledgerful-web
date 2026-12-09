@@ -227,6 +227,10 @@ async function verifyFunctionInventory(directory, files, prerender, packageRoot)
         `Vercel function entry leaves the package: ${relativeToFunctions}`);
       const info = await stat(absolute);
       if (info.isDirectory()) {
+        if (entry.name.endsWith(".segments")) {
+          // Route segment data (PPR/segment cache); inert payload, not routed.
+          continue;
+        }
         if (entry.name.endsWith(".func")) {
           const stem = path.relative(directory, absolute).split(path.sep).join("/").slice(0, -".func".length);
           // App Router also emits `<route>.rsc.func` for the RSC payload route.

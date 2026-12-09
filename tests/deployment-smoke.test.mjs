@@ -39,9 +39,19 @@ const status = {
 function dispatch(target = "immutable", id = String(deploymentId)) {
   return deploymentRequest("workflow_dispatch", {
     repository: repo,
+    ref: "refs/heads/main",
     inputs: { deployment_id: id, status_id: String(statusId), target },
   });
 }
+
+test("a dispatch is refused unless it comes from refs/heads/main", () => {
+  assert.throws(() => deploymentRequest("workflow_dispatch", {
+    repository: repo,
+    inputs: {
+      deployment_id: String(deploymentId), status_id: String(statusId), target: "immutable",
+    },
+  }), /refs\/heads\/main/);
+});
 
 test("event and dispatch resolve the exact incident Production tuple", () => {
   const event = deploymentRequest("deployment_status", {

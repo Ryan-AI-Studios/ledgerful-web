@@ -207,6 +207,16 @@ test("case 11: a missing interpreter is an evidence failure, not an archive verd
   assert.equal(missing.code, undefined);
   assert.match(missing.message, /archive extraction failed/);
 
+  const hostFailure = outcome(() => extractArchive("archive.tgz", path.join(work, "out3"), () => {
+    throw Object.assign(new Error("disk full"), {
+      status: 4,
+      stderr: JSON.stringify({
+        code: "package-evidence-failed", offendingPath: null, failure: "archive could not be extracted",
+      }),
+    });
+  }));
+  assert.equal(hostFailure.code, undefined, "a host failure is not an archive verdict");
+
   const rejected = outcome(() => extractArchive("archive.tgz", path.join(work, "out2"), () => {
     throw Object.assign(new Error("rejected"), {
       status: 3,
@@ -219,15 +229,33 @@ test("case 11: a missing interpreter is an evidence failure, not an archive verd
   assert.equal(rejected.offendingPath, "../escape");
 });
 
+function reportWith(results, stats) {
+  return JSON.stringify({
+    stats: stats ?? {
+      expected: results.filter((r) => r.status === "passed").length,
+      unexpected: results.filter((r) => r.status === "failed").length,
+      flaky: 0,
+    },
+    suites: [{ specs: [{ tests: results.map((result) => ({ results: [result] })) }] }],
+  });
+}
+
 test("browserRun follows the Playwright report, not the spawn", async (t) => {
   const work = await mkdtemp(path.join(tmpdir(), "smoke-report-"));
   cleanup(t, work);
   const report = path.join(work, "report.json");
 
   assert.equal(await browserRan(report), false);
-  await writeFile(report, JSON.stringify({ stats: { expected: 0, unexpected: 0, flaky: 0 } }));
+  await writeFile(report, reportWith([{ status: "skipped" }]));
   assert.equal(await browserRan(report), false);
-  await writeFile(report, JSON.stringify({ stats: { expected: 0, unexpected: 1, flaky: 0 } }));
+  await writeFile(report, reportWith([{
+    status: "failed",
+    errors: [{ message: "browserType.launch: Executable doesn't exist at chromium" }],
+  }]));
+  assert.equal(await browserRan(report), false, "a launch failure is not a browser run");
+  await writeFile(report, reportWith([{ status: "failed", errors: [{ message: "expect(received).toBe" }] }]));
+  assert.equal(await browserRan(report), true, "a failed assertion means the browser ran");
+  await writeFile(report, reportWith([{ status: "passed", errors: [] }]));
   assert.equal(await browserRan(report), true);
   await writeFile(report, "not json");
   assert.equal(await browserRan(report), false);

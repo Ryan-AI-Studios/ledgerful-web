@@ -1,7 +1,7 @@
 import process from "node:process";
 import { publicOrigin } from "./lib/deployment-target.mjs";
 import { runDeploymentSmoke } from "./lib/deployment-execution.mjs";
-import { writeFailureReceipt } from "./lib/smoke-receipt.mjs";
+import { outcomeCode, writeFailureReceipt } from "./lib/smoke-receipt.mjs";
 
 const env = process.env;
 const target = {
@@ -20,7 +20,7 @@ await runDeploymentSmoke({
   // smokeEnvironment throws before the smoke receipt exists; a later failure
   // already wrote output/deploy-smoke/run-*/deployment-smoke.json.
   const receipt = error?.receiptWritten
-    ? { code: error.code ?? "smoke-check-failed" }
+    ? { code: outcomeCode(error, "smoke-check-failed") }
     : await writeFailureReceipt(error, "runtime");
   console.error(`Deployment smoke failed [${receipt.code}]: ${error.message}`);
   process.exitCode = 1;

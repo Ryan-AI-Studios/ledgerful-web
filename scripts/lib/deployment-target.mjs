@@ -64,7 +64,7 @@ export function deploymentRequest(eventName, event) {
   if (eventName === "workflow_dispatch") {
     // The workflow gates this too; checking it here means a future workflow that
     // forgets the gate cannot resolve a non-main dispatch.
-    if (event.ref !== undefined && event.ref !== "refs/heads/main") {
+    if (event.ref !== "refs/heads/main") {
       throw new Error("Deployment verification dispatches only from refs/heads/main");
     }
     const target = event.inputs?.target;
@@ -243,10 +243,12 @@ export async function resolvePrebuiltDeployment({
   }
   const deployment = await response.json();
   if (deployment.id !== vercelDeploymentId) {
-    throw new Error(`Vercel deployment ${deployment.id} != ${vercelDeploymentId}`);
+    throw new DeploymentError(
+      `Vercel deployment ${deployment.id} != ${vercelDeploymentId}`, "deployment-id-mismatch");
   }
   if (deployment.url !== host) {
-    throw new Error(`Vercel deployment url ${deployment.url} != ${host}`);
+    throw new DeploymentError(
+      `Vercel deployment url ${deployment.url} != ${host}`, "deployment-id-mismatch");
   }
   if (deployment.projectId !== projectId) {
     throw new DeploymentError(

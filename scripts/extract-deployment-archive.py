@@ -4,13 +4,15 @@
 The smoke recomputes the extracted inventory and compares it to the manifest.
 Handing the archive to a second parser before extraction would reintroduce a
 name-precedence differential (PAX `path`, GNU long names, sparse files), so the
-same `TarInfo` objects are validated and extracted, exactly as the deploy-side
-workflow does.
+same `TarInfo` objects are validated and extracted. This is modelled on the
+deploy-side workflow's inline validator; it is not yet the same file.
 
 Usage: extract-deployment-archive.py <archive.tgz> <destination>
 
-Exit: 0 extracted, 3 rejected. A rejection prints one JSON line on stderr:
-{"code": "archive-entry-rejected", "offendingPath": <name|null>, "failure": <text>}
+Exit: 0 extracted, 3 rejected by the member policy, 4 host/filesystem failure.
+Both failures print one JSON line on stderr:
+{"code": "archive-entry-rejected" | "package-evidence-failed",
+ "offendingPath": <name|null>, "failure": <text>}
 """
 
 import json
@@ -32,6 +34,12 @@ def fail(message, path=None):
     print(json.dumps({"code": CODE, "offendingPath": path, "failure": message}),
           file=sys.stderr)
     sys.exit(3)
+
+
+def host_failure(message):
+    print(json.dumps({"code": "package-evidence-failed", "offendingPath": None,
+                      "failure": message}), file=sys.stderr)
+    sys.exit(4)
 
 
 def extract(archive, root):
@@ -121,10 +129,16 @@ def main():
     if len(sys.argv) != 3:
         fail("usage: extract-deployment-archive.py <archive.tgz> <destination>")
     archive, root = sys.argv[1], sys.argv[2]
+    if not os.path.isfile(archive):
+        host_failure(f"archive is not a readable file: {archive}")
     try:
         files, members, total = extract(archive, root)
-    except (tarfile.TarError, ValueError, EOFError, OSError) as error:
+    except (tarfile.TarError, EOFError) as error:
         fail(f"archive could not be parsed: {error}")
+    except (ValueError, OSError) as error:
+        # Disk full, permissions or a name too long: the evidence could not be
+        # read or written, which is not a verdict about the archive.
+        host_failure(f"archive could not be extracted: {error}")
     if files == 0:
         fail("archive contains no files")
     print(json.dumps({"members": members, "files": files, "bytes": total}))

@@ -360,7 +360,7 @@ async function main() {
     inventory = collectInventory(extractRoot);
   } catch (error) {
     throw new PackageEvidenceError(error.message, 1, {
-      code: outcomeCode(error, "archive-entry-rejected"),
+      code: outcomeCode(error, "package-evidence-failed"),
       offendingPath: error?.offendingPath,
     });
   }

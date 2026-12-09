@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { appendFile, mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import path from "node:path";
 import { immutableOrigin, publicOrigin } from "./deployment-target.mjs";
@@ -60,12 +60,34 @@ export function smokeEnvironment(target, env) {
   return child;
 }
 
+function resultReachedTheBrowser(result) {
+  if (result?.status === "skipped") return false;
+  const errors = Array.isArray(result?.errors) ? result.errors : [];
+  // Playwright records a launch failure as a failed test. It is an
+  // infrastructure failure, not evidence that the page was exercised.
+  if (errors.some((error) => /^browserType\.launch:/.test(String(error?.message ?? "")))) {
+    return false;
+  }
+  return true;
+}
+
 export async function browserRan(reportPath) {
   try {
     const report = JSON.parse(await readFile(reportPath, "utf8"));
     const stats = report?.stats;
     if (!stats || typeof stats !== "object") return false;
-    return (stats.expected ?? 0) + (stats.unexpected ?? 0) + (stats.flaky ?? 0) > 0;
+    if ((stats.expected ?? 0) + (stats.unexpected ?? 0) + (stats.flaky ?? 0) === 0) return false;
+    const results = [];
+    const walk = (suite) => {
+      for (const spec of suite?.specs ?? []) {
+        for (const testCase of spec?.tests ?? []) {
+          for (const result of testCase?.results ?? []) results.push(result);
+        }
+      }
+      for (const nested of suite?.suites ?? []) walk(nested);
+    };
+    for (const suite of report?.suites ?? []) walk(suite);
+    return results.length > 0 && results.some(resultReachedTheBrowser);
   } catch {
     return false;
   }
@@ -111,7 +133,8 @@ export async function runDeploymentSmoke({
           "node_modules/@playwright/test/cli.js", "test", "tests/e2e/public-site.spec.ts",
           "--grep", "loads without runtime", "--reporter=json",
         ], cwd, { ...child, PLAYWRIGHT_JSON_OUTPUT_NAME: reportPath });
-        receipt.browserRun = true;
+        // A run where every test was skipped must not claim a browser run.
+        receipt.browserRun = await browserRan(reportPath);
       } catch (error) {
         // A failed assertion means the browser ran; a spawn or launch failure
         // does not. The report is the only evidence that separates them.
@@ -132,6 +155,11 @@ export async function runDeploymentSmoke({
     throw error;
   } finally {
     await writeFile(receiptPath, JSON.stringify(receipt, null, 2) + "\n");
+    if (process.env.GITHUB_STEP_SUMMARY) {
+      const line = `deployment smoke runtime: ${receipt.outcome}` +
+        (receipt.code ? ` (${receipt.code})` : "") + "\n";
+      await appendFile(process.env.GITHUB_STEP_SUMMARY, line).catch(() => {});
+    }
     console.log(`Deployment smoke receipt: ${receiptPath}`);
   }
   return receipt;

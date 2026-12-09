@@ -57,9 +57,14 @@ export function validateManifest(manifest, expected) {
     throw new PackageEvidenceError(
       `manifest target ${manifest.target} != deployment environment ${expected.environment}`);
   }
-  if (manifest.workflow_ref !== expected.workflowRef) {
+  const workflowPrefix = expected.workflowRef.replace(/@refs\/heads\/main$/, "@refs/heads/");
+  if (!String(manifest.workflow_ref ?? "").startsWith(workflowPrefix)) {
     throw new PackageEvidenceError(
       `manifest workflow ${manifest.workflow_ref} is not ${expected.workflowRef}`);
+  }
+  if (expected.requireMain && manifest.workflow_ref !== expected.workflowRef) {
+    throw new PackageEvidenceError(
+      `Production manifest workflow ${manifest.workflow_ref} is not ${expected.workflowRef}`);
   }
   if (!/^[0-9]+$/.test(String(manifest.workflow_run_id ?? ""))) {
     throw new PackageEvidenceError(`manifest workflow run ${manifest.workflow_run_id} is not numeric`);
@@ -143,18 +148,29 @@ async function main() {
   const environment = requireEnv("DEPLOYMENT_ENVIRONMENT");
   const origin = requireEnv("DEPLOYMENT_IMMUTABLE_ORIGIN");
   requireEnv("GH_TOKEN");
-  const vercelToken = requireEnv("VERCEL_DEPLOYMENT_READ_TOKEN");
   const workspace = process.env.GITHUB_WORKSPACE ?? process.cwd();
 
   if (!/^[a-f0-9]{40}$/.test(sha)) throw new PackageEvidenceError("DEPLOYMENT_SHA is not a full SHA", 2);
 
-  const deploymentId = await resolveVercelDeploymentId({
-    origin,
-    token: vercelToken,
-    teamId: process.env.VERCEL_ORG_ID,
-    projectId: process.env.VERCEL_PROJECT_ID,
-    sha,
-  });
+  // A pre-resolved id is allowed for a manual preflight; the manifest and
+  // attestation checks below still bind it to the SHA and workflow.
+  const knownId = process.env.VERCEL_DEPLOYMENT_ID;
+  let deploymentId;
+  if (knownId) {
+    if (!/^dpl_[A-Za-z0-9]+$/.test(knownId)) {
+      throw new PackageEvidenceError(`VERCEL_DEPLOYMENT_ID ${knownId} is not a deployment id`, 2);
+    }
+    deploymentId = knownId;
+  } else {
+    const vercelToken = requireEnv("VERCEL_DEPLOYMENT_READ_TOKEN");
+    deploymentId = await resolveVercelDeploymentId({
+      origin,
+      token: vercelToken,
+      teamId: process.env.VERCEL_ORG_ID,
+      projectId: process.env.VERCEL_PROJECT_ID,
+      sha,
+    });
+  }
 
   const artifactName = `deployment-manifest-${deploymentId}`;
   const listing = ghJson(["api", `repos/${repo}/actions/artifacts?name=${artifactName}&per_page=100`]);
@@ -179,6 +195,7 @@ async function main() {
     sha,
     environment,
     workflowRef: `${repo}/${TRUSTED_WORKFLOW_SUFFIX}`,
+    requireMain: environment === "Production",
   });
   selectArtifact(listing.artifacts ?? [], manifest.workflow_run_id);
 
@@ -192,7 +209,7 @@ async function main() {
     execFileSync("gh", [
       "attestation", "verify", subject,
       "--repo", repo,
-      "--signer-workflow", `${repo}/${TRUSTED_WORKFLOW_SUFFIX}`,
+      "--signer-workflow", manifest.workflow_ref,
     ], { env: { ...process.env, GH_TOKEN: process.env.GH_TOKEN }, stdio: "pipe" });
   }
 

@@ -145,6 +145,21 @@ export function requireArtifactMembers(members) {
   }
 }
 
+// `unzip -Z1` lists names only, so a crafted artifact could still name a
+// symlink that Info-ZIP would materialize before the inventory walk. The long
+// listing carries the entry type; only a regular file or a directory passes.
+export function requireRegularZipEntries(listing) {
+  for (const line of String(listing ?? "").split(/\r?\n/)) {
+    const match = /^([-dlbcps?])[rwxStTs-]{9}\s/.exec(line);
+    if (!match) continue;
+    if (match[1] === "-" || match[1] === "d") continue;
+    const member = line.trim().split(/\s+/).at(-1);
+    throw new PackageEvidenceError(
+      `archive member ${member} is not a regular file or directory`, 1,
+      { code: "archive-entry-rejected", offendingPath: member });
+  }
+}
+
 export function pythonExecutable(env = process.env) {
   return env.PYTHON ?? (process.platform === "win32" ? "python" : "python3");
 }
@@ -334,6 +349,11 @@ async function main() {
 
   requireArtifactMembers(
     execFileSync("unzip", ["-Z1", zipPath], { encoding: "utf8" }).split(/\r?\n/).filter(Boolean),
+  );
+  requireRegularZipEntries(
+    execFileSync("unzip", ["-Z", "-l", zipPath], {
+      encoding: "utf8", maxBuffer: 64 * 1024 * 1024,
+    }),
   );
   const unpacked = path.join(work, "artifact");
   await mkdir(unpacked, { recursive: true });

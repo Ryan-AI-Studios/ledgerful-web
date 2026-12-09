@@ -16,6 +16,7 @@ import {
   requireArchiveDigest,
   requireArtifactMembers,
   requireInventory,
+  requireRegularZipEntries,
   selectArtifact,
   validateManifest,
   verifyAttestation,
@@ -326,6 +327,59 @@ test("browserRun follows the Playwright report, not the spawn", async (t) => {
   assert.equal(await browserRan(report), true);
   await writeFile(report, "not json");
   assert.equal(await browserRan(report), false);
+});
+
+test("case 11: a zip entry that is not a regular file is refused", async (t) => {
+  const python = spawnSync(pythonExecutable(), ["--version"], { encoding: "utf8" });
+  if (python.error || python.status !== 0) {
+    t.skip("python is unavailable on this host");
+    return;
+  }
+  const work = await mkdtemp(path.join(tmpdir(), "smoke-zip-"));
+  cleanup(t, work);
+
+  const build = (name, body) => {
+    const zip = path.join(work, name);
+    const result = spawnSync(pythonExecutable(), ["-c", body, zip], { encoding: "utf8" });
+    assert.equal(result.status, 0, result.stderr);
+    return zip;
+  };
+  const listing = (zip) => {
+    const result = spawnSync("unzip", ["-Z", "-l", zip], { encoding: "utf8" });
+    if (result.error) return undefined;
+    assert.equal(result.status, 0, result.stderr);
+    return result.stdout;
+  };
+
+  const linkZip = build("link.zip", [
+    "import sys, zipfile",
+    "z = zipfile.ZipFile(sys.argv[1], 'w')",
+    "info = zipfile.ZipInfo('link')",
+    "info.create_system = 3",
+    "info.external_attr = (0o120777 << 16)",
+    "z.writestr(info, '/etc/passwd')",
+    "z.close()",
+  ].join("\n"));
+  const linkListing = listing(linkZip);
+  if (linkListing === undefined) {
+    t.skip("unzip is unavailable on this host");
+    return;
+  }
+  const rejected = outcome(() => requireRegularZipEntries(linkListing));
+  assert.equal(rejected.code, "archive-entry-rejected");
+  assert.equal(rejected.offendingPath, "link");
+
+  const fileZip = build("file.zip", [
+    "import sys, zipfile",
+    "z = zipfile.ZipFile(sys.argv[1], 'w')",
+    "for name, data in (('deployment-manifest.json', b'{}'), ('build-raw/site.tgz', b'x')):",
+    "    info = zipfile.ZipInfo(name)",
+    "    info.create_system = 3",
+    "    info.external_attr = (0o100644 << 16)",
+    "    z.writestr(info, data)",
+    "z.close()",
+  ].join("\n"));
+  assert.doesNotThrow(() => requireRegularZipEntries(listing(fileZip)));
 });
 
 test("case 7a/7b: a symlinked root and a symlink inside the tree are refused", async (t) => {

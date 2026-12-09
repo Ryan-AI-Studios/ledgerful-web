@@ -5,12 +5,12 @@ on:
   workflow_dispatch:
     inputs:
       deployment_id:
-        description: GitHub deployment ID
-        required: true
+        description: GitHub deployment ID (Vercel Git deployments)
+        required: false
         type: string
       status_id:
-        description: Successful GitHub deployment status ID
-        required: true
+        description: Successful GitHub deployment status ID (Vercel Git deployments)
+        required: false
         type: string
       target:
         description: Deployment destination
@@ -19,6 +19,26 @@ on:
         options:
           - immutable
           - public-alias
+      vercel_deployment_id:
+        description: Vercel deployment id (dpl_...) for a CLI prebuilt deployment
+        required: false
+        type: string
+      immutable_origin:
+        description: Immutable deployment origin (https://ledgerful-...vercel.app)
+        required: false
+        type: string
+      source_sha:
+        description: Full Git SHA the deployment was built from
+        required: false
+        type: string
+      deployment_environment:
+        description: Environment of the CLI prebuilt deployment
+        required: false
+        type: choice
+        options:
+          - preview
+          - production
+        default: preview
 
 permissions: {}
 
@@ -26,7 +46,8 @@ jobs:
   resolve:
     if: >-
       github.repository == 'Ryan-AI-Studios/ledgerful-web' &&
-      ((github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+      ((github.event_name == 'workflow_dispatch' &&
+        (github.ref == 'refs/heads/main' || inputs.vercel_deployment_id != '')) ||
       github.event.deployment_status.state == 'success')
     permissions:
       contents: read
@@ -40,6 +61,7 @@ jobs:
       expect_indexing: ${{ steps.target.outputs.expect_indexing }}
       deployment_id: ${{ steps.target.outputs.deployment_id }}
       status_id: ${{ steps.target.outputs.status_id }}
+      vercel_deployment_id: ${{ steps.target.outputs.vercel_deployment_id }}
       target: ${{ steps.target.outputs.target }}
     steps:
       - name: Checkout trusted resolver
@@ -57,12 +79,23 @@ jobs:
         id: target
         env:
           GH_TOKEN: ${{ github.token }}
+          INPUT_DEPLOYMENT_ID: ${{ inputs.deployment_id }}
+          INPUT_STATUS_ID: ${{ inputs.status_id }}
+          INPUT_TARGET: ${{ inputs.target }}
+          INPUT_VERCEL_DEPLOYMENT_ID: ${{ inputs.vercel_deployment_id }}
+          INPUT_IMMUTABLE_ORIGIN: ${{ inputs.immutable_origin }}
+          INPUT_SOURCE_SHA: ${{ inputs.source_sha }}
+          INPUT_DEPLOYMENT_ENVIRONMENT: ${{ inputs.deployment_environment }}
+          VERCEL_DEPLOYMENT_READ_TOKEN: ${{ secrets.VERCEL_DEPLOYMENT_READ_TOKEN }}
+          VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ vars.VERCEL_PROJECT_ID }}
         run: node scripts/resolve-deployment-target.mjs
 
   runtime:
     needs: resolve
     if: >-
       github.workflow_ref == 'Ryan-AI-Studios/ledgerful-web/.github/workflows/deploy-smoke.yml@refs/heads/main' ||
+      github.event_name == 'workflow_dispatch' ||
       (needs.resolve.outputs.environment == 'Production' && github.workflow_sha == needs.resolve.outputs.sha)
     permissions:
       contents: read
@@ -80,6 +113,7 @@ jobs:
       DEPLOYMENT_ID: ${{ needs.resolve.outputs.deployment_id }}
       DEPLOYMENT_STATUS_ID: ${{ needs.resolve.outputs.status_id }}
       DEPLOYMENT_IMMUTABLE_ORIGIN: ${{ needs.resolve.outputs.immutable_origin }}
+      VERCEL_DEPLOYMENT_ID: ${{ needs.resolve.outputs.vercel_deployment_id }}
       VERCEL_DEPLOYMENT_READ_TOKEN: ${{ secrets.VERCEL_DEPLOYMENT_READ_TOKEN }}
       VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID }}
       VERCEL_PROJECT_ID: ${{ vars.VERCEL_PROJECT_ID }}

@@ -2,7 +2,9 @@ import { appendFile, readFile } from "node:fs/promises";
 import process from "node:process";
 import {
   deploymentRequest,
+  requireReviewedPreview,
   resolveDeployment,
+  resolvePrebuiltDeployment,
 } from "./lib/deployment-target.mjs";
 
 const { GITHUB_EVENT_NAME, GITHUB_EVENT_PATH, GITHUB_OUTPUT, GH_TOKEN } = process.env;
@@ -10,9 +12,36 @@ if (!GITHUB_EVENT_NAME || !GITHUB_EVENT_PATH || !GITHUB_OUTPUT || !GH_TOKEN) {
   throw new Error("The resolver requires the Actions event, workflow token and output file");
 }
 
-const event = JSON.parse(await readFile(GITHUB_EVENT_PATH, "utf8"));
-const request = deploymentRequest(GITHUB_EVENT_NAME, event);
-const target = await resolveDeployment(request, GH_TOKEN);
+// Prebuilt (CLI) deployments have no Vercel-created GitHub deployment, so a
+// dispatch may name the Vercel deployment id and its immutable origin instead.
+const vercelDeploymentId = process.env.INPUT_VERCEL_DEPLOYMENT_ID?.trim();
+const immutableOriginInput = process.env.INPUT_IMMUTABLE_ORIGIN?.trim();
+const sourceSha = process.env.INPUT_SOURCE_SHA?.trim();
+let target;
+if (vercelDeploymentId || immutableOriginInput || sourceSha) {
+  if (!vercelDeploymentId || !immutableOriginInput || !sourceSha) {
+    throw new Error(
+      "A prebuilt dispatch requires vercel_deployment_id, immutable_origin and source_sha together",
+    );
+  }
+  target = await resolvePrebuiltDeployment({
+    vercelDeploymentId,
+    origin: immutableOriginInput,
+    sha: sourceSha,
+    environment: process.env.INPUT_DEPLOYMENT_ENVIRONMENT ?? "preview",
+    target: process.env.INPUT_TARGET ?? "immutable",
+    token: process.env.VERCEL_DEPLOYMENT_READ_TOKEN,
+    teamId: process.env.VERCEL_ORG_ID,
+    projectId: process.env.VERCEL_PROJECT_ID,
+  });
+  if (target.environment === "Preview") {
+    await requireReviewedPreview(sourceSha, GH_TOKEN);
+  }
+} else {
+  const event = JSON.parse(await readFile(GITHUB_EVENT_PATH, "utf8"));
+  const request = deploymentRequest(GITHUB_EVENT_NAME, event);
+  target = await resolveDeployment(request, GH_TOKEN);
+}
 
 await appendFile(
   GITHUB_OUTPUT,

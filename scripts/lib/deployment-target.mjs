@@ -198,6 +198,65 @@ export async function githubGet(path, token, fetchImpl = fetch) {
   return response.json();
 }
 
+export async function resolvePrebuiltDeployment({
+  vercelDeploymentId, origin, sha, environment: requestedEnvironment, target,
+  token, teamId, projectId, fetchImpl = fetch,
+}) {
+  if (!/^dpl_[A-Za-z0-9]+$/.test(vercelDeploymentId ?? "")) {
+    throw new Error("Expected a Vercel deployment id (dpl_...)");
+  }
+  if (!fullSha.test(sha ?? "")) {
+    throw new Error("Expected the deployed full Git SHA");
+  }
+  if (target !== "immutable" && target !== "public-alias") {
+    throw new Error("Expected an immutable or public-alias target");
+  }
+  const expectedEnvironment = environment(requestedEnvironment);
+  if (target === "public-alias" && expectedEnvironment !== "Production") {
+    throw new Error("The public alias can only verify Production deployments");
+  }
+  const url = immutableOrigin(origin);
+  const host = new URL(url).host;
+  if (typeof token !== "string" || token.length === 0) {
+    throw new Error("A Vercel read token is required to verify the deployment");
+  }
+  const request = new URL(`https://api.vercel.com/v13/deployments/${host}`);
+  if (teamId) request.searchParams.set("teamId", teamId);
+  const response = await fetchImpl(request, {
+    headers: { Authorization: `Bearer ${token}` },
+    redirect: "error",
+    signal: AbortSignal.timeout(15_000),
+  });
+  if (!response.ok) {
+    throw new Error(`Vercel deployment lookup failed with HTTP ${response.status}`);
+  }
+  const deployment = await response.json();
+  if (deployment.id !== vercelDeploymentId) {
+    throw new Error(`Vercel deployment ${deployment.id} != ${vercelDeploymentId}`);
+  }
+  if (deployment.url !== host) {
+    throw new Error(`Vercel deployment url ${deployment.url} != ${host}`);
+  }
+  if (projectId && deployment.projectId !== projectId) {
+    throw new Error(`Vercel deployment project ${deployment.projectId} != ${projectId}`);
+  }
+  if (String(deployment.meta?.githubCommitSha ?? "").toLowerCase() !== sha) {
+    throw new Error(
+      `Vercel deployment commit ${deployment.meta?.githubCommitSha} != ${sha}`);
+  }
+  return {
+    deployment_id: vercelDeploymentId,
+    vercel_deployment_id: vercelDeploymentId,
+    status_id: "",
+    sha,
+    environment: expectedEnvironment,
+    immutable_origin: url,
+    base_url: target === "public-alias" ? publicOrigin : url,
+    target,
+    expect_indexing: String(expectedEnvironment === "Production"),
+  };
+}
+
 export async function resolveDeployment(request, token, fetchImpl = fetch) {
   // Re-validate the IDs here rather than trusting a caller: `id()` is what keeps
   // a `/` or traversal out of the authenticated request path.

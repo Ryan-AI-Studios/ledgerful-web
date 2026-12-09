@@ -25,13 +25,15 @@ export function smokeEnvironment(target, env) {
   }
   const origin = immutableOrigin(target.immutable_origin);
   const alias = target.target === "public-alias";
+  const prebuilt = /^dpl_[A-Za-z0-9]+$/.test(target.deployment_id ?? "");
+  const numericId = /^[1-9][0-9]*$/;
   if (!(target.target === "immutable" || alias) ||
       (!preview && target.environment !== "Production") ||
       (!preview && target.expect_indexing !== "true") ||
       target.base_url !== (alias ? publicOrigin : origin) ||
       !/^[0-9a-f]{40}$/.test(target.sha ?? "") ||
-      !/^[1-9][0-9]*$/.test(target.deployment_id ?? "") ||
-      !/^[1-9][0-9]*$/.test(target.status_id ?? "")) {
+      (!prebuilt && !numericId.test(target.deployment_id ?? "")) ||
+      (!prebuilt && !numericId.test(target.status_id ?? ""))) {
     throw new Error("Expected a resolved deployment tuple for smoke execution");
   }
   anonymousDeploymentUrl(target.base_url, { ...env, DEPLOYMENT_ENVIRONMENT: target.environment });

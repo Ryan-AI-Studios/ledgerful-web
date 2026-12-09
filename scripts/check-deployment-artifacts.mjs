@@ -229,7 +229,10 @@ async function verifyFunctionInventory(directory, files, prerender, packageRoot)
       if (info.isDirectory()) {
         if (entry.name.endsWith(".func")) {
           const stem = path.relative(directory, absolute).split(path.sep).join("/").slice(0, -".func".length);
-          requireArtifact(allowedStems.has(stem), `Unsupported Vercel function route ${stem}`);
+          // App Router also emits `<route>.rsc.func` for the RSC payload route.
+          const base = stem.endsWith(".rsc") ? stem.slice(0, -".rsc".length) : stem;
+          requireArtifact(allowedStems.has(stem) || allowedStems.has(base),
+            `Unsupported Vercel function route ${stem}`);
           // Contents are validated by verifyPackageFunctions.
         } else {
           await walk(absolute);

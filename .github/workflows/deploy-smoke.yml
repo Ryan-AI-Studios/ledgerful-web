@@ -44,6 +44,11 @@ permissions: {}
 
 jobs:
   resolve:
+    # Secrets only: a deployment record here would emit deployment_status and
+    # re-trigger this very workflow.
+    environment:
+      name: vercel-web
+      deployment: false
     if: >-
       github.repository == 'Ryan-AI-Studios/ledgerful-web' &&
       ((github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
@@ -87,7 +92,7 @@ jobs:
           INPUT_IMMUTABLE_ORIGIN: ${{ inputs.immutable_origin }}
           INPUT_SOURCE_SHA: ${{ inputs.source_sha }}
           INPUT_DEPLOYMENT_ENVIRONMENT: ${{ inputs.deployment_environment }}
-          VERCEL_DEPLOYMENT_READ_TOKEN: ${{ secrets.VERCEL_DEPLOYMENT_READ_TOKEN }}
+          VERCEL_DEPLOYMENT_READ_TOKEN: ${{ secrets.VERCEL_TOKEN }}
           VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID }}
           VERCEL_PROJECT_ID: ${{ vars.VERCEL_PROJECT_ID }}
         run: node scripts/resolve-deployment-target.mjs
@@ -103,6 +108,9 @@ jobs:
 
   runtime:
     needs: resolve
+    environment:
+      name: vercel-web
+      deployment: false
     if: >-
       github.workflow_ref == 'Ryan-AI-Studios/ledgerful-web/.github/workflows/deploy-smoke.yml@refs/heads/main' ||
       (needs.resolve.outputs.environment == 'Production' && github.workflow_sha == needs.resolve.outputs.sha)
@@ -150,7 +158,7 @@ jobs:
       - name: Fetch and verify the deployment's retained package
         env:
           GH_TOKEN: ${{ github.token }}
-          VERCEL_DEPLOYMENT_READ_TOKEN: ${{ secrets.VERCEL_DEPLOYMENT_READ_TOKEN }}
+          VERCEL_DEPLOYMENT_READ_TOKEN: ${{ secrets.VERCEL_TOKEN }}
         run: node scripts/fetch-deployment-package.mjs
 
       - name: Install Playwright Chromium
@@ -163,7 +171,7 @@ jobs:
           DEPLOYMENT_IMMUTABLE_ORIGIN: ${{ needs.resolve.outputs.immutable_origin }}
           DEPLOYMENT_ENVIRONMENT: ${{ needs.resolve.outputs.environment }}
           VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
-          VERCEL_DEPLOYMENT_READ_TOKEN: ${{ needs.resolve.outputs.target == 'public-alias' && secrets.VERCEL_DEPLOYMENT_READ_TOKEN || '' }}
+          VERCEL_DEPLOYMENT_READ_TOKEN: ${{ needs.resolve.outputs.target == 'public-alias' && secrets.VERCEL_TOKEN || '' }}
         run: node scripts/run-deployment-smoke.mjs
 
       - name: Upload Playwright report

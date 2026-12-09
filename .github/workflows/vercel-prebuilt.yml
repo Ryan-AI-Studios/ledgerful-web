@@ -91,6 +91,10 @@ jobs:
         run: node scripts/write-vercel-check-env.mjs "$TARGET" "$RUNNER_TEMP/vercel-check.env"
 
       - name: vercel build (no deploy)
+        env:
+          # Next's generateBuildId uses this value; without it a dispatch build
+          # gets the local fallback id instead of the commit SHA.
+          VERCEL_GIT_COMMIT_SHA: ${{ github.sha }}
         run: |
           if [ "$TARGET" = "production" ]; then
             vercel build --yes --prod
@@ -717,6 +721,8 @@ jobs:
       - name: Verify the CSP headers match the pages that will be served
         run: node scripts/check-csp-output.mjs
 
+      - name: Check the Vercel package against the Next output
+        run: node scripts/check-deployment-artifacts.mjs --sha "$(git rev-parse HEAD)" --package .vercel/output
       - name: Freeze the artifact and record its identity
         run: |
           set -euo pipefail

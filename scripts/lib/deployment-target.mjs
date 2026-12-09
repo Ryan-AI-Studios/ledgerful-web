@@ -2,6 +2,13 @@ export const repository = "Ryan-AI-Studios/ledgerful-web";
 export const repositoryApi = `https://api.github.com/repos/${repository}`;
 export const publicOrigin = "https://www.ledgerful.dev";
 
+export class DeploymentError extends Error {
+  constructor(message, code) {
+    super(message);
+    this.code = code;
+  }
+}
+
 const immutableOriginPattern =
   /^https:\/\/ledgerful-[a-z0-9]{9}-ryan-bourgoin-s-projects\.vercel\.app\/?$/;
 const fullSha = /^[0-9a-f]{40}$/;
@@ -57,7 +64,7 @@ export function deploymentRequest(eventName, event) {
   if (eventName === "workflow_dispatch") {
     // The workflow gates this too; checking it here means a future workflow that
     // forgets the gate cannot resolve a non-main dispatch.
-    if (event.ref !== undefined && event.ref !== "refs/heads/main") {
+    if (event.ref !== "refs/heads/main") {
       throw new Error("Deployment verification dispatches only from refs/heads/main");
     }
     const target = event.inputs?.target;
@@ -74,7 +81,7 @@ export function deploymentRequest(eventName, event) {
   throw new Error("Unsupported deployment verification trigger");
 }
 
-export function verifyDeployment(request, deployment, status) {
+export function verifyDeployment(request, deployment, status, deploymentStatuses = undefined) {
   if (request?.target !== "immutable" && request?.target !== "public-alias") {
     throw new Error("Expected an immutable or public-alias target");
   }
@@ -140,6 +147,31 @@ export function verifyDeployment(request, deployment, status) {
     throw new Error("The public alias can only verify Production deployments");
   }
 
+  // A deployment can gain a newer status after the one this run accepted; the
+  // accepted status must still be the newest success for the tuple. GitHub
+  // returns statuses newest-first, and timestamps are the tie-breaker so a
+  // caller-provided list order cannot weaken the check.
+  if (deploymentStatuses !== undefined) {
+    if (!Array.isArray(deploymentStatuses) || deploymentStatuses.length === 0) {
+      throw new Error("Deployment status history is unavailable");
+    }
+    const acceptedAt = Date.parse(status.created_at ?? "");
+    if (Number.isNaN(acceptedAt)) {
+      throw new Error("Accepted deployment status has no parseable created_at");
+    }
+    const newer = deploymentStatuses.find((candidate) => {
+      const at = Date.parse(candidate?.created_at ?? "");
+      return Number.isFinite(at) && at > acceptedAt;
+    });
+    if (newer) {
+      throw new DeploymentError(
+        "A newer deployment status superseded the requested status", "superseded");
+    }
+    if (!deploymentStatuses.some((candidate) => id(candidate?.id) === request.statusId)) {
+      throw new Error("The requested deployment status is not in the deployment's status history");
+    }
+  }
+
   return {
     deployment_id: request.deploymentId,
     status_id: request.statusId,
@@ -174,17 +206,92 @@ export async function githubGet(path, token, fetchImpl = fetch) {
   return response.json();
 }
 
+export async function resolvePrebuiltDeployment({
+  vercelDeploymentId, origin, sha, environment: requestedEnvironment, target,
+  token, teamId, projectId, fetchImpl = fetch,
+}) {
+  if (!/^dpl_[A-Za-z0-9]+$/.test(vercelDeploymentId ?? "")) {
+    throw new Error("Expected a Vercel deployment id (dpl_...)");
+  }
+  if (!fullSha.test(sha ?? "")) {
+    throw new Error("Expected the deployed full Git SHA");
+  }
+  if (target !== "immutable" && target !== "public-alias") {
+    throw new Error("Expected an immutable or public-alias target");
+  }
+  const expectedEnvironment = environment(requestedEnvironment);
+  if (target === "public-alias" && expectedEnvironment !== "Production") {
+    throw new Error("The public alias can only verify Production deployments");
+  }
+  const url = immutableOrigin(origin);
+  const host = new URL(url).host;
+  if (typeof token !== "string" || token.length === 0) {
+    throw new Error("A Vercel read token is required to verify the deployment");
+  }
+  if (typeof projectId !== "string" || projectId.length === 0) {
+    throw new Error("The Vercel project id is required to verify the deployment");
+  }
+  const request = new URL(`https://api.vercel.com/v13/deployments/${host}`);
+  if (teamId) request.searchParams.set("teamId", teamId);
+  const response = await fetchImpl(request, {
+    headers: { Authorization: `Bearer ${token}` },
+    redirect: "error",
+    signal: AbortSignal.timeout(15_000),
+  });
+  if (!response.ok) {
+    throw new Error(`Vercel deployment lookup failed with HTTP ${response.status}`);
+  }
+  const deployment = await response.json();
+  if (deployment.id !== vercelDeploymentId) {
+    throw new DeploymentError(
+      `Vercel deployment ${deployment.id} != ${vercelDeploymentId}`, "deployment-id-mismatch");
+  }
+  if (deployment.url !== host) {
+    throw new DeploymentError(
+      `Vercel deployment url ${deployment.url} != ${host}`, "deployment-id-mismatch");
+  }
+  if (deployment.projectId !== projectId) {
+    throw new DeploymentError(
+      `Vercel deployment project ${deployment.projectId} != ${projectId}`, "deployment-id-mismatch");
+  }
+  if (deployment.readyState !== "READY") {
+    throw new Error(`Vercel deployment ${deployment.id} is ${deployment.readyState}, not READY`);
+  }
+  const productionDeployment = deployment.target === "production";
+  if ((expectedEnvironment === "Production") !== productionDeployment) {
+    throw new DeploymentError(
+      `Vercel deployment target ${deployment.target ?? "preview"} conflicts with ${expectedEnvironment}`,
+      "deployment-target-mismatch");
+  }
+  if (String(deployment.meta?.githubCommitSha ?? "").toLowerCase() !== sha) {
+    throw new DeploymentError(
+      `Vercel deployment commit ${deployment.meta?.githubCommitSha} != ${sha}`, "source-sha-mismatch");
+  }
+  return {
+    deployment_id: vercelDeploymentId,
+    vercel_deployment_id: vercelDeploymentId,
+    status_id: "",
+    sha,
+    environment: expectedEnvironment,
+    immutable_origin: url,
+    base_url: target === "public-alias" ? publicOrigin : url,
+    target,
+    expect_indexing: String(expectedEnvironment === "Production"),
+  };
+}
+
 export async function resolveDeployment(request, token, fetchImpl = fetch) {
   // Re-validate the IDs here rather than trusting a caller: `id()` is what keeps
   // a `/` or traversal out of the authenticated request path.
   const deploymentId = id(request?.deploymentId);
   const statusId = id(request?.statusId);
   const path = `deployments/${deploymentId}`;
-  const [deployment, status] = await Promise.all([
+  const [deployment, status, statuses] = await Promise.all([
     githubGet(path, token, fetchImpl),
     githubGet(`${path}/statuses/${statusId}`, token, fetchImpl),
+    githubGet(`${path}/statuses?per_page=100`, token, fetchImpl),
   ]);
-  return verifyDeployment({ ...request, deploymentId, statusId }, deployment, status);
+  return verifyDeployment({ ...request, deploymentId, statusId }, deployment, status, statuses);
 }
 
 export function isReviewedPreview(sha, pulls, statuses) {
@@ -208,6 +315,66 @@ export function isReviewedPreview(sha, pulls, statuses) {
     review.creator.type === "User";
 }
 
+export async function githubCompare(base, head, token, fetchImpl = fetch) {
+  if (!fullSha.test(base ?? "") || !fullSha.test(head ?? "")) {
+    throw new Error("Compare requires two full Git SHAs");
+  }
+  if (typeof token !== "string" || token.length === 0) {
+    throw new Error("A GitHub read token is required");
+  }
+  const response = await fetchImpl(`${repositoryApi}/compare/${base}...${head}`, {
+    headers: {
+      Accept: "application/vnd.github+json",
+      Authorization: `Bearer ${token}`,
+    },
+    redirect: "error",
+    signal: AbortSignal.timeout(15_000),
+  });
+  if (!response.ok) throw new Error(`GitHub compare failed with HTTP ${response.status}`);
+  return response.json();
+}
+export async function requireReviewedPrebuilt(sha, token, fetchImpl = fetch) {
+  if (!fullSha.test(sha ?? "") || !token) {
+    throw new Error("Prebuilt Preview review requires a full SHA and a GitHub read token");
+  }
+  // A deployment made before its PR merged still belongs to that PR. After the
+  // merge the PR is closed, so a merged same-repository PR is accepted too; an
+  // abandoned (closed, unmerged) PR is not.
+  const pulls = await githubGet("pulls?state=all&base=main&per_page=100", token, fetchImpl);
+  for (const pr of pulls) {
+    if (pr.head?.repo?.full_name !== repository || pr.head.repo.fork !== false ||
+        pr.base?.repo?.full_name !== repository || pr.base?.ref !== "main" ||
+        !fullSha.test(pr.head?.sha ?? "")) {
+      continue;
+    }
+    if (pr.state !== "open" && !pr.merged_at) continue;
+    const head = pr.head.sha;
+    const statuses = await githubGet(`commits/${head}/statuses?per_page=100`, token, fetchImpl);
+    const review = statuses.find((status) => status.context === "ai-reviewed");
+    const reviewed = review?.url === `${repositoryApi}/statuses/${head}` &&
+      review.state === "success" && review.creator?.id === 156494218 &&
+      review.creator.login === "Ryan-AI-Studios" && review.creator.type === "User";
+    if (!reviewed) continue;
+    // A merged PR is never re-gated, so its branch can later be repointed at a
+    // commit the owner reviewed but never merged. The green must predate the
+    // merge for a closed PR.
+    if (pr.state !== "open") {
+      const reviewedAt = Date.parse(review?.created_at ?? "");
+      const mergedAt = Date.parse(pr.merged_at);
+      if (!Number.isFinite(reviewedAt) || !Number.isFinite(mergedAt) || reviewedAt > mergedAt) {
+        continue;
+      }
+    }
+    if (head === sha) return;
+    // The deployment may predate later reviewed commits on the same PR; the
+    // reviewed head must contain the deployed SHA.
+    const compare = await githubCompare(sha, head, token, fetchImpl);
+    if (compare.status === "ahead" || compare.status === "identical") return;
+  }
+  throw new Error(
+    "Prebuilt Preview smoke requires an open or merged same-repository PR whose reviewed head contains the deployed SHA",
+  );
+}
 export async function requireReviewedPreview(sha, token, fetchImpl = fetch) {
   if (!fullSha.test(sha ?? "") || !token) throw new Error("Preview review requires a full SHA and a GitHub read token");
   const prefix = `commits/${sha}`;

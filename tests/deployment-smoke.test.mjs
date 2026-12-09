@@ -495,6 +495,16 @@ test("prebuilt Preview review accepts a reviewed head that contains the deployed
     throw new Error(`unexpected URL ${url}`);
   };
   await assert.rejects(() => requireReviewedPrebuilt(sha, "token", driftedRun), /reviewed head contains/);
+  // A status with no parseable timestamp cannot prove it predates the merge.
+  const undated = { ...merged, merged_at: "2026-12-09T16:00:00Z" };
+  const undatedReview = { ...review, created_at: undefined };
+  const undatedRun = async (url) => {
+    if (url.includes("/pulls?")) return Response.json([undated]);
+    if (url.endsWith(`/commits/${head}/statuses?per_page=100`)) return Response.json([undatedReview]);
+    if (url.includes(`/compare/${sha}...${head}`)) return Response.json({ status: "ahead" });
+    throw new Error(`unexpected URL ${url}`);
+  };
+  await assert.rejects(() => requireReviewedPrebuilt(sha, "token", undatedRun), /reviewed head contains/);
   const unreviewed = async (url) => {
     if (url.includes("/pulls?")) return Response.json([pull]);
     if (url.endsWith(`/commits/${head}/statuses?per_page=100`)) return Response.json([]);

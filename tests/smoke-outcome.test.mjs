@@ -236,12 +236,13 @@ ${body.split("\n").map((line) => `    ${line}`).join("\n")}
     "info.size = len(data)",
     "tf.addfile(info, io.BytesIO(data))",
   ].join("\n"));
-  const windowsCase = outcome(() => extractArchive(windowsName, path.join(work, "windows-out")));
   if (process.platform === "win32") {
+    const windowsCase = outcome(() => extractArchive(windowsName, path.join(work, "windows-out")));
     assert.equal(windowsCase.code, "archive-entry-rejected");
     assert.equal(windowsCase.offendingPath, "C:evil.txt");
   } else {
-    assert.equal(windowsCase.code, undefined);
+    // On POSIX the same bytes are an ordinary file name and must extract.
+    assert.doesNotThrow(() => extractArchive(windowsName, path.join(work, "windows-out")));
   }
 
   const duplicate = await build("duplicate", [

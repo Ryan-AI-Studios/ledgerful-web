@@ -358,9 +358,12 @@ export async function requireReviewedPrebuilt(sha, token, fetchImpl = fetch) {
     // A merged PR is never re-gated, so its branch can later be repointed at a
     // commit the owner reviewed but never merged. The green must predate the
     // merge for a closed PR.
-    if (pr.state !== "open" &&
-        Date.parse(review?.created_at ?? "") > Date.parse(pr.merged_at)) {
-      continue;
+    if (pr.state !== "open") {
+      const reviewedAt = Date.parse(review?.created_at ?? "");
+      const mergedAt = Date.parse(pr.merged_at);
+      if (!Number.isFinite(reviewedAt) || !Number.isFinite(mergedAt) || reviewedAt > mergedAt) {
+        continue;
+      }
     }
     if (head === sha) return;
     // The deployment may predate later reviewed commits on the same PR; the

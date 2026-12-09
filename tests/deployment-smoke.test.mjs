@@ -520,10 +520,13 @@ test("prebuilt Preview review accepts a reviewed head that contains the deployed
 
   // A commit on protected main needs no PR: a Preview built from main is
   // covered by ancestry, and a commit that is not on main is not.
-  const mainLane = (compare) => async (url) => {
+  const mainLane = (compare, seen = []) => async (url, options) => {
     if (url.includes("/pulls?")) return Response.json([]);
-    if (url.includes("/compare/")) return compare;
-    throw new Error(`unexpected URL ${url}`);
+    if (url !== `${repositoryApi}/compare/${sha}...refs/heads/main`) {
+      throw new Error(`unexpected URL ${url}`);
+    }
+    seen.push(options);
+    return compare;
   };
   await requireReviewedPrebuilt(sha, "token", mainLane(Response.json({ status: "ahead" })));
   await requireReviewedPrebuilt(sha, "token", mainLane(Response.json({ status: "identical" })));
@@ -534,6 +537,18 @@ test("prebuilt Preview review accepts a reviewed head that contains the deployed
   await assert.rejects(
     () => requireReviewedPrebuilt(sha, "token", mainLane(new Response("missing", { status: 404 }))),
     /commit on protected main/,
+  );
+  const seen = [];
+  await requireReviewedPrebuilt(sha, "token", mainLane(Response.json({ status: "ahead" }), seen));
+  assert.equal(seen[0].redirect, "error");
+  assert.equal(seen[0].headers.Authorization, "Bearer token");
+  await assert.rejects(
+    () => requireReviewedPrebuilt(sha, "token", mainLane(new Response("boom", { status: 500 }))),
+    /HTTP 500/,
+  );
+  await assert.rejects(
+    () => isMainAncestor("abc1234", "token", mainLane(Response.json({ status: "ahead" }))),
+    /full SHA/,
   );
 });
 test("prebuilt dispatch resolves a CLI deployment by dpl id and origin", async () => {

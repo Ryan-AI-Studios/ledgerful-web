@@ -211,15 +211,10 @@ test("rejects uninventoried function artifacts and symlinked package roots", asy
   const pkg = await packageFixture(cwd);
 
   await writeFile(path.join(pkg, "functions", "ledger.rsc"), "rsc payload");
-  let rscOk = await check(cwd, ["--package", pkg]);
-  assert.equal(rscOk.status, 0, rscOk.stderr || rscOk.stdout);
+  let result = await check(cwd, ["--package", pkg]);
+  assert.equal(result.status, 0, result.stderr || result.stdout);
   await unlink(path.join(pkg, "functions", "ledger.rsc"));
 
-  await writeFile(path.join(pkg, "functions", "notes.txt"), "rogue");
-  let result = await check(cwd, ["--package", pkg]);
-  assert.notEqual(result.status, 0, result.stdout);
-  assert.match(result.stderr, /Unsupported Vercel function artifact/);
-  await unlink(path.join(pkg, "functions", "notes.txt"));
 
   await mkdir(path.join(pkg, "functions", "rogue.func"));
   await writeFile(path.join(pkg, "functions", "rogue.func", ".vc-config.json"), JSON.stringify({

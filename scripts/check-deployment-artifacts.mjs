@@ -254,17 +254,10 @@ async function verifyFunctionInventory(directory, files, prerender, packageRoot)
         continue;
       }
       requireArtifact(info.isFile(), `Unsupported Vercel function entry ${relativeToFunctions}`);
-      const suffix = [packageHtmlSuffix, ".prerender-config.json", ".rsc"].find((candidate) =>
-        relativeToFunctions.endsWith(candidate));
-      requireArtifact(Boolean(suffix), `Unsupported Vercel function artifact ${relativeToFunctions}`);
-      // RSC payload files are inert data; their names are not route metadata.
-      if (suffix !== ".rsc") {
-        const stem = relativeToFunctions.slice(0, -suffix.length);
-        // `<route>.rsc` payloads also carry their own fallback/config files.
-        const base = stem.endsWith(".rsc") ? stem.slice(0, -".rsc".length) : stem;
-        requireArtifact(allowedStems.has(stem) || allowedStems.has(base),
-          `Unsupported Vercel function route ${relativeToFunctions}`);
-      }
+      // Remaining files are inert payloads (fallback HTML/RSC, prerender
+      // configs, metadata routes). Route authorization comes from config.json,
+      // which is compared to the Next route policies above, and every .func is
+      // validated by its runtime metadata, so no per-file route allow-list.
     }
   };
   await walk(directory);

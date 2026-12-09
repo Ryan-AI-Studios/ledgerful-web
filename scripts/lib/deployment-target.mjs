@@ -337,12 +337,17 @@ export async function requireReviewedPrebuilt(sha, token, fetchImpl = fetch) {
   if (!fullSha.test(sha ?? "") || !token) {
     throw new Error("Prebuilt Preview review requires a full SHA and a GitHub read token");
   }
-  const pulls = await githubGet("pulls?state=open&base=main&per_page=100", token, fetchImpl);
+  // A deployment made before its PR merged still belongs to that PR. After the
+  // merge the PR is closed, so a merged same-repository PR is accepted too; an
+  // abandoned (closed, unmerged) PR is not.
+  const pulls = await githubGet("pulls?state=all&base=main&per_page=100", token, fetchImpl);
   for (const pr of pulls) {
     if (pr.head?.repo?.full_name !== repository || pr.head.repo.fork !== false ||
-        pr.base?.ref !== "main" || !fullSha.test(pr.head?.sha ?? "")) {
+        pr.base?.repo?.full_name !== repository || pr.base?.ref !== "main" ||
+        !fullSha.test(pr.head?.sha ?? "")) {
       continue;
     }
+    if (pr.state !== "open" && !pr.merged_at) continue;
     const head = pr.head.sha;
     const statuses = await githubGet(`commits/${head}/statuses?per_page=100`, token, fetchImpl);
     const review = statuses.find((status) => status.context === "ai-reviewed");
@@ -357,7 +362,7 @@ export async function requireReviewedPrebuilt(sha, token, fetchImpl = fetch) {
     if (compare.status === "ahead" || compare.status === "identical") return;
   }
   throw new Error(
-    "Prebuilt Preview smoke requires an open same-repository PR whose reviewed head contains the deployed SHA",
+    "Prebuilt Preview smoke requires an open or merged same-repository PR whose reviewed head contains the deployed SHA",
   );
 }
 export async function requireReviewedPreview(sha, token, fetchImpl = fetch) {

@@ -464,6 +464,25 @@ test("prebuilt Preview review accepts a reviewed head that contains the deployed
   await requireReviewedPrebuilt(head, "token", run("identical"));
   await requireReviewedPrebuilt(sha, "token", run("ahead"));
   await assert.rejects(() => requireReviewedPrebuilt(sha, "token", run("behind")), /reviewed head contains/);
+
+  // After the merge the PR is closed; a merged reviewed head still authorizes
+  // the deployment it produced, an abandoned one does not.
+  const merged = { ...pull, state: "closed", merged_at: "2026-12-09T16:00:00Z" };
+  const mergedRun = async (url) => {
+    if (url.includes("/pulls?")) return Response.json([merged]);
+    if (url.endsWith(`/commits/${head}/statuses?per_page=100`)) return Response.json([review]);
+    if (url.includes(`/compare/${sha}...${head}`)) return Response.json({ status: "ahead" });
+    throw new Error(`unexpected URL ${url}`);
+  };
+  await requireReviewedPrebuilt(sha, "token", mergedRun);
+  const abandoned = { ...pull, state: "closed", merged_at: null };
+  const abandonedRun = async (url) => {
+    if (url.includes("/pulls?")) return Response.json([abandoned]);
+    if (url.endsWith(`/commits/${head}/statuses?per_page=100`)) return Response.json([review]);
+    if (url.includes(`/compare/${sha}...${head}`)) return Response.json({ status: "ahead" });
+    throw new Error(`unexpected URL ${url}`);
+  };
+  await assert.rejects(() => requireReviewedPrebuilt(sha, "token", abandonedRun), /reviewed head contains/);
   const unreviewed = async (url) => {
     if (url.includes("/pulls?")) return Response.json([pull]);
     if (url.endsWith(`/commits/${head}/statuses?per_page=100`)) return Response.json([]);

@@ -435,15 +435,33 @@ const aliasBody = {
   protectionBypass: { dummy: "do-not-save" },
 };
 
-test("Preview metadata remains resolvable while the unisolated smoke runner refuses all Preview launches", async () => {
+test("Preview resolves and launches only on the immutable target with indexing disabled", async () => {
   const preview = { ...deployment, environment: "Preview", original_environment: "Preview" };
   const target = verifyDeployment(dispatch(), preview, { ...status, environment: "Preview" });
   assert.equal(target.expect_indexing, "false");
-  assert.throws(() => smokeEnvironment(target, localEnv), /independent, isolated verifier/);
-  const forbidden = () => assert.fail("Preview invoked a child process or credentialed API");
-  await assert.rejects(runDeploymentSmoke({
-    target, env: localEnv, transport: "local-reviewed-preview", fetchImpl: forbidden, run: forbidden,
-  }), /independent, isolated verifier/);
+  assert.throws(
+    () => smokeEnvironment({ ...target, expect_indexing: "true" }, localEnv),
+    /indexing disabled/,
+  );
+  assert.throws(
+    () => smokeEnvironment({ ...target, target: "public-alias" }, localEnv),
+    /indexing disabled/,
+  );
+  // The owner-authorized protected Preview carries the bypass only for Preview.
+  const previewChild = smokeEnvironment(target, {
+    ...localEnv,
+    DEPLOYMENT_ENVIRONMENT: "Preview",
+    VERCEL_AUTOMATION_BYPASS_SECRET: "dummy-bypass",
+  });
+  assert.equal(previewChild.VERCEL_AUTOMATION_BYPASS_SECRET, "dummy-bypass");
+  // A Production target must never inherit the bypass.
+  assert.throws(
+    () => smokeEnvironment(verifyDeployment(dispatch(), deployment, status), {
+      ...localEnv,
+      VERCEL_AUTOMATION_BYPASS_SECRET: "dummy-bypass",
+    }),
+    /independent verifier/,
+  );
 });
 
 test("anonymous Production probe children receive no credentials or startup hooks", () => {

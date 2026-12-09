@@ -5,7 +5,9 @@ const browserHeaders = {
 };
 
 export function anonymousDeploymentUrl(value, env = process.env) {
-  if (env.VERCEL_AUTOMATION_BYPASS_SECRET) {
+  const previewBypass =
+    env.DEPLOYMENT_ENVIRONMENT === "Preview" && Boolean(env.VERCEL_AUTOMATION_BYPASS_SECRET);
+  if (env.VERCEL_AUTOMATION_BYPASS_SECRET && !previewBypass) {
     throw new Error("Protected deployment access requires an independent verifier of the exact provider deployment");
   }
 
@@ -23,8 +25,11 @@ export function anonymousDeploymentUrl(value, env = process.env) {
 }
 
 export function deploymentFetch({ env = process.env, fetchImpl = fetch } = {}) {
+  const headers = env.DEPLOYMENT_ENVIRONMENT === "Preview" && env.VERCEL_AUTOMATION_BYPASS_SECRET
+    ? { ...browserHeaders, "x-vercel-protection-bypass": env.VERCEL_AUTOMATION_BYPASS_SECRET }
+    : { ...browserHeaders };
   return (value) => fetchImpl(anonymousDeploymentUrl(value, env), {
-    headers: { ...browserHeaders },
+    headers,
     redirect: "manual",
     signal: AbortSignal.timeout(20_000),
   });

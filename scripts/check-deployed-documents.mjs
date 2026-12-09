@@ -23,9 +23,15 @@ const artifacts = DEPLOYMENT_PACKAGE_DIR
   : path.join(".next", "server", "app");
 const htmlSuffix = DEPLOYMENT_PACKAGE_DIR ? ".prerender-fallback.html" : ".html";
 const draftRoute = "/docs/soc2-mapping";
-const prerendered = JSON.parse(await readFile(".next/prerender-manifest.json", "utf8")).routes;
-const buildId = (await readFile(".next/BUILD_ID", "utf8")).trim();
-if (buildId !== DEPLOYMENT_SHA) throw new Error("Route inventory was built from a different SHA");
+// Package mode is authoritative: the routes come from the deployed package and
+// no local rebuild exists to compare against.
+const prerendered = DEPLOYMENT_PACKAGE_DIR
+  ? undefined
+  : JSON.parse(await readFile(".next/prerender-manifest.json", "utf8")).routes;
+if (!DEPLOYMENT_PACKAGE_DIR) {
+  const buildId = (await readFile(".next/BUILD_ID", "utf8")).trim();
+  if (buildId !== DEPLOYMENT_SHA) throw new Error("Route inventory was built from a different SHA");
+}
 
 const routes = new Map();
 for (const entry of await readdir(artifacts, { recursive: true, withFileTypes: true })) {
@@ -43,9 +49,11 @@ for (const entry of await readdir(artifacts, { recursive: true, withFileTypes: t
 if (DEPLOYMENT_PACKAGE_DIR) {
   routes.set("/_not-found", path.join(DEPLOYMENT_PACKAGE_DIR, "static", "404.html"));
 }
-const prerenderedHtml = Object.keys(prerendered).filter((route) => prerendered[route].dataRoute?.endsWith(".rsc"));
-if (routes.size !== prerenderedHtml.length || prerenderedHtml.some((route) => !routes.has(route))) {
-  throw new Error("Prerender manifest and emitted HTML route inventory differ");
+if (!DEPLOYMENT_PACKAGE_DIR) {
+  const prerenderedHtml = Object.keys(prerendered).filter((route) => prerendered[route].dataRoute?.endsWith(".rsc"));
+  if (routes.size !== prerenderedHtml.length || prerenderedHtml.some((route) => !routes.has(route))) {
+    throw new Error("Prerender manifest and emitted HTML route inventory differ");
+  }
 }
 for (const required of ["/", "/architecture", "/ledger", draftRoute, "/_not-found", "/_global-error"]) {
   if (!routes.has(required)) throw new Error(`Prerender inventory is missing ${required}`);

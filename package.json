@@ -41,7 +41,7 @@
     "test:e2e": "npm run build && playwright test",
     "test:e2e:run": "playwright test",
     "test:launch-truth": "node --test tests/launch-truth.test.mjs",
-    "test:policy": "node --test tests/indexing-policy.test.mjs tests/positioning-terms.test.mjs tests/csp-output.test.mjs tests/vercel-check-env.test.mjs tests/deployment-smoke.test.mjs tests/deployment-artifacts.test.mjs"
+    "test:policy": "node --test tests/indexing-policy.test.mjs tests/positioning-terms.test.mjs tests/csp-output.test.mjs tests/vercel-check-env.test.mjs tests/deployment-smoke.test.mjs tests/deployment-artifacts.test.mjs tests/deployment-package.test.mjs"
   },
   "dependencies": {
     "lucide-react": "1.87.0",

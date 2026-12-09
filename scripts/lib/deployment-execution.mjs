@@ -19,20 +19,22 @@ export function platformEnvironment(env) {
 }
 
 export function smokeEnvironment(target, env) {
-  if (target.environment === "Preview") {
-    throw new Error("Preview smoke requires an independent, isolated verifier");
+  const preview = target.environment === "Preview";
+  if (preview && (target.target !== "immutable" || target.expect_indexing !== "false")) {
+    throw new Error("Preview smoke requires the immutable target with indexing disabled");
   }
   const origin = immutableOrigin(target.immutable_origin);
   const alias = target.target === "public-alias";
   if (!(target.target === "immutable" || alias) ||
-      target.environment !== "Production" || target.base_url !== (alias ? publicOrigin : origin) ||
-      target.expect_indexing !== "true" ||
+      (!preview && target.environment !== "Production") ||
+      (!preview && target.expect_indexing !== "true") ||
+      target.base_url !== (alias ? publicOrigin : origin) ||
       !/^[0-9a-f]{40}$/.test(target.sha ?? "") ||
       !/^[1-9][0-9]*$/.test(target.deployment_id ?? "") ||
       !/^[1-9][0-9]*$/.test(target.status_id ?? "")) {
     throw new Error("Expected a resolved deployment tuple for smoke execution");
   }
-  anonymousDeploymentUrl(target.base_url, env);
+  anonymousDeploymentUrl(target.base_url, { ...env, DEPLOYMENT_ENVIRONMENT: target.environment });
 
   const child = {
     ...platformEnvironment(env),
@@ -46,6 +48,11 @@ export function smokeEnvironment(target, env) {
   };
   for (const key of ["ENABLE_SOC2_MAPPING", "DEPLOYMENT_PACKAGE_DIR", "GITHUB_RUN_ID"]) {
     if (env[key] !== undefined) child[key] = env[key];
+  }
+  // A protected Preview is reached with the project's automation bypass; the
+  // header is never sent to a Production target.
+  if (preview && env.VERCEL_AUTOMATION_BYPASS_SECRET) {
+    child.VERCEL_AUTOMATION_BYPASS_SECRET = env.VERCEL_AUTOMATION_BYPASS_SECRET;
   }
   return child;
 }
@@ -69,7 +76,7 @@ export async function runDeploymentSmoke({
   const receiptPath = path.join(directory, "deployment-smoke.json");
   const receipt = {
     target, transport, workflowRunId: child.GITHUB_RUN_ID,
-    access: "anonymous",
+    access: target.environment === "Preview" ? "protected-preview-bypass" : "anonymous",
     eventDispatchEquivalence: "unverified",
     outcome: "failed",
   };

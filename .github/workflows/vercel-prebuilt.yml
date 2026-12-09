@@ -717,6 +717,8 @@ jobs:
       - name: Verify the CSP headers match the pages that will be served
         run: node scripts/check-csp-output.mjs
 
+      - name: Check the Vercel package against the Next output
+        run: node scripts/check-deployment-artifacts.mjs --sha "$(git rev-parse HEAD)" --package .vercel/output
       - name: Freeze the artifact and record its identity
         run: |
           set -euo pipefail

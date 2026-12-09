@@ -68,6 +68,8 @@ jobs:
       contents: read
       pull-requests: read
       statuses: read
+      actions: read
+      attestations: read
     runs-on: ubuntu-latest
     concurrency:
       group: deployed-runtime-${{ needs.resolve.outputs.deployment_id }}-${{ needs.resolve.outputs.status_id }}-${{ needs.resolve.outputs.target }}
@@ -77,6 +79,10 @@ jobs:
       DEPLOYMENT_ENVIRONMENT: ${{ needs.resolve.outputs.environment }}
       DEPLOYMENT_ID: ${{ needs.resolve.outputs.deployment_id }}
       DEPLOYMENT_STATUS_ID: ${{ needs.resolve.outputs.status_id }}
+      DEPLOYMENT_IMMUTABLE_ORIGIN: ${{ needs.resolve.outputs.immutable_origin }}
+      VERCEL_DEPLOYMENT_READ_TOKEN: ${{ secrets.VERCEL_DEPLOYMENT_READ_TOKEN }}
+      VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
     steps:
       - name: Checkout trusted source check
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -96,33 +102,24 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: node scripts/verify-deployment-source.mjs
 
-      - name: Checkout deployed revision
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ needs.resolve.outputs.sha }}
-          persist-credentials: false
-
-      - name: Confirm exact checkout
-        run: test "$(git rev-parse HEAD)" = "$DEPLOYMENT_SHA"
-
       - name: Install dependencies
         run: npm ci
 
-      - name: Build an exact-source route inventory
+      - name: Fetch and verify the deployment's retained package
         env:
-          VERCEL_ENV: ${{ needs.resolve.outputs.environment == 'Production' && 'production' || 'preview' }}
-          VERCEL_GIT_COMMIT_SHA: ${{ needs.resolve.outputs.sha }}
-          NEXT_PUBLIC_ALLOW_INDEXING: 'true'
-        run: npm run build
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/fetch-deployment-package.mjs
 
       - name: Install Playwright Chromium
         run: npx playwright install --with-deps chromium
 
-      - name: Check deployed scripts and anonymous browser runtime
+      - name: Check deployed scripts and browser runtime
         env:
           PLAYWRIGHT_BASE_URL: ${{ needs.resolve.outputs.url }}
           EXPECT_INDEXING: ${{ needs.resolve.outputs.expect_indexing }}
           DEPLOYMENT_IMMUTABLE_ORIGIN: ${{ needs.resolve.outputs.immutable_origin }}
+          DEPLOYMENT_ENVIRONMENT: ${{ needs.resolve.outputs.environment }}
+          VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
           VERCEL_DEPLOYMENT_READ_TOKEN: ${{ needs.resolve.outputs.target == 'public-alias' && secrets.VERCEL_DEPLOYMENT_READ_TOKEN || '' }}
         run: node scripts/run-deployment-smoke.mjs
 

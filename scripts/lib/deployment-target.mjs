@@ -336,11 +336,13 @@ export async function githubCompare(base, head, token, fetchImpl = fetch) {
 // A deployment built from protected main is at least as trustworthy as one
 // whose SHA sits on a reviewed (possibly unmerged) PR head: the commit is on
 // main itself. The resolver has no checkout, so ancestry is asked of GitHub.
-export async function requireMainAncestry(sha, token, fetchImpl = fetch) {
+export async function isMainAncestor(sha, token, fetchImpl = fetch) {
   if (!fullSha.test(sha ?? "") || typeof token !== "string" || token.length === 0) {
     throw new Error("Main ancestry requires a full SHA and a GitHub read token");
   }
-  const response = await fetchImpl(`${repositoryApi}/compare/${sha}...main`, {
+  // Qualify the branch so a same-named tag can never satisfy the check.
+  const response = await fetchImpl(
+    `${repositoryApi}/compare/${sha}...refs/heads/main`, {
     headers: {
       Accept: "application/vnd.github+json",
       Authorization: `Bearer ${token}`,
@@ -393,7 +395,7 @@ export async function requireReviewedPrebuilt(sha, token, fetchImpl = fetch) {
     if (compare.status === "ahead" || compare.status === "identical") return;
   }
   // A Preview built from protected main is covered by main ancestry instead.
-  if (await requireMainAncestry(sha, token, fetchImpl)) return;
+  if (await isMainAncestor(sha, token, fetchImpl)) return;
   throw new Error(
     "Prebuilt Preview smoke requires a reviewed same-repository PR head containing the deployed SHA, or a commit on protected main",
   );

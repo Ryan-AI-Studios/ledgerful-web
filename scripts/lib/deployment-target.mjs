@@ -355,6 +355,13 @@ export async function requireReviewedPrebuilt(sha, token, fetchImpl = fetch) {
       review.state === "success" && review.creator?.id === 156494218 &&
       review.creator.login === "Ryan-AI-Studios" && review.creator.type === "User";
     if (!reviewed) continue;
+    // A merged PR is never re-gated, so its branch can later be repointed at a
+    // commit the owner reviewed but never merged. The green must predate the
+    // merge for a closed PR.
+    if (pr.state !== "open" &&
+        Date.parse(review?.created_at ?? "") > Date.parse(pr.merged_at)) {
+      continue;
+    }
     if (head === sha) return;
     // The deployment may predate later reviewed commits on the same PR; the
     // reviewed head must contain the deployed SHA.

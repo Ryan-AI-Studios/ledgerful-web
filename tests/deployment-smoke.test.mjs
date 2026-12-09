@@ -453,6 +453,7 @@ test("prebuilt Preview review accepts a reviewed head that contains the deployed
   };
   const review = {
     context: "ai-reviewed", state: "success", url: `${repositoryApi}/statuses/${head}`,
+    created_at: "2026-12-09T15:00:00Z",
     creator: { login: "Ryan-AI-Studios", id: 156494218, type: "User" },
   };
   const run = (compareStatus) => async (url) => {
@@ -483,6 +484,17 @@ test("prebuilt Preview review accepts a reviewed head that contains the deployed
     throw new Error(`unexpected URL ${url}`);
   };
   await assert.rejects(() => requireReviewedPrebuilt(sha, "token", abandonedRun), /reviewed head contains/);
+
+  // A merged PR whose tip moved and was re-reviewed after the merge is not
+  // evidence for the deployment that PR produced.
+  const drifted = { ...merged, merged_at: "2026-12-09T14:00:00Z" };
+  const driftedRun = async (url) => {
+    if (url.includes("/pulls?")) return Response.json([drifted]);
+    if (url.endsWith(`/commits/${head}/statuses?per_page=100`)) return Response.json([review]);
+    if (url.includes(`/compare/${sha}...${head}`)) return Response.json({ status: "ahead" });
+    throw new Error(`unexpected URL ${url}`);
+  };
+  await assert.rejects(() => requireReviewedPrebuilt(sha, "token", driftedRun), /reviewed head contains/);
   const unreviewed = async (url) => {
     if (url.includes("/pulls?")) return Response.json([pull]);
     if (url.endsWith(`/commits/${head}/statuses?per_page=100`)) return Response.json([]);

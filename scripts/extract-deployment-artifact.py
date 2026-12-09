@@ -19,10 +19,12 @@ Both failures print one JSON line on stderr:
 """
 
 import json
+import lzma
 import os
 import stat
 import sys
 import zipfile
+import zlib
 
 EXPECTED_MEMBERS = ("deployment-manifest.json", "build-raw/site.tgz")
 EXPECTED_DIRECTORIES = ("build-raw",)
@@ -69,6 +71,12 @@ def extract(archive, root):
             name = info.filename
             if not name:
                 fail("archive-entry-rejected", "empty member name")
+            # zipfile resolves a NUL truncation, a 0x7075 Unicode Path extra
+            # field and, on Windows, backslash separators before this point.
+            if info.orig_filename != name:
+                fail("archive-entry-rejected",
+                     f"member name {info.orig_filename!r} disagrees with {name!r}",
+                     info.orig_filename)
             if unsafe(name):
                 fail("archive-entry-rejected",
                      f"control character or backslash in member name {name!r}", name)
@@ -127,7 +135,10 @@ def main():
         written = extract(archive, root)
     except (zipfile.BadZipFile, EOFError) as error:
         host_failure(f"artifact could not be parsed: {error}")
-    except (ValueError, OSError) as error:
+    except (ValueError, OSError, RuntimeError, NotImplementedError,
+            zlib.error, lzma.LZMAError) as error:
+        # A corrupt stream, an encrypted entry or an unsupported method is an
+        # unreadable artifact, not a verdict about one member.
         host_failure(f"artifact could not be extracted: {error}")
     print(json.dumps({"written": written}))
 

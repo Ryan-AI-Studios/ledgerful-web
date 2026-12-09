@@ -400,6 +400,52 @@ test("case 1/10/11: the artifact zip parser enforces the member set and entry ty
   await writeFile(broken, "not a zip");
   const brokenCase = outcome(() => extractArtifactZip(broken, path.join(work, "broken-out")));
   assert.equal(brokenCase.code, undefined, "an unreadable artifact is not a member verdict");
+
+  // A crafted archive whose reported name (a 0x7075 Unicode Path alias) hides a
+  // traversal name is refused on the disagreement, not on the alias.
+  const aliased = build("aliased.zip", [
+    "import struct, sys, zipfile, zlib",
+    "z = zipfile.ZipFile(sys.argv[1], 'w')",
+    "z.writestr('../evil', b'x')",
+    "z.writestr('build-raw/site.tgz', b'x')",
+    "z.close()",
+    "raw = bytearray(open(sys.argv[1], 'rb').read())",
+    "index = raw.find(b'PK\\x01\\x02')",
+    "name_len = struct.unpack_from('<H', raw, index + 28)[0]",
+    "extra_len = struct.unpack_from('<H', raw, index + 30)[0]",
+    "name = bytes(raw[index + 46:index + 46 + name_len])",
+    "payload = struct.pack('<BI', 1, zlib.crc32(name) & 0xFFFFFFFF) + b'deployment-manifest.json'",
+    "extra = struct.pack('<HH', 0x7075, len(payload)) + payload",
+    "start = index + 46 + name_len",
+    "raw[start:start + extra_len] = extra",
+    "struct.pack_into('<H', raw, index + 30, len(extra))",
+    "eocd = raw.rfind(b'PK\\x05\\x06')",
+    "size = struct.unpack_from('<I', raw, eocd + 12)[0]",
+    "struct.pack_into('<I', raw, eocd + 12, size + len(extra) - extra_len)",
+    "open(sys.argv[1], 'wb').write(bytes(raw))",
+  ].join("\n"));
+  const aliasCase = outcome(() => extractArtifactZip(aliased, path.join(work, "alias-out")));
+  assert.equal(aliasCase.code, "archive-entry-rejected");
+  assert.equal(aliasCase.offendingPath, "../evil");
+  assert.match(aliasCase.message, /disagrees/);
+
+  // An encrypted member cannot be read, so the artifact is unreadable rather
+  // than a member verdict.
+  const encrypted = build("encrypted.zip", [
+    "import struct, sys, zipfile",
+    "z = zipfile.ZipFile(sys.argv[1], 'w')",
+    "z.writestr('deployment-manifest.json', b'{}')",
+    "z.writestr('build-raw/site.tgz', b'x')",
+    "z.close()",
+    "raw = bytearray(open(sys.argv[1], 'rb').read())",
+    "struct.pack_into('<H', raw, 6, struct.unpack_from('<H', raw, 6)[0] | 0x1)",
+    "index = raw.find(b'PK\\x01\\x02')",
+    "struct.pack_into('<H', raw, index + 8, struct.unpack_from('<H', raw, index + 8)[0] | 0x1)",
+    "open(sys.argv[1], 'wb').write(bytes(raw))",
+  ].join("\n"));
+  const encryptedCase = outcome(() => extractArtifactZip(encrypted, path.join(work, "enc-out")));
+  assert.equal(encryptedCase.code, undefined, "an unreadable member is not a member verdict");
+  assert.match(encryptedCase.message, /encrypted|could not be extracted/);
 });
 
 test("case 7a/7b: a symlinked root and a symlink inside the tree are refused", async (t) => {

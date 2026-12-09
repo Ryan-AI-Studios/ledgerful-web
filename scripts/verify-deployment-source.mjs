@@ -16,8 +16,8 @@ async function main() {
       throw new Error("Production deploy smoke requires an exact protected-main revision");
     }
   } else if (DEPLOYMENT_ENVIRONMENT === "Preview") {
-    // The owner authorized one protected Preview for 0612; the review gate still
-    // runs, and the result is explicitly agent-run evidence.
+    // A Preview is smoked only when its source is a reviewed PR head or a
+    // commit on protected main. The result is explicitly agent-run evidence.
     await requireReviewedPrebuilt(DEPLOYMENT_SHA, GH_TOKEN);
   } else {
     throw new Error("Unsupported deployment environment");

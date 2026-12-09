@@ -12,11 +12,10 @@ import path from "node:path";
 import test from "node:test";
 import {
   extractArchive,
+  extractArtifactZip,
   pythonExecutable,
   requireArchiveDigest,
-  requireArtifactMembers,
   requireInventory,
-  requireRegularZipEntries,
   selectArtifact,
   validateManifest,
   verifyAttestation,
@@ -110,7 +109,7 @@ test("case 2/3: archive digest and recomputed inventory codes", () => {
   );
 });
 
-test("case 1/10: artifact selection and an extra artifact member", () => {
+test("case 1/10: artifact selection separates missing from competing evidence", () => {
   assert.equal(outcome(() => selectArtifact([])).code, "package-evidence-missing");
   const one = { id: 1, expired: false, workflow_run: { id: 7 } };
   assert.equal(selectArtifact([one]).id, 1);
@@ -119,19 +118,6 @@ test("case 1/10: artifact selection and an extra artifact member", () => {
     outcome(() => selectArtifact([{ ...one, workflow_run: { id: 8 } }], 7)).code,
     "untrusted-artifact-producer",
   );
-
-  assert.doesNotThrow(() => requireArtifactMembers([
-    "build-raw/", "build-raw/site.tgz", "deployment-manifest.json",
-  ]));
-  for (const [members, code] of [
-    [["deployment-manifest.json"], "package-evidence-missing"],
-    [["deployment-manifest.json", "build-raw/site.tgz", "extra.json"], "untrusted-artifact-producer"],
-    [["deployment-manifest.json", "build-raw/site.tgz", "other/"], "untrusted-artifact-producer"],
-    [["deployment-manifest.json", "build-raw/site.tgz", "../escape"], "untrusted-artifact-producer"],
-    [["deployment-manifest.json", "deployment-manifest.json", "build-raw/site.tgz"], "untrusted-artifact-producer"],
-  ]) {
-    assert.equal(outcome(() => requireArtifactMembers(members)).code, code, members.join(","));
-  }
 });
 
 test("case 11: the one-parser extractor refuses links, traversal and duplicates", async (t) => {
@@ -329,7 +315,7 @@ test("browserRun follows the Playwright report, not the spawn", async (t) => {
   assert.equal(await browserRan(report), false);
 });
 
-test("case 11: a zip entry that is not a regular file is refused", async (t) => {
+test("case 1/10/11: the artifact zip parser enforces the member set and entry type", async (t) => {
   const python = spawnSync(pythonExecutable(), ["--version"], { encoding: "utf8" });
   if (python.error || python.status !== 0) {
     t.skip("python is unavailable on this host");
@@ -344,42 +330,76 @@ test("case 11: a zip entry that is not a regular file is refused", async (t) => 
     assert.equal(result.status, 0, result.stderr);
     return zip;
   };
-  const listing = (zip) => {
-    const result = spawnSync("unzip", ["-Z", "-l", zip], { encoding: "utf8" });
-    if (result.error) return undefined;
-    assert.equal(result.status, 0, result.stderr);
-    return result.stdout;
-  };
-
-  const linkZip = build("link.zip", [
+  const script = (entries) => [
     "import sys, zipfile",
     "z = zipfile.ZipFile(sys.argv[1], 'w')",
-    "info = zipfile.ZipInfo('link')",
-    "info.create_system = 3",
-    "info.external_attr = (0o120777 << 16)",
-    "z.writestr(info, '/etc/passwd')",
+    ...entries,
     "z.close()",
-  ].join("\n"));
-  const linkListing = listing(linkZip);
-  if (linkListing === undefined) {
-    t.skip("unzip is unavailable on this host");
-    return;
-  }
-  const rejected = outcome(() => requireRegularZipEntries(linkListing));
-  assert.equal(rejected.code, "archive-entry-rejected");
-  assert.equal(rejected.offendingPath, "link");
+  ].join("\n");
+  const regular = (name, data) => [
+    `info = zipfile.ZipInfo(${JSON.stringify(name)})`,
+    "info.create_system = 3",
+    "info.external_attr = (0o100644 << 16)",
+    `z.writestr(info, ${data})`,
+  ];
 
-  const fileZip = build("file.zip", [
-    "import sys, zipfile",
-    "z = zipfile.ZipFile(sys.argv[1], 'w')",
+  const good = build("good.zip", script([
+    ...regular("deployment-manifest.json", "b'{}'"),
+    ...regular("build-raw/site.tgz", "b'x'"),
+  ]));
+  const goodOut = path.join(work, "good-out");
+  assert.doesNotThrow(() => extractArtifactZip(good, goodOut));
+  assert.equal((await readFile(path.join(goodOut, "deployment-manifest.json"), "utf8")), "{}");
+
+  // archiver-style: permission bits without a file-type nibble.
+  const archiver = build("archiver.zip", script([
     "for name, data in (('deployment-manifest.json', b'{}'), ('build-raw/site.tgz', b'x')):",
     "    info = zipfile.ZipInfo(name)",
     "    info.create_system = 3",
-    "    info.external_attr = (0o100644 << 16)",
+    "    info.external_attr = (0o644 << 16)",
     "    z.writestr(info, data)",
-    "z.close()",
-  ].join("\n"));
-  assert.doesNotThrow(() => requireRegularZipEntries(listing(fileZip)));
+  ]));
+  assert.doesNotThrow(() => extractArtifactZip(archiver, path.join(work, "archiver-out")));
+
+  const symlink = build("link.zip", script([
+    "info = zipfile.ZipInfo('deployment-manifest.json')",
+    "info.create_system = 3",
+    "info.external_attr = (0o120777 << 16)",
+    "z.writestr(info, '/etc/passwd')",
+    ...regular("build-raw/site.tgz", "b'x'"),
+  ]));
+  const linkCase = outcome(() => extractArtifactZip(symlink, path.join(work, "link-out")));
+  assert.equal(linkCase.code, "archive-entry-rejected");
+  assert.equal(linkCase.offendingPath, "deployment-manifest.json");
+  assert.match(linkCase.message, /not a regular file or directory/);
+
+  const extra = build("extra.zip", script([
+    ...regular("deployment-manifest.json", "b'{}'"),
+    ...regular("build-raw/site.tgz", "b'x'"),
+    ...regular("extra.json", "b'x'"),
+  ]));
+  const extraCase = outcome(() => extractArtifactZip(extra, path.join(work, "extra-out")));
+  assert.equal(extraCase.code, "archive-entry-rejected");
+  assert.equal(extraCase.offendingPath, "extra.json");
+
+  const missing = build("missing.zip", script([...regular("deployment-manifest.json", "b'{}'")]));
+  const missingCase = outcome(() => extractArtifactZip(missing, path.join(work, "missing-out")));
+  assert.equal(missingCase.code, "package-evidence-missing");
+  assert.equal(missingCase.offendingPath, "build-raw/site.tgz");
+
+  const traversal = build("traversal.zip", script([
+    ...regular("../escape", "b'x'"),
+    ...regular("deployment-manifest.json", "b'{}'"),
+    ...regular("build-raw/site.tgz", "b'x'"),
+  ]));
+  const traversalCase = outcome(() => extractArtifactZip(traversal, path.join(work, "escape-out")));
+  assert.equal(traversalCase.code, "archive-entry-rejected");
+  assert.equal(traversalCase.offendingPath, "../escape");
+
+  const broken = path.join(work, "broken.zip");
+  await writeFile(broken, "not a zip");
+  const brokenCase = outcome(() => extractArtifactZip(broken, path.join(work, "broken-out")));
+  assert.equal(brokenCase.code, undefined, "an unreadable artifact is not a member verdict");
 });
 
 test("case 7a/7b: a symlinked root and a symlink inside the tree are refused", async (t) => {

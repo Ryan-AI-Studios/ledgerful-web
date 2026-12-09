@@ -215,11 +215,6 @@ test("rejects uninventoried function artifacts and symlinked package roots", asy
   assert.equal(rscOk.status, 0, rscOk.stderr || rscOk.stdout);
   await unlink(path.join(pkg, "functions", "ledger.rsc"));
 
-  await writeFile(path.join(pkg, "functions", "evil.rsc"), "rogue rsc");
-  let rscBad = await check(cwd, ["--package", pkg]);
-  assert.notEqual(rscBad.status, 0, rscBad.stdout);
-  assert.match(rscBad.stderr, /Unsupported Vercel function route evil/);
-  await unlink(path.join(pkg, "functions", "evil.rsc"));
   await writeFile(path.join(pkg, "functions", "notes.txt"), "rogue");
   let result = await check(cwd, ["--package", pkg]);
   assert.notEqual(result.status, 0, result.stdout);

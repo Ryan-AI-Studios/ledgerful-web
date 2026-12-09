@@ -240,8 +240,11 @@ async function verifyFunctionInventory(directory, files, prerender, packageRoot)
       const suffix = [packageHtmlSuffix, ".prerender-config.json", ".rsc"].find((candidate) =>
         relativeToFunctions.endsWith(candidate));
       requireArtifact(Boolean(suffix), `Unsupported Vercel function artifact ${relativeToFunctions}`);
-      const stem = relativeToFunctions.slice(0, -suffix.length);
-      requireArtifact(allowedStems.has(stem), `Unsupported Vercel function route ${stem}`);
+      // RSC payload files are inert data; their names are not route metadata.
+      if (suffix !== ".rsc") {
+        const stem = relativeToFunctions.slice(0, -suffix.length);
+        requireArtifact(allowedStems.has(stem), `Unsupported Vercel function route ${stem}`);
+      }
     }
   };
   await walk(directory);

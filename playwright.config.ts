@@ -13,15 +13,9 @@ export default defineConfig({
   reporter: process.env.CI ? [["line"], ["html", { open: "never" }]] : "line",
   use: {
     baseURL: deployedBaseUrl ?? `http://127.0.0.1:${port}`,
-    extraHTTPHeaders:
-      deployedBaseUrl && previewBypass
-        ? {
-            "x-vercel-protection-bypass": previewBypass,
-            "x-vercel-set-bypass-cookie": "true",
-            "x-vercel-skip-toolbar": "1",
-          }
-        : undefined,
-    // Protected-preview headers contain a credential. Never persist them in traces.
+    // The Preview bypass is injected per request by tests/e2e/fixtures.ts and
+    // scoped to the deployment origin; never set it globally here.
+    // Protected-preview runs still skip traces so the header is not persisted.
     trace: previewBypass ? "off" : "retain-on-failure",
     screenshot: "only-on-failure",
     video: "retain-on-failure",

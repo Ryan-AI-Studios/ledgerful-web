@@ -87,11 +87,19 @@ def extract(archive, root):
                 fail("archive has too many members")
 
             target = os.path.join(root, *parts)
-            if os.path.commonpath([root, os.path.abspath(target)]) != root:
+            try:
+                escapes = os.path.commonpath([root, os.path.abspath(target)]) != root
+            except ValueError:
+                # A drive-relative member cannot be placed under the root.
+                fail(f"member {name!r} is not on the extraction root", name)
+            if escapes:
                 fail(f"member {name!r} escapes the extraction root", name)
 
             if member.isdir():
-                os.makedirs(target, exist_ok=True)
+                try:
+                    os.makedirs(target, exist_ok=True)
+                except (FileExistsError, NotADirectoryError) as error:
+                    fail(f"member {name!r} collides with an existing member: {error}", name)
                 directory_modes.append((target, (member.mode & 0o777) | 0o700))
                 continue
 
@@ -99,7 +107,10 @@ def extract(archive, root):
                 fail(f"member {name!r} declares a negative size", name)
             if member.size > MAX_FILE_BYTES:
                 fail(f"member {name!r} is too large ({member.size} bytes)", name)
-            os.makedirs(os.path.dirname(target), exist_ok=True)
+            try:
+                os.makedirs(os.path.dirname(target), exist_ok=True)
+            except (FileExistsError, NotADirectoryError) as error:
+                fail(f"member {name!r} collides with an existing member: {error}", name)
             source = tf.extractfile(member)
             if source is None:
                 fail(f"member {name!r} has no content", name)
@@ -127,14 +138,15 @@ def extract(archive, root):
 
 def main():
     if len(sys.argv) != 3:
-        fail("usage: extract-deployment-archive.py <archive.tgz> <destination>")
+        host_failure("usage: extract-deployment-archive.py <archive.tgz> <destination>")
     archive, root = sys.argv[1], sys.argv[2]
     if not os.path.isfile(archive):
         host_failure(f"archive is not a readable file: {archive}")
     try:
         files, members, total = extract(archive, root)
     except (tarfile.TarError, EOFError) as error:
-        fail(f"archive could not be parsed: {error}")
+        # A damaged archive is an evidence failure, not a verdict about one entry.
+        host_failure(f"archive could not be parsed: {error}")
     except (ValueError, OSError) as error:
         # Disk full, permissions or a name too long: the evidence could not be
         # read or written, which is not a verdict about the archive.

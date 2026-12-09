@@ -490,23 +490,38 @@ test("prebuilt dispatch resolves a CLI deployment by dpl id and origin", async (
   assert.equal(target.expect_indexing, "false");
   assert.equal(target.base_url, prebuiltOrigin);
   assert.equal(smokeEnvironment(target, {}).DEPLOYMENT_ID, "dpl_exact");
-  for (const bad of [
-    { vercelDeploymentId: "nope" },
-    { origin: "https://other.example" },
-    { sha: "f".repeat(40) },
-    { environment: "preview", target: "public-alias" },
-    { token: "" },
+  for (const [bad, code] of [
+    [{ vercelDeploymentId: "dpl_other" }, "deployment-id-mismatch"],
+    [{ sha: "f".repeat(40) }, "source-sha-mismatch"],
+    [{ environment: "preview", target: "public-alias" }, undefined],
+    [{ token: "" }, undefined],
   ]) {
     await assert.rejects(() => resolvePrebuiltDeployment({
       vercelDeploymentId: "dpl_exact", origin: prebuiltOrigin, sha, environment: "preview",
       target: "immutable", token: "provider-token", teamId: "team_1", projectId: "prj_1", fetchImpl, ...bad,
-    }), Error);
+    }), (error) => {
+      assert.equal(error.code, code, JSON.stringify(bad));
+      return true;
+    });
   }
   await assert.rejects(() => resolvePrebuiltDeployment({
     vercelDeploymentId: "dpl_exact", origin: prebuiltOrigin, sha, environment: "preview",
     target: "immutable", token: "provider-token", teamId: "team_1", projectId: "prj_1",
     fetchImpl: async () => new Response("no", { status: 403 }),
   }), /HTTP 403/);
+  // A different immutable host for the same origin is an id mismatch, and the
+  // tolerant fetch proves the code comes from the tuple check, not the lookup.
+  await assert.rejects(() => resolvePrebuiltDeployment({
+    vercelDeploymentId: "dpl_exact",
+    origin: "https://ledgerful-otherhost-ryan-bourgoin-s-projects.vercel.app",
+    sha, environment: "preview", target: "immutable", token: "provider-token",
+    teamId: "team_1", projectId: "prj_1", fetchImpl: async () => Response.json(body),
+  }), (error) => {
+    assert.equal(error.code, "deployment-id-mismatch");
+    return true;
+  });
+
+
 });
 test("Preview resolves and launches only on the immutable target with indexing disabled", async () => {
   const preview = { ...deployment, environment: "Preview", original_environment: "Preview" };
@@ -580,6 +595,12 @@ test("alias qualification brackets anonymous HTTP and Chromium, and detects reas
       assert.equal(Object.hasOwn(child, "GH_TOKEN"), false);
       seen.push(args[0]);
       if (child.DEPLOYMENT_RECEIPT) return writeFile(child.DEPLOYMENT_RECEIPT, "anonymous HTTP receipt\n");
+      if (child.PLAYWRIGHT_JSON_OUTPUT_NAME) {
+        return writeFile(child.PLAYWRIGHT_JSON_OUTPUT_NAME, JSON.stringify({
+          stats: { expected: 1, unexpected: 0, flaky: 0 },
+          suites: [{ specs: [{ tests: [{ results: [{ status: "passed", errors: [] }] }] }] }],
+        }));
+      }
     };
     let requests = 0;
     const fetchImpl = async (url, options) => {

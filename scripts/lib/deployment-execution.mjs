@@ -65,7 +65,8 @@ function resultReachedTheBrowser(result) {
   const errors = Array.isArray(result?.errors) ? result.errors : [];
   // Playwright records a launch failure as a failed test. It is an
   // infrastructure failure, not evidence that the page was exercised.
-  if (errors.some((error) => /^browserType\.launch:/.test(String(error?.message ?? "")))) {
+  if (errors.some((error) =>
+    /^(?:\w*Error:\s*)*browserType\.launch:/.test(String(error?.message ?? "")))) {
     return false;
   }
   return true;
@@ -133,8 +134,12 @@ export async function runDeploymentSmoke({
           "node_modules/@playwright/test/cli.js", "test", "tests/e2e/public-site.spec.ts",
           "--grep", "loads without runtime", "--reporter=json",
         ], cwd, { ...child, PLAYWRIGHT_JSON_OUTPUT_NAME: reportPath });
-        // A run where every test was skipped must not claim a browser run.
+        // A run where every test was skipped must not claim a browser run,
+        // and must not pass either.
         receipt.browserRun = await browserRan(reportPath);
+        if (!receipt.browserRun) {
+          throw new Error("Playwright reported no executed browser test");
+        }
       } catch (error) {
         // A failed assertion means the browser ran; a spawn or launch failure
         // does not. The report is the only evidence that separates them.
@@ -157,7 +162,8 @@ export async function runDeploymentSmoke({
     await writeFile(receiptPath, JSON.stringify(receipt, null, 2) + "\n");
     if (process.env.GITHUB_STEP_SUMMARY) {
       const line = `deployment smoke runtime: ${receipt.outcome}` +
-        (receipt.code ? ` (${receipt.code})` : "") + "\n";
+        (receipt.code ? ` (${receipt.code})` : "") +
+        ` browserRun=${receipt.browserRun}\n`;
       await appendFile(process.env.GITHUB_STEP_SUMMARY, line).catch(() => {});
     }
     console.log(`Deployment smoke receipt: ${receiptPath}`);

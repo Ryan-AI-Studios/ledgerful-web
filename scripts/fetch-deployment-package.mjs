@@ -244,13 +244,17 @@ export async function resolveVercelDeploymentId({ origin, token, teamId, project
     throw new PackageEvidenceError(`Vercel returned an unexpected deployment id ${deployment.id}`);
   }
   if (deployment.url !== host) {
-    throw new PackageEvidenceError(`Vercel deployment url ${deployment.url} != ${host}`);
+    throw new PackageEvidenceError(
+      `Vercel deployment url ${deployment.url} != ${host}`, 1,
+      { code: "deployment-id-mismatch" });
   }
   if (typeof projectId !== "string" || projectId.length === 0) {
     throw new PackageEvidenceError("The Vercel project id is required", 2);
   }
   if (deployment.projectId !== projectId) {
-    throw new PackageEvidenceError(`Vercel deployment project ${deployment.projectId} != ${projectId}`);
+    throw new PackageEvidenceError(
+      `Vercel deployment project ${deployment.projectId} != ${projectId}`, 1,
+      { code: "deployment-id-mismatch" });
   }
   if (deployment.readyState !== "READY") {
     throw new PackageEvidenceError(`Vercel deployment ${deployment.id} is ${deployment.readyState}, not READY`);

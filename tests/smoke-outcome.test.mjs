@@ -250,9 +250,16 @@ test("browserRun follows the Playwright report, not the spawn", async (t) => {
   assert.equal(await browserRan(report), false);
   await writeFile(report, reportWith([{
     status: "failed",
-    errors: [{ message: "browserType.launch: Executable doesn't exist at chromium" }],
+    errors: [{ message: "Error: browserType.launch: Executable doesn't exist at chromium" }],
   }]));
   assert.equal(await browserRan(report), false, "a launch failure is not a browser run");
+  await writeFile(report, reportWith([{ status: "skipped" }], { expected: 1, unexpected: 0, flaky: 0 }));
+  assert.equal(await browserRan(report), false, "a skipped test is not a browser run");
+  await writeFile(report, reportWith(
+    [{ status: "skipped" }, { status: "failed", errors: [{ message: "expect(received).toBe" }] }],
+    { expected: 1, unexpected: 1, flaky: 0 },
+  ));
+  assert.equal(await browserRan(report), true, "one executed test is a browser run");
   await writeFile(report, reportWith([{ status: "failed", errors: [{ message: "expect(received).toBe" }] }]));
   assert.equal(await browserRan(report), true, "a failed assertion means the browser ran");
   await writeFile(report, reportWith([{ status: "passed", errors: [] }]));

@@ -53,17 +53,17 @@ test("resolves the Vercel deployment id from the immutable origin and checks ide
     assert.equal(new URL(url).pathname, `/v13/deployments/${host}`);
     assert.equal(new URL(url).searchParams.get("teamId"), "team_1");
     assert.equal(options.headers.Authorization, "Bearer provider-token");
-    return Response.json({ id: "dpl_abc", url: host, projectId: "prj_1", meta: { githubCommitSha: sha } });
+    return Response.json({ id: "dpl_abc", url: host, projectId: "prj_1", readyState: "READY", target: null, meta: { githubCommitSha: sha } });
   };
   assert.equal(await resolveVercelDeploymentId({
     origin, token: "provider-token", teamId: "team_1", projectId: "prj_1", sha, fetchImpl: good,
   }), "dpl_abc");
 
   for (const body of [
-    { id: "bad", url: host, projectId: "prj_1", meta: { githubCommitSha: sha } },
-    { id: "dpl_abc", url: "other.vercel.app", projectId: "prj_1", meta: { githubCommitSha: sha } },
-    { id: "dpl_abc", url: host, projectId: "prj_other", meta: { githubCommitSha: sha } },
-    { id: "dpl_abc", url: host, projectId: "prj_1", meta: { githubCommitSha: "e".repeat(40) } },
+    { id: "bad", url: host, projectId: "prj_1", readyState: "READY", target: null, meta: { githubCommitSha: sha } },
+    { id: "dpl_abc", url: "other.vercel.app", projectId: "prj_1", readyState: "READY", target: null, meta: { githubCommitSha: sha } },
+    { id: "dpl_abc", url: host, projectId: "prj_other", readyState: "READY", target: null, meta: { githubCommitSha: sha } },
+    { id: "dpl_abc", url: host, projectId: "prj_1", readyState: "READY", target: null, meta: { githubCommitSha: "e".repeat(40) } },
   ]) {
     await assert.rejects(() => resolveVercelDeploymentId({
       origin, token: "t", teamId: "team_1", projectId: "prj_1", sha,

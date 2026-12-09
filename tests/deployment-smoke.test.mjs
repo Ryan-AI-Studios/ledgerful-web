@@ -460,11 +460,12 @@ test("prebuilt Preview review accepts a reviewed head that contains the deployed
     if (url.includes("/pulls?")) return Response.json([pull]);
     if (url.endsWith(`/commits/${head}/statuses?per_page=100`)) return Response.json([review]);
     if (url.includes(`/compare/${sha}...${head}`)) return Response.json({ status: compareStatus });
+    if (url.endsWith("/compare/" + sha + "...main")) return Response.json({ status: "behind" });
     throw new Error(`unexpected URL ${url}`);
   };
   await requireReviewedPrebuilt(head, "token", run("identical"));
   await requireReviewedPrebuilt(sha, "token", run("ahead"));
-  await assert.rejects(() => requireReviewedPrebuilt(sha, "token", run("behind")), /reviewed head contains/);
+  await assert.rejects(() => requireReviewedPrebuilt(sha, "token", run("behind")), /reviewed same-repository PR head/);
 
   // After the merge the PR is closed; a merged reviewed head still authorizes
   // the deployment it produced, an abandoned one does not.
@@ -473,6 +474,7 @@ test("prebuilt Preview review accepts a reviewed head that contains the deployed
     if (url.includes("/pulls?")) return Response.json([merged]);
     if (url.endsWith(`/commits/${head}/statuses?per_page=100`)) return Response.json([review]);
     if (url.includes(`/compare/${sha}...${head}`)) return Response.json({ status: "ahead" });
+    if (url.endsWith("/compare/" + sha + "...main")) return Response.json({ status: "behind" });
     throw new Error(`unexpected URL ${url}`);
   };
   await requireReviewedPrebuilt(sha, "token", mergedRun);
@@ -481,9 +483,10 @@ test("prebuilt Preview review accepts a reviewed head that contains the deployed
     if (url.includes("/pulls?")) return Response.json([abandoned]);
     if (url.endsWith(`/commits/${head}/statuses?per_page=100`)) return Response.json([review]);
     if (url.includes(`/compare/${sha}...${head}`)) return Response.json({ status: "ahead" });
+    if (url.endsWith("/compare/" + sha + "...main")) return Response.json({ status: "behind" });
     throw new Error(`unexpected URL ${url}`);
   };
-  await assert.rejects(() => requireReviewedPrebuilt(sha, "token", abandonedRun), /reviewed head contains/);
+  await assert.rejects(() => requireReviewedPrebuilt(sha, "token", abandonedRun), /reviewed same-repository PR head/);
 
   // A merged PR whose tip moved and was re-reviewed after the merge is not
   // evidence for the deployment that PR produced.
@@ -492,9 +495,10 @@ test("prebuilt Preview review accepts a reviewed head that contains the deployed
     if (url.includes("/pulls?")) return Response.json([drifted]);
     if (url.endsWith(`/commits/${head}/statuses?per_page=100`)) return Response.json([review]);
     if (url.includes(`/compare/${sha}...${head}`)) return Response.json({ status: "ahead" });
+    if (url.endsWith("/compare/" + sha + "...main")) return Response.json({ status: "behind" });
     throw new Error(`unexpected URL ${url}`);
   };
-  await assert.rejects(() => requireReviewedPrebuilt(sha, "token", driftedRun), /reviewed head contains/);
+  await assert.rejects(() => requireReviewedPrebuilt(sha, "token", driftedRun), /reviewed same-repository PR head/);
   // A status with no parseable timestamp cannot prove it predates the merge.
   const undated = { ...merged, merged_at: "2026-12-09T16:00:00Z" };
   const undatedReview = { ...review, created_at: undefined };
@@ -502,15 +506,35 @@ test("prebuilt Preview review accepts a reviewed head that contains the deployed
     if (url.includes("/pulls?")) return Response.json([undated]);
     if (url.endsWith(`/commits/${head}/statuses?per_page=100`)) return Response.json([undatedReview]);
     if (url.includes(`/compare/${sha}...${head}`)) return Response.json({ status: "ahead" });
+    if (url.endsWith("/compare/" + sha + "...main")) return Response.json({ status: "behind" });
     throw new Error(`unexpected URL ${url}`);
   };
-  await assert.rejects(() => requireReviewedPrebuilt(sha, "token", undatedRun), /reviewed head contains/);
+  await assert.rejects(() => requireReviewedPrebuilt(sha, "token", undatedRun), /reviewed same-repository PR head/);
   const unreviewed = async (url) => {
     if (url.includes("/pulls?")) return Response.json([pull]);
     if (url.endsWith(`/commits/${head}/statuses?per_page=100`)) return Response.json([]);
+    if (url.endsWith("/compare/" + head + "...main")) return Response.json({ status: "behind" });
     throw new Error(`unexpected URL ${url}`);
   };
-  await assert.rejects(() => requireReviewedPrebuilt(head, "token", unreviewed), /reviewed head contains/);
+  await assert.rejects(() => requireReviewedPrebuilt(head, "token", unreviewed), /reviewed same-repository PR head/);
+
+  // A commit on protected main needs no PR: a Preview built from main is
+  // covered by ancestry, and a commit that is not on main is not.
+  const mainLane = (compare) => async (url) => {
+    if (url.includes("/pulls?")) return Response.json([]);
+    if (url.includes("/compare/")) return compare;
+    throw new Error(`unexpected URL ${url}`);
+  };
+  await requireReviewedPrebuilt(sha, "token", mainLane(Response.json({ status: "ahead" })));
+  await requireReviewedPrebuilt(sha, "token", mainLane(Response.json({ status: "identical" })));
+  await assert.rejects(
+    () => requireReviewedPrebuilt(sha, "token", mainLane(Response.json({ status: "diverged" }))),
+    /commit on protected main/,
+  );
+  await assert.rejects(
+    () => requireReviewedPrebuilt(sha, "token", mainLane(new Response("missing", { status: 404 }))),
+    /commit on protected main/,
+  );
 });
 test("prebuilt dispatch resolves a CLI deployment by dpl id and origin", async () => {
   const host = "ledgerful-abc123456-ryan-bourgoin-s-projects.vercel.app";

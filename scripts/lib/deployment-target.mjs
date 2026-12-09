@@ -333,6 +333,27 @@ export async function githubCompare(base, head, token, fetchImpl = fetch) {
   if (!response.ok) throw new Error(`GitHub compare failed with HTTP ${response.status}`);
   return response.json();
 }
+// A deployment built from protected main is at least as trustworthy as one
+// whose SHA sits on a reviewed (possibly unmerged) PR head: the commit is on
+// main itself. The resolver has no checkout, so ancestry is asked of GitHub.
+export async function requireMainAncestry(sha, token, fetchImpl = fetch) {
+  if (!fullSha.test(sha ?? "") || typeof token !== "string" || token.length === 0) {
+    throw new Error("Main ancestry requires a full SHA and a GitHub read token");
+  }
+  const response = await fetchImpl(`${repositoryApi}/compare/${sha}...main`, {
+    headers: {
+      Accept: "application/vnd.github+json",
+      Authorization: `Bearer ${token}`,
+    },
+    redirect: "error",
+    signal: AbortSignal.timeout(15_000),
+  });
+  if (response.status === 404) return false;
+  if (!response.ok) throw new Error(`GitHub compare failed with HTTP ${response.status}`);
+  const compare = await response.json();
+  return compare.status === "ahead" || compare.status === "identical";
+}
+
 export async function requireReviewedPrebuilt(sha, token, fetchImpl = fetch) {
   if (!fullSha.test(sha ?? "") || !token) {
     throw new Error("Prebuilt Preview review requires a full SHA and a GitHub read token");
@@ -371,8 +392,10 @@ export async function requireReviewedPrebuilt(sha, token, fetchImpl = fetch) {
     const compare = await githubCompare(sha, head, token, fetchImpl);
     if (compare.status === "ahead" || compare.status === "identical") return;
   }
+  // A Preview built from protected main is covered by main ancestry instead.
+  if (await requireMainAncestry(sha, token, fetchImpl)) return;
   throw new Error(
-    "Prebuilt Preview smoke requires an open or merged same-repository PR whose reviewed head contains the deployed SHA",
+    "Prebuilt Preview smoke requires a reviewed same-repository PR head containing the deployed SHA, or a commit on protected main",
   );
 }
 export async function requireReviewedPreview(sha, token, fetchImpl = fetch) {

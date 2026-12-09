@@ -237,7 +237,7 @@ async function verifyFunctionInventory(directory, files, prerender, packageRoot)
         continue;
       }
       requireArtifact(info.isFile(), `Unsupported Vercel function entry ${relativeToFunctions}`);
-      const suffix = [packageHtmlSuffix, ".prerender-config.json"].find((candidate) =>
+      const suffix = [packageHtmlSuffix, ".prerender-config.json", ".rsc"].find((candidate) =>
         relativeToFunctions.endsWith(candidate));
       requireArtifact(Boolean(suffix), `Unsupported Vercel function artifact ${relativeToFunctions}`);
       const stem = relativeToFunctions.slice(0, -suffix.length);

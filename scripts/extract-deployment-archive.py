@@ -146,10 +146,13 @@ def extract(archive, root):
             os.chmod(target, (member.mode & 0o777) | 0o600)
             files += 1
 
-        # Iteration stops quietly at a damaged header. After a real
-        # end-of-archive marker the remainder is zero padding only.
+        # Iteration stops quietly at a damaged header, so re-read from where
+        # the last member ended: a real end-of-archive block is all zeros.
+        tf.fileobj.seek(tf.offset)
+        block = tf.fileobj.read(tarfile.BLOCKSIZE)
         remainder = tf.fileobj.read()
-        if len(remainder) < tarfile.BLOCKSIZE or remainder.strip(b"\0"):
+        if (block != b"\0" * tarfile.BLOCKSIZE or len(remainder) < tarfile.BLOCKSIZE
+                or remainder.strip(b"\0")):
             host_failure("archive has no end-of-archive marker after its last member")
 
     for target, mode in sorted(directory_modes,

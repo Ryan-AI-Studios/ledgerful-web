@@ -196,10 +196,53 @@ ${body.split("\n").map((line) => `    ${line}`).join("\n")}
   assert.equal(reverseCase.code, "archive-entry-rejected");
   assert.equal(reverseCase.offendingPath, "a");
 
+  const fileFirst = await build("file-first", [
+    "data = b\"x\"",
+    "for name in (\"a\", \"a/b\"):",
+    "    info = tarfile.TarInfo(name)",
+    "    info.size = len(data)",
+    "    tf.addfile(info, io.BytesIO(data))",
+  ].join("\n"));
+  const fileFirstCase = outcome(() => extractArchive(fileFirst, path.join(work, "file-first-out")));
+  assert.equal(fileFirstCase.code, "archive-entry-rejected");
+  assert.equal(fileFirstCase.offendingPath, "a/b");
+
+  // A valid tar cut right after its last member's data, still inside a gzip
+  // wrapper: the end-of-archive marker is missing, not merely unreadable.
+  const full = await build("full", [
+    "data = b\"x\"",
+    "info = tarfile.TarInfo(\"a.txt\")",
+    "info.size = len(data)",
+    "tf.addfile(info, io.BytesIO(data))",
+  ].join("\n"));
+  const tarPath = path.join(work, "full.tar");
+  const gunzip = spawnSync(pythonExecutable(), ["-c",
+    "import gzip,sys; open(sys.argv[2],'wb').write(gzip.open(sys.argv[1],'rb').read()[:1024])",
+    full, tarPath,
+  ], { encoding: "utf8" });
+  assert.equal(gunzip.status, 0, gunzip.stderr);
   const truncated = path.join(work, "truncated.tgz");
-  await writeFile(truncated, Buffer.from([0x1f, 0x8b, 0x08, 0x00, 1, 2, 3, 4, 5, 6, 7, 8]));
+  const gzip = spawnSync(pythonExecutable(), ["-c",
+    "import gzip,sys; gzip.open(sys.argv[2],'wb').write(open(sys.argv[1],'rb').read())",
+    tarPath, truncated,
+  ], { encoding: "utf8" });
+  assert.equal(gzip.status, 0, gzip.stderr);
   const truncatedCase = outcome(() => extractArchive(truncated, path.join(work, "truncated-out")));
-  assert.equal(truncatedCase.code, undefined, "a damaged stream is not a member verdict");
+  assert.equal(truncatedCase.code, undefined, "missing end-of-archive is not a member verdict");
+
+  const windowsName = await build("windows-name", [
+    "data = b\"x\"",
+    "info = tarfile.TarInfo(\"C:evil.txt\")",
+    "info.size = len(data)",
+    "tf.addfile(info, io.BytesIO(data))",
+  ].join("\n"));
+  const windowsCase = outcome(() => extractArchive(windowsName, path.join(work, "windows-out")));
+  if (process.platform === "win32") {
+    assert.equal(windowsCase.code, "archive-entry-rejected");
+    assert.equal(windowsCase.offendingPath, "C:evil.txt");
+  } else {
+    assert.equal(windowsCase.code, undefined);
+  }
 
   const duplicate = await build("duplicate", [
     "data = b\"x\"",

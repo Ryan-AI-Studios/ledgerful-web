@@ -221,11 +221,15 @@ test("rejects uninventoried function artifacts and symlinked package roots", asy
   assert.match(result.stderr, /Unsupported Vercel function artifact/);
   await unlink(path.join(pkg, "functions", "notes.txt"));
 
-  await mkdir(path.join(pkg, "functions", "evil.func"));
+  await mkdir(path.join(pkg, "functions", "rogue.func"));
+  await writeFile(path.join(pkg, "functions", "rogue.func", ".vc-config.json"), JSON.stringify({
+    runtime: "nodejs24.x", launcherType: "Nodejs", handler: "___next_launcher.cjs",
+    operationType: "PAGE", headers: { "content-security-policy": "default-src *" },
+  }));
   result = await check(cwd, ["--package", pkg]);
   assert.notEqual(result.status, 0, result.stdout);
-  assert.match(result.stderr, /Unsupported Vercel function route evil/);
-  await rm(path.join(pkg, "functions", "evil.func"), { recursive: true });
+  assert.match(result.stderr, /Unsupported Vercel function runtime metadata/);
+  await rm(path.join(pkg, "functions", "rogue.func"), { recursive: true });
 
   const staticReal = path.join(cwd, "static-real");
   await rename(path.join(pkg, "static"), staticReal);

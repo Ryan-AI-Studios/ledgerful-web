@@ -232,12 +232,22 @@ async function verifyFunctionInventory(directory, files, prerender, packageRoot)
           continue;
         }
         if (entry.name.endsWith(".func")) {
-          const stem = path.relative(directory, absolute).split(path.sep).join("/").slice(0, -".func".length);
-          // App Router also emits `<route>.rsc.func` for the RSC payload route.
-          const base = stem.endsWith(".rsc") ? stem.slice(0, -".rsc".length) : stem;
-          requireArtifact(allowedStems.has(stem) || allowedStems.has(base),
-            `Unsupported Vercel function route ${stem}`);
-          // Contents are validated by verifyPackageFunctions.
+          // Server functions include API routes and RSC payload routes that are
+          // not in the prerender manifest, so the stem cannot be enumerated.
+          // Validate the runtime metadata instead, which is where a rogue
+          // function would have to declare extra behaviour.
+          const configPath = path.join(absolute, ".vc-config.json");
+          const configStat = await lstat(configPath).catch(() => undefined);
+          if (configStat?.isFile()) {
+            const runtime = JSON.parse(await readFile(configPath, "utf8"));
+            requireArtifact(
+              Object.keys(runtime).every((key) => runtimeKeys.has(key)) &&
+                runtime.runtime === "nodejs24.x" &&
+                runtime.launcherType === "Nodejs" &&
+                runtime.handler === "___next_launcher.cjs",
+              `Unsupported Vercel function runtime metadata in ${relativeToFunctions}`,
+            );
+          }
         } else {
           await walk(absolute);
         }

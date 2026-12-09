@@ -1,6 +1,7 @@
 import process from "node:process";
 import { publicOrigin } from "./lib/deployment-target.mjs";
 import { runDeploymentSmoke } from "./lib/deployment-execution.mjs";
+import { writeFailureReceipt } from "./lib/smoke-receipt.mjs";
 
 const env = process.env;
 const target = {
@@ -13,4 +14,11 @@ const target = {
   base_url: env.PLAYWRIGHT_BASE_URL,
   immutable_origin: env.DEPLOYMENT_IMMUTABLE_ORIGIN,
 };
-await runDeploymentSmoke({ target, env, cwd: process.cwd(), transport: env.GITHUB_EVENT_NAME ?? "local-runtime" });
+await runDeploymentSmoke({
+  target, env, cwd: process.cwd(), transport: env.GITHUB_EVENT_NAME ?? "local-runtime",
+}).catch(async (error) => {
+  // smokeEnvironment throws before the smoke receipt exists.
+  await writeFailureReceipt(error, "runtime");
+  console.error(`Deployment smoke failed [${error.message}]`);
+  process.exitCode = 1;
+});

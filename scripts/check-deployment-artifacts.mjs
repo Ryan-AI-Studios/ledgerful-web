@@ -127,14 +127,17 @@ async function verifyNextAliases(files) {
 async function verifyStaticRoutes(directory, expected, packageRoot) {
   const directoryStat = await lstat(directory);
   requireArtifact(directoryStat.isDirectory() && !directoryStat.isSymbolicLink(),
-    "Vercel static directory must be a real directory");
+    `Vercel static directory must be a real directory: ${directory}`,
+    "package-symlink-refused");
   const resolved = await realpath(directory);
   const relative = path.relative(packageRoot, resolved);
   requireArtifact(relative && !path.isAbsolute(relative) && relative !== ".." && !relative.startsWith(`..${path.sep}`),
-    "Vercel static directory leaves the package");
+    `Vercel static directory leaves the package: ${directory}`,
+    "package-symlink-refused");
   const paths = new Set(["/404", "/500", ...[...expected].map((route) => route.toLowerCase())]);
   for (const entry of await readdir(directory, { recursive: true, withFileTypes: true })) {
-    requireArtifact(!entry.isSymbolicLink(), "Unsupported Vercel static artifact alias");
+    requireArtifact(!entry.isSymbolicLink(), `Unsupported Vercel static artifact alias: ${entry.name}`,
+      "package-symlink-refused");
     if (entry.isDirectory()) continue;
     const file = path.relative(directory, path.join(entry.parentPath, entry.name)).split(path.sep).join("/");
     if (staticHtml.has(file)) {
@@ -246,6 +249,7 @@ async function verifyFunctionInventory(directory, files, prerender, packageRoot)
                 runtime.launcherType === "Nodejs" &&
                 runtime.handler === "___next_launcher.cjs",
               `Unsupported Vercel function runtime metadata in ${relativeToFunctions}`,
+              "package-uninventoried-function-entry",
             );
           }
         } else {
@@ -253,7 +257,8 @@ async function verifyFunctionInventory(directory, files, prerender, packageRoot)
         }
         continue;
       }
-      requireArtifact(info.isFile(), `Unsupported Vercel function entry ${relativeToFunctions}`);
+      requireArtifact(info.isFile(), `Unsupported Vercel function entry ${relativeToFunctions}`,
+        "package-uninventoried-function-entry");
       // Remaining files are inert payloads (fallback HTML/RSC, prerender
       // configs, metadata routes). Route authorization comes from config.json,
       // which is compared to the Next route policies above, and every .func is

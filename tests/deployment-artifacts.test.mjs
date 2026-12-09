@@ -223,7 +223,7 @@ test("rejects uninventoried function artifacts and symlinked package roots", asy
   }));
   result = await check(cwd, ["--package", pkg]);
   assert.notEqual(result.status, 0, result.stdout);
-  assert.match(result.stderr, /Unsupported Vercel function runtime metadata/);
+  assert.match(result.stderr, /package-uninventoried-function-entry: .*Unsupported Vercel function runtime metadata/);
   await rm(path.join(pkg, "functions", "rogue.func"), { recursive: true });
 
   const staticReal = path.join(cwd, "static-real");
@@ -231,7 +231,7 @@ test("rejects uninventoried function artifacts and symlinked package roots", asy
   await symlink(staticReal, path.join(pkg, "static"), "junction");
   result = await check(cwd, ["--package", pkg]);
   assert.notEqual(result.status, 0, result.stdout);
-  assert.match(result.stderr, /static directory must be a real directory|static directory leaves the package/);
+  assert.match(result.stderr, /package-symlink-refused: .*(static directory must be a real directory|static directory leaves the package)/);
   await unlink(path.join(pkg, "static"));
 
   await rename(pkg, path.join(cwd, "package-real"));

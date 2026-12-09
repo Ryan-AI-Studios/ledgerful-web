@@ -5,6 +5,7 @@ import path from "node:path";
 import { immutableOrigin, publicOrigin } from "./deployment-target.mjs";
 import { anonymousDeploymentUrl } from "./deployment-requests.mjs";
 import { readAliasAssignment, requireSameAssignment } from "./vercel-deployment.mjs";
+import { outcomeCode } from "./smoke-receipt.mjs";
 
 // Each subprocess gets only the platform settings and inputs it needs.
 const platformVariables = new Set([
@@ -93,11 +94,13 @@ export async function runDeploymentSmoke({
       await run(process.execPath, ["scripts/check-subresource-integrity.mjs"], cwd, child);
       await run(process.execPath, ["scripts/check-deployed-documents.mjs"], cwd, { ...child, DEPLOYMENT_RECEIPT: httpPath });
       receipt.documentsSha256 = createHash("sha256").update(await readFile(httpPath)).digest("hex");
-      receipt.browserRun = true;
       await run(process.execPath, [
         "node_modules/@playwright/test/cli.js", "test", "tests/e2e/public-site.spec.ts",
         "--grep", "loads without runtime",
       ], cwd, child);
+      // Only a completed browser run may claim one; a spawn or launch failure
+      // keeps the receipt at browserRun: false.
+      receipt.browserRun = true;
     } finally {
       if (alias) {
         receipt.aliasAfter = await aliasAssignment();
@@ -106,7 +109,7 @@ export async function runDeploymentSmoke({
     }
     receipt.outcome = "passed";
   } catch (error) {
-    receipt.code = error?.code ?? "smoke-check-failed";
+    receipt.code = outcomeCode(error, "smoke-check-failed");
     receipt.failure = error instanceof Error ? error.message : "Deployment checks failed";
     throw error;
   } finally {

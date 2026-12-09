@@ -25,11 +25,11 @@ import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { realpathSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
-import { writeFailureReceipt } from "./lib/smoke-receipt.mjs";
+import { outcomeCode, writeFailureReceipt } from "./lib/smoke-receipt.mjs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import process from "node:process";
-import { pathToFileURL } from "node:url";
+import { fileURLToPath } from "node:url";
 import { collectInventory, inventoryDigest } from "./lib/deployment-manifest.mjs";
 
 const TRUSTED_WORKFLOW_SUFFIX = ".github/workflows/deploy-prebuilt.yml@refs/heads/main";
@@ -52,6 +52,16 @@ export function validateManifest(manifest, expected) {
     throw new PackageEvidenceError(
       `unsupported deployment manifest schema ${manifest.schema_version}`, 1,
       { code: "provenance-field-missing" });
+  }
+  // A missing field is a provenance failure, not a mismatch.
+  for (const field of [
+    "deployment_id", "source_sha", "target", "workflow_ref", "workflow_run_id",
+    "archive_sha256", "inventory_sha256", "file_count",
+  ]) {
+    if (manifest[field] === undefined || manifest[field] === null || manifest[field] === "") {
+      throw new PackageEvidenceError(`manifest field ${field} is missing`, 1,
+        { code: "provenance-field-missing", offendingPath: field });
+    }
   }
   // A different deployment is a different artifact, whatever the SHA says.
   if (manifest.deployment_id !== expected.deploymentId) {
@@ -104,41 +114,57 @@ export function validateManifest(manifest, expected) {
 }
 
 export function requireArtifactMembers(members) {
-  const expected = new Set(["deployment-manifest.json", "build-raw/site.tgz"]);
+  const required = new Set(["deployment-manifest.json", "build-raw/site.tgz"]);
+  const seen = new Set();
   for (const member of members) {
-    if (member.endsWith("/")) continue;
-    if (!expected.has(member)) {
+    const directory = member.endsWith("/");
+    const key = member.replace(/\/+$/, "");
+    if (directory && key !== "build-raw") {
+      throw new PackageEvidenceError(`unexpected artifact directory ${member}`, 1,
+        { code: "untrusted-artifact-producer", offendingPath: member });
+    }
+    if (!directory && !required.has(member)) {
       throw new PackageEvidenceError(`unexpected artifact member ${member}`, 1,
         { code: "untrusted-artifact-producer", offendingPath: member });
+    }
+    if (member.startsWith("/") || member.includes("\\") || key.split("/").includes("..")) {
+      throw new PackageEvidenceError(`unsafe artifact member ${member}`, 1,
+        { code: "untrusted-artifact-producer", offendingPath: member });
+    }
+    if (seen.has(key)) {
+      throw new PackageEvidenceError(`duplicate artifact member ${member}`, 1,
+        { code: "untrusted-artifact-producer", offendingPath: member });
+    }
+    seen.add(key);
+  }
+  for (const name of required) {
+    if (!seen.has(name)) {
+      throw new PackageEvidenceError(`archive is missing ${name}`, 1,
+        { code: "package-evidence-missing", offendingPath: name });
     }
   }
 }
 
-export function requireSafeArchiveEntries(verboseListing, names) {
-  const entries = Array.isArray(names) ? names : [];
-  const modes = String(verboseListing ?? "").split(/\r?\n/).filter((line) => line.trim());
-  if (entries.length !== modes.length) {
+export function pythonExecutable(env = process.env) {
+  return env.PYTHON ?? (process.platform === "win32" ? "python" : "python3");
+}
+
+export function extractArchive(archivePath, extractRoot, exec = execFileSync) {
+  try {
+    exec(pythonExecutable(), [
+      path.join(path.dirname(fileURLToPath(import.meta.url)), "extract-deployment-archive.py"),
+      archivePath,
+      extractRoot,
+    ], { stdio: ["ignore", "pipe", "pipe"] });
+  } catch (error) {
+    const detail = String(error?.stderr ?? "").trim();
+    let parsed = {};
+    try {
+      parsed = JSON.parse(detail.split(/\r?\n/).at(-1));
+    } catch {}
     throw new PackageEvidenceError(
-      `archive listing ${modes.length} != name count ${entries.length}`, 1,
-      { code: "archive-entry-rejected" });
-  }
-  const seen = new Set();
-  for (const [index, member] of entries.entries()) {
-    const mode = modes[index][0];
-    // "-" regular file, "d" directory. Anything else (l, h, c, b, p) would be
-    // written by tar before a later inventory check can see it.
-    if (member.startsWith("/") || member.split("/").includes("..")) {
-      throw new PackageEvidenceError(`archive entry rejected: ${member}`, 1,
-        { code: "archive-entry-rejected", offendingPath: member });
-    }
-    if (seen.has(member)) {
-      throw new PackageEvidenceError(`duplicate archive entry: ${member}`, 1,
-        { code: "archive-entry-rejected", offendingPath: member });
-    }
-    seen.add(member);
-    if (mode === "-" || mode === "d") continue;
-    throw new PackageEvidenceError(`archive entry type ${mode} rejected: ${member}`, 1,
-      { code: "archive-entry-rejected", offendingPath: member });
+      parsed.failure ?? `archive extraction rejected: ${detail || error.message}`, 1,
+      { code: "archive-entry-rejected", offendingPath: parsed.offendingPath });
   }
 }
 
@@ -226,17 +252,23 @@ export async function resolveVercelDeploymentId({ origin, token, teamId, project
   }
 
   if (String(deployment.meta?.githubCommitSha ?? "").toLowerCase() !== sha) {
-    throw new PackageEvidenceError(`Vercel deployment commit ${deployment.meta?.githubCommitSha} != ${sha}`);
+    throw new PackageEvidenceError(
+      `Vercel deployment commit ${deployment.meta?.githubCommitSha} != ${sha}`, 1,
+      { code: "source-sha-mismatch" });
   }
   return deployment.id;
 }
 
 export function selectArtifact(artifacts, expectedRunId) {
   const usable = artifacts.filter((artifact) => artifact?.expired === false);
-  if (usable.length !== 1) {
-    throw new PackageEvidenceError(
-      `expected exactly one unexpired deployment artifact, found ${usable.length}`, 1,
+  if (usable.length === 0) {
+    throw new PackageEvidenceError("deployment artifact is missing", 1,
       { code: "package-evidence-missing" });
+  }
+  if (usable.length > 1) {
+    throw new PackageEvidenceError(
+      `${usable.length} unexpired deployment artifacts compete for one deployment`, 1,
+      { code: "untrusted-artifact-producer" });
   }
   const artifact = usable[0];
   if (expectedRunId !== undefined && String(artifact.workflow_run?.id) !== String(expectedRunId)) {
@@ -273,7 +305,8 @@ async function main() {
   });
   if (knownId && knownId !== deploymentId) {
     throw new PackageEvidenceError(
-      `VERCEL_DEPLOYMENT_ID ${knownId} != resolved ${deploymentId}`);
+      `VERCEL_DEPLOYMENT_ID ${knownId} != resolved ${deploymentId}`, 1,
+      { code: "deployment-id-mismatch" });
   }
 
   const artifactName = `deployment-manifest-${deploymentId}`;
@@ -311,26 +344,18 @@ async function main() {
 
   for (const subject of [archivePath, manifestPath]) verifyAttestation(subject, manifest, repo);
 
-  // Inspect the archive before extraction: tar writes symlinks and hardlinks
-  // before any post-extraction inventory walk can refuse them.
-  requireSafeArchiveEntries(
-    execFileSync("tar", ["-tvzf", archivePath], {
-      encoding: "utf8", maxBuffer: 256 * 1024 * 1024,
-    }),
-    execFileSync("tar", ["-tzf", archivePath], { encoding: "utf8", maxBuffer: 256 * 1024 * 1024 })
-      .split(/\r?\n/).filter(Boolean),
-  );
-
+  // Validate and extract from one parser: a separate tar listing check would
+  // reintroduce the name-precedence differential the deploy side avoids.
   const extractRoot = path.join(work, "extract");
   await mkdir(extractRoot, { recursive: true });
-  execFileSync("tar", ["-xzf", archivePath, "-C", extractRoot]);
+  extractArchive(archivePath, extractRoot);
 
   let inventory;
   try {
     inventory = collectInventory(extractRoot);
   } catch (error) {
     throw new PackageEvidenceError(error.message, 1, {
-      code: error?.code ?? "archive-entry-rejected",
+      code: outcomeCode(error, "archive-entry-rejected"),
       offendingPath: error?.offendingPath,
     });
   }
@@ -360,7 +385,16 @@ async function main() {
   }));
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
+function invokedDirectly() {
+  if (!process.argv[1]) return false;
+  const self = realpathSync(fileURLToPath(import.meta.url));
+  const entry = realpathSync(process.argv[1]);
+  return process.platform === "win32"
+    ? self.toLowerCase() === entry.toLowerCase()
+    : self === entry;
+}
+
+if (invokedDirectly()) {
   main().catch(async (error) => {
     const receipt = await writeFailureReceipt(error, "package-evidence");
     console.error(`Deployment package evidence failed [${receipt.code}]: ${receipt.failure}`);

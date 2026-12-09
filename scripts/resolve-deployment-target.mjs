@@ -26,6 +26,14 @@ async function main() {
         "A prebuilt dispatch requires vercel_deployment_id, immutable_origin and source_sha together",
       );
     }
+    // The workflow if: already restricts this to main; check it here too so the
+    // script is not safe only because of its caller.
+    const event = JSON.parse(await readFile(GITHUB_EVENT_PATH, "utf8"));
+    if (GITHUB_EVENT_NAME !== "workflow_dispatch" ||
+        event.repository?.full_name !== process.env.GITHUB_REPOSITORY ||
+        event.ref !== "refs/heads/main") {
+      throw new Error("A prebuilt dispatch must be a workflow_dispatch from refs/heads/main");
+    }
     target = await resolvePrebuiltDeployment({
       vercelDeploymentId,
       origin: immutableOriginInput,

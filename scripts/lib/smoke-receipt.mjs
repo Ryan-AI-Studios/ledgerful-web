@@ -7,11 +7,34 @@ import { appendFile, mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import process from "node:process";
 
+// A Node system error also carries `.code` (ENOENT, EACCES, ETIMEDOUT). Only a
+// code this repository defines may become an outcome code.
+export const SMOKE_CODES = new Set([
+  "archive-entry-rejected",
+  "attestation-unverified",
+  "deployment-id-mismatch",
+  "deployment-target-mismatch",
+  "package-digest-mismatch",
+  "package-evidence-missing",
+  "package-inventory-mismatch",
+  "package-layout-invalid",
+  "package-symlink-refused",
+  "provenance-field-missing",
+  "source-sha-mismatch",
+  "superseded",
+  "untrusted-artifact-producer",
+]);
+
+export function outcomeCode(error, fallback) {
+  const code = error?.code;
+  return typeof code === "string" && SMOKE_CODES.has(code) ? code : fallback;
+}
+
 export function failureReceipt(error, phase) {
   return {
     outcome: "failed",
     phase,
-    code: error?.code ?? `${phase}-failed`,
+    code: outcomeCode(error, `${phase}-failed`),
     failure: error instanceof Error ? error.message : String(error),
     ...(error?.offendingPath !== undefined ? { offendingPath: error.offendingPath } : {}),
     browserRun: false,

@@ -5,21 +5,24 @@
 // produced on this host is skipped and must stay recorded as unverified.
 
 import assert from "node:assert/strict";
-import { mkdir, mkdtemp, readdir, readFile, symlink, writeFile } from "node:fs/promises";
+import { spawnSync } from "node:child_process";
+import { mkdir, mkdtemp, readdir, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
 import {
+  extractArchive,
+  pythonExecutable,
   requireArchiveDigest,
   requireArtifactMembers,
   requireInventory,
-  requireSafeArchiveEntries,
+  selectArtifact,
   validateManifest,
   verifyAttestation,
 } from "../scripts/fetch-deployment-package.mjs";
 import { collectInventory } from "../scripts/lib/deployment-manifest.mjs";
 import { runDeploymentSmoke } from "../scripts/lib/deployment-execution.mjs";
-import { failureReceipt } from "../scripts/lib/smoke-receipt.mjs";
+import { failureReceipt, outcomeCode } from "../scripts/lib/smoke-receipt.mjs";
 
 const sha = "a".repeat(40);
 const otherSha = "d".repeat(40);
@@ -52,10 +55,15 @@ function outcome(fn) {
   throw new Error("expected the case to throw");
 }
 
+const cleanup = (t, directory) => t.after(() => rm(directory, { recursive: true, force: true }));
+
 test("case 4/5/9: manifest identity and provenance codes", () => {
   assert.deepEqual(validateManifest(manifest(), expected), manifest());
 
   assert.equal(outcome(() => validateManifest(undefined, expected)).code, "provenance-field-missing");
+  const missing = outcome(() => validateManifest(manifest({ inventory_sha256: undefined }), expected));
+  assert.equal(missing.code, "provenance-field-missing");
+  assert.equal(missing.offendingPath, "inventory_sha256");
   assert.equal(
     outcome(() => validateManifest(manifest({ deployment_id: "dpl_other" }), expected)).code,
     "deployment-id-mismatch",
@@ -65,12 +73,8 @@ test("case 4/5/9: manifest identity and provenance codes", () => {
     "source-sha-mismatch",
   );
   assert.equal(
-    outcome(() => validateManifest(manifest({ inventory_sha256: undefined }), expected)).code,
-    "provenance-field-missing",
-  );
-  assert.equal(
-    outcome(() => validateManifest(manifest({ file_count: 0 }), expected)).code,
-    "provenance-field-missing",
+    outcome(() => validateManifest(manifest({ target: "production" }), expected)).code,
+    "deployment-target-mismatch",
   );
   assert.equal(
     outcome(() => validateManifest(
@@ -78,6 +82,10 @@ test("case 4/5/9: manifest identity and provenance codes", () => {
       expected,
     )).code,
     "untrusted-artifact-producer",
+  );
+  assert.equal(
+    outcome(() => validateManifest(manifest({ file_count: 0 }), expected)).code,
+    "provenance-field-missing",
   );
 });
 
@@ -93,7 +101,6 @@ test("case 2/3: archive digest and recomputed inventory codes", () => {
     { type: "f", size: 1, sha256: "1".repeat(64), path: "a.txt" },
     { type: "f", size: 2, sha256: "2".repeat(64), path: "b.txt" },
   ];
-  // A matching count still fails on the digest.
   const digestOnly = manifest({ file_count: 2, inventory_sha256: "e".repeat(64) });
   assert.equal(outcome(() => requireInventory(inventory, digestOnly)).code, "package-inventory-mismatch");
   assert.equal(
@@ -102,50 +109,97 @@ test("case 2/3: archive digest and recomputed inventory codes", () => {
   );
 });
 
-test("case 10: an extra artifact member is an untrusted producer", () => {
-  assert.doesNotThrow(() => requireArtifactMembers([
-    "deployment-manifest.json", "build-raw/site.tgz", "build-raw/",
-  ]));
-  const extra = outcome(() => requireArtifactMembers([
-    "deployment-manifest.json", "build-raw/site.tgz", "deployment-manifest.json.bak",
-  ]));
-  assert.equal(extra.code, "untrusted-artifact-producer");
-  assert.equal(extra.offendingPath, "deployment-manifest.json.bak");
-});
-
-test("case 11: archive entries that are not regular files or directories are rejected", () => {
-  assert.doesNotThrow(() => requireSafeArchiveEntries(
-    "-rw-r--r-- 0/0 10 2026-12-09 15:00 file.txt\ndrwxr-xr-x 0/0 0 2026-12-09 15:00 dir/",
-    ["file.txt", "dir/"],
-  ));
-  for (const [verbose, names] of [
-    ["lrwxrwxrwx 0/0 0 2026-12-09 15:00 link -> /etc/passwd", ["link"]],
-    ["hrw-r--r-- 0/0 0 2026-12-09 15:00 hard.txt link to file.txt", ["hard.txt"]],
-    ["-rw-r--r-- 0/0 10 2026-12-09 15:00 ../escape.txt", ["../escape.txt"]],
-    ["-rw-r--r-- 0/0 10 2026-12-09 15:00 /abs.txt", ["/abs.txt"]],
-  ]) {
-    const result = outcome(() => requireSafeArchiveEntries(verbose, names));
-    assert.equal(result.code, "archive-entry-rejected", verbose);
-    assert.ok(result.offendingPath, verbose);
-  }
-  // Duplicate and traversal entries are caught before tar writes them.
-  for (const verbose of [
-    ["-rw-r--r-- 0/0 10 dup.txt", "-rw-r--r-- 0/0 10 dup.txt"].join("\n"),
-    ["-rw-r--r-- 0/0 10 ../up", "-rw-r--r-- 0/0 10 ../up"].join("\n"),
-  ]) {
-    const names = verbose.split("\n").map((line) => line.split(" ").at(-1));
-    const result = outcome(() => requireSafeArchiveEntries(verbose, names));
-    assert.equal(result.code, "archive-entry-rejected", verbose);
-    assert.ok(result.offendingPath, verbose);
-  }
+test("case 1/10: artifact selection and an extra artifact member", () => {
+  assert.equal(outcome(() => selectArtifact([])).code, "package-evidence-missing");
+  const one = { id: 1, expired: false, workflow_run: { id: 7 } };
+  assert.equal(selectArtifact([one]).id, 1);
+  assert.equal(outcome(() => selectArtifact([one, { ...one, id: 2 }])).code, "untrusted-artifact-producer");
   assert.equal(
-    outcome(() => requireSafeArchiveEntries("-rw-r--r-- 0/0 1 2026-12-09 15:00 a", [])).code,
-    "archive-entry-rejected",
+    outcome(() => selectArtifact([{ ...one, workflow_run: { id: 8 } }], 7)).code,
+    "untrusted-artifact-producer",
   );
+
+  assert.doesNotThrow(() => requireArtifactMembers([
+    "build-raw/", "build-raw/site.tgz", "deployment-manifest.json",
+  ]));
+  for (const [members, code] of [
+    [["deployment-manifest.json"], "package-evidence-missing"],
+    [["deployment-manifest.json", "build-raw/site.tgz", "extra.json"], "untrusted-artifact-producer"],
+    [["deployment-manifest.json", "build-raw/site.tgz", "other/"], "untrusted-artifact-producer"],
+    [["deployment-manifest.json", "build-raw/site.tgz", "../escape"], "untrusted-artifact-producer"],
+    [["deployment-manifest.json", "deployment-manifest.json", "build-raw/site.tgz"], "untrusted-artifact-producer"],
+  ]) {
+    assert.equal(outcome(() => requireArtifactMembers(members)).code, code, members.join(","));
+  }
 });
 
-test("case 7a/7b/11: a symlinked root and a symlink inside the tree are refused", async (t) => {
+test("case 11: the one-parser extractor refuses links, traversal and duplicates", async (t) => {
+  const python = spawnSync(pythonExecutable(), ["--version"], { encoding: "utf8" });
+  if (python.error || python.status !== 0) {
+    t.skip("python is unavailable on this host");
+    return;
+  }
+  const work = await mkdtemp(path.join(tmpdir(), "smoke-archive-"));
+  cleanup(t, work);
+
+  const build = async (name, body) => {
+    const archive = path.join(work, `${name}.tgz`);
+    const script = `
+import io, sys, tarfile
+path = sys.argv[1]
+with tarfile.open(path, "w:gz") as tf:
+${body.split("\n").map((line) => `    ${line}`).join("\n")}
+`;
+    const result = spawnSync(pythonExecutable(), ["-c", script, archive], { encoding: "utf8" });
+    assert.equal(result.status, 0, result.stderr);
+    return archive;
+  };
+
+  const good = await build("good", [
+    "data = b\"ok\"",
+    "info = tarfile.TarInfo(\"dir/a.txt\")",
+    "info.size = len(data)",
+    "tf.addfile(info, io.BytesIO(data))",
+  ].join("\n"));
+  const out = path.join(work, "good-out");
+  assert.doesNotThrow(() => extractArchive(good, out));
+  assert.equal((await collectInventory(out)).length, 1);
+
+  const symlink = await build("link", [
+    "info = tarfile.TarInfo(\"link\")",
+    "info.type = tarfile.SYMTYPE",
+    "info.linkname = \"/etc/passwd\"",
+    "tf.addfile(info)",
+  ].join("\n"));
+  const link = outcome(() => extractArchive(symlink, path.join(work, "link-out")));
+  assert.equal(link.code, "archive-entry-rejected");
+  assert.match(link.message, /plain file or directory/);
+
+  const traversal = await build("escape", [
+    "data = b\"x\"",
+    "info = tarfile.TarInfo(\"../escape.txt\")",
+    "info.size = len(data)",
+    "tf.addfile(info, io.BytesIO(data))",
+  ].join("\n"));
+  const escape = outcome(() => extractArchive(traversal, path.join(work, "escape-out")));
+  assert.equal(escape.code, "archive-entry-rejected");
+  assert.equal(escape.offendingPath, "../escape.txt");
+
+  const duplicate = await build("duplicate", [
+    "data = b\"x\"",
+    "for name in (\"a.txt\", \"./a.txt\"):",
+    "    info = tarfile.TarInfo(name)",
+    "    info.size = len(data)",
+    "    tf.addfile(info, io.BytesIO(data))",
+  ].join("\n"));
+  const dup = outcome(() => extractArchive(duplicate, path.join(work, "dup-out")));
+  assert.equal(dup.code, "archive-entry-rejected");
+  assert.match(dup.message, /duplicate member/);
+});
+
+test("case 7a/7b: a symlinked root and a symlink inside the tree are refused", async (t) => {
   const work = await mkdtemp(path.join(tmpdir(), "smoke-outcome-"));
+  cleanup(t, work);
   const root = path.join(work, "real");
   await mkdir(root, { recursive: true });
   await writeFile(path.join(root, "a.txt"), "a");
@@ -182,20 +236,20 @@ test("case 9: an unverifiable attestation is reported, not ignored", () => {
   assert.doesNotThrow(() => verifyAttestation("site.tgz", bad, "Ryan-AI-Studios/ledgerful-web", () => {}));
 });
 
-test("every failure receipt records browserRun false and its code", () => {
-  const receipt = failureReceipt(
-    Object.assign(new Error("boom"), { code: "package-evidence-missing" }), "package-evidence",
-  );
-  assert.deepEqual(receipt, {
-    outcome: "failed",
-    phase: "package-evidence",
-    code: "package-evidence-missing",
-    failure: "boom",
-    browserRun: false,
-  });
+test("a receipt never promotes a Node system error code to an outcome code", () => {
+  const systemError = Object.assign(new Error("missing file"), { code: "ENOENT" });
+  assert.equal(outcomeCode(systemError, "package-evidence-failed"), "package-evidence-failed");
+  const domainError = Object.assign(new Error("missing artifact"), { code: "package-evidence-missing" });
+  assert.equal(outcomeCode(domainError, "package-evidence-failed"), "package-evidence-missing");
+
+  const receipt = failureReceipt(domainError, "package-evidence");
+  assert.equal(receipt.outcome, "failed");
+  assert.equal(receipt.phase, "package-evidence");
+  assert.equal(receipt.code, "package-evidence-missing");
+  assert.equal(receipt.browserRun, false);
 });
 
-test("a failed smoke receipt names the phase and does not claim a browser run", async () => {
+test("a failed smoke receipt names the phase and does not claim a browser run", async (t) => {
   const origin = "https://ledgerful-8hcb0waf2-ryan-bourgoin-s-projects.vercel.app";
   const target = {
     sha, environment: "Preview", expect_indexing: "false",
@@ -203,15 +257,16 @@ test("a failed smoke receipt names the phase and does not claim a browser run", 
     base_url: origin, immutable_origin: origin,
   };
   const cwd = await mkdtemp(path.join(tmpdir(), "smoke-run-"));
+  cleanup(t, cwd);
 
   await assert.rejects(() => runDeploymentSmoke({
     target, env: {}, cwd, transport: "test",
     run: () => { throw new Error("document check failed"); },
   }), /document check failed/);
 
-  const directory = (await readdir(path.join(cwd, "output", "deploy-smoke"), { withFileTypes: true }))[0];
+  const [directory] = await readdir(path.join(cwd, "output", "deploy-smoke"));
   const receipt = JSON.parse(await readFile(
-    path.join(cwd, "output", "deploy-smoke", directory.name, "deployment-smoke.json"), "utf8",
+    path.join(cwd, "output", "deploy-smoke", directory, "deployment-smoke.json"), "utf8",
   ));
   assert.equal(receipt.outcome, "failed");
   assert.equal(receipt.code, "smoke-check-failed");

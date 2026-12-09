@@ -1,0 +1,129 @@
+#!/usr/bin/env python3
+"""Validate and extract a retained deployment archive with one parser.
+
+The smoke recomputes the extracted inventory and compares it to the manifest.
+Handing the archive to a second parser before extraction would reintroduce a
+name-precedence differential (PAX `path`, GNU long names, sparse files), so the
+same `TarInfo` objects are validated and extracted, exactly as the deploy-side
+workflow does.
+
+Usage: extract-deployment-archive.py <archive.tgz> <destination>
+
+Exit: 0 extracted, 3 rejected. A rejection prints one JSON line on stderr:
+{"code": "archive-entry-rejected", "offendingPath": <name|null>, "failure": <text>}
+"""
+
+import json
+import os
+import sys
+import tarfile
+
+MAX_MEMBERS = 200_000
+MAX_FILE_BYTES = 1 << 30
+MAX_TOTAL_BYTES = 4 << 30
+
+CODE = "archive-entry-rejected"
+OFFENDING = None
+
+
+def fail(message, path=None):
+    global OFFENDING
+    OFFENDING = path
+    print(json.dumps({"code": CODE, "offendingPath": path, "failure": message}),
+          file=sys.stderr)
+    sys.exit(3)
+
+
+def extract(archive, root):
+    root = os.path.abspath(root)
+    os.makedirs(root, exist_ok=True)
+    seen = set()
+    files = 0
+    total = 0
+    directory_modes = []
+
+    with tarfile.open(archive, "r:gz") as tf:
+        for member in tf:
+            name = member.name
+            if not name:
+                fail("empty member name")
+            if any(ch in name for ch in ("\x00", "\r", "\n", "\\")):
+                fail(f"control character or backslash in member name {name!r}", name)
+            if name.startswith("/"):
+                fail(f"absolute member path {name!r}", name)
+
+            parts = [part for part in name.split("/") if part not in ("", ".")]
+            if not parts:
+                fail(f"member {name!r} has no path", name)
+            if any(part == ".." for part in parts):
+                fail(f"traversing member path {name!r}", name)
+
+            key = "/".join(parts)
+            if member.issparse():
+                fail(f"sparse member {name!r}", name)
+            if any(key.startswith("gnu.sparse.") for key in member.pax_headers):
+                fail(f"sparse PAX header on {name!r}", name)
+            pax_path = member.pax_headers.get("path")
+            if pax_path is not None and pax_path != name:
+                fail(f"PAX path {pax_path!r} disagrees with member name {name!r}", name)
+            if member.type not in (tarfile.REGTYPE, tarfile.AREGTYPE, tarfile.DIRTYPE):
+                fail(f"member {name!r} is not a plain file or directory", name)
+            if key in seen:
+                fail(f"duplicate member {key!r}", key)
+            seen.add(key)
+            if len(seen) > MAX_MEMBERS:
+                fail("archive has too many members")
+
+            target = os.path.join(root, *parts)
+            if os.path.commonpath([root, os.path.abspath(target)]) != root:
+                fail(f"member {name!r} escapes the extraction root", name)
+
+            if member.isdir():
+                os.makedirs(target, exist_ok=True)
+                directory_modes.append((target, member.mode & 0o777))
+                continue
+
+            if member.size < 0:
+                fail(f"member {name!r} declares a negative size", name)
+            if member.size > MAX_FILE_BYTES:
+                fail(f"member {name!r} is too large ({member.size} bytes)", name)
+            os.makedirs(os.path.dirname(target), exist_ok=True)
+            source = tf.extractfile(member)
+            if source is None:
+                fail(f"member {name!r} has no content", name)
+
+            written = 0
+            with source, open(target, "wb") as out:
+                for chunk in iter(lambda: source.read(1 << 20), b""):
+                    written += len(chunk)
+                    if written > MAX_FILE_BYTES:
+                        fail(f"member {name!r} exceeds the per-file budget", name)
+                    total += len(chunk)
+                    if total > MAX_TOTAL_BYTES:
+                        fail("archive exceeds the total extraction budget", name)
+                    out.write(chunk)
+            if written != member.size:
+                fail(f"member {name!r} wrote {written} bytes but declared {member.size}", name)
+            os.chmod(target, member.mode & 0o777)
+            files += 1
+
+    for target, mode in reversed(directory_modes):
+        os.chmod(target, mode)
+    return files, len(seen), total
+
+
+def main():
+    if len(sys.argv) != 3:
+        fail("usage: extract-deployment-archive.py <archive.tgz> <destination>")
+    archive, root = sys.argv[1], sys.argv[2]
+    try:
+        files, members, total = extract(archive, root)
+    except (tarfile.TarError, ValueError, EOFError, OSError) as error:
+        fail(f"archive could not be parsed: {error}")
+    if files == 0:
+        fail("archive contains no files")
+    print(json.dumps({"members": members, "files": files, "bytes": total}))
+
+
+if __name__ == "__main__":
+    main()

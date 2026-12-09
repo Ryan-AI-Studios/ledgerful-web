@@ -4,8 +4,8 @@ const slashRedirectPattern = "^(?:/((?:[^/]+?)(?:/(?:[^/]+?))*))/$";
 const pricingPatterns = new Set(["^/pricing(?:/)?$", "^(?!/_next)/pricing(?:/)?$"]);
 const phaseOrder = ["filesystem", "resource", "miss", "rewrite", "hit", "error"];
 
-export function requireArtifact(condition, message) {
-  if (!condition) throw new Error(message);
+export function requireArtifact(condition, message, code) {
+  if (!condition) throw new Error(code ? `${code}: ${message}` : message);
 }
 
 function keysOnly(value, keys) {

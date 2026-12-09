@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { spawnSync } from "node:child_process";
-import { mkdir, mkdtemp, readFile, rm, unlink, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rename, rm, symlink, unlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
@@ -206,6 +206,36 @@ test("requires a lowercase full SHA and rejects a nonexistent package directory"
   assert.match(badPackage.stderr, /config\.json|artifact|regular/);
 });
 
+test("rejects uninventoried function artifacts and symlinked package roots", async (t) => {
+  const cwd = await fixture(t);
+  const pkg = await packageFixture(cwd);
+
+  await writeFile(path.join(pkg, "functions", "notes.txt"), "rogue");
+  let result = await check(cwd, ["--package", pkg]);
+  assert.notEqual(result.status, 0, result.stdout);
+  assert.match(result.stderr, /Unsupported Vercel function artifact/);
+  await unlink(path.join(pkg, "functions", "notes.txt"));
+
+  await mkdir(path.join(pkg, "functions", "evil.func"));
+  result = await check(cwd, ["--package", pkg]);
+  assert.notEqual(result.status, 0, result.stdout);
+  assert.match(result.stderr, /Unsupported Vercel function route evil/);
+  await rm(path.join(pkg, "functions", "evil.func"), { recursive: true });
+
+  const staticReal = path.join(cwd, "static-real");
+  await rename(path.join(pkg, "static"), staticReal);
+  await symlink(staticReal, path.join(pkg, "static"), "junction");
+  result = await check(cwd, ["--package", pkg]);
+  assert.notEqual(result.status, 0, result.stdout);
+  assert.match(result.stderr, /static directory must be a real directory|static directory leaves the package/);
+  await unlink(path.join(pkg, "static"));
+
+  await rename(pkg, path.join(cwd, "package-real"));
+  await symlink(path.join(cwd, "package-real"), pkg, "junction");
+  result = await check(cwd, ["--package", pkg]);
+  assert.notEqual(result.status, 0, result.stdout);
+  assert.match(result.stderr, /package root must be a real directory/);
+});
 test("rejects corrupted Vercel prerender metadata and competing static output", async (t) => {
   const cwd = await fixture(t);
   const pkg = await packageFixture(cwd);

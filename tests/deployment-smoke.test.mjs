@@ -8,7 +8,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { inspectDocument, sha256, verifyDocumentCsp } from "../scripts/lib/deployment-document.mjs";
 import { anonymousDeploymentUrl, deploymentFetch } from "../scripts/lib/deployment-requests.mjs";
 import { expectedIndexing, robotsHeaderBlocks, robotsMetaMatches, robotsTxtMatches } from "../scripts/lib/deployment-robots.mjs";
-import { deploymentRequest, githubGet, isReviewedPreview, repository, repositoryApi, requireReviewedPreview, verifyDeployment } from "../scripts/lib/deployment-target.mjs";
+import { deploymentRequest, githubGet, isReviewedPreview, repository, repositoryApi, requireReviewedPreview, resolveDeployment, verifyDeployment } from "../scripts/lib/deployment-target.mjs";
 import { platformEnvironment, runDeploymentSmoke, smokeEnvironment } from "../scripts/lib/deployment-execution.mjs";
 import { readAliasAssignment } from "../scripts/lib/vercel-deployment.mjs";
 
@@ -31,7 +31,7 @@ const deployment = {
   url: deploymentUrl, statuses_url: `${deploymentUrl}/statuses`, repository_url: repositoryApi,
 };
 const status = {
-  id: statusId, creator, environment: "Production", state: "success",
+  id: statusId, creator, environment: "Production", state: "success", created_at: "2026-01-01T00:00:00Z",
   environment_url: origin, target_url: origin,
   url: `${deploymentUrl}/statuses/${statusId}`, deployment_url: deploymentUrl, repository_url: repositoryApi,
 };
@@ -53,6 +53,56 @@ test("event and dispatch resolve the exact incident Production tuple", () => {
   assert.equal(target.base_url, origin);
   assert.equal(target.sha, sha);
   assert.equal(verifyDeployment(dispatch("public-alias"), deployment, status).base_url, publicAlias);
+});
+
+test("a superseded deployment status is refused", () => {
+  const accepted = { id: statusId, created_at: "2026-01-01T00:00:00Z" };
+  const older = { id: 22852403333, created_at: "2025-12-31T00:00:00Z" };
+  assert.deepEqual(
+    verifyDeployment(dispatch(), deployment, status, [status, accepted, older]).deployment_id,
+    String(deploymentId),
+  );
+  assert.throws(
+    () => verifyDeployment(dispatch(), deployment, status, [
+      { id: 22852409999, created_at: "2026-01-02T00:00:00Z" },
+      status,
+    ]),
+    /superseded/,
+  );
+  assert.throws(
+    () => verifyDeployment(dispatch(), deployment, status, [{ id: 1, created_at: "2025-12-01T00:00:00Z" }]),
+    /not in the deployment's status history/,
+  );
+  assert.throws(() => verifyDeployment(dispatch(), deployment, status, []), /history is unavailable/);
+});
+
+test("resolveDeployment reads the status history and refuses a newer status", async () => {
+  const calls = [];
+  const fetchImpl = async (url) => {
+    calls.push(url);
+    if (url.endsWith(`/deployments/${deploymentId}`)) return Response.json(deployment);
+    if (url.endsWith(`/deployments/${deploymentId}/statuses/${statusId}`)) return Response.json(status);
+    if (url.endsWith(`/deployments/${deploymentId}/statuses?per_page=100`)) {
+      return Response.json([
+        { id: 22852409999, created_at: "2026-01-02T00:00:00Z" },
+        status,
+      ]);
+    }
+    throw new Error(`unexpected URL ${url}`);
+  };
+  await assert.rejects(
+    () => resolveDeployment(dispatch(), "dummy-token", fetchImpl),
+    /superseded/,
+  );
+  assert.ok(calls.some((url) => url.endsWith("/statuses?per_page=100")));
+
+  const cleanFetch = async (url) => {
+    if (url.endsWith(`/deployments/${deploymentId}`)) return Response.json(deployment);
+    if (url.endsWith(`/deployments/${deploymentId}/statuses/${statusId}`)) return Response.json(status);
+    if (url.endsWith(`/deployments/${deploymentId}/statuses?per_page=100`)) return Response.json([status]);
+    throw new Error(`unexpected URL ${url}`);
+  };
+  assert.equal((await resolveDeployment(dispatch(), "dummy-token", cleanFetch)).status_id, String(statusId));
 });
 
 test("Preview requires its own matching environment and immutable target", () => {

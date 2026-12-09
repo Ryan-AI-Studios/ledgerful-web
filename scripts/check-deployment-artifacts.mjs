@@ -124,7 +124,14 @@ async function verifyNextAliases(files) {
   }
 }
 
-async function verifyStaticRoutes(directory, expected) {
+async function verifyStaticRoutes(directory, expected, packageRoot) {
+  const directoryStat = await lstat(directory);
+  requireArtifact(directoryStat.isDirectory() && !directoryStat.isSymbolicLink(),
+    "Vercel static directory must be a real directory");
+  const resolved = await realpath(directory);
+  const relative = path.relative(packageRoot, resolved);
+  requireArtifact(relative && !path.isAbsolute(relative) && relative !== ".." && !relative.startsWith(`..${path.sep}`),
+    "Vercel static directory leaves the package");
   const paths = new Set(["/404", "/500", ...[...expected].map((route) => route.toLowerCase())]);
   for (const entry of await readdir(directory, { recursive: true, withFileTypes: true })) {
     requireArtifact(!entry.isSymbolicLink(), "Unsupported Vercel static artifact alias");
@@ -198,6 +205,42 @@ async function verifyPackageFunctions(directory, files, prerender) {
   return receipts;
 }
 
+async function verifyFunctionInventory(directory, files, prerender) {
+  const allowedStems = new Set(
+    [...files.keys()].map((route) => route === "/" ? "index" : route.replace(/^\//, "")),
+  );
+  for (const route of Object.keys(prerender.dynamicRoutes ?? {})) {
+    allowedStems.add(route.replace(/^\//, ""));
+  }
+  allowedStems.add("_not-found");
+  allowedStems.add("_global-error");
+
+  const walk = async (current) => {
+    for (const entry of await readdir(current, { withFileTypes: true })) {
+      requireArtifact(!entry.isSymbolicLink(), "Unsupported Vercel function alias");
+      const absolute = path.join(current, entry.name);
+      if (entry.isDirectory()) {
+        if (entry.name.endsWith(".func")) {
+          const stem = path.relative(directory, absolute).split(path.sep).join("/").slice(0, -".func".length);
+          requireArtifact(allowedStems.has(stem), `Unsupported Vercel function route ${stem}`);
+          // Contents are validated by verifyPackageFunctions.
+        } else {
+          await walk(absolute);
+        }
+        continue;
+      }
+      requireArtifact(entry.isFile(), `Unsupported Vercel function entry ${entry.name}`);
+      const relative = path.relative(directory, absolute).split(path.sep).join("/");
+      const suffix = [packageHtmlSuffix, ".prerender-config.json"].find((candidate) =>
+        relative.endsWith(candidate));
+      requireArtifact(Boolean(suffix), `Unsupported Vercel function artifact ${relative}`);
+      const stem = relative.slice(0, -suffix.length);
+      requireArtifact(allowedStems.has(stem), `Unsupported Vercel function route ${stem}`);
+    }
+  };
+  await walk(directory);
+}
+
 function parseArgs(args) {
   const [flag, expectedSha, packageFlag, packageDir] = args;
   requireArtifact(flag === "--sha" && /^[a-f0-9]{40}$/.test(expectedSha ?? "") &&
@@ -238,14 +281,19 @@ async function main(args) {
     result.next = await verifyDocuments({ ...argsFor, files: nextFiles });
   }
   if (packageDir) {
+    const packageStat = await lstat(packageDir);
+    requireArtifact(packageStat.isDirectory() && !packageStat.isSymbolicLink(),
+      "Vercel package root must be a real directory");
+    const packageRoot = await realpath(packageDir);
     const config = await manifest(path.join(packageDir, "config.json"));
     const packageRouting = packagePolicies(config.value, publicRoutes);
     requireArtifact(routing.fallback === packageRouting.fallback && publicRoutes.every((route) =>
       routing.policies.get(route) === packageRouting.policies.get(route)), "Next and Vercel CSP route rules differ");
     const functions = path.join(packageDir, "functions");
     const staticFiles = path.join(packageDir, "static");
-    await verifyStaticRoutes(staticFiles, expected);
+    await verifyStaticRoutes(staticFiles, expected, packageRoot);
     const files = await htmlRoutes(functions, packageHtmlSuffix);
+    await verifyFunctionInventory(functions, files, prerender.value);
     const packagedNotFound = path.join(staticFiles, "404.html");
     sameRoutes(new Set([...files.keys(), "/_not-found"]), expected, "Vercel fallback HTML");
     const functionsMetadata = await verifyPackageFunctions(functions, files, prerender.value);

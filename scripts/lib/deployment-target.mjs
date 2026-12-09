@@ -74,7 +74,7 @@ export function deploymentRequest(eventName, event) {
   throw new Error("Unsupported deployment verification trigger");
 }
 
-export function verifyDeployment(request, deployment, status) {
+export function verifyDeployment(request, deployment, status, deploymentStatuses = undefined) {
   if (request?.target !== "immutable" && request?.target !== "public-alias") {
     throw new Error("Expected an immutable or public-alias target");
   }
@@ -140,6 +140,30 @@ export function verifyDeployment(request, deployment, status) {
     throw new Error("The public alias can only verify Production deployments");
   }
 
+  // A deployment can gain a newer status after the one this run accepted; the
+  // accepted status must still be the newest success for the tuple. GitHub
+  // returns statuses newest-first, and timestamps are the tie-breaker so a
+  // caller-provided list order cannot weaken the check.
+  if (deploymentStatuses !== undefined) {
+    if (!Array.isArray(deploymentStatuses) || deploymentStatuses.length === 0) {
+      throw new Error("Deployment status history is unavailable");
+    }
+    const acceptedAt = Date.parse(status.created_at ?? "");
+    if (Number.isNaN(acceptedAt)) {
+      throw new Error("Accepted deployment status has no parseable created_at");
+    }
+    const newer = deploymentStatuses.find((candidate) => {
+      const at = Date.parse(candidate?.created_at ?? "");
+      return Number.isFinite(at) && at > acceptedAt;
+    });
+    if (newer) {
+      throw new Error("A newer deployment status superseded the requested status");
+    }
+    if (!deploymentStatuses.some((candidate) => id(candidate?.id) === request.statusId)) {
+      throw new Error("The requested deployment status is not in the deployment's status history");
+    }
+  }
+
   return {
     deployment_id: request.deploymentId,
     status_id: request.statusId,
@@ -180,11 +204,12 @@ export async function resolveDeployment(request, token, fetchImpl = fetch) {
   const deploymentId = id(request?.deploymentId);
   const statusId = id(request?.statusId);
   const path = `deployments/${deploymentId}`;
-  const [deployment, status] = await Promise.all([
+  const [deployment, status, statuses] = await Promise.all([
     githubGet(path, token, fetchImpl),
     githubGet(`${path}/statuses/${statusId}`, token, fetchImpl),
+    githubGet(`${path}/statuses?per_page=100`, token, fetchImpl),
   ]);
-  return verifyDeployment({ ...request, deploymentId, statusId }, deployment, status);
+  return verifyDeployment({ ...request, deploymentId, statusId }, deployment, status, statuses);
 }
 
 export function isReviewedPreview(sha, pulls, statuses) {

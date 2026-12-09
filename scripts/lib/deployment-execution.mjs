@@ -60,6 +60,17 @@ export function smokeEnvironment(target, env) {
   return child;
 }
 
+export async function browserRan(reportPath) {
+  try {
+    const report = JSON.parse(await readFile(reportPath, "utf8"));
+    const stats = report?.stats;
+    if (!stats || typeof stats !== "object") return false;
+    return (stats.expected ?? 0) + (stats.unexpected ?? 0) + (stats.flaky ?? 0) > 0;
+  } catch {
+    return false;
+  }
+}
+
 export function runCommand(command, args, cwd, env) {
   const result = spawnSync(command, args, { cwd, env, stdio: "inherit" });
   if (result.error || result.status !== 0) {
@@ -94,13 +105,19 @@ export async function runDeploymentSmoke({
       await run(process.execPath, ["scripts/check-subresource-integrity.mjs"], cwd, child);
       await run(process.execPath, ["scripts/check-deployed-documents.mjs"], cwd, { ...child, DEPLOYMENT_RECEIPT: httpPath });
       receipt.documentsSha256 = createHash("sha256").update(await readFile(httpPath)).digest("hex");
-      await run(process.execPath, [
-        "node_modules/@playwright/test/cli.js", "test", "tests/e2e/public-site.spec.ts",
-        "--grep", "loads without runtime",
-      ], cwd, child);
-      // Only a completed browser run may claim one; a spawn or launch failure
-      // keeps the receipt at browserRun: false.
-      receipt.browserRun = true;
+      const reportPath = path.join(directory, "playwright-report.json");
+      try {
+        await run(process.execPath, [
+          "node_modules/@playwright/test/cli.js", "test", "tests/e2e/public-site.spec.ts",
+          "--grep", "loads without runtime", "--reporter=json",
+        ], cwd, { ...child, PLAYWRIGHT_JSON_OUTPUT_NAME: reportPath });
+        receipt.browserRun = true;
+      } catch (error) {
+        // A failed assertion means the browser ran; a spawn or launch failure
+        // does not. The report is the only evidence that separates them.
+        receipt.browserRun = await browserRan(reportPath);
+        throw error;
+      }
     } finally {
       if (alias) {
         receipt.aliasAfter = await aliasAssignment();
@@ -111,6 +128,7 @@ export async function runDeploymentSmoke({
   } catch (error) {
     receipt.code = outcomeCode(error, "smoke-check-failed");
     receipt.failure = error instanceof Error ? error.message : "Deployment checks failed";
+    if (error && typeof error === "object") error.receiptWritten = true;
     throw error;
   } finally {
     await writeFile(receiptPath, JSON.stringify(receipt, null, 2) + "\n");

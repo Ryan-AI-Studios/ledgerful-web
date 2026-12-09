@@ -162,9 +162,14 @@ export function extractArchive(archivePath, extractRoot, exec = execFileSync) {
     try {
       parsed = JSON.parse(detail.split(/\r?\n/).at(-1));
     } catch {}
+    // Exit 3 plus the parser's own code is a rejection; a missing interpreter
+    // or a traceback is an evidence failure, not an archive verdict.
+    const rejected = error?.status === 3 && parsed.code === "archive-entry-rejected";
     throw new PackageEvidenceError(
-      parsed.failure ?? `archive extraction rejected: ${detail || error.message}`, 1,
-      { code: "archive-entry-rejected", offendingPath: parsed.offendingPath });
+      parsed.failure ?? `archive extraction failed: ${detail || error.message}`, 1,
+      rejected
+        ? { code: "archive-entry-rejected", offendingPath: parsed.offendingPath ?? undefined }
+        : undefined);
   }
 }
 

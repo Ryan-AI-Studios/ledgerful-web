@@ -5,7 +5,10 @@ const pricingPatterns = new Set(["^/pricing(?:/)?$", "^(?!/_next)/pricing(?:/)?$
 const phaseOrder = ["filesystem", "resource", "miss", "rewrite", "hit", "error"];
 
 export function requireArtifact(condition, message, code) {
-  if (!condition) throw new Error(code ? `${code}: ${message}` : message);
+  if (condition) return;
+  const error = new Error(code ? `${code}: ${message}` : message);
+  if (code) error.code = code;
+  throw error;
 }
 
 function keysOnly(value, keys) {

@@ -249,19 +249,21 @@ export async function resolvePrebuiltDeployment({
     throw new Error(`Vercel deployment url ${deployment.url} != ${host}`);
   }
   if (deployment.projectId !== projectId) {
-    throw new Error(`Vercel deployment project ${deployment.projectId} != ${projectId}`);
+    throw new DeploymentError(
+      `Vercel deployment project ${deployment.projectId} != ${projectId}`, "deployment-id-mismatch");
   }
   if (deployment.readyState !== "READY") {
     throw new Error(`Vercel deployment ${deployment.id} is ${deployment.readyState}, not READY`);
   }
   const productionDeployment = deployment.target === "production";
   if ((expectedEnvironment === "Production") !== productionDeployment) {
-    throw new Error(
-      `Vercel deployment target ${deployment.target ?? "preview"} conflicts with ${expectedEnvironment}`);
+    throw new DeploymentError(
+      `Vercel deployment target ${deployment.target ?? "preview"} conflicts with ${expectedEnvironment}`,
+      "deployment-target-mismatch");
   }
   if (String(deployment.meta?.githubCommitSha ?? "").toLowerCase() !== sha) {
-    throw new Error(
-      `Vercel deployment commit ${deployment.meta?.githubCommitSha} != ${sha}`);
+    throw new DeploymentError(
+      `Vercel deployment commit ${deployment.meta?.githubCommitSha} != ${sha}`, "source-sha-mismatch");
   }
   return {
     deployment_id: vercelDeploymentId,

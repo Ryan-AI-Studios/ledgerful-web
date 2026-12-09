@@ -47,7 +47,7 @@ def extract(archive, root):
             name = member.name
             if not name:
                 fail("empty member name")
-            if any(ch in name for ch in ("\x00", "\r", "\n", "\\")):
+            if any(ord(ch) < 0x20 or ord(ch) == 0x7F or ch == "\\" for ch in name):
                 fail(f"control character or backslash in member name {name!r}", name)
             if name.startswith("/"):
                 fail(f"absolute member path {name!r}", name)
@@ -61,11 +61,15 @@ def extract(archive, root):
             key = "/".join(parts)
             if member.issparse():
                 fail(f"sparse member {name!r}", name)
-            if any(key.startswith("gnu.sparse.") for key in member.pax_headers):
+            if any(key.lower().startswith("gnu.sparse.") for key in member.pax_headers):
                 fail(f"sparse PAX header on {name!r}", name)
             pax_path = member.pax_headers.get("path")
-            if pax_path is not None and pax_path != name:
-                fail(f"PAX path {pax_path!r} disagrees with member name {name!r}", name)
+            if pax_path is not None:
+                if any(ord(ch) < 0x20 or ord(ch) == 0x7F or ch == "\\" for ch in pax_path):
+                    fail(f"control character or backslash in PAX path {pax_path!r}", name)
+                # tarfile strips the trailing slash from a directory name.
+                if pax_path.rstrip("/") != name or (pax_path.endswith("/") and not member.isdir()):
+                    fail(f"PAX path {pax_path!r} disagrees with member name {name!r}", name)
             if member.type not in (tarfile.REGTYPE, tarfile.AREGTYPE, tarfile.DIRTYPE):
                 fail(f"member {name!r} is not a plain file or directory", name)
             if key in seen:
@@ -80,7 +84,7 @@ def extract(archive, root):
 
             if member.isdir():
                 os.makedirs(target, exist_ok=True)
-                directory_modes.append((target, member.mode & 0o777))
+                directory_modes.append((target, (member.mode & 0o777) | 0o700))
                 continue
 
             if member.size < 0:
@@ -104,10 +108,11 @@ def extract(archive, root):
                     out.write(chunk)
             if written != member.size:
                 fail(f"member {name!r} wrote {written} bytes but declared {member.size}", name)
-            os.chmod(target, member.mode & 0o777)
+            os.chmod(target, (member.mode & 0o777) | 0o600)
             files += 1
 
-    for target, mode in reversed(directory_modes):
+    for target, mode in sorted(directory_modes,
+                               key=lambda item: item[0].count(os.sep), reverse=True):
         os.chmod(target, mode)
     return files, len(seen), total
 

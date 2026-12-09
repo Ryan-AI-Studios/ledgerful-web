@@ -310,7 +310,7 @@ async function main(args) {
   if (packageDir) {
     const packageStat = await lstat(packageDir);
     requireArtifact(packageStat.isDirectory() && !packageStat.isSymbolicLink(),
-      "Vercel package root must be a real directory");
+      "Vercel package root must be a real directory", "package-symlink-refused");
     const packageRoot = await realpath(packageDir);
     const config = await manifest(path.join(packageDir, "config.json"));
     const packageRouting = packagePolicies(config.value, publicRoutes);

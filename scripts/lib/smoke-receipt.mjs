@@ -19,6 +19,7 @@ export const SMOKE_CODES = new Set([
   "package-inventory-mismatch",
   "package-layout-invalid",
   "package-symlink-refused",
+  "package-uninventoried-function-entry",
   "provenance-field-missing",
   "source-sha-mismatch",
   "superseded",

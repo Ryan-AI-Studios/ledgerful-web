@@ -3,6 +3,7 @@ import process from "node:process";
 import { writeFailureReceipt } from "./lib/smoke-receipt.mjs";
 import {
   deploymentRequest,
+  repository,
   requireReviewedPrebuilt,
   resolveDeployment,
   resolvePrebuiltDeployment,
@@ -30,9 +31,13 @@ async function main() {
     // script is not safe only because of its caller.
     const event = JSON.parse(await readFile(GITHUB_EVENT_PATH, "utf8"));
     if (GITHUB_EVENT_NAME !== "workflow_dispatch" ||
-        event.repository?.full_name !== process.env.GITHUB_REPOSITORY ||
+        event.repository?.full_name !== repository ||
+        event.repository?.fork !== false ||
+        (process.env.GITHUB_REPOSITORY !== undefined && process.env.GITHUB_REPOSITORY !== repository) ||
         event.ref !== "refs/heads/main") {
-      throw new Error("A prebuilt dispatch must be a workflow_dispatch from refs/heads/main");
+      throw new Error(
+        `A prebuilt dispatch must be a workflow_dispatch on ${repository} from refs/heads/main`,
+      );
     }
     target = await resolvePrebuiltDeployment({
       vercelDeploymentId,

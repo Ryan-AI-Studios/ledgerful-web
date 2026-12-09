@@ -21,7 +21,7 @@ import {
   verifyAttestation,
 } from "../scripts/fetch-deployment-package.mjs";
 import { collectInventory } from "../scripts/lib/deployment-manifest.mjs";
-import { runDeploymentSmoke } from "../scripts/lib/deployment-execution.mjs";
+import { browserRan, runDeploymentSmoke } from "../scripts/lib/deployment-execution.mjs";
 import { failureReceipt, outcomeCode } from "../scripts/lib/smoke-receipt.mjs";
 
 const sha = "a".repeat(40);
@@ -195,6 +195,42 @@ ${body.split("\n").map((line) => `    ${line}`).join("\n")}
   const dup = outcome(() => extractArchive(duplicate, path.join(work, "dup-out")));
   assert.equal(dup.code, "archive-entry-rejected");
   assert.match(dup.message, /duplicate member/);
+});
+
+test("case 11: a missing interpreter is an evidence failure, not an archive verdict", async (t) => {
+  const work = await mkdtemp(path.join(tmpdir(), "smoke-interpreter-"));
+  cleanup(t, work);
+
+  const missing = outcome(() => extractArchive("archive.tgz", path.join(work, "out"), () => {
+    throw Object.assign(new Error("spawn python ENOENT"), { code: "ENOENT" });
+  }));
+  assert.equal(missing.code, undefined);
+  assert.match(missing.message, /archive extraction failed/);
+
+  const rejected = outcome(() => extractArchive("archive.tgz", path.join(work, "out2"), () => {
+    throw Object.assign(new Error("rejected"), {
+      status: 3,
+      stderr: JSON.stringify({
+        code: "archive-entry-rejected", offendingPath: "../escape", failure: "traversing member path",
+      }),
+    });
+  }));
+  assert.equal(rejected.code, "archive-entry-rejected");
+  assert.equal(rejected.offendingPath, "../escape");
+});
+
+test("browserRun follows the Playwright report, not the spawn", async (t) => {
+  const work = await mkdtemp(path.join(tmpdir(), "smoke-report-"));
+  cleanup(t, work);
+  const report = path.join(work, "report.json");
+
+  assert.equal(await browserRan(report), false);
+  await writeFile(report, JSON.stringify({ stats: { expected: 0, unexpected: 0, flaky: 0 } }));
+  assert.equal(await browserRan(report), false);
+  await writeFile(report, JSON.stringify({ stats: { expected: 0, unexpected: 1, flaky: 0 } }));
+  assert.equal(await browserRan(report), true);
+  await writeFile(report, "not json");
+  assert.equal(await browserRan(report), false);
 });
 
 test("case 7a/7b: a symlinked root and a symlink inside the tree are refused", async (t) => {

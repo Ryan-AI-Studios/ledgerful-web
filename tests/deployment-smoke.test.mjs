@@ -464,7 +464,7 @@ test("prebuilt Preview review accepts a reviewed head that contains the deployed
 test("prebuilt dispatch resolves a CLI deployment by dpl id and origin", async () => {
   const host = "ledgerful-abc123456-ryan-bourgoin-s-projects.vercel.app";
   const prebuiltOrigin = `https://${host}`;
-  const body = { id: "dpl_exact", url: host, projectId: "prj_1", meta: { githubCommitSha: sha } };
+  const body = { id: "dpl_exact", url: host, projectId: "prj_1", readyState: "READY", target: null, meta: { githubCommitSha: sha } };
   const fetchImpl = async (url, options) => {
     assert.equal(new URL(url).origin, "https://api.vercel.com");
     assert.equal(new URL(url).pathname, `/v13/deployments/${host}`);

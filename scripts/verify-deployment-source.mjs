@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
 import process from "node:process";
-import { requireReviewedPreview } from "./lib/deployment-target.mjs";
+import { requireReviewedPrebuilt } from "./lib/deployment-target.mjs";
 
 const { DEPLOYMENT_SHA, DEPLOYMENT_ENVIRONMENT, GH_TOKEN } = process.env;
 if (!/^[0-9a-f]{40}$/.test(DEPLOYMENT_SHA ?? "") || !GH_TOKEN) {
@@ -16,7 +16,7 @@ if (DEPLOYMENT_ENVIRONMENT === "Production") {
 } else if (DEPLOYMENT_ENVIRONMENT === "Preview") {
   // The owner authorized one protected Preview for 0612; the review gate still
   // runs, and the result is explicitly agent-run evidence.
-  await requireReviewedPreview(DEPLOYMENT_SHA, GH_TOKEN);
+  await requireReviewedPrebuilt(DEPLOYMENT_SHA, GH_TOKEN);
 } else {
   throw new Error("Unsupported deployment environment");
 }

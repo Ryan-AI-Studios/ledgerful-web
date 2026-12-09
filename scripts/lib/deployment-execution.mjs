@@ -78,7 +78,7 @@ export async function runDeploymentSmoke({
   const receiptPath = path.join(directory, "deployment-smoke.json");
   const receipt = {
     target, transport, workflowRunId: child.GITHUB_RUN_ID,
-    access: target.environment === "Preview" ? "protected-preview-bypass" : "anonymous",
+    access: child.VERCEL_AUTOMATION_BYPASS_SECRET ? "protected-preview-bypass" : "anonymous",
     eventDispatchEquivalence: "unverified",
     outcome: "failed",
   };

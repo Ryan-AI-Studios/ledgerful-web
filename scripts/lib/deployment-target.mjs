@@ -220,6 +220,9 @@ export async function resolvePrebuiltDeployment({
   if (typeof token !== "string" || token.length === 0) {
     throw new Error("A Vercel read token is required to verify the deployment");
   }
+  if (typeof projectId !== "string" || projectId.length === 0) {
+    throw new Error("The Vercel project id is required to verify the deployment");
+  }
   const request = new URL(`https://api.vercel.com/v13/deployments/${host}`);
   if (teamId) request.searchParams.set("teamId", teamId);
   const response = await fetchImpl(request, {
@@ -237,8 +240,16 @@ export async function resolvePrebuiltDeployment({
   if (deployment.url !== host) {
     throw new Error(`Vercel deployment url ${deployment.url} != ${host}`);
   }
-  if (projectId && deployment.projectId !== projectId) {
+  if (deployment.projectId !== projectId) {
     throw new Error(`Vercel deployment project ${deployment.projectId} != ${projectId}`);
+  }
+  if (deployment.readyState !== "READY") {
+    throw new Error(`Vercel deployment ${deployment.id} is ${deployment.readyState}, not READY`);
+  }
+  const productionDeployment = deployment.target === "production";
+  if ((expectedEnvironment === "Production") !== productionDeployment) {
+    throw new Error(
+      `Vercel deployment target ${deployment.target ?? "preview"} conflicts with ${expectedEnvironment}`);
   }
   if (String(deployment.meta?.githubCommitSha ?? "").toLowerCase() !== sha) {
     throw new Error(

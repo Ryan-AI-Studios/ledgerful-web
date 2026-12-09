@@ -52,6 +52,8 @@ jobs:
     permissions:
       contents: read
       deployments: read
+      pull-requests: read
+      statuses: read
     runs-on: ubuntu-latest
     outputs:
       sha: ${{ steps.target.outputs.sha }}
@@ -114,7 +116,6 @@ jobs:
       DEPLOYMENT_STATUS_ID: ${{ needs.resolve.outputs.status_id }}
       DEPLOYMENT_IMMUTABLE_ORIGIN: ${{ needs.resolve.outputs.immutable_origin }}
       VERCEL_DEPLOYMENT_ID: ${{ needs.resolve.outputs.vercel_deployment_id }}
-      VERCEL_DEPLOYMENT_READ_TOKEN: ${{ secrets.VERCEL_DEPLOYMENT_READ_TOKEN }}
       VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID }}
       VERCEL_PROJECT_ID: ${{ vars.VERCEL_PROJECT_ID }}
     steps:
@@ -142,6 +143,7 @@ jobs:
       - name: Fetch and verify the deployment's retained package
         env:
           GH_TOKEN: ${{ github.token }}
+          VERCEL_DEPLOYMENT_READ_TOKEN: ${{ secrets.VERCEL_DEPLOYMENT_READ_TOKEN }}
         run: node scripts/fetch-deployment-package.mjs
 
       - name: Install Playwright Chromium

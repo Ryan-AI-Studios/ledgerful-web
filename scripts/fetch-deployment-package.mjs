@@ -23,6 +23,7 @@
 
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
+import { realpathSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -119,9 +120,16 @@ export async function resolveVercelDeploymentId({ origin, token, teamId, project
   if (deployment.url !== host) {
     throw new PackageEvidenceError(`Vercel deployment url ${deployment.url} != ${host}`);
   }
-  if (projectId && deployment.projectId !== projectId) {
+  if (typeof projectId !== "string" || projectId.length === 0) {
+    throw new PackageEvidenceError("The Vercel project id is required", 2);
+  }
+  if (deployment.projectId !== projectId) {
     throw new PackageEvidenceError(`Vercel deployment project ${deployment.projectId} != ${projectId}`);
   }
+  if (deployment.readyState !== "READY") {
+    throw new PackageEvidenceError(`Vercel deployment ${deployment.id} is ${deployment.readyState}, not READY`);
+  }
+
   if (String(deployment.meta?.githubCommitSha ?? "").toLowerCase() !== sha) {
     throw new PackageEvidenceError(`Vercel deployment commit ${deployment.meta?.githubCommitSha} != ${sha}`);
   }
@@ -152,24 +160,23 @@ async function main() {
 
   if (!/^[a-f0-9]{40}$/.test(sha)) throw new PackageEvidenceError("DEPLOYMENT_SHA is not a full SHA", 2);
 
-  // A pre-resolved id is allowed for a manual preflight; the manifest and
-  // attestation checks below still bind it to the SHA and workflow.
+  // The Vercel API is always consulted; a supplied id must match what the
+  // origin resolves to, so a mismatched pair cannot be smuggled in.
   const knownId = process.env.VERCEL_DEPLOYMENT_ID;
-  let deploymentId;
-  if (knownId) {
-    if (!/^dpl_[A-Za-z0-9]+$/.test(knownId)) {
-      throw new PackageEvidenceError(`VERCEL_DEPLOYMENT_ID ${knownId} is not a deployment id`, 2);
-    }
-    deploymentId = knownId;
-  } else {
-    const vercelToken = requireEnv("VERCEL_DEPLOYMENT_READ_TOKEN");
-    deploymentId = await resolveVercelDeploymentId({
-      origin,
-      token: vercelToken,
-      teamId: process.env.VERCEL_ORG_ID,
-      projectId: process.env.VERCEL_PROJECT_ID,
-      sha,
-    });
+  if (knownId && !/^dpl_[A-Za-z0-9]+$/.test(knownId)) {
+    throw new PackageEvidenceError(`VERCEL_DEPLOYMENT_ID ${knownId} is not a deployment id`, 2);
+  }
+  const vercelToken = requireEnv("VERCEL_DEPLOYMENT_READ_TOKEN");
+  const deploymentId = await resolveVercelDeploymentId({
+    origin,
+    token: vercelToken,
+    teamId: process.env.VERCEL_ORG_ID,
+    projectId: process.env.VERCEL_PROJECT_ID,
+    sha,
+  });
+  if (knownId && knownId !== deploymentId) {
+    throw new PackageEvidenceError(
+      `VERCEL_DEPLOYMENT_ID ${knownId} != resolved ${deploymentId}`);
   }
 
   const artifactName = `deployment-manifest-${deploymentId}`;
@@ -184,6 +191,16 @@ async function main() {
   });
   await writeFile(zipPath, zip);
 
+  const members = execFileSync("unzip", ["-Z1", zipPath], { encoding: "utf8" })
+    .split(/\r?\n/)
+    .filter(Boolean);
+  const expectedMembers = new Set(["deployment-manifest.json", "build-raw/site.tgz"]);
+  for (const member of members) {
+    if (member.endsWith("/")) continue;
+    if (!expectedMembers.has(member)) {
+      throw new PackageEvidenceError(`unexpected artifact member ${member}`);
+    }
+  }
   const unpacked = path.join(work, "artifact");
   await mkdir(unpacked, { recursive: true });
   execFileSync("unzip", ["-q", zipPath, "-d", unpacked]);
@@ -209,7 +226,8 @@ async function main() {
     execFileSync("gh", [
       "attestation", "verify", subject,
       "--repo", repo,
-      "--signer-workflow", manifest.workflow_ref,
+      "--cert-identity", `https://github.com/${manifest.workflow_ref}`,
+      "--deny-self-hosted-runners",
     ], { env: { ...process.env, GH_TOKEN: process.env.GH_TOKEN }, stdio: "pipe" });
   }
 
@@ -249,7 +267,7 @@ async function main() {
   }));
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
   main().catch((error) => {
     console.error(`Deployment package evidence failed: ${error.message}`);
     process.exitCode = error instanceof PackageEvidenceError ? error.exitCode : 1;

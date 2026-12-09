@@ -113,35 +113,26 @@ export function validateManifest(manifest, expected) {
   return manifest;
 }
 
-export function requireArtifactMembers(members) {
-  const required = new Set(["deployment-manifest.json", "build-raw/site.tgz"]);
-  const seen = new Set();
-  for (const member of members) {
-    const directory = member.endsWith("/");
-    const key = member.replace(/\/+$/, "");
-    if (directory && key !== "build-raw") {
-      throw new PackageEvidenceError(`unexpected artifact directory ${member}`, 1,
-        { code: "untrusted-artifact-producer", offendingPath: member });
-    }
-    if (!directory && !required.has(member)) {
-      throw new PackageEvidenceError(`unexpected artifact member ${member}`, 1,
-        { code: "untrusted-artifact-producer", offendingPath: member });
-    }
-    if (member.startsWith("/") || member.includes("\\") || key.split("/").includes("..")) {
-      throw new PackageEvidenceError(`unsafe artifact member ${member}`, 1,
-        { code: "untrusted-artifact-producer", offendingPath: member });
-    }
-    if (seen.has(key)) {
-      throw new PackageEvidenceError(`duplicate artifact member ${member}`, 1,
-        { code: "untrusted-artifact-producer", offendingPath: member });
-    }
-    seen.add(key);
-  }
-  for (const name of required) {
-    if (!seen.has(name)) {
-      throw new PackageEvidenceError(`archive is missing ${name}`, 1,
-        { code: "package-evidence-missing", offendingPath: name });
-    }
+export function extractArtifactZip(zipPath, destination, exec = execFileSync) {
+  try {
+    exec(pythonExecutable(), [
+      path.join(path.dirname(fileURLToPath(import.meta.url)), "extract-deployment-artifact.py"),
+      zipPath,
+      destination,
+    ], { stdio: ["ignore", "pipe", "pipe"] });
+  } catch (error) {
+    const detail = String(error?.stderr ?? "").trim();
+    let parsed = {};
+    try {
+      parsed = JSON.parse(detail.split(/\r?\n/).at(-1));
+    } catch {}
+    const rejected = error?.status === 3 &&
+      (parsed.code === "archive-entry-rejected" || parsed.code === "package-evidence-missing");
+    throw new PackageEvidenceError(
+      parsed.failure ?? `artifact extraction failed: ${detail || error.message}`, 1,
+      rejected
+        ? { code: parsed.code, offendingPath: parsed.offendingPath ?? undefined }
+        : undefined);
   }
 }
 
@@ -332,12 +323,11 @@ async function main() {
   });
   await writeFile(zipPath, zip);
 
-  requireArtifactMembers(
-    execFileSync("unzip", ["-Z1", zipPath], { encoding: "utf8" }).split(/\r?\n/).filter(Boolean),
-  );
+  // One parser reads the zip: it enforces the exact member set and the entry
+  // type, and streams the members, so no link or device is ever materialized.
   const unpacked = path.join(work, "artifact");
   await mkdir(unpacked, { recursive: true });
-  execFileSync("unzip", ["-q", zipPath, "-d", unpacked]);
+  extractArtifactZip(zipPath, unpacked);
 
   const manifestPath = path.join(unpacked, "deployment-manifest.json");
   const archivePath = path.join(unpacked, "build-raw", "site.tgz");

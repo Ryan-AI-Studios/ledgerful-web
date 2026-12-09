@@ -12,9 +12,9 @@ import path from "node:path";
 import test from "node:test";
 import {
   extractArchive,
+  extractArtifactZip,
   pythonExecutable,
   requireArchiveDigest,
-  requireArtifactMembers,
   requireInventory,
   selectArtifact,
   validateManifest,
@@ -109,7 +109,7 @@ test("case 2/3: archive digest and recomputed inventory codes", () => {
   );
 });
 
-test("case 1/10: artifact selection and an extra artifact member", () => {
+test("case 1/10: artifact selection separates missing from competing evidence", () => {
   assert.equal(outcome(() => selectArtifact([])).code, "package-evidence-missing");
   const one = { id: 1, expired: false, workflow_run: { id: 7 } };
   assert.equal(selectArtifact([one]).id, 1);
@@ -118,19 +118,6 @@ test("case 1/10: artifact selection and an extra artifact member", () => {
     outcome(() => selectArtifact([{ ...one, workflow_run: { id: 8 } }], 7)).code,
     "untrusted-artifact-producer",
   );
-
-  assert.doesNotThrow(() => requireArtifactMembers([
-    "build-raw/", "build-raw/site.tgz", "deployment-manifest.json",
-  ]));
-  for (const [members, code] of [
-    [["deployment-manifest.json"], "package-evidence-missing"],
-    [["deployment-manifest.json", "build-raw/site.tgz", "extra.json"], "untrusted-artifact-producer"],
-    [["deployment-manifest.json", "build-raw/site.tgz", "other/"], "untrusted-artifact-producer"],
-    [["deployment-manifest.json", "build-raw/site.tgz", "../escape"], "untrusted-artifact-producer"],
-    [["deployment-manifest.json", "deployment-manifest.json", "build-raw/site.tgz"], "untrusted-artifact-producer"],
-  ]) {
-    assert.equal(outcome(() => requireArtifactMembers(members)).code, code, members.join(","));
-  }
 });
 
 test("case 11: the one-parser extractor refuses links, traversal and duplicates", async (t) => {
@@ -326,6 +313,139 @@ test("browserRun follows the Playwright report, not the spawn", async (t) => {
   assert.equal(await browserRan(report), true);
   await writeFile(report, "not json");
   assert.equal(await browserRan(report), false);
+});
+
+test("case 1/10/11: the artifact zip parser enforces the member set and entry type", async (t) => {
+  const python = spawnSync(pythonExecutable(), ["--version"], { encoding: "utf8" });
+  if (python.error || python.status !== 0) {
+    t.skip("python is unavailable on this host");
+    return;
+  }
+  const work = await mkdtemp(path.join(tmpdir(), "smoke-zip-"));
+  cleanup(t, work);
+
+  const build = (name, body) => {
+    const zip = path.join(work, name);
+    const result = spawnSync(pythonExecutable(), ["-c", body, zip], { encoding: "utf8" });
+    assert.equal(result.status, 0, result.stderr);
+    return zip;
+  };
+  const script = (entries) => [
+    "import sys, zipfile",
+    "z = zipfile.ZipFile(sys.argv[1], 'w')",
+    ...entries,
+    "z.close()",
+  ].join("\n");
+  const regular = (name, data) => [
+    `info = zipfile.ZipInfo(${JSON.stringify(name)})`,
+    "info.create_system = 3",
+    "info.external_attr = (0o100644 << 16)",
+    `z.writestr(info, ${data})`,
+  ];
+
+  const good = build("good.zip", script([
+    ...regular("deployment-manifest.json", "b'{}'"),
+    ...regular("build-raw/site.tgz", "b'x'"),
+  ]));
+  const goodOut = path.join(work, "good-out");
+  assert.doesNotThrow(() => extractArtifactZip(good, goodOut));
+  assert.equal((await readFile(path.join(goodOut, "deployment-manifest.json"), "utf8")), "{}");
+
+  // archiver-style: permission bits without a file-type nibble.
+  const archiver = build("archiver.zip", script([
+    "for name, data in (('deployment-manifest.json', b'{}'), ('build-raw/site.tgz', b'x')):",
+    "    info = zipfile.ZipInfo(name)",
+    "    info.create_system = 3",
+    "    info.external_attr = (0o644 << 16)",
+    "    z.writestr(info, data)",
+  ]));
+  assert.doesNotThrow(() => extractArtifactZip(archiver, path.join(work, "archiver-out")));
+
+  const symlink = build("link.zip", script([
+    "info = zipfile.ZipInfo('deployment-manifest.json')",
+    "info.create_system = 3",
+    "info.external_attr = (0o120777 << 16)",
+    "z.writestr(info, '/etc/passwd')",
+    ...regular("build-raw/site.tgz", "b'x'"),
+  ]));
+  const linkCase = outcome(() => extractArtifactZip(symlink, path.join(work, "link-out")));
+  assert.equal(linkCase.code, "archive-entry-rejected");
+  assert.equal(linkCase.offendingPath, "deployment-manifest.json");
+  assert.match(linkCase.message, /not a regular file or directory/);
+
+  const extra = build("extra.zip", script([
+    ...regular("deployment-manifest.json", "b'{}'"),
+    ...regular("build-raw/site.tgz", "b'x'"),
+    ...regular("extra.json", "b'x'"),
+  ]));
+  const extraCase = outcome(() => extractArtifactZip(extra, path.join(work, "extra-out")));
+  assert.equal(extraCase.code, "archive-entry-rejected");
+  assert.equal(extraCase.offendingPath, "extra.json");
+
+  const missing = build("missing.zip", script([...regular("deployment-manifest.json", "b'{}'")]));
+  const missingCase = outcome(() => extractArtifactZip(missing, path.join(work, "missing-out")));
+  assert.equal(missingCase.code, "package-evidence-missing");
+  assert.equal(missingCase.offendingPath, "build-raw/site.tgz");
+
+  const traversal = build("traversal.zip", script([
+    ...regular("../escape", "b'x'"),
+    ...regular("deployment-manifest.json", "b'{}'"),
+    ...regular("build-raw/site.tgz", "b'x'"),
+  ]));
+  const traversalCase = outcome(() => extractArtifactZip(traversal, path.join(work, "escape-out")));
+  assert.equal(traversalCase.code, "archive-entry-rejected");
+  assert.equal(traversalCase.offendingPath, "../escape");
+
+  const broken = path.join(work, "broken.zip");
+  await writeFile(broken, "not a zip");
+  const brokenCase = outcome(() => extractArtifactZip(broken, path.join(work, "broken-out")));
+  assert.equal(brokenCase.code, undefined, "an unreadable artifact is not a member verdict");
+
+  // A crafted archive whose reported name (a 0x7075 Unicode Path alias) hides a
+  // traversal name is refused on the disagreement, not on the alias.
+  const aliased = build("aliased.zip", [
+    "import struct, sys, zipfile, zlib",
+    "z = zipfile.ZipFile(sys.argv[1], 'w')",
+    "z.writestr('../evil', b'x')",
+    "z.writestr('build-raw/site.tgz', b'x')",
+    "z.close()",
+    "raw = bytearray(open(sys.argv[1], 'rb').read())",
+    "index = raw.find(b'PK\\x01\\x02')",
+    "name_len = struct.unpack_from('<H', raw, index + 28)[0]",
+    "extra_len = struct.unpack_from('<H', raw, index + 30)[0]",
+    "name = bytes(raw[index + 46:index + 46 + name_len])",
+    "payload = struct.pack('<BI', 1, zlib.crc32(name) & 0xFFFFFFFF) + b'deployment-manifest.json'",
+    "extra = struct.pack('<HH', 0x7075, len(payload)) + payload",
+    "start = index + 46 + name_len",
+    "raw[start:start + extra_len] = extra",
+    "struct.pack_into('<H', raw, index + 30, len(extra))",
+    "eocd = raw.rfind(b'PK\\x05\\x06')",
+    "size = struct.unpack_from('<I', raw, eocd + 12)[0]",
+    "struct.pack_into('<I', raw, eocd + 12, size + len(extra) - extra_len)",
+    "open(sys.argv[1], 'wb').write(bytes(raw))",
+  ].join("\n"));
+  const aliasCase = outcome(() => extractArtifactZip(aliased, path.join(work, "alias-out")));
+  assert.equal(aliasCase.code, "archive-entry-rejected");
+  assert.equal(aliasCase.offendingPath, "../evil");
+  assert.match(aliasCase.message, /disagrees/);
+
+  // An encrypted member cannot be read, so the artifact is unreadable rather
+  // than a member verdict.
+  const encrypted = build("encrypted.zip", [
+    "import struct, sys, zipfile",
+    "z = zipfile.ZipFile(sys.argv[1], 'w')",
+    "z.writestr('deployment-manifest.json', b'{}')",
+    "z.writestr('build-raw/site.tgz', b'x')",
+    "z.close()",
+    "raw = bytearray(open(sys.argv[1], 'rb').read())",
+    "struct.pack_into('<H', raw, 6, struct.unpack_from('<H', raw, 6)[0] | 0x1)",
+    "index = raw.find(b'PK\\x01\\x02')",
+    "struct.pack_into('<H', raw, index + 8, struct.unpack_from('<H', raw, index + 8)[0] | 0x1)",
+    "open(sys.argv[1], 'wb').write(bytes(raw))",
+  ].join("\n"));
+  const encryptedCase = outcome(() => extractArtifactZip(encrypted, path.join(work, "enc-out")));
+  assert.equal(encryptedCase.code, undefined, "an unreadable member is not a member verdict");
+  assert.match(encryptedCase.message, /could not be extracted:.*encrypted/);
 });
 
 test("case 7a/7b: a symlinked root and a symlink inside the tree are refused", async (t) => {

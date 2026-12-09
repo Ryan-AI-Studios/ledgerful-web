@@ -1,4 +1,4 @@
-import { lstat, readFile, readdir, realpath } from "node:fs/promises";
+import { lstat, readFile, readdir, realpath, stat } from "node:fs/promises";
 import path from "node:path";
 import process from "node:process";
 import { inspectDocument, sha256, verifyDocumentCsp } from "./lib/deployment-document.mjs";
@@ -205,7 +205,7 @@ async function verifyPackageFunctions(directory, files, prerender) {
   return receipts;
 }
 
-async function verifyFunctionInventory(directory, files, prerender) {
+async function verifyFunctionInventory(directory, files, prerender, packageRoot) {
   const allowedStems = new Set(
     [...files.keys()].map((route) => route === "/" ? "index" : route.replace(/^\//, "")),
   );
@@ -217,9 +217,16 @@ async function verifyFunctionInventory(directory, files, prerender) {
 
   const walk = async (current) => {
     for (const entry of await readdir(current, { withFileTypes: true })) {
-      requireArtifact(!entry.isSymbolicLink(), "Unsupported Vercel function alias");
       const absolute = path.join(current, entry.name);
-      if (entry.isDirectory()) {
+      const relativeToFunctions = path.relative(directory, absolute).split(path.sep).join("/");
+      // Vercel may materialize a function entry as an inside-package alias; it
+      // must never leave the package, and the route stem still has to be known.
+      const resolved = await realpath(absolute);
+      const inside = path.relative(packageRoot, resolved);
+      requireArtifact(inside && !path.isAbsolute(inside) && inside !== ".." && !inside.startsWith(`..${path.sep}`),
+        `Vercel function entry leaves the package: ${relativeToFunctions}`);
+      const info = await stat(absolute);
+      if (info.isDirectory()) {
         if (entry.name.endsWith(".func")) {
           const stem = path.relative(directory, absolute).split(path.sep).join("/").slice(0, -".func".length);
           requireArtifact(allowedStems.has(stem), `Unsupported Vercel function route ${stem}`);
@@ -229,12 +236,11 @@ async function verifyFunctionInventory(directory, files, prerender) {
         }
         continue;
       }
-      requireArtifact(entry.isFile(), `Unsupported Vercel function entry ${entry.name}`);
-      const relative = path.relative(directory, absolute).split(path.sep).join("/");
+      requireArtifact(info.isFile(), `Unsupported Vercel function entry ${relativeToFunctions}`);
       const suffix = [packageHtmlSuffix, ".prerender-config.json"].find((candidate) =>
-        relative.endsWith(candidate));
-      requireArtifact(Boolean(suffix), `Unsupported Vercel function artifact ${relative}`);
-      const stem = relative.slice(0, -suffix.length);
+        relativeToFunctions.endsWith(candidate));
+      requireArtifact(Boolean(suffix), `Unsupported Vercel function artifact ${relativeToFunctions}`);
+      const stem = relativeToFunctions.slice(0, -suffix.length);
       requireArtifact(allowedStems.has(stem), `Unsupported Vercel function route ${stem}`);
     }
   };
@@ -293,7 +299,7 @@ async function main(args) {
     const staticFiles = path.join(packageDir, "static");
     await verifyStaticRoutes(staticFiles, expected, packageRoot);
     const files = await htmlRoutes(functions, packageHtmlSuffix);
-    await verifyFunctionInventory(functions, files, prerender.value);
+    await verifyFunctionInventory(functions, files, prerender.value, packageRoot);
     const packagedNotFound = path.join(staticFiles, "404.html");
     sameRoutes(new Set([...files.keys(), "/_not-found"]), expected, "Vercel fallback HTML");
     const functionsMetadata = await verifyPackageFunctions(functions, files, prerender.value);

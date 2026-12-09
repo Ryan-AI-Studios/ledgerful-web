@@ -44,7 +44,11 @@ permissions: {}
 
 jobs:
   resolve:
-    environment: vercel-web
+    # Secrets only: a deployment record here would emit deployment_status and
+    # re-trigger this very workflow.
+    environment:
+      name: vercel-web
+      deployment: false
     if: >-
       github.repository == 'Ryan-AI-Studios/ledgerful-web' &&
       ((github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
@@ -104,7 +108,9 @@ jobs:
 
   runtime:
     needs: resolve
-    environment: vercel-web
+    environment:
+      name: vercel-web
+      deployment: false
     if: >-
       github.workflow_ref == 'Ryan-AI-Studios/ledgerful-web/.github/workflows/deploy-smoke.yml@refs/heads/main' ||
       (needs.resolve.outputs.environment == 'Production' && github.workflow_sha == needs.resolve.outputs.sha)

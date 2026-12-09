@@ -46,6 +46,8 @@ def extract(archive, root):
     root = os.path.abspath(root)
     os.makedirs(root, exist_ok=True)
     seen = set()
+    file_keys = set()
+    directories = set()
     files = 0
     total = 0
     directory_modes = []
@@ -65,6 +67,10 @@ def extract(archive, root):
                 fail(f"member {name!r} has no path", name)
             if any(part == ".." for part in parts):
                 fail(f"traversing member path {name!r}", name)
+            if os.name == "nt" and any(":" in part for part in parts):
+                # Windows would read C:foo as drive-relative and stream:name as
+                # an alternate data stream, both outside the member's own name.
+                fail(f"member {name!r} contains a drive or stream separator", name)
 
             key = "/".join(parts)
             if member.issparse():
@@ -82,7 +88,17 @@ def extract(archive, root):
                 fail(f"member {name!r} is not a plain file or directory", name)
             if key in seen:
                 fail(f"duplicate member {key!r}", key)
+            # Decide file/directory collisions by member key, not by whichever
+            # OS error a later write happens to raise.
+            parents = {"/".join(parts[:index]) for index in range(1, len(parts))}
+            below = parents & file_keys
+            if below:
+                fail(f"member {name!r} is below existing file {max(below, key=len)!r}", name)
+            if not member.isdir() and key in directories:
+                fail(f"member {name!r} collides with an existing directory {key!r}", key)
             seen.add(key)
+            directories.update(parents)
+            (directories if member.isdir() else file_keys).add(key)
             if len(seen) > MAX_MEMBERS:
                 fail("archive has too many members")
 
@@ -129,6 +145,12 @@ def extract(archive, root):
                 fail(f"member {name!r} wrote {written} bytes but declared {member.size}", name)
             os.chmod(target, (member.mode & 0o777) | 0o600)
             files += 1
+
+        # Iteration stops quietly at a damaged header. After a real
+        # end-of-archive marker the remainder is zero padding only.
+        remainder = tf.fileobj.read()
+        if len(remainder) < tarfile.BLOCKSIZE or remainder.strip(b"\0"):
+            host_failure("archive has no end-of-archive marker after its last member")
 
     for target, mode in sorted(directory_modes,
                                key=lambda item: item[0].count(os.sep), reverse=True):

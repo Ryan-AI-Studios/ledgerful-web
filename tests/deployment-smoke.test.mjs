@@ -621,7 +621,9 @@ test("alias qualification brackets anonymous HTTP and Chromium, and detects reas
     return { runSmoke, receipt, seen };
   }
   const stable = await exercise(t, aliasBody);
-  assert.equal((await stable.runSmoke()).outcome, "passed");
+  const stableReceipt = await stable.runSmoke();
+  assert.equal(stableReceipt.outcome, "passed");
+  assert.equal(stableReceipt.browserRun, true);
   assert.equal((await stable.receipt()).access, "anonymous");
   assert.deepEqual(stable.seen, [
     "alias-before", "scripts/check-subresource-integrity.mjs", "scripts/check-deployed-documents.mjs",

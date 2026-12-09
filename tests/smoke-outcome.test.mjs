@@ -185,6 +185,22 @@ ${body.split("\n").map((line) => `    ${line}`).join("\n")}
   assert.equal(escape.code, "archive-entry-rejected");
   assert.equal(escape.offendingPath, "../escape.txt");
 
+  const reverse = await build("reverse", [
+    "data = b\"x\"",
+    "for name in (\"a/b\", \"a\"):",
+    "    info = tarfile.TarInfo(name)",
+    "    info.size = len(data)",
+    "    tf.addfile(info, io.BytesIO(data))",
+  ].join("\n"));
+  const reverseCase = outcome(() => extractArchive(reverse, path.join(work, "reverse-out")));
+  assert.equal(reverseCase.code, "archive-entry-rejected");
+  assert.equal(reverseCase.offendingPath, "a");
+
+  const truncated = path.join(work, "truncated.tgz");
+  await writeFile(truncated, Buffer.from([0x1f, 0x8b, 0x08, 0x00, 1, 2, 3, 4, 5, 6, 7, 8]));
+  const truncatedCase = outcome(() => extractArchive(truncated, path.join(work, "truncated-out")));
+  assert.equal(truncatedCase.code, undefined, "a damaged stream is not a member verdict");
+
   const duplicate = await build("duplicate", [
     "data = b\"x\"",
     "for name in (\"a.txt\", \"./a.txt\"):",
@@ -317,6 +333,38 @@ test("a receipt never promotes a Node system error code to an outcome code", () 
   assert.equal(receipt.outcome, "failed");
   assert.equal(receipt.phase, "package-evidence");
   assert.equal(receipt.code, "package-evidence-missing");
+  assert.equal(receipt.browserRun, false);
+});
+
+test("a successful smoke that executed no browser test fails", async (t) => {
+  const origin = "https://ledgerful-8hcb0waf2-ryan-bourgoin-s-projects.vercel.app";
+  const target = {
+    sha, environment: "Preview", expect_indexing: "false",
+    deployment_id: "4242", status_id: "4343", target: "immutable",
+    base_url: origin, immutable_origin: origin,
+  };
+  const cwd = await mkdtemp(path.join(tmpdir(), "smoke-skip-"));
+  cleanup(t, cwd);
+
+  await assert.rejects(() => runDeploymentSmoke({
+    target, env: {}, cwd, transport: "test",
+    run: (_command, _args, _cwd, child) => {
+      if (child.DEPLOYMENT_RECEIPT) return writeFile(child.DEPLOYMENT_RECEIPT, "receipt\n");
+      if (child.PLAYWRIGHT_JSON_OUTPUT_NAME) {
+        return writeFile(child.PLAYWRIGHT_JSON_OUTPUT_NAME, JSON.stringify({
+          stats: { expected: 0, unexpected: 0, flaky: 0 },
+          suites: [{ specs: [{ tests: [{ results: [{ status: "skipped" }] }] }] }],
+        }));
+      }
+    },
+  }), /no executed browser test/);
+
+  const [directory] = await readdir(path.join(cwd, "output", "deploy-smoke"));
+  const receipt = JSON.parse(await readFile(
+    path.join(cwd, "output", "deploy-smoke", directory, "deployment-smoke.json"), "utf8",
+  ));
+  assert.equal(receipt.outcome, "failed");
+  assert.equal(receipt.code, "smoke-check-failed");
   assert.equal(receipt.browserRun, false);
 });
 

@@ -175,3 +175,19 @@ jobs:
             playwright-report/
             output/deploy-smoke/
           retention-days: 14
+
+  # A resolved deployment that is not smoked is a silent gap, not a success.
+  # This terminal job turns that into a red run with an explicit message.
+  not-smoked:
+    needs: [resolve, runtime]
+    if: >-
+      always() &&
+      needs.resolve.result == 'success' &&
+      needs.runtime.result == 'skipped'
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - name: Fail when a resolved deployment produced no smoke receipt
+        run: |
+          echo "::error::resolve succeeded but runtime was skipped; no deployment smoke receipt was produced"
+          exit 1

@@ -241,7 +241,9 @@ export async function resolveVercelDeploymentId({ origin, token, teamId, project
   }
   const deployment = await response.json();
   if (!/^dpl_[A-Za-z0-9]+$/.test(deployment.id ?? "")) {
-    throw new PackageEvidenceError(`Vercel returned an unexpected deployment id ${deployment.id}`);
+    throw new PackageEvidenceError(
+      `Vercel returned an unexpected deployment id ${deployment.id}`, 1,
+      { code: "deployment-id-mismatch" });
   }
   if (deployment.url !== host) {
     throw new PackageEvidenceError(

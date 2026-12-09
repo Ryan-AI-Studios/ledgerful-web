@@ -8,7 +8,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { inspectDocument, sha256, verifyDocumentCsp } from "../scripts/lib/deployment-document.mjs";
 import { anonymousDeploymentUrl, deploymentFetch } from "../scripts/lib/deployment-requests.mjs";
 import { expectedIndexing, robotsHeaderBlocks, robotsMetaMatches, robotsTxtMatches } from "../scripts/lib/deployment-robots.mjs";
-import { deploymentRequest, githubGet, isReviewedPreview, repository, repositoryApi, requireReviewedPreview, resolveDeployment, resolvePrebuiltDeployment, verifyDeployment } from "../scripts/lib/deployment-target.mjs";
+import { deploymentRequest, githubGet, isReviewedPreview, repository, repositoryApi, requireReviewedPrebuilt, requireReviewedPreview, resolveDeployment, resolvePrebuiltDeployment, verifyDeployment } from "../scripts/lib/deployment-target.mjs";
 import { platformEnvironment, runDeploymentSmoke, smokeEnvironment } from "../scripts/lib/deployment-execution.mjs";
 import { readAliasAssignment } from "../scripts/lib/vercel-deployment.mjs";
 
@@ -435,6 +435,32 @@ const aliasBody = {
   protectionBypass: { dummy: "do-not-save" },
 };
 
+test("prebuilt Preview review accepts a reviewed head that contains the deployed SHA", async () => {
+  const head = "b".repeat(40);
+  const pull = {
+    state: "open", base: { ref: "main", repo },
+    head: { sha: head, repo: { full_name: repository, fork: false } },
+  };
+  const review = {
+    context: "ai-reviewed", state: "success", url: `${repositoryApi}/statuses/${head}`,
+    creator: { login: "Ryan-AI-Studios", id: 156494218, type: "User" },
+  };
+  const run = (compareStatus) => async (url) => {
+    if (url.includes("/pulls?")) return Response.json([pull]);
+    if (url.endsWith(`/commits/${head}/statuses?per_page=100`)) return Response.json([review]);
+    if (url.includes(`/compare/${sha}...${head}`)) return Response.json({ status: compareStatus });
+    throw new Error(`unexpected URL ${url}`);
+  };
+  await requireReviewedPrebuilt(head, "token", run("identical"));
+  await requireReviewedPrebuilt(sha, "token", run("ahead"));
+  await assert.rejects(() => requireReviewedPrebuilt(sha, "token", run("behind")), /reviewed head contains/);
+  const unreviewed = async (url) => {
+    if (url.includes("/pulls?")) return Response.json([pull]);
+    if (url.endsWith(`/commits/${head}/statuses?per_page=100`)) return Response.json([]);
+    throw new Error(`unexpected URL ${url}`);
+  };
+  await assert.rejects(() => requireReviewedPrebuilt(head, "token", unreviewed), /reviewed head contains/);
+});
 test("prebuilt dispatch resolves a CLI deployment by dpl id and origin", async () => {
   const host = "ledgerful-abc123456-ryan-bourgoin-s-projects.vercel.app";
   const prebuiltOrigin = `https://${host}`;

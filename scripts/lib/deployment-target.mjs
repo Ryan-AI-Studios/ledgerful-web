@@ -292,6 +292,51 @@ export function isReviewedPreview(sha, pulls, statuses) {
     review.creator.type === "User";
 }
 
+export async function githubCompare(base, head, token, fetchImpl = fetch) {
+  if (!fullSha.test(base ?? "") || !fullSha.test(head ?? "")) {
+    throw new Error("Compare requires two full Git SHAs");
+  }
+  if (typeof token !== "string" || token.length === 0) {
+    throw new Error("A GitHub read token is required");
+  }
+  const response = await fetchImpl(`${repositoryApi}/compare/${base}...${head}`, {
+    headers: {
+      Accept: "application/vnd.github+json",
+      Authorization: `Bearer ${token}`,
+    },
+    redirect: "error",
+    signal: AbortSignal.timeout(15_000),
+  });
+  if (!response.ok) throw new Error(`GitHub compare failed with HTTP ${response.status}`);
+  return response.json();
+}
+export async function requireReviewedPrebuilt(sha, token, fetchImpl = fetch) {
+  if (!fullSha.test(sha ?? "") || !token) {
+    throw new Error("Prebuilt Preview review requires a full SHA and a GitHub read token");
+  }
+  const pulls = await githubGet("pulls?state=open&base=main&per_page=100", token, fetchImpl);
+  for (const pr of pulls) {
+    if (pr.head?.repo?.full_name !== repository || pr.head.repo.fork !== false ||
+        pr.base?.ref !== "main" || !fullSha.test(pr.head?.sha ?? "")) {
+      continue;
+    }
+    const head = pr.head.sha;
+    const statuses = await githubGet(`commits/${head}/statuses?per_page=100`, token, fetchImpl);
+    const review = statuses.find((status) => status.context === "ai-reviewed");
+    const reviewed = review?.url === `${repositoryApi}/statuses/${head}` &&
+      review.state === "success" && review.creator?.id === 156494218 &&
+      review.creator.login === "Ryan-AI-Studios" && review.creator.type === "User";
+    if (!reviewed) continue;
+    if (head === sha) return;
+    // The deployment may predate later reviewed commits on the same PR; the
+    // reviewed head must contain the deployed SHA.
+    const compare = await githubCompare(sha, head, token, fetchImpl);
+    if (compare.status === "ahead" || compare.status === "identical") return;
+  }
+  throw new Error(
+    "Prebuilt Preview smoke requires an open same-repository PR whose reviewed head contains the deployed SHA",
+  );
+}
 export async function requireReviewedPreview(sha, token, fetchImpl = fetch) {
   if (!fullSha.test(sha ?? "") || !token) throw new Error("Preview review requires a full SHA and a GitHub read token");
   const prefix = `commits/${sha}`;

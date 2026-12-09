@@ -2,7 +2,7 @@ import { appendFile, readFile } from "node:fs/promises";
 import process from "node:process";
 import {
   deploymentRequest,
-  requireReviewedPreview,
+  requireReviewedPrebuilt,
   resolveDeployment,
   resolvePrebuiltDeployment,
 } from "./lib/deployment-target.mjs";
@@ -35,7 +35,7 @@ if (vercelDeploymentId || immutableOriginInput || sourceSha) {
     projectId: process.env.VERCEL_PROJECT_ID,
   });
   if (target.environment === "Preview") {
-    await requireReviewedPreview(sourceSha, GH_TOKEN);
+    await requireReviewedPrebuilt(sourceSha, GH_TOKEN);
   }
 } else {
   const event = JSON.parse(await readFile(GITHUB_EVENT_PATH, "utf8"));

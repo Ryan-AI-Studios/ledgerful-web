@@ -2,6 +2,13 @@ export const repository = "Ryan-AI-Studios/ledgerful-web";
 export const repositoryApi = `https://api.github.com/repos/${repository}`;
 export const publicOrigin = "https://www.ledgerful.dev";
 
+export class DeploymentError extends Error {
+  constructor(message, code) {
+    super(message);
+    this.code = code;
+  }
+}
+
 const immutableOriginPattern =
   /^https:\/\/ledgerful-[a-z0-9]{9}-ryan-bourgoin-s-projects\.vercel\.app\/?$/;
 const fullSha = /^[0-9a-f]{40}$/;
@@ -157,7 +164,8 @@ export function verifyDeployment(request, deployment, status, deploymentStatuses
       return Number.isFinite(at) && at > acceptedAt;
     });
     if (newer) {
-      throw new Error("A newer deployment status superseded the requested status");
+      throw new DeploymentError(
+        "A newer deployment status superseded the requested status", "superseded");
     }
     if (!deploymentStatuses.some((candidate) => id(candidate?.id) === request.statusId)) {
       throw new Error("The requested deployment status is not in the deployment's status history");

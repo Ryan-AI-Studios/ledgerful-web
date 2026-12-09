@@ -46,8 +46,7 @@ jobs:
   resolve:
     if: >-
       github.repository == 'Ryan-AI-Studios/ledgerful-web' &&
-      ((github.event_name == 'workflow_dispatch' &&
-        (github.ref == 'refs/heads/main' || inputs.vercel_deployment_id != '')) ||
+      ((github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
       github.event.deployment_status.state == 'success')
     permissions:
       contents: read
@@ -93,11 +92,19 @@ jobs:
           VERCEL_PROJECT_ID: ${{ vars.VERCEL_PROJECT_ID }}
         run: node scripts/resolve-deployment-target.mjs
 
+      - name: Upload resolution failure receipt
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: deployment-smoke-resolve-failure
+          path: output/deploy-smoke/
+          if-no-files-found: ignore
+          retention-days: 14
+
   runtime:
     needs: resolve
     if: >-
       github.workflow_ref == 'Ryan-AI-Studios/ledgerful-web/.github/workflows/deploy-smoke.yml@refs/heads/main' ||
-      github.event_name == 'workflow_dispatch' ||
       (needs.resolve.outputs.environment == 'Production' && github.workflow_sha == needs.resolve.outputs.sha)
     permissions:
       contents: read

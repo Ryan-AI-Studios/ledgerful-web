@@ -80,6 +80,7 @@ export async function runDeploymentSmoke({
     target, transport, workflowRunId: child.GITHUB_RUN_ID,
     access: child.VERCEL_AUTOMATION_BYPASS_SECRET ? "protected-preview-bypass" : "anonymous",
     eventDispatchEquivalence: "unverified",
+    browserRun: false,
     outcome: "failed",
   };
   const aliasAssignment = () => readAliasAssignment(
@@ -92,6 +93,7 @@ export async function runDeploymentSmoke({
       await run(process.execPath, ["scripts/check-subresource-integrity.mjs"], cwd, child);
       await run(process.execPath, ["scripts/check-deployed-documents.mjs"], cwd, { ...child, DEPLOYMENT_RECEIPT: httpPath });
       receipt.documentsSha256 = createHash("sha256").update(await readFile(httpPath)).digest("hex");
+      receipt.browserRun = true;
       await run(process.execPath, [
         "node_modules/@playwright/test/cli.js", "test", "tests/e2e/public-site.spec.ts",
         "--grep", "loads without runtime",
@@ -104,6 +106,7 @@ export async function runDeploymentSmoke({
     }
     receipt.outcome = "passed";
   } catch (error) {
+    receipt.code = error?.code ?? "smoke-check-failed";
     receipt.failure = error instanceof Error ? error.message : "Deployment checks failed";
     throw error;
   } finally {

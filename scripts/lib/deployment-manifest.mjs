@@ -26,7 +26,13 @@ const WORKFLOW_REF = /^[^/\s]+\/[^/\s]+\/\.github\/workflows\/[^/\s]+\.ya?ml@.+$
 const UNSAFE_NAME = /[\u0000-\u001f\u007f\\]/;
 const TARGETS = new Set(["preview", "production"]);
 
-export class ManifestError extends Error {}
+export class ManifestError extends Error {
+  constructor(message, { code, offendingPath } = {}) {
+    super(message);
+    this.code = code;
+    this.offendingPath = offendingPath;
+  }
+}
 
 export function sha256File(file) {
   return createHash("sha256").update(readFileSync(file)).digest("hex");
@@ -47,10 +53,12 @@ function byRawPath(a, b) {
 export function collectInventory(root) {
   const rootStat = lstatSync(root);
   if (rootStat.isSymbolicLink()) {
-    throw new ManifestError(`artifact root is a symlink: ${root}`);
+    throw new ManifestError(`artifact root is a symlink: ${root}`,
+      { code: "package-symlink-refused", offendingPath: root });
   }
   if (!rootStat.isDirectory()) {
-    throw new ManifestError(`artifact root is not a directory: ${root}`);
+    throw new ManifestError(`artifact root is not a directory: ${root}`,
+      { code: "package-layout-invalid", offendingPath: root });
   }
   const rootReal = realpathSync(root);
   const entries = [];
@@ -61,27 +69,33 @@ export function collectInventory(root) {
       const full = path.join(dir, name);
       const rel = prefix ? `${prefix}/${name}` : name;
       if (UNSAFE_NAME.test(name)) {
-        throw new ManifestError(`unsafe name in artifact: ${JSON.stringify(rel)}`);
+        throw new ManifestError(`unsafe name in artifact: ${JSON.stringify(rel)}`,
+          { code: "archive-entry-rejected", offendingPath: rel });
       }
       const stat = lstatSync(full);
       if (stat.isSymbolicLink()) {
-        throw new ManifestError(`symlink in artifact: ${rel}`);
+        throw new ManifestError(`symlink in artifact: ${rel}`,
+          { code: "package-symlink-refused", offendingPath: rel });
       }
       if (stat.isDirectory()) {
         walk(full, rel);
         continue;
       }
       if (!stat.isFile()) {
-        throw new ManifestError(`unsupported entry type in artifact: ${rel}`);
+        throw new ManifestError(`unsupported entry type in artifact: ${rel}`,
+          { code: "archive-entry-rejected", offendingPath: rel });
       }
       if (stat.nlink > 1) {
-        throw new ManifestError(`hardlinked file in artifact: ${rel}`);
+        throw new ManifestError(`hardlinked file in artifact: ${rel}`,
+          { code: "archive-entry-rejected", offendingPath: rel });
       }
       if (rel.startsWith("/") || rel.split("/").includes("..")) {
-        throw new ManifestError(`unsafe path in artifact: ${rel}`);
+        throw new ManifestError(`unsafe path in artifact: ${rel}`,
+          { code: "archive-entry-rejected", offendingPath: rel });
       }
       if (seen.has(rel)) {
-        throw new ManifestError(`duplicate entry in artifact: ${rel}`);
+        throw new ManifestError(`duplicate entry in artifact: ${rel}`,
+          { code: "archive-entry-rejected", offendingPath: rel });
       }
       seen.add(rel);
       entries.push({

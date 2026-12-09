@@ -246,7 +246,10 @@ async function verifyFunctionInventory(directory, files, prerender, packageRoot)
       // RSC payload files are inert data; their names are not route metadata.
       if (suffix !== ".rsc") {
         const stem = relativeToFunctions.slice(0, -suffix.length);
-        requireArtifact(allowedStems.has(stem), `Unsupported Vercel function route ${stem}`);
+        // `<route>.rsc` payloads also carry their own fallback/config files.
+        const base = stem.endsWith(".rsc") ? stem.slice(0, -".rsc".length) : stem;
+        requireArtifact(allowedStems.has(stem) || allowedStems.has(base),
+          `Unsupported Vercel function route ${relativeToFunctions}`);
       }
     }
   };

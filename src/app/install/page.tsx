@@ -4,6 +4,7 @@ import { ArrowRight, CheckCircle2 } from "lucide-react";
 import { PageShell } from "@/components/page-shell";
 import { SectionHeading } from "@/components/section-heading";
 import { InstallCommand } from "@/components/install-command";
+import { ChannelCommandCopy } from "@/components/channel-command-copy";
 import { StatusPill } from "@/components/status-pill";
 import {
   BINSTALL_COMMAND,
@@ -135,7 +136,10 @@ function ChannelCard({ channel }: { channel: InstallChannel }) {
         </p>
       ) : null}
       {commandBlock ? (
-        <CodeBlock caption={`${channel.name} · install`}>{commandBlock}</CodeBlock>
+        <>
+          <CodeBlock caption={`${channel.name} · install`}>{commandBlock}</CodeBlock>
+          <ChannelCommandCopy command={commandBlock} channelName={channel.name} />
+        </>
       ) : (
         <p className="install-channel-coming" role="status">
           Install command ships when this channel is live — not yet installable

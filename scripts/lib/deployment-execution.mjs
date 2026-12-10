@@ -174,7 +174,7 @@ export async function runDeploymentSmoke({
           "--reporter=json",
         ], cwd, { ...child, DEPLOYMENT_STYLE_POLICY: styleMode, PLAYWRIGHT_JSON_OUTPUT_NAME: styleReport });
         const { stats } = JSON.parse(await readFile(styleReport, "utf8"));
-        if (stats?.expected !== 5 ||
+        if (stats?.expected !== 6 ||
             stats.skipped !== 0 || stats.unexpected !== 0 || stats.flaky !== 0 ||
             !await browserRan(styleReport)) {
           throw new Error("Playwright did not execute and pass all strict stylesheet cases");

@@ -825,7 +825,7 @@ test("alias qualification brackets anonymous HTTP and Chromium, and detects reas
         const strict = args.includes("tests/e2e/style-enforcement.spec.ts");
         assert.equal(child.DEPLOYMENT_STYLE_POLICY, strict ? "strict" : undefined);
         const skipped = strict && skipStyle;
-        const count = strict ? 5 : 1;
+        const count = strict ? 6 : 1;
         const specs = Array.from({ length: count }, () => ({
           tests: [{ results: [{ status: skipped ? "skipped" : "passed", errors: [] }] }],
         }));
@@ -867,7 +867,7 @@ test("alias qualification brackets anonymous HTTP and Chromium, and detects reas
   const strict = await exercise(t, aliasBody, providerToken, "strict");
   const strictReceipt = await strict.runSmoke();
   assert.equal(strictReceipt.styleMode, "strict");
-  assert.equal(strictReceipt.styleBrowserCases, 5);
+  assert.equal(strictReceipt.styleBrowserCases, 6);
   assert.equal(strict.seen.filter((command) => command === "node_modules/@playwright/test/cli.js").length, 2);
   const skippedStyle = await exercise(t, aliasBody, providerToken, "strict", true);
   await assert.rejects(skippedStyle.runSmoke(), /did not execute and pass all strict stylesheet cases/);

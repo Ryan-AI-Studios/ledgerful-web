@@ -1,4 +1,5 @@
 import type { Page, Response } from "@playwright/test";
+import { deploymentFetch } from "../../scripts/lib/deployment-requests.mjs";
 import { expect, test } from "./fixtures";
 
 // The trusted harness derives this mode from the attested package. Legacy
@@ -174,4 +175,29 @@ test("0636 strict waitlist honeypot remains hidden", async ({ page }) => {
   await expect(honeypot).toHaveCSS("left", "-9999px");
   await assertStrictDocument(page, response);
   await assertNoStyleViolations(page);
+});
+
+test("0636 strict canonical landing pages behind permanent redirects", async ({ page, baseURL }) => {
+  if (!baseURL) throw new Error("A deployment base URL is required");
+  await observeStyleViolations(page);
+  const fetchDeployment = deploymentFetch();
+  for (const { source, status, destination } of [
+    { source: "/pricing", status: 301, destination: "/editions" },
+    { source: "/architecture/", status: 308, destination: "/architecture" },
+  ]) {
+    const initial = new URL(source, baseURL);
+    const canonical = new URL(destination, baseURL);
+    const redirect = await fetchDeployment(initial);
+    await redirect.body?.cancel();
+    expect(redirect.status).toBe(status);
+    expect(new URL(redirect.headers.get("location") ?? "", initial).href).toBe(canonical.href);
+
+    // On a protected immutable host make a fresh browser navigation after
+    // validating Location. Its bypass header must never follow a redirect.
+    const response = await page.goto(process.env.VERCEL_AUTOMATION_BYPASS_SECRET ? canonical.href : initial.href);
+    await expect(page).toHaveURL(canonical.href);
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await assertStrictDocument(page, response);
+    await assertNoStyleViolations(page);
+  }
 });

@@ -4,6 +4,17 @@
 // The header is a credential: it must only be attached to requests whose origin
 // is the deployment under test, never to redirects or third-party requests that
 // candidate code or the page can trigger.
+import { anonymousDeploymentUrl } from "../../scripts/lib/deployment-requests.mjs";
+
+export function deploymentBypassOrigin(env = process.env) {
+  if (!env.VERCEL_AUTOMATION_BYPASS_SECRET) return undefined;
+  const base = anonymousDeploymentUrl(env.PLAYWRIGHT_BASE_URL, env);
+  const immutable = anonymousDeploymentUrl(env.DEPLOYMENT_IMMUTABLE_ORIGIN, env);
+  if (base.href !== immutable.href || immutable.protocol !== "https:" || immutable.href !== immutable.origin + "/") {
+    throw new Error("Protected browser checks require the verified immutable origin");
+  }
+  return immutable.origin;
+}
 
 export function bypassHeaderFor(requestUrl, origin, secret) {
   if (typeof secret !== "string" || secret.length === 0) return undefined;

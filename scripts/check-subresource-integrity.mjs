@@ -1,24 +1,9 @@
 import { createHash } from "node:crypto";
 import process from "node:process";
 import { parse } from "parse5";
+import { anonymousDeploymentUrl, deploymentFetch } from "./lib/deployment-requests.mjs";
 
-const browserHeaders = {
-  Accept: "*/*",
-  "User-Agent":
-    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/136.0.0.0 Safari/537.36",
-};
-
-// The automation bypass is a credential: attach it only to requests for the
-// document's own origin, never to a redirect target or a third-party resource.
-function headersFor(url, origin) {
-  const secret = process.env.VERCEL_AUTOMATION_BYPASS_SECRET;
-  if (!secret || !origin || url.origin !== origin) return browserHeaders;
-  return {
-    ...browserHeaders,
-    "x-vercel-protection-bypass": secret,
-    "x-vercel-skip-toolbar": "1",
-  };
-}
+const fetchDeployment = deploymentFetch();
 
 function walk(root) {
   const nodes = [root];
@@ -80,9 +65,9 @@ function parseTargets() {
   const normalized = [];
   for (const t of targets) {
     try {
-      normalized.push(new URL(t).toString());
+      normalized.push(anonymousDeploymentUrl(t).toString());
     } catch {
-      console.error(`Error: invalid URL "${t}"`);
+      console.error("Error: invalid URL or deployment access policy");
       process.exit(2);
     }
   }
@@ -102,7 +87,7 @@ let checkedScripts = 0;
 
 for (const target of targets) {
   const documentUrl = new URL(target);
-  const documentResponse = await fetch(documentUrl, { headers: headersFor(documentUrl, documentUrl.origin) });
+  const documentResponse = await fetchDeployment(documentUrl);
   if (!documentResponse.ok) {
     failures.push(`${documentUrl}: document returned HTTP ${documentResponse.status}`);
     continue;
@@ -119,7 +104,7 @@ for (const target of targets) {
   const resources = scriptResources(root, documentUrl);
   const firstPartyResources = resources.filter(({ url }) => url.origin === documentUrl.origin);
   for (const resource of firstPartyResources) {
-    const response = await fetch(resource.url, { headers: headersFor(resource.url, documentUrl.origin) });
+    const response = await fetchDeployment(resource.url);
     checkedScripts += 1;
     if (!response.ok) {
       failures.push(`${resource.url}: returned HTTP ${response.status}`);

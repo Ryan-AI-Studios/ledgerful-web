@@ -1,8 +1,26 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { bypassHeaderFor, routeWithDeploymentBypass } from "../tests/e2e/bypass.mjs";
+import { bypassHeaderFor, deploymentBypassOrigin, routeWithDeploymentBypass } from "../tests/e2e/bypass.mjs";
 
 const origin = "https://ledgerful-gvlyog75l-ryan-bourgoin-s-projects.vercel.app";
+
+test("protected browser setup requires the verified immutable origin and authorized trigger", () => {
+  const preview = {
+    PLAYWRIGHT_BASE_URL: origin,
+    DEPLOYMENT_IMMUTABLE_ORIGIN: origin,
+    DEPLOYMENT_TARGET: "immutable",
+    DEPLOYMENT_ENVIRONMENT: "Preview",
+    VERCEL_AUTOMATION_BYPASS_SECRET: "synthetic-credential",
+  };
+  assert.equal(deploymentBypassOrigin({}), undefined);
+  assert.equal(deploymentBypassOrigin(preview), origin);
+  assert.throws(() => deploymentBypassOrigin({ ...preview, PLAYWRIGHT_BASE_URL: "https://www.ledgerful.dev" }));
+  assert.throws(() => deploymentBypassOrigin({ ...preview, DEPLOYMENT_TARGET: "public-alias" }));
+  assert.throws(() => deploymentBypassOrigin({ ...preview, DEPLOYMENT_ENVIRONMENT: "Production" }));
+  assert.equal(deploymentBypassOrigin({
+    ...preview, DEPLOYMENT_ENVIRONMENT: "Production", DEPLOYMENT_TRUSTED_MAIN: "true",
+  }), origin);
+});
 
 test("the Preview bypass is attached only to the deployment origin", () => {
   assert.deepEqual(bypassHeaderFor(`${origin}/`, origin, "secret"), {

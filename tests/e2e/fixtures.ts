@@ -1,16 +1,8 @@
 /* eslint-disable react-hooks/rules-of-hooks -- Playwright fixtures receive `use`, not a React hook. */
 import { test as base, expect } from "@playwright/test";
-import { routeWithDeploymentBypass } from "./bypass.mjs";
+import { deploymentBypassOrigin, routeWithDeploymentBypass } from "./bypass.mjs";
 
-const baseOrigin = (() => {
-  const value = process.env.PLAYWRIGHT_BASE_URL;
-  if (!value) return undefined;
-  try {
-    return new URL(value).origin;
-  } catch {
-    return undefined;
-  }
-})();
+const baseOrigin = deploymentBypassOrigin();
 const bypass = process.env.VERCEL_AUTOMATION_BYPASS_SECRET;
 
 /**

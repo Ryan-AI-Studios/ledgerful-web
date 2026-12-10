@@ -102,6 +102,11 @@ async function verifyDocuments({ files, expected, hashes, routing, verifier, exp
     verifier.document.externalScripts.length === 1 &&
     new URL(verifier.document.externalScripts[0], verifierUrl).href === "https://artifact.invalid/ledger/verifier.js",
   "Static verifier HTML must use its sole external script");
+  requireArtifact(verifier.document.stylesheets.length === 1 &&
+    verifier.document.stylesheets[0] === "verifier.css" &&
+    verifier.document.inlineStyles.elements === 0 &&
+    Object.keys(verifier.document.inlineStyles.attributesByElement).length === 0,
+  "Static verifier HTML must use its sibling external stylesheet");
   validatePolicy(routing.fallback, verifier.document, extra, "/ledger/verifier.html");
   const observations = [];
   for (const [route, file] of [...files].sort(([left], [right]) => left.localeCompare(right))) {
@@ -110,9 +115,19 @@ async function verifyDocuments({ files, expected, hashes, routing, verifier, exp
     exactHashes(document.inlineHashes, hashes[route], route);
     const policy = routing.policies.get(route) ?? routing.fallback;
     validatePolicy(policy, document, fallbackRoutes.includes(route) ? extra : globalError.document.inlineHashes, route);
-    observations.push({ route, htmlSha256: digest, inlineHashes: document.inlineHashes, policySha256: sha256(policy, "hex") });
+    observations.push({
+      route,
+      htmlSha256: digest,
+      inlineHashes: document.inlineHashes,
+      policySha256: sha256(policy, "hex"),
+      inlineStyles: document.inlineStyles,
+    });
   }
-  return { observations, staticVerifierSha256: verifier.digest };
+  return {
+    observations,
+    staticVerifierSha256: verifier.digest,
+    staticVerifierInlineStyles: verifier.document.inlineStyles,
+  };
 }
 
 async function verifyNextAliases(files) {
@@ -298,10 +313,12 @@ async function main(args) {
   const generated = await manifest(".csp/csp-script-hashes.json");
   sameRoutes(new Set(Object.keys(generated.value)), expected, "Generated CSP manifest");
   const verifier = await readDocument("public/ledger/verifier.html");
+  const verifierStylesheet = await artifact("public/ledger/verifier.css");
   const argsFor = { expected, hashes: generated.value, routing, verifier, expectedSha };
   const nextFiles = await htmlRoutes(".next/server/app", ".html", Boolean(packageDir));
   const result = { expectedSha, buildIdSha256: buildId.digest, routeCount: expected.size, prerenderSha256: prerender.digest,
-    generatedManifestSha256: generated.digest, nextRoutesSha256: next.digest };
+    generatedManifestSha256: generated.digest, nextRoutesSha256: next.digest,
+    verifierStylesheetSha256: verifierStylesheet.digest };
   if (nextFiles.size || !packageDir) {
     sameRoutes(new Set(nextFiles.keys()), expected, "Emitted Next HTML");
     await verifyNextAliases(nextFiles);
@@ -334,6 +351,9 @@ async function main(args) {
     "Vercel global-error bytes differ from static 500 fallback");
     const packagedVerifier = await readDocument(path.join(staticFiles, "ledger", "verifier.html"));
     requireArtifact(packagedVerifier.digest === verifier.digest, "Vercel static verifier differs from the source artifact");
+    const packagedStylesheet = await artifact(path.join(staticFiles, "ledger", "verifier.css"));
+    requireArtifact(packagedStylesheet.digest === verifierStylesheet.digest,
+      "Vercel static verifier stylesheet differs from the source artifact");
     result.package = { configSha256: config.digest, deploymentBinding: "requires-independent-verification", functionsMetadata,
       ...await verifyDocuments({ ...argsFor, files, routing: packageRouting, verifier: packagedVerifier }) };
   }

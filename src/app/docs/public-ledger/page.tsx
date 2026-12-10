@@ -93,7 +93,7 @@ export default function DocsPublicLedgerPage() {
             </li>
           ))}
         </ul>
-        <div className="disclosure-notice" style={{ marginTop: "24px" }}>
+        <div className="disclosure-notice u-space-top-24">
           <p>
             <strong>Author identity is a pseudonym.</strong> The{" "}
             <code>author_pseudonym</code> field is computed as HMAC-SHA256 over
@@ -102,7 +102,7 @@ export default function DocsPublicLedgerPage() {
             correlatable, but the real identity is not recoverable from the
             bundle.
           </p>
-          <p style={{ marginTop: "12px" }}>
+          <p className="u-space-top-12">
             <strong>Redactions:</strong> file paths, entity names, author email,
             author name, commit messages beyond the published summary and
             reason, argv, environment variables, hostnames, machine
@@ -168,7 +168,7 @@ export default function DocsPublicLedgerPage() {
             <code>latest_entry_hash</code>, <code>genesis</code>,{" "}
             <code>length</code>, signature fields when signed).
           </p>
-          <p style={{ marginTop: "12px" }}>
+          <p className="u-space-top-12">
             <strong>Checkpoint semantics:</strong> download the public head,
             then compare your <em>local</em> workspace ledger against it. The
             local chain must <strong>extend or equal</strong> the published
@@ -180,20 +180,12 @@ export default function DocsPublicLedgerPage() {
             <code>verify --against-export</code>).
           </p>
           <pre
-            className="doc-code-block"
-            style={{
-              marginTop: "16px",
-              overflow: "auto",
-              padding: "12px 16px",
-              background: "var(--surface-2, var(--surface))",
-              borderRadius: "8px",
-              fontSize: "0.875rem",
-            }}
+            className="doc-code-block web-ledger-code-sample"
           >
 {`curl -fsSL -o head.json https://www.ledgerful.dev/ledger/chain_head.json
 ledgerful verify --signatures --against-export .\\head.json`}
           </pre>
-          <p style={{ marginTop: "12px" }}>
+          <p className="u-space-top-12">
             There is no <code>verify --against-url</code> (path-only by design).
             Compose <code>curl</code> + <code>--against-export</code> as above.
             No Rekor / multi-party transparency log is claimed.
@@ -223,7 +215,7 @@ ledgerful verify --signatures --against-export .\\head.json`}
             <code>chain_head.json</code>) and open a PR. There is no engine{" "}
             <code>publish-public</code> command.
           </p>
-          <p style={{ marginTop: "12px" }}>
+          <p className="u-space-top-12">
             <strong>CSP dual-file verifier:</strong> production{" "}
             <code>verifier.html</code> + <code>verifier.js</code> are never
             overwritten by the publish helper (track 0075).
@@ -265,7 +257,7 @@ ledgerful verify --signatures --against-export .\\head.json`}
             ledger data and the signing key, producing a convincing but
             fraudulent bundle.
           </p>
-          <p style={{ marginTop: "12px" }}>
+          <p className="u-space-top-12">
             <strong>Out-of-band verification required:</strong> to close that gap,
             the receiver must verify the public key against a trusted
             out-of-band copy of the Ed25519 fingerprint — for example, a key

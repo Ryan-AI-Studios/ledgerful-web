@@ -890,8 +890,7 @@ export default function SecurityPage() {
               </table>
             </div>
             <p
-              className="item-caveat"
-              style={{ marginTop: "12px", color: "var(--muted)" }}
+              className="item-caveat web-note-muted-top-12"
             >
               Detailed reads / writes are listed in the &ldquo;what stays on your
               machine&rdquo; section below; the known outbound paths and their
@@ -899,8 +898,7 @@ export default function SecurityPage() {
               release-verification sections.
             </p>
             <p
-              className="item-caveat"
-              style={{ marginTop: "12px", color: "var(--muted)" }}
+              className="item-caveat web-note-muted-top-12"
             >
               {boundaryNote}
             </p>
@@ -929,7 +927,7 @@ export default function SecurityPage() {
             </div>
             <figure
               aria-label="Data flow diagram: local reads and writes, opt-in telemetry, and configured cloud-model egress"
-              style={{ marginBlock: "20px 0" }}
+              className="u-space-block-20-0"
             >
               <DataFlowDiagram />
               <div className="trust-dataflow-print" aria-hidden="true">
@@ -963,7 +961,7 @@ export default function SecurityPage() {
                     <li>SOC 2-style evidence ZIP (local)</li>
                   </ul>
                 </div>
-                <div className="print-flow-zone print-flow-zone--optional" style={{ marginTop: "12px" }}>
+                <div className="print-flow-zone print-flow-zone--optional u-space-top-12">
                   <p className="print-flow-kicker">Optional outbound paths</p>
                   <ol className="print-flow-optional-list">
                     <li>
@@ -991,7 +989,7 @@ export default function SecurityPage() {
                 of these paths is active in the default local workflow.
               </figcaption>
             </figure>
-            <div className="network-inventory" style={{ marginTop: "32px" }}>
+            <div className="network-inventory u-space-top-32">
               <article>
                 <h3>Update checks</h3>
                 <p>{networkOutbound.updateChecks}</p>
@@ -1060,7 +1058,7 @@ export default function SecurityPage() {
             </SectionHeading>
             <figure
               aria-label="Token model diagram: one-time launch token becomes in-memory Bearer authentication on loopback"
-              style={{ marginBlock: "8px 24px" }}
+              className="u-space-block-8-24"
             >
               <TokenModelDiagram />
               <div className="trust-token-print" aria-hidden="true">
@@ -1115,7 +1113,7 @@ export default function SecurityPage() {
                 — cross-origin requests from remote or hosted domains are
                 rejected.
               </p>
-              <p style={{ marginTop: "12px" }}>
+              <p className="u-space-top-12">
                 <strong>Token authentication:</strong> Every dashboard session
                 starts from an ephemeral <code>?token=&lt;hex&gt;</code> launch
                 URL. The dashboard captures the token in memory, strips it from
@@ -1124,14 +1122,14 @@ export default function SecurityPage() {
                 validates tokens using constant-time comparison to prevent
                 timing attacks.
               </p>
-              <p style={{ marginTop: "12px" }}>
+              <p className="u-space-top-12">
                 <strong>Token entropy:</strong> Tokens are 256-bit
                 cryptographically random values (32 bytes via{" "}
                 <code>rand::thread_rng().fill_bytes</code>, seeded from OS
                 entropy), hex-encoded to 64 characters. Entropy is sufficient
                 to make loopback brute-force attacks infeasible.
               </p>
-              <p style={{ marginTop: "12px" }}>
+              <p className="u-space-top-12">
                 <strong>Token safety rules:</strong> Tokens are per-session
                 and never persisted to disk by the daemon. Tokens must not
                 appear in browser logs, screenshot-based bug reports, or
@@ -1158,7 +1156,7 @@ export default function SecurityPage() {
                 <code>%USERPROFILE%\.ledgerful\keys\</code>). No remote key
                 management is required by default.
               </p>
-              <p style={{ marginTop: "12px" }}>
+              <p className="u-space-top-12">
                 <strong>Key storage at rest:</strong> Private keys are stored
                 as plain hex files protected only by filesystem permissions.
                 A local machine compromise — such as malware or a stolen
@@ -1172,13 +1170,13 @@ export default function SecurityPage() {
                 KMS are planned for enterprise features for a future control
                 plane.
               </p>
-              <p style={{ marginTop: "12px" }}>
+              <p className="u-space-top-12">
                 <strong>Sync bundles:</strong> When local sync is enabled,
                 Ledgerful signs and encrypts bundles before writing them to
                 the sync directory. Bundle contents are not readable without
                 the encryption key.
               </p>
-              <p style={{ marginTop: "12px" }}>
+              <p className="u-space-top-12">
                 <strong>SOC 2-style export signing:</strong> Each SOC 2-style evidence ZIP
                 includes <code>manifest.sig</code> (64-byte Ed25519 signature
                 over <code>manifest.json</code>) and{" "}
@@ -1186,7 +1184,7 @@ export default function SecurityPage() {
                 offline tamper verification without trusting a remote key
                 server.
               </p>
-              <p style={{ marginTop: "12px" }}>
+              <p className="u-space-top-12">
                 <strong>Key rotation and enterprise features:</strong> Key
                 rotation is local and manual. Hardware-backed key storage,
                 hosted KMS, and device trust management are
@@ -1207,8 +1205,7 @@ export default function SecurityPage() {
               companion files for every binary archive.
             </SectionHeading>
             <div
-              className="disclosure-notice"
-              style={{ marginBottom: "24px" }}
+              className="disclosure-notice u-space-bottom-24"
             >
               <strong>Current baseline:</strong> {release.note} The steps
               below describe the verification process for the published
@@ -1220,8 +1217,7 @@ export default function SecurityPage() {
               ))}
             </ol>
             <div
-              className="disclosure-notice"
-              style={{ marginTop: "24px" }}
+              className="disclosure-notice u-space-top-24"
             >
               <strong>OS code signing status:</strong> Windows Authenticode
               signing and macOS Developer ID / Gatekeeper notarization are
@@ -1251,8 +1247,7 @@ export default function SecurityPage() {
               generates SBOMs or attestations for your repository.
             </SectionHeading>
             <div
-              className="disclosure-notice"
-              style={{ marginBottom: "24px" }}
+              className="disclosure-notice u-space-bottom-24"
             >
               <strong>Shipped since v0.1.8 (current {release.tag}):</strong>{" "}
               {supplyChainAttestation.note} The verification commands below
@@ -1262,8 +1257,7 @@ export default function SecurityPage() {
             </div>
 
             <h3
-              className="trust-subheading"
-              style={{ marginTop: "32px", marginBottom: "16px" }}
+              className="trust-subheading u-space-top-32-bottom-16"
             >
               What each release carries
             </h3>
@@ -1274,8 +1268,8 @@ export default function SecurityPage() {
               tabIndex={0}
             >
               <table
-                className="trust-table"
-                style={{ minWidth: "420px" }}
+                className="trust-table web-table-min-width"
+
                 aria-label="Supply chain attestation components shipped with each release"
               >
                 <thead>
@@ -1302,13 +1296,12 @@ export default function SecurityPage() {
             </div>
 
             <h3
-              className="trust-subheading"
-              style={{ marginTop: "32px", marginBottom: "16px" }}
+              className="trust-subheading u-space-top-32-bottom-16"
             >
               How to verify
             </h3>
             {supplyChainVerifyCommands.map((cmd) => (
-              <div key={cmd.label} style={{ marginBottom: "24px" }}>
+              <div key={cmd.label} className="u-space-bottom-24">
                 <p className="doc-caption">{cmd.label}</p>
                 <div className="terminal-window">
                   <div className="terminal-bar">
@@ -1321,8 +1314,7 @@ export default function SecurityPage() {
                   </pre>
                 </div>
                 <p
-                  className="item-caveat"
-                  style={{ marginTop: "8px" }}
+                  className="item-caveat u-space-top-8"
                 >
                   {cmd.note}
                 </p>
@@ -1330,14 +1322,13 @@ export default function SecurityPage() {
             ))}
 
             <h3
-              className="trust-subheading"
-              style={{ marginTop: "32px", marginBottom: "16px" }}
+              className="trust-subheading u-space-top-32-bottom-16"
             >
               Honest gaps
             </h3>
             <div className="disclosure-notice">
               {supplyChainGaps.map((gap) => (
-                <div key={gap.heading} style={{ marginBottom: "16px" }}>
+                <div key={gap.heading} className="u-space-bottom-16">
                   <p>
                     <strong>{gap.heading}:</strong> {gap.body}
                   </p>
@@ -1346,8 +1337,7 @@ export default function SecurityPage() {
             </div>
 
             <div
-              className="disclosure-notice"
-              style={{ marginTop: "24px" }}
+              className="disclosure-notice u-space-top-24"
             >
               <strong>Boundary:</strong> Artifact signing and build
               provenance are release-pipeline metadata. They are
@@ -1366,8 +1356,7 @@ export default function SecurityPage() {
               {telemetry.value}. It must be explicitly enabled.
             </SectionHeading>
             <div
-              className="disclosure-notice"
-              style={{ marginBottom: "24px" }}
+              className="disclosure-notice u-space-bottom-24"
             >
               <strong>Opt-in only:</strong> Cargo default features exclude{" "}
               <code>{telemetry.feature}</code>. Prebuilt releases include it
@@ -1380,11 +1369,7 @@ export default function SecurityPage() {
               query text.
             </div>
             <p
-              style={{
-                color: "var(--muted)",
-                fontSize: "0.9rem",
-                marginBottom: "16px",
-              }}
+              className="web-note-muted-bottom-16"
             >
               Ingest endpoint:{" "}
               <code className="technical-token">{telemetry.endpoint}</code>
@@ -1412,7 +1397,7 @@ export default function SecurityPage() {
                 </tbody>
               </table>
             </div>
-            <p className="item-caveat" style={{ marginTop: "12px" }}>
+            <p className="item-caveat u-space-top-12">
               Command arguments, source code, file paths, diff text, query
               text, commit messages, and author identities are not part of
               this payload.
@@ -1454,8 +1439,7 @@ export default function SecurityPage() {
               your machine during export.
             </SectionHeading>
             <div
-              className="disclosure-notice"
-              style={{ marginBottom: "24px" }}
+              className="disclosure-notice u-space-bottom-24"
             >
               <strong>Scope:</strong> This is a local ZIP export only. A
               hosted SOC 2 portal (with continuous monitoring, auditor access
@@ -1463,16 +1447,11 @@ export default function SecurityPage() {
               requires a future hosted control plane.
             </div>
             <h3
-              style={{
-                fontSize: "1rem",
-                fontWeight: 720,
-                marginBottom: "12px",
-                color: "var(--ink)",
-              }}
+              className="web-section-heading-compact"
             >
               ZIP layout
             </h3>
-            <div className="table-scroll" style={{ marginBottom: "28px" }}>
+            <div className="table-scroll u-space-bottom-28">
               <table
                 className="trust-table"
                 aria-label="SOC 2-style export ZIP file layout"
@@ -1496,12 +1475,7 @@ export default function SecurityPage() {
               </table>
             </div>
             <h3
-              style={{
-                fontSize: "1rem",
-                fontWeight: 720,
-                marginBottom: "12px",
-                color: "var(--ink)",
-              }}
+              className="web-section-heading-compact"
             >
               Offline tamper verification
             </h3>
@@ -1646,12 +1620,7 @@ export default function SecurityPage() {
             <div className="prove-dont-grid">
               <div className="prove-dont-column">
                 <h3
-                  style={{
-                    fontSize: "1.1rem",
-                    fontWeight: 720,
-                    marginBottom: "12px",
-                    color: "var(--ink)",
-                  }}
+                  className="web-section-heading"
                 >
                   What we prove
                 </h3>
@@ -1667,12 +1636,7 @@ export default function SecurityPage() {
 
               <div className="prove-dont-column">
                 <h3
-                  style={{
-                    fontSize: "1.1rem",
-                    fontWeight: 720,
-                    marginBottom: "12px",
-                    color: "var(--ink)",
-                  }}
+                  className="web-section-heading"
                 >
                   What we don&rsquo;t prove
                 </h3>
@@ -1687,7 +1651,7 @@ export default function SecurityPage() {
               </div>
             </div>
 
-            <div className="disclosure-notice" style={{ marginTop: "24px" }}>
+            <div className="disclosure-notice u-space-top-24">
               <strong>Why this matters:</strong> the chain makes tampering{" "}
               <em>evident</em>, not impossible. We do not use the words
               &ldquo;never altered&rdquo; or &ldquo;unchangeable&rdquo; as a
@@ -1712,15 +1676,15 @@ export default function SecurityPage() {
               <code>max_risk_without_adr</code>, <code>fail_on</code>. No
               expression-language DSL.
             </p>
-            <div className="disclosure-notice" style={{ marginTop: "24px" }}>
+            <div className="disclosure-notice u-space-top-24">
               <p>
                 <strong>Honest limit:</strong> {policyCheckHonestLimit}
               </p>
-              <p style={{ marginTop: "12px" }}>
+              <p className="u-space-top-12">
                 <strong>Base-branch policy:</strong>{" "}
                 {policyCheckBaseBranchConstraint}
               </p>
-              <p style={{ marginTop: "12px" }}>
+              <p className="u-space-top-12">
                 <strong>Permissions model:</strong> typical workflow needs{" "}
                 <code>contents: read</code> (checkout + base policy), optional{" "}
                 <code>pull-requests: read</code> / <code>checks: write</code>{" "}
@@ -1750,12 +1714,7 @@ export default function SecurityPage() {
               ))}
             </div>
             <h3
-              style={{
-                fontSize: "1.1rem",
-                fontWeight: 720,
-                margin: "32px 0 12px",
-                color: "var(--ink)",
-              }}
+              className="web-section-heading-top-32"
             >
               What Ledgerful does not claim
             </h3>
@@ -1765,8 +1724,7 @@ export default function SecurityPage() {
               ))}
             </ul>
             <div
-              className="disclosure-notice"
-              style={{ marginTop: "24px" }}
+              className="disclosure-notice u-space-top-24"
             >
               <strong>Reading this section:</strong> The threat model and
               non-goals are restated, not introduced. Each bullet traces back
@@ -1789,21 +1747,12 @@ export default function SecurityPage() {
             <div className="subprocessor-list">
               <h3
                 id="subprocessor-public-heading"
-                style={{
-                  fontSize: "1.1rem",
-                  fontWeight: 720,
-                  margin: "8px 0 8px",
-                  color: "var(--ink)",
-                }}
+                className="web-section-heading-top-8"
               >
                 Public-site hosting &amp; docs infrastructure
               </h3>
               <p
-                style={{
-                  color: "var(--muted)",
-                  fontSize: "0.9rem",
-                  margin: "0 0 16px",
-                }}
+                className="web-note-muted-inset"
               >
                 Serves the static <code>www.ledgerful.dev</code> site only and
                 never receives Ledgerful project source code, ledger data,
@@ -1847,26 +1796,16 @@ export default function SecurityPage() {
             </div>
 
             <div
-              className="subprocessor-list"
-              style={{ marginTop: "32px" }}
+              className="subprocessor-list u-space-top-32"
             >
               <h3
                 id="subprocessor-product-heading"
-                style={{
-                  fontSize: "1.1rem",
-                  fontWeight: 720,
-                  margin: "0 0 8px",
-                  color: "var(--ink)",
-                }}
+                className="web-section-heading-tight"
               >
                 Product &amp; future-hosted control plane
               </h3>
               <p
-                style={{
-                  color: "var(--muted)",
-                  fontSize: "0.9rem",
-                  margin: "0 0 16px",
-                }}
+                className="web-note-muted-inset"
               >
                 Subprocessors scoped to the Ledgerful product runtime.
                 &ldquo;Current&rdquo; rows handle data the user has explicitly chosen to
@@ -1908,11 +1847,7 @@ export default function SecurityPage() {
             </div>
 
             <p
-              style={{
-                color: "var(--muted)",
-                fontSize: "0.85rem",
-                marginTop: "16px",
-              }}
+              className="web-note-muted-small-top-16"
             >
               Data deletion policies and data processing agreements will be
               defined when hosted mode launches. No subprocessor contract
@@ -1922,11 +1857,7 @@ export default function SecurityPage() {
               list.
             </p>
             <p
-              style={{
-                color: "var(--muted)",
-                fontSize: "0.85rem",
-                marginTop: "12px",
-              }}
+              className="web-note-muted-small-top-12"
             >
               <strong>Email capture is separate from telemetry.</strong> The /waitlist
               form sends your email address to Kit (listed above under public-site

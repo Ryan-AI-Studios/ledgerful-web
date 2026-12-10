@@ -88,19 +88,19 @@ export default function LedgerPage() {
             for v2 rows, presence of a signature plus the honesty fence (full
             provenance re-verify requires unredacted local CLI).
           </p>
-          <p style={{ marginTop: "12px" }}>
+          <p className="u-space-top-12">
             <strong>What this does not prove:</strong> the order or set of
             entries (chain continuity), signer identity without out-of-band key
             pin, or full v2 free-text provenance when fields are redacted from
             the public bundle.
           </p>
-          <p style={{ marginTop: "12px" }}>
+          <p className="u-space-top-12">
             This is the engine&apos;s development ledger published as a static
             bundle (refreshed by export, not live-streamed). The signed chain
             head is included in the manifest when present; per-entry identity
             still requires out-of-band fingerprint comparison.
           </p>
-          <p style={{ marginTop: "12px" }}>
+          <p className="u-space-top-12">
             <strong>Redaction note:</strong> signed fields are published
             byte-exact so verification stays valid. Author identity is replaced
             by an HMAC pseudonym. A small number of entries with third-party PII
@@ -140,8 +140,7 @@ export default function LedgerPage() {
                 Chain head length{" "}
                 <a
                   href="/ledger/chain_head.json"
-                  className="inline-link"
-                  style={{ fontWeight: 400 }}
+                  className="inline-link web-text-regular"
                 >
                   (JSON)
                 </a>
@@ -202,7 +201,7 @@ export default function LedgerPage() {
           </table>
           </div>
           {remainingCount > 0 && (
-            <p className="ledger-remaining-note" style={{ color: "var(--muted)", fontSize: "0.9rem", marginTop: "16px" }}>
+            <p className="ledger-remaining-note web-ledger-note">
               Showing the {entries.length} most recent entries. {remainingCount} earlier
               entries are in the{" "}
               <a href="/ledger/entries.ndjson" download className="inline-link">

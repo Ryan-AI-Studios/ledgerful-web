@@ -56,7 +56,7 @@ export default function DocsCliPage() {
             — follow the platform instructions for your OS (Linux, macOS, or
             Windows). The stable toolchain is sufficient.
           </p>
-          <p style={{ marginTop: "12px" }}>
+          <p className="u-space-top-12">
             <strong>Release binaries:</strong> {release.note} The{" "}
             <Link href="/docs/releases" className="inline-link">
               release verification page
@@ -249,7 +249,7 @@ ledgerful web start`}
             </tbody>
           </table>
         </div>
-        <div className="disclosure-notice" style={{ marginTop: "24px" }}>
+        <div className="disclosure-notice u-space-top-24">
           <strong>OS code signing:</strong> Windows Authenticode and macOS
           Developer ID / Gatekeeper notarization are not yet implemented.
           Binaries built from source or downloaded from a release artifact may

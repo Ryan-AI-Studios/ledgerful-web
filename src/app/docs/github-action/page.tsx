@@ -61,7 +61,7 @@ export default function DocsGithubActionPage() {
             </a>{" "}
             with a pinned ref. Not listed on the GitHub Marketplace.
           </p>
-          <p style={{ marginTop: "12px" }}>
+          <p className="u-space-top-12">
             <strong>Hosted GitHub App:</strong>{" "}
             <StatusPill maturity="planned" deployment="hosted" /> A future hosted control-plane
             integration that would allow installing Ledgerful as a GitHub App
@@ -84,7 +84,7 @@ export default function DocsGithubActionPage() {
             you have reviewed; do not assume Marketplace or floating{" "}
             <code>@latest</code>.
           </p>
-          <p style={{ marginTop: "12px" }}>
+          <p className="u-space-top-12">
             <strong>Engine binary:</strong> Set{" "}
             <code>ledgerful-version</code> to a published engine tag (current
             Latest is {release.tag}). The pinned Action commit defaults to{" "}
@@ -93,7 +93,7 @@ export default function DocsGithubActionPage() {
             <code>ledgerful-checksum</code> for the matching platform archive.
             Workflow B uses the scan report and has no archive to download.
           </p>
-          <p style={{ marginTop: "12px" }}>{githubAction.note}</p>
+          <p className="u-space-top-12">{githubAction.note}</p>
         </div>
       </section>
 
@@ -107,14 +107,9 @@ export default function DocsGithubActionPage() {
           <code>pull-requests: write</code> and <code>checks: write</code>.
         </SectionHeading>
         <div
-          style={{
-            border: "1px solid var(--line)",
-            borderRadius: "var(--radius)",
-            overflowX: "auto",
-            marginBottom: "20px",
-          }}
+          className="web-code-frame"
         >
-          <pre style={{ background: "var(--surface)", whiteSpace: "pre" }}>
+          <pre className="web-code-surface">
             <code>
               {`name: Ledgerful PR Scan
 
@@ -196,7 +191,7 @@ jobs:
                     {input.defaultValue ? (
                       <code>{input.defaultValue}</code>
                     ) : (
-                      <span style={{ color: "var(--muted)" }}>—</span>
+                      <span className="web-text-muted">—</span>
                     )}
                   </td>
                   <td>{input.description}</td>

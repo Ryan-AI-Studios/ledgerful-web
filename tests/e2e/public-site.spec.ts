@@ -1379,10 +1379,16 @@ test("waitlist honeypot field is present and hidden from users", async ({
   await expect(honeypot).toHaveCount(1);
   await expect(honeypot).toHaveAttribute("tabindex", "-1");
   await expect(honeypot).toHaveAttribute("autocomplete", "off");
-  const style = await honeypot.evaluate(
-    (el) => getComputedStyle(el).left,
-  );
-  expect(style).toBe("-9999px");
+  await expect(honeypot).toHaveAttribute("aria-hidden", "true");
+  await expect(honeypot).toHaveCSS("position", "absolute");
+  await expect(honeypot).toHaveCSS("left", "-9999px");
+  await expect(honeypot).toHaveCSS("width", "1px");
+  await expect(honeypot).toHaveCSS("height", "1px");
+
+  const email = page.getByRole("textbox", { name: "Email address" });
+  await email.focus();
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("button", { name: "Get updates" })).toBeFocused();
 });
 
 // E2E tests for the waitlist route exercise the browser-facing form and the
@@ -1561,12 +1567,16 @@ test("public ledger offline verifier page loads and has verify controls", async 
   );
   // External verifier.js (CSP-safe). Auto-runs; status stays on Loading until done.
   const status = page.locator("#status");
+  await expect(page.locator('link[rel="stylesheet"][href="verifier.css"]')).toHaveCount(1);
+  await expect(page.locator("body")).toHaveCSS("margin", "32px");
+  await expect(status).toHaveCSS("font-weight", "700");
   await expect(status).toBeVisible();
   await expect(status).toContainText(
-    /Verification complete|Verification failed/i,
+    /Verification complete/i,
     { timeout: 150_000 },
   );
   await expect(page.locator("#results")).toBeVisible();
+  await expect(page.locator("#results p").first()).toContainText(/Manifest:\s*VALID/i);
   await expect(page.locator("#results")).toContainText(
     /Manifest|Entries|VALID|INVALID|UNSIGNED|not re-verified offline/i,
   );

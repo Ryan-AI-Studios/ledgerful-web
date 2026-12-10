@@ -192,7 +192,7 @@ export default function ArchitecturePage() {
           </article>
         </div>
 
-        <div className="produces-grid" style={{ marginTop: "8px" }}>
+        <div className="produces-grid u-space-top-8">
           <article>
             <p className="artifact-why">Tells you what to test before you merge.</p>
             <h3>Verification plan</h3>
@@ -311,23 +311,20 @@ export default function ArchitecturePage() {
           </table>
         </div>
         <p
-          className="doc-caption"
-          style={{ marginTop: "16px" }}
+          className="doc-caption u-space-top-16"
         >
           Telemetry, when enabled, sends the aggregate schema documented on the
           security architecture page. Separately, configured cloud-model ask workflows can send
           sanitized, truncated context to the selected provider. See{" "}
           <Link
             href="/docs/security#telemetry"
-            style={{
-              color: "var(--accent)",
-            }}
+            className="web-text-accent"
           >
             the security architecture page
           </Link>{" "}
           for the full telemetry schema.
         </p>
-        <p className="doc-caption" style={{ marginTop: "16px" }}>
+        <p className="doc-caption u-space-top-16">
           {boundaryNote}
         </p>
       </section>
@@ -370,7 +367,7 @@ export default function ArchitecturePage() {
             </p>
             <p>
               Hardware-backed key storage, hosted KMS, SSO/SCIM, and RBAC are{" "}
-              <em style={{ fontStyle: "normal", color: "var(--ink)" }}>
+              <em className="web-emphasis-ink">
                 planned for enterprise
               </em>
               . They require the future hosted control plane and are not

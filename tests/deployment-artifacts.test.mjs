@@ -45,7 +45,8 @@ async function fixture(t, mutate) {
   const hashes = Object.fromEntries(Object.entries(docs).map(([route, html]) => [route,
     [...new Set([...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((match) => hash(match[1])))].sort()]));
   await put(".csp/csp-script-hashes.json", hashes);
-  await put("public/ledger/verifier.html", '<!doctype html><script src="/ledger/verifier.js"></script>');
+  await put("public/ledger/verifier.html", '<!doctype html><link rel="stylesheet" href="verifier.css"><script src="/ledger/verifier.js"></script>');
+  await put("public/ledger/verifier.css", "body { margin: 2rem; }");
 
   const fallbackPolicy = csp(extraFallbackHashes);
   const records = [policyRecord("/(.*)", "^(?:/(.*))(?:/)?$", fallbackPolicy)];
@@ -131,7 +132,8 @@ async function packageFixture(cwd) {
   }
   await put("static/404.html", docs["/_not-found"]);
   await put("static/500.html", docs["/_global-error"]);
-  await put("static/ledger/verifier.html", '<!doctype html><script src="/ledger/verifier.js"></script>');
+  await put("static/ledger/verifier.html", '<!doctype html><link rel="stylesheet" href="verifier.css"><script src="/ledger/verifier.js"></script>');
+  await put("static/ledger/verifier.css", "body { margin: 2rem; }");
   return pkg;
 }
 
@@ -145,6 +147,23 @@ test("offline checker accepts complete Next output with exact route and hash inv
   assert.equal(result.status, 0, result.stderr || result.stdout);
   const report = JSON.parse(result.stdout);
   assert.equal(report.routeCount, routes.length);
+  assert.deepEqual(report.next.staticVerifierInlineStyles, { attributesByElement: {}, elements: 0 });
+});
+
+test("verifier stylesheet must match the source and use a sibling path", async (t) => {
+  const cwd = await fixture(t);
+  const pkg = await packageFixture(cwd);
+  await writeFile(path.join(pkg, "static/ledger/verifier.css"), "body { margin: 1rem; }");
+  const mismatch = await check(cwd, ["--package", pkg]);
+  assert.notEqual(mismatch.status, 0, mismatch.stdout);
+  assert.match(mismatch.stderr, /static verifier stylesheet differs/);
+
+  const htmlPath = path.join(cwd, "public/ledger/verifier.html");
+  const html = await readFile(htmlPath, "utf8");
+  await writeFile(htmlPath, html.replace('href="verifier.css"', 'href="/ledger/verifier.css"'));
+  const absolutePath = await check(cwd);
+  assert.notEqual(absolutePath.status, 0, absolutePath.stdout);
+  assert.match(absolutePath.stderr, /must use its sibling external stylesheet/);
 });
 
 test("checks Vercel package artifacts and requires matching route policies", async (t) => {

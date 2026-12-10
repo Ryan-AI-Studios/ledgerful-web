@@ -13,8 +13,8 @@ engine's own signed ledger entries.
 - `chain_head.json` — thin signed chain head (same shape as `ledgerful export
   head`). Stable public URL after deploy:
   `https://www.ledgerful.dev/ledger/chain_head.json`.
-- `verifier.html` + `verifier.js` — CSP dual-file offline WebCrypto verifier
-  (site-hosted; not overwritten by the publish helper). Open `verifier.html` in
+- `verifier.html`, `verifier.js`, and `verifier.css` — offline WebCrypto verifier
+  assets. Keep them beside the bundle data and open `verifier.html` in
   a modern browser to verify the manifest signature, entries.ndjson integrity,
   and (for v1 rows only) entry Ed25519 signatures. v2 entry signatures require
   unredacted provenance fields and are verified with the local CLI.

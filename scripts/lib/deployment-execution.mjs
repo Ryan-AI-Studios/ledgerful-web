@@ -37,7 +37,22 @@ export function smokeEnvironment(target, env) {
       (!prebuilt && !numericId.test(target.status_id ?? ""))) {
     throw new Error("Expected a resolved deployment tuple for smoke execution");
   }
-  anonymousDeploymentUrl(target.base_url, { ...env, DEPLOYMENT_ENVIRONMENT: target.environment });
+  anonymousDeploymentUrl(target.base_url, {
+    ...env,
+    DEPLOYMENT_ENVIRONMENT: target.environment,
+    DEPLOYMENT_TARGET: target.target,
+  });
+
+  // A protected immutable target is reached with the project's automation
+  // bypass: always for Preview, and for Production only when this is a manual
+  // smoke from trusted main. The header itself is scoped to the immutable
+  // origin by the request layer and the Playwright fixture; a public-alias
+  // probe never receives the secret.
+  const trustedMain = env.DEPLOYMENT_TRUSTED_MAIN === "true";
+  const bypass =
+    Boolean(env.VERCEL_AUTOMATION_BYPASS_SECRET) &&
+    target.target === "immutable" &&
+    (preview || trustedMain);
 
   const child = {
     ...platformEnvironment(env),
@@ -48,13 +63,13 @@ export function smokeEnvironment(target, env) {
     DEPLOYMENT_STATUS_ID: target.status_id,
     DEPLOYMENT_IMMUTABLE_ORIGIN: origin,
     DEPLOYMENT_ENVIRONMENT: target.environment,
+    DEPLOYMENT_TARGET: target.target,
+    DEPLOYMENT_TRUSTED_MAIN: trustedMain ? "true" : "false",
   };
   for (const key of ["ENABLE_SOC2_MAPPING", "DEPLOYMENT_PACKAGE_DIR", "GITHUB_RUN_ID"]) {
     if (env[key] !== undefined) child[key] = env[key];
   }
-  // A protected Preview is reached with the project's automation bypass; the
-  // header is never sent to a Production target.
-  if (preview && env.VERCEL_AUTOMATION_BYPASS_SECRET) {
+  if (bypass) {
     child.VERCEL_AUTOMATION_BYPASS_SECRET = env.VERCEL_AUTOMATION_BYPASS_SECRET;
   }
   return child;

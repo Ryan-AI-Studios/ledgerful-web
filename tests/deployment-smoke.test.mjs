@@ -406,6 +406,52 @@ test("deployment HTTP probes are anonymous and cannot follow a redirect", async 
   assert.equal(calls, 1);
 });
 
+test("the bypass is sent only to the provider-verified immutable origin", async () => {
+  const immutable = "https://ledgerful-ocm3vqgb3-ryan-bourgoin-s-projects.vercel.app";
+  const seen = [];
+  const env = {
+    DEPLOYMENT_ENVIRONMENT: "Production",
+    DEPLOYMENT_TARGET: "immutable",
+    DEPLOYMENT_TRUSTED_MAIN: "true",
+    DEPLOYMENT_IMMUTABLE_ORIGIN: immutable,
+    VERCEL_AUTOMATION_BYPASS_SECRET: "dummy-bypass",
+  };
+  const get = deploymentFetch({
+    env,
+    fetchImpl: async (url, options) => {
+      seen.push({ origin: url.origin, headers: options.headers });
+      return new Response(null, { status: 200 });
+    },
+  });
+  await get(`${immutable}/`);
+  assert.equal(seen[0].headers["x-vercel-protection-bypass"], "dummy-bypass");
+  // A different origin (the public alias, a redirect target, a third party)
+  // gets the browser headers only.
+  await get(`${publicAlias}/`);
+  assert.equal(Object.hasOwn(seen[1].headers, "x-vercel-protection-bypass"), false);
+  await get("https://example.invalid/third-party.js");
+  assert.equal(Object.hasOwn(seen[2].headers, "x-vercel-protection-bypass"), false);
+
+  // A public-alias probe refuses a bypass outright.
+  const aliasGet = deploymentFetch({
+    env: { ...env, DEPLOYMENT_TARGET: "public-alias" },
+    fetchImpl: async () => new Response(null),
+  });
+  assert.throws(() => aliasGet(`${publicAlias}/`), /independent verifier/);
+});
+
+test("the smoke workflow releases the bypass only for an immutable probe from main", async () => {
+  const text = await readFile(".github/workflows/deploy-smoke.yml", "utf8");
+  assert.match(
+    text,
+    /VERCEL_AUTOMATION_BYPASS_SECRET: \$\{\{ needs\.resolve\.outputs\.target == 'immutable' && \(needs\.resolve\.outputs\.environment == 'Preview' \|\| \(github\.event_name == 'workflow_dispatch' && github\.ref == 'refs\/heads\/main'\)\) && secrets\.VERCEL_AUTOMATION_BYPASS_SECRET \|\| '' \}\}/,
+  );
+  assert.doesNotMatch(
+    text,
+    /VERCEL_AUTOMATION_BYPASS_SECRET: \$\{\{ needs\.resolve\.outputs\.environment == 'Preview' &&/,
+  );
+});
+
 test("an immutable Preview mislabeled Production cannot release a bypass through the wrapper or direct checks", async () => {
   const previewOrigin = "https://ledgerful-8hcb0waf2-ryan-bourgoin-s-projects.vercel.app";
   const target = {
@@ -622,11 +668,28 @@ test("Preview resolves and launches only on the immutable target with indexing d
     VERCEL_AUTOMATION_BYPASS_SECRET: "dummy-bypass",
   });
   assert.equal(previewChild.VERCEL_AUTOMATION_BYPASS_SECRET, "dummy-bypass");
-  // A Production target must never inherit the bypass.
+  // An immutable Production probe may use the bypass only from trusted main.
+  const productionImmutable = verifyDeployment(dispatch(), deployment, status);
+  const trusted = smokeEnvironment(productionImmutable, {
+    ...localEnv,
+    VERCEL_AUTOMATION_BYPASS_SECRET: "dummy-bypass",
+    DEPLOYMENT_TRUSTED_MAIN: "true",
+  });
+  assert.equal(trusted.VERCEL_AUTOMATION_BYPASS_SECRET, "dummy-bypass");
+  assert.equal(trusted.DEPLOYMENT_TARGET, "immutable");
   assert.throws(
-    () => smokeEnvironment(verifyDeployment(dispatch(), deployment, status), {
+    () => smokeEnvironment(productionImmutable, {
       ...localEnv,
       VERCEL_AUTOMATION_BYPASS_SECRET: "dummy-bypass",
+    }),
+    /independent verifier/,
+  );
+  // The public alias never inherits it, even from trusted main.
+  assert.throws(
+    () => smokeEnvironment(verifyDeployment(dispatch("public-alias"), deployment, status), {
+      ...localEnv,
+      VERCEL_AUTOMATION_BYPASS_SECRET: "dummy-bypass",
+      DEPLOYMENT_TRUSTED_MAIN: "true",
     }),
     /independent verifier/,
   );

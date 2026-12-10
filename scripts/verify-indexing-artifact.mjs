@@ -4,6 +4,7 @@
 //   node scripts/verify-indexing-artifact.mjs --target <preview|production> \
 //     [--output .vercel/output] [--record indexing-policy.json] \
 //     [--archive-sha256 <hex>] [--build-context build-context.json [--context-only]]
+//     [--allow-indexing-source <placeholder|absent|readable|unchanged>]
 //
 //   --record          write the evidence document (target, intent, digests and
 //                     the verdict) so it can be carried into deploy-record.json
@@ -52,7 +53,13 @@ const output = path.resolve(argument("--output") ?? ".vercel/output");
 const record = argument("--record");
 const archiveSha256 = argument("--archive-sha256");
 const contextFile = argument("--build-context");
+const allowIndexingSource = argument("--allow-indexing-source");
 const contextOnly = process.argv.includes("--context-only");
+const SOURCES = new Set(["placeholder", "absent", "readable", "unchanged"]);
+if (allowIndexingSource !== undefined && !SOURCES.has(allowIndexingSource)) {
+  console.error(`indexing-artifact: --allow-indexing-source must be one of ${[...SOURCES].join(", ")}, got ${JSON.stringify(allowIndexingSource)}`);
+  process.exit(2);
+}
 
 if (archiveSha256 !== undefined && !/^[0-9a-f]{64}$/.test(archiveSha256)) {
   console.error(`indexing-artifact: --archive-sha256 must be 64 lowercase hex characters, got ${JSON.stringify(archiveSha256)}`);
@@ -81,6 +88,7 @@ if (contextFile !== undefined) {
     indexingAllowed: verdict.observed.indexingAllowed,
     expectedIndexingAllowed: verdict.expected.allowed,
     commit: process.env.GITHUB_SHA ?? process.env.VERCEL_GIT_COMMIT_SHA ?? null,
+    allowIndexingSource: allowIndexingSource ?? null,
   };
   writeFileSync(contextFile, `${JSON.stringify(context, null, 2)}\n`);
   console.log(

@@ -87,6 +87,17 @@ jobs:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
         run: vercel pull --yes --environment="$TARGET"
 
+      - name: Normalize the pulled indexing flag
+        id: indexing-env
+        # `vercel pull` writes `[SENSITIVE]` for a sensitive variable instead of
+        # its value. `NEXT_PUBLIC_ALLOW_INDEXING` is one, and the 2026-12-10
+        # artifact baked noindex because of it. For a Production build from main
+        # the recorded intent is "indexable", so replace only that placeholder;
+        # a real pulled value is left alone and still has to pass the gate.
+        # `source=` is recorded in buildContext so the record shows whether the
+        # value was pulled or synthesised.
+        run: node scripts/normalize-pulled-indexing-env.mjs "$TARGET" >> "$GITHUB_OUTPUT"
+
       - name: Prepare the pulled public environment for the post-build checks
         run: node scripts/write-vercel-check-env.mjs "$TARGET" "$RUNNER_TEMP/vercel-check.env"
 
@@ -109,7 +120,8 @@ jobs:
           . "$RUNNER_TEMP/vercel-check.env"
           set +a
           node scripts/verify-indexing-artifact.mjs --target "$TARGET" \
-            --build-context build-context.json --context-only
+            --build-context build-context.json --context-only \
+            --allow-indexing-source "${{ steps.indexing-env.outputs.source }}"
           if [ "$TARGET" = "production" ]; then
             vercel build --yes --prod
           else

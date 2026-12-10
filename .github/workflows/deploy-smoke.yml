@@ -170,7 +170,9 @@ jobs:
           EXPECT_INDEXING: ${{ needs.resolve.outputs.expect_indexing }}
           DEPLOYMENT_IMMUTABLE_ORIGIN: ${{ needs.resolve.outputs.immutable_origin }}
           DEPLOYMENT_ENVIRONMENT: ${{ needs.resolve.outputs.environment }}
-          VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
+          # A Production probe must not carry the Preview bypass; the runtime checks
+          # refuse a bypass on any non-Preview target, so scope the secret here.
+          VERCEL_AUTOMATION_BYPASS_SECRET: ${{ needs.resolve.outputs.environment == 'Preview' && secrets.VERCEL_AUTOMATION_BYPASS_SECRET || '' }}
           VERCEL_DEPLOYMENT_READ_TOKEN: ${{ needs.resolve.outputs.target == 'public-alias' && secrets.VERCEL_TOKEN || '' }}
         run: node scripts/run-deployment-smoke.mjs
 

@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 
 const availableChannelIds = [
   "homebrew",
@@ -10,11 +10,21 @@ const availableChannelIds = [
   "install-ps1",
 ];
 
-test("every available install channel copies its exact displayed command", async ({
-  page,
-  context,
-}) => {
-  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+async function recordClipboardWrites(page: Page) {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: {
+        async writeText(command: string) {
+          document.documentElement.dataset.clipboardWrite = command;
+        },
+      },
+    });
+  });
+}
+
+test("every available install channel copies its exact displayed command", async ({ page }) => {
+  await recordClipboardWrites(page);
   await page.goto("/install");
 
   for (const id of availableChannelIds) {
@@ -22,12 +32,12 @@ test("every available install channel copies its exact displayed command", async
     const command = await card.locator("pre code").textContent();
     expect(command).toBeTruthy();
     const name = await card.locator("h3").innerText();
-    const button = card.getByRole("button", { name: `Copy ${name} command` });
+    const button = card.getByRole("button", { name: `Copy command for ${name}`, exact: true });
     await expect(button).toBeEnabled();
     await button.click();
-    await expect(card.getByRole("button", { name: `${name} command copied` })).toBeVisible();
+    await expect(card.getByRole("button", { name: `Copied for ${name}`, exact: true })).toBeVisible();
     await expect(card.getByRole("status")).toHaveText(`${name} command copied to clipboard.`);
-    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(command);
+    expect(await page.locator("html").getAttribute("data-clipboard-write")).toBe(command);
   }
 });
 
@@ -37,18 +47,21 @@ test("Scoop copies its displayed commands in order with one newline", async ({ p
   const card = page.locator('.install-channel-card[data-channel="scoop"]');
   const expected =
     "scoop bucket add ledgerful https://github.com/Ryan-AI-Studios/scoop-bucket\nscoop install ledgerful";
-  await card.getByRole("button", { name: "Copy Scoop command" }).click();
-  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(expected);
+  await card.getByRole("button", { name: "Copy command for Scoop" }).click();
+  await expect(card.getByRole("button", { name: "Copied for Scoop" })).toBeVisible();
+  // The Windows clipboard uses CRLF for plain text. The API input is tested above.
+  const clipboard = await page.evaluate(() => navigator.clipboard.readText());
+  expect(clipboard.replaceAll("\r\n", "\n")).toBe(expected);
   expect(await card.locator("pre code").textContent()).toBe(expected);
 });
 
-test("adjacent channel copy controls follow tab order and activate from the keyboard", async ({ page, context }) => {
-  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+test("adjacent channel copy controls follow tab order and activate from the keyboard", async ({ page }) => {
+  await recordClipboardWrites(page);
   await page.goto("/install");
   const homebrewCard = page.locator('.install-channel-card[data-channel="homebrew"]');
   const binstallCard = page.locator('.install-channel-card[data-channel="cargo-binstall"]');
-  const homebrewButton = homebrewCard.getByRole("button", { name: "Copy Homebrew command" });
-  const binstallButton = binstallCard.getByRole("button", { name: "Copy cargo binstall command" });
+  const homebrewButton = homebrewCard.getByRole("button", { name: "Copy command for Homebrew" });
+  const binstallButton = binstallCard.getByRole("button", { name: "Copy command for cargo binstall" });
 
   await expect(homebrewButton).toBeEnabled();
   await expect(binstallButton).toBeEnabled();
@@ -59,8 +72,8 @@ test("adjacent channel copy controls follow tab order and activate from the keyb
   await page.keyboard.press("Shift+Tab");
   await expect(homebrewButton).toBeFocused();
   await page.keyboard.press("Enter");
-  await expect(homebrewCard.getByRole("button", { name: "Homebrew command copied" })).toBeVisible();
-  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
+  await expect(homebrewCard.getByRole("button", { name: "Copied for Homebrew" })).toBeVisible();
+  expect(await page.locator("html").getAttribute("data-clipboard-write")).toBe(
     "brew install Ryan-AI-Studios/tap/ledgerful",
   );
 });
@@ -74,10 +87,12 @@ test("clipboard denial is announced and leaves the command visible", async ({ pa
   });
   await page.goto("/install");
   const card = page.locator('.install-channel-card[data-channel="homebrew"]');
-  await card.getByRole("button", { name: "Copy Homebrew command" }).click();
+  const button = card.getByRole("button", { name: "Copy command for Homebrew" });
+  await button.click();
   await expect(card.getByRole("status")).toHaveText(
     "Could not copy the Homebrew command. Select and copy the command above.",
   );
+  await expect(button).toBeEnabled();
   await expect(card.locator("pre code")).toHaveText("brew install Ryan-AI-Studios/tap/ledgerful");
 });
 
@@ -92,7 +107,7 @@ test.describe("install page without JavaScript", () => {
     await expect(command).toHaveText(
       "scoop bucket add ledgerful https://github.com/Ryan-AI-Studios/scoop-bucket\nscoop install ledgerful",
     );
-    await expect(card.getByRole("button", { name: "Copy Scoop command" })).toBeDisabled();
+    await expect(card.getByRole("button", { name: "Copy command for Scoop", exact: true })).toBeDisabled();
     const selectedText = await command.evaluate((element) => {
       const range = document.createRange();
       range.selectNodeContents(element);

@@ -29,11 +29,8 @@ export function ChannelCommandCopy({
     }
   }
 
-  const buttonName = result === "success"
-    ? `${channelName} command copied`
-    : result === "failure"
-      ? `Copy ${channelName} command failed`
-      : `Copy ${channelName} command`;
+  const buttonText = result === "success" ? "Copied" : "Copy command";
+  const buttonName = `${buttonText} for ${channelName}`;
 
   return (
     <div className="install-channel-copy-row">
@@ -45,7 +42,7 @@ export function ChannelCommandCopy({
         aria-label={buttonName}
       >
         {result === "success" ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
-        <span>{result === "success" ? "Copied" : "Copy command"}</span>
+        <span>{buttonText}</span>
       </button>
       <span className="visually-hidden" role="status" aria-live="polite" aria-atomic="true">
         {result === "success"

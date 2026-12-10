@@ -17,7 +17,7 @@ export const metadata: Metadata = {
 
 /** Public action pin example — 40-char SHA (no Action GitHub Release tags). */
 const ACTION_USES_PIN =
-  "Ryan-AI-Studios/ledgerful-action@a867acedfb80798c4d96bea9f68020b2f899b3bd";
+  "Ryan-AI-Studios/ledgerful-action@d8edf2bb3ab8e06d8a2b9d5c95e19298f0a30ae8";
 
 export default function DocsGithubActionPage() {
   const { githubAction, release } = launchTruth.facts;
@@ -153,7 +153,7 @@ jobs:
           provided by GitHub Actions. Do not create a personal access token for
           this purpose. Follow the{" "}
           <a
-            href="https://github.com/Ryan-AI-Studios/ledgerful-action/tree/a867acedfb80798c4d96bea9f68020b2f899b3bd#usage--workflow-b-downloads-the-artifact-posts-the-commentcheck-run"
+            href="https://github.com/Ryan-AI-Studios/ledgerful-action/tree/601e092f10f3b3f22480b4f483df51a8d3f9215f#usage--workflow-b-downloads-the-artifact-posts-the-commentcheck-run"
             className="inline-link"
           >
             pinned Action guide

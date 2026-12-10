@@ -61,19 +61,19 @@ export type GithubActionInput = {
 };
 
 /**
- * GitHub Action inputs from action.yml at a867acedfb80798c4d96bea9f68020b2f899b3bd.
+ * GitHub Action inputs from action.yml at d8edf2bb3ab8e06d8a2b9d5c95e19298f0a30ae8.
  */
 export const githubActionInputs: GithubActionInput[] = [
   {
     name: "ledgerful-version",
     required: false,
-    defaultValue: "v0.2.14",
+    defaultValue: "v0.2.20",
     description:
       "Pinned Ledgerful engine release version to run. Set a published version explicitly to use an engine tag other than the pinned Action commit’s default.",
   },
   {
     name: "ledgerful-checksum",
-    required: false,
+    required: true,
     description:
       "SHA-256 checksum of the pinned release archive (.tar.gz/.zip) for the runner OS/arch. Verified against the downloaded archive before extraction. The input has no default. Workflow A requires a checksum at runtime. Workflow B uses the scan report.",
   },

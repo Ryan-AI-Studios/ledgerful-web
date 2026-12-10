@@ -1,7 +1,15 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { parse } from "parse5";
-import { isIndexingAllowed } from "../src/lib/indexing-policy.mjs";
+import { expectedIndexingPolicy, isIndexingAllowed } from "../src/lib/indexing-policy.mjs";
+
+const args = process.argv.slice(2);
+const targetFlag = args.indexOf("--target");
+if (targetFlag !== -1 && !args[targetFlag + 1]) {
+  console.error("indexing: --target requires preview or production");
+  process.exit(2);
+}
+const target = targetFlag === -1 ? undefined : args[targetFlag + 1];
 
 const robots = await readFile(".next/server/app/robots.txt.body", "utf8");
 const homepage = await readFile(".next/server/app/index.html", "utf8");
@@ -9,6 +17,21 @@ const indexingAllowed = isIndexingAllowed(
   process.env.NEXT_PUBLIC_ALLOW_INDEXING,
   process.env.VERCEL_ENV,
 );
+
+// With a target the expectation comes from the deployment intent, not from the
+// environment the build happened to have. That is what makes an unset
+// VERCEL_ENV a failure instead of a silently "correct" noindex build.
+if (target !== undefined) {
+  const expected = expectedIndexingPolicy(target);
+  if (indexingAllowed !== expected.allowed) {
+    console.error(
+      `indexing: ${target} requires indexingAllowed=${expected.allowed}, the build environment yields ${indexingAllowed} ` +
+        `(NEXT_PUBLIC_ALLOW_INDEXING=${JSON.stringify(process.env.NEXT_PUBLIC_ALLOW_INDEXING ?? null)}, ` +
+        `VERCEL_ENV=${JSON.stringify(process.env.VERCEL_ENV ?? null)})`,
+    );
+    process.exit(1);
+  }
+}
 
 function findRobotsContent(html) {
   const document = parse(html);

@@ -80,7 +80,7 @@ jobs:
         run: npm ci
 
       - name: Test the checks themselves
-        run: node --test tests/csp-output.test.mjs tests/vercel-check-env.test.mjs
+        run: node --test tests/csp-output.test.mjs tests/vercel-check-env.test.mjs tests/indexing-artifact.test.mjs
 
       - name: Pull project settings and environment
         env:
@@ -96,6 +96,20 @@ jobs:
           # gets the local fallback id instead of the commit SHA.
           VERCEL_GIT_COMMIT_SHA: ${{ github.sha }}
         run: |
+          set -euo pipefail
+          # The indexing policy is decided at build time from VERCEL_ENV and
+          # NEXT_PUBLIC_ALLOW_INDEXING. `vercel build` does not set VERCEL_ENV in
+          # a CI-hosted prebuilt build, so the 2026-12-10 production artifact
+          # baked the fail-safe noindex and the self-referential check passed.
+          # Source exactly the values `vercel pull` returned for this target
+          # (already validated against it by write-vercel-check-env), refuse a
+          # context that cannot produce the target's policy, and record what the
+          # build actually saw so the deploy can re-check it.
+          set -a
+          . "$RUNNER_TEMP/vercel-check.env"
+          set +a
+          node scripts/verify-indexing-artifact.mjs --target "$TARGET" \
+            --build-context build-context.json --context-only
           if [ "$TARGET" = "production" ]; then
             vercel build --yes --prod
           else
@@ -570,7 +584,7 @@ jobs:
           . "$RUNNER_TEMP/vercel-check.env"
           set +a
           rm -f "$RUNNER_TEMP/vercel-check.env"
-          npm run check:indexing
+          npm run check:indexing -- --target "$TARGET"
           npm run check:bundle-secrets
 
       - name: Refuse output links that cannot be materialized
@@ -887,9 +901,16 @@ jobs:
           symlinks=$(wc -l < symlinks.tsv)
 
           node --input-type=module -e '
-            import { writeFileSync } from "node:fs";
+            import { readFileSync, writeFileSync } from "node:fs";
             const [commit, ref, runId, runAttempt, target, archiveSha, archiveBytes, inventorySha, symlinksSha, members, symlinks, cli, nodeVersion] =
               process.argv.slice(1);
+            let buildContext;
+            try {
+              buildContext = JSON.parse(readFileSync("build-context.json", "utf8"));
+            } catch (error) {
+              console.error(`refusing: build-context.json is missing or unreadable: ${error.message}`);
+              process.exit(1);
+            }
             writeFileSync(
               "deploy-record.json",
               JSON.stringify(
@@ -903,6 +924,7 @@ jobs:
                   inventory: { name: "inventory.tsv", sha256: inventorySha },
                   symlinks: { name: "symlinks.tsv", sha256: symlinksSha, count: Number(symlinks) },
                   toolchain: { node: nodeVersion, vercelCli: cli, runner: "ubuntu-latest" },
+                  buildContext,
                 },
                 null,
                 2,
@@ -926,6 +948,47 @@ jobs:
             echo "| members | $members |"
             echo "| symlinks | $symlinks (materialized; archive is link-free) |"
             echo "| inventory sha256 | \`$inventory_sha\` |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Re-verify CSP and indexing on the frozen artifact
+        # The gate has to judge the bytes that get uploaded, not the build tree
+        # they came from. The archive was just extracted into `$frozen`; CSP and
+        # indexing are both re-checked there, and the verdicts are bound to
+        # `site.tgz` by its sha256 before they enter deploy-record.json.
+        run: |
+          set -euo pipefail
+          frozen="$RUNNER_TEMP/frozen-output"
+          test -d "$frozen/.vercel/output" || { echo "refusing: no extracted artifact to verify" >&2; exit 1; }
+          rm -rf "$frozen/.csp"
+          cp -a .csp "$frozen/.csp"
+          node scripts/check-csp-output.mjs --root "$frozen"
+          archive_sha=$(sha256sum site.tgz | cut -d' ' -f1)
+          node scripts/verify-indexing-artifact.mjs --target "$TARGET" \
+            --output "$frozen/.vercel/output" \
+            --record indexing-policy.json \
+            --archive-sha256 "$archive_sha"
+          node --input-type=module -e '
+            import { readFileSync, writeFileSync } from "node:fs";
+            const record = JSON.parse(readFileSync("deploy-record.json", "utf8"));
+            const indexing = JSON.parse(readFileSync("indexing-policy.json", "utf8"));
+            if (indexing.verdict !== "pass") {
+              console.error("refusing: indexing-policy.json is not a pass");
+              process.exit(1);
+            }
+            record.indexing = indexing;
+            record.csp = {
+              check: "scripts/check-csp-output.mjs",
+              status: "pass",
+              frozen: true,
+              manifestSha256: process.argv[1],
+            };
+            writeFileSync("deploy-record.json", JSON.stringify(record, null, 2) + "\n");
+          ' "$(sha256sum .csp/csp-script-hashes.json | cut -d' ' -f1)"
+          pages=$(node -e 'console.log(JSON.parse(require("fs").readFileSync("indexing-policy.json","utf8")).artifact.pages.count)')
+          echo "indexing verdict=pass target=$TARGET pages=$pages"
+          {
+            echo "| indexing | \`pass\` (\`$TARGET\`, $pages pages) |"
+            echo "| csp (frozen) | \`pass\` |"
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload the frozen artifact

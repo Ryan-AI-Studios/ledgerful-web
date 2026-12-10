@@ -198,6 +198,41 @@ jobs:
             if (target === "production" && record.ref !== "refs/heads/main") {
               fail(`production artifact ref is ${JSON.stringify(record.ref)}`);
             }
+            // The record must prove the build judged the frozen artifact against
+            // the target's indexing intent. A record without that evidence is
+            // not deployable: the 2026-12-10 attempt shipped site-wide noindex
+            // precisely because nothing carried such a verdict.
+            const expectedIndexing = target === "production";
+            if (record.buildContext?.target !== target) {
+              fail("deploy-record.json carries no build context for this target");
+            }
+            if (record.buildContext?.vercelEnv !== target) {
+              fail(`build context VERCEL_ENV ${JSON.stringify(record.buildContext?.vercelEnv)} != ${target}`);
+            }
+            if (record.buildContext?.indexingAllowed !== expectedIndexing) {
+              fail(`build context indexing was ${record.buildContext?.indexingAllowed}, ${target} requires ${expectedIndexing}`);
+            }
+            if (record.indexing?.verdict !== "pass") {
+              fail("deploy-record.json carries no passing indexing verdict");
+            }
+            if (record.indexing?.target !== target) {
+              fail(`indexing evidence target ${JSON.stringify(record.indexing?.target)} != ${target}`);
+            }
+            if (record.indexing?.expected?.allowed !== expectedIndexing) {
+              fail("indexing evidence was judged against the wrong intent");
+            }
+            if (record.indexing?.artifact?.archiveSha256 !== expectedArchive) {
+              fail("indexing evidence is not bound to this archive");
+            }
+            if (!/^[0-9a-f]{64}$/.test(record.indexing?.artifact?.pages?.sha256 ?? "")) {
+              fail("indexing evidence carries no page digest");
+            }
+            if (record.csp?.status !== "pass" || record.csp?.frozen !== true) {
+              fail("deploy-record.json carries no passed CSP verdict for the frozen artifact");
+            }
+            if (!/^[0-9a-f]{64}$/.test(record.csp?.manifestSha256 ?? "")) {
+              fail("CSP evidence carries no manifest digest");
+            }
             writeFileSync("artifact-identity.env",
               `SOURCE_SHA=${record.commit}\nSOURCE_REF=${record.ref}\nARCHIVE_SHA256=${expectedArchive}\n`);
           ' "$archive_sha"
@@ -513,6 +548,17 @@ jobs:
             exit 1
           fi
           echo "extracted tree matches the build inventory ($(wc -l < build-raw/inventory.tsv) files)"
+
+      - name: Re-verify the indexing policy on the extracted artifact
+        # The record is evidence, not proof: re-run the same check against the
+        # bytes that are about to be uploaded. A record that disagrees with the
+        # tree - or a tree that disagrees with the record - stops the deploy.
+        run: |
+          set -euo pipefail
+          node scripts/verify-indexing-artifact.mjs --target "$TARGET" \
+            --output "$DEPLOY_DIR/.vercel/output" \
+            --record "$RUNNER_TEMP/deploy-indexing.json" \
+            --archive-sha256 "$ARCHIVE_SHA256"
 
       - name: Inventory the extracted tree before deploying
         run: |

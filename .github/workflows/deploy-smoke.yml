@@ -170,9 +170,17 @@ jobs:
           EXPECT_INDEXING: ${{ needs.resolve.outputs.expect_indexing }}
           DEPLOYMENT_IMMUTABLE_ORIGIN: ${{ needs.resolve.outputs.immutable_origin }}
           DEPLOYMENT_ENVIRONMENT: ${{ needs.resolve.outputs.environment }}
-          # A Production probe must not carry the Preview bypass; the runtime checks
-          # refuse a bypass on any non-Preview target, so scope the secret here.
-          VERCEL_AUTOMATION_BYPASS_SECRET: ${{ needs.resolve.outputs.environment == 'Preview' && secrets.VERCEL_AUTOMATION_BYPASS_SECRET || '' }}
+          DEPLOYMENT_TARGET: ${{ needs.resolve.outputs.target }}
+          # Trusted-main manual dispatch only: a deployment_status event or any
+          # other ref cannot use the bypass.
+          DEPLOYMENT_TRUSTED_MAIN: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && 'true' || 'false' }}
+          # The automation bypass is attached only to the immutable target: the
+          # public alias must stay an anonymous probe so a production protection
+          # misconfiguration cannot be masked. Preview keeps its existing path;
+          # Production may use it only for an immutable probe from trusted main.
+          # The request layer and the Playwright fixture scope the header to the
+          # provider-verified immutable origin, never redirects or third parties.
+          VERCEL_AUTOMATION_BYPASS_SECRET: ${{ needs.resolve.outputs.target == 'immutable' && (needs.resolve.outputs.environment == 'Preview' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')) && secrets.VERCEL_AUTOMATION_BYPASS_SECRET || '' }}
           VERCEL_DEPLOYMENT_READ_TOKEN: ${{ needs.resolve.outputs.target == 'public-alias' && secrets.VERCEL_TOKEN || '' }}
         run: node scripts/run-deployment-smoke.mjs
 

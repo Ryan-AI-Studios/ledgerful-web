@@ -6,13 +6,19 @@ const browserHeaders = {
   Accept: "*/*",
   "User-Agent":
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/136.0.0.0 Safari/537.36",
-  ...(process.env.VERCEL_AUTOMATION_BYPASS_SECRET
-    ? {
-        "x-vercel-protection-bypass": process.env.VERCEL_AUTOMATION_BYPASS_SECRET,
-        "x-vercel-skip-toolbar": "1",
-      }
-    : {}),
 };
+
+// The automation bypass is a credential: attach it only to requests for the
+// document's own origin, never to a redirect target or a third-party resource.
+function headersFor(url, origin) {
+  const secret = process.env.VERCEL_AUTOMATION_BYPASS_SECRET;
+  if (!secret || !origin || url.origin !== origin) return browserHeaders;
+  return {
+    ...browserHeaders,
+    "x-vercel-protection-bypass": secret,
+    "x-vercel-skip-toolbar": "1",
+  };
+}
 
 function walk(root) {
   const nodes = [root];
@@ -96,7 +102,7 @@ let checkedScripts = 0;
 
 for (const target of targets) {
   const documentUrl = new URL(target);
-  const documentResponse = await fetch(documentUrl, { headers: browserHeaders });
+  const documentResponse = await fetch(documentUrl, { headers: headersFor(documentUrl, documentUrl.origin) });
   if (!documentResponse.ok) {
     failures.push(`${documentUrl}: document returned HTTP ${documentResponse.status}`);
     continue;
@@ -113,7 +119,7 @@ for (const target of targets) {
   const resources = scriptResources(root, documentUrl);
   const firstPartyResources = resources.filter(({ url }) => url.origin === documentUrl.origin);
   for (const resource of firstPartyResources) {
-    const response = await fetch(resource.url, { headers: browserHeaders });
+    const response = await fetch(resource.url, { headers: headersFor(resource.url, documentUrl.origin) });
     checkedScripts += 1;
     if (!response.ok) {
       failures.push(`${resource.url}: returned HTTP ${response.status}`);

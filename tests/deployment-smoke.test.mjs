@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdir, mkdtemp, readFile, writeFile, readdir, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, writeFile, readdir, rm, unlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
@@ -272,6 +272,7 @@ test("deployed document CLI distinguishes response checks from package fallback 
   const notFound = `<meta name="robots" content="noindex">${page.replace("first()", "notFound()")}`;
   const globalError = "<script>globalError()</script>";
   const verifier = '<script src="/ledger/verifier.js"></script>';
+  const packagedVerifier = '<link rel="stylesheet" href="verifier.css">' + verifier;
   const publicFiles = {
     index: page, architecture: page, ledger: page, "ledger/detail": page, "docs/soc2-mapping": notFound,
   };
@@ -282,6 +283,7 @@ test("deployed document CLI distinguishes response checks from package fallback 
     await put(`.next/server/app/${file}.html`, file === "_global-error" ? "<script>otherGlobalError()</script>" : html);
   }
   await put("package/static/404.html", notFound);
+  await put("package/static/ledger/verifier.html", packagedVerifier);
   await put(".next/server/app/_not-found.html", notFound.replace("notFound()", "otherNotFound()"));
   await put(".next/BUILD_ID", sha);
   await put(".next/prerender-manifest.json", JSON.stringify({
@@ -324,7 +326,11 @@ test("deployed document CLI distinguishes response checks from package fallback 
   const preload = pathToFileURL(path.join(cwd, "mock-fetch.mjs")).href;
   const script = fileURLToPath(new URL("../scripts/check-deployed-documents.mjs", import.meta.url));
   const run = async (name, packageDir, overrides = {}) => {
-    await put("responses.json", JSON.stringify({ ...responses, ...overrides }));
+    const selectedResponses = packageDir ? {
+      ...responses,
+      "/ledger/verifier.html": htmlResponse(packagedVerifier, 200, cspFor(notFound, globalError)),
+    } : responses;
+    await put("responses.json", JSON.stringify({ ...selectedResponses, ...overrides }));
     const receiptFile = path.join(cwd, `${name}.json`);
     const env = {
       ...platformEnvironment(process.env), PLAYWRIGHT_BASE_URL: origin, EXPECT_INDEXING: "true",
@@ -347,6 +353,18 @@ test("deployed document CLI distinguishes response checks from package fallback 
       source: "supplied-package", deploymentBinding: "requires-independent-verification",
     });
     assert.match(child.stdout, /Deployment binding requires independent verification/);
+  });
+
+  await t.test("requires verifier HTML from the supplied package when the checkout differs", async () => {
+    const { child, receipt } = await run("verifier-checkout-mismatch", true, {
+      "/ledger/verifier.html": responses["/ledger/verifier.html"],
+    });
+    assert.notEqual(child.status, 0, child.stdout);
+    assert.equal(receipt.outcome, "observation-failed");
+    const failures = receipt.results.filter((result) => result.failure);
+    assert.equal(failures.length, 1);
+    assert.equal(failures[0].route, "/ledger/verifier.html");
+    assert.match(failures[0].failure, /Static ledger verifier does not match/);
   });
 
   await t.test("does not use same-SHA rebuild fallback hashes when the package is unavailable", async () => {
@@ -378,7 +396,7 @@ test("deployed document CLI distinguishes response checks from package fallback 
   await t.test("rejects missing or extra fallback hashes when the package is supplied", async () => {
     const { child, receipt } = await run("fallback-mismatch", true, {
       "/ledger": htmlResponse(page, 200, cspFor(page)),
-      "/ledger/verifier.html": htmlResponse(verifier, 200, cspFor(notFound, globalError, "<script>other()</script>")),
+      "/ledger/verifier.html": htmlResponse(packagedVerifier, 200, cspFor(notFound, globalError, "<script>other()</script>")),
     });
     assert.notEqual(child.status, 0, child.stdout);
     assert.match(child.stderr, /failed 2\/13 observations/);
@@ -386,6 +404,19 @@ test("deployed document CLI distinguishes response checks from package fallback 
     for (const route of ["/ledger", "/ledger/verifier.html"]) {
       assert.match(receipt.results.find((result) => result.route === route).failure, /documented fallback/);
     }
+  });
+
+  await t.test("records a missing packaged verifier without falling back to the checkout", async () => {
+    await unlink(path.join(cwd, "package", "static", "ledger", "verifier.html"));
+    const { child, receipt } = await run("missing-packaged-verifier", true, {
+      "/ledger/verifier.html": responses["/ledger/verifier.html"],
+    });
+    assert.notEqual(child.status, 0, child.stdout);
+    assert.equal(receipt.outcome, "observation-failed");
+    const failures = receipt.results.filter((result) => result.failure);
+    assert.equal(failures.length, 1);
+    assert.equal(failures[0].route, "/ledger/verifier.html");
+    assert.match(failures[0].failure, /ENOENT.*verifier\.html/);
   });
 });
 

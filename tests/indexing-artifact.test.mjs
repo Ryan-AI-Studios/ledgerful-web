@@ -300,7 +300,7 @@ test("refuses robots.txt variants that block the site beside Allow: /", async ()
 });
 
 test("refuses every robots.txt pattern that matches every path", async () => {
-  for (const disallow of ["/", "/*", "/**", "/*$", "/$", "*"]) {
+  for (const disallow of ["/", "/*", "/**", "/*$", "/$", "*", "*/", "/*/"]) {
     const result = await check({
       indexing: true,
       robots: `User-Agent: *\nAllow: /\nDisallow: ${disallow}\n`,
@@ -326,9 +326,44 @@ test("refuses a sitemap index and a sitemap origin mismatch", async () => {
   });
   assert.equal(mismatch.ok, false);
   assert.ok(
-    mismatch.failures.some((failure) => /is not under https:\/\/ledgerful\.dev/.test(failure)),
+    mismatch.failures.some((failure) => /expected https:\/\/www\.ledgerful\.dev/.test(failure)),
     mismatch.failures.join("\n"),
   );
+});
+
+test("refuses a self-consistent sitemap on a foreign origin", async () => {
+  const result = await check({
+    indexing: true,
+    robots: "User-Agent: *\nAllow: /\nSitemap: https://staging.example/sitemap.xml\n",
+    origin: "https://staging.example",
+  });
+  assert.equal(result.ok, false);
+  assert.ok(
+    result.failures.some((failure) => /expected https:\/\/www\.ledgerful\.dev/.test(failure)),
+    result.failures.join("\n"),
+  );
+});
+
+test("the deploy extractor allows every root the build packs", async () => {
+  const build = await readFile(new URL("../.github/workflows/vercel-prebuilt.yml", import.meta.url), "utf8");
+  const deploy = await readFile(new URL("../.github/workflows/deploy-prebuilt.yml", import.meta.url), "utf8");
+  const tar = build.match(/-cf - ([^\n|]+)\| gzip/);
+  assert.ok(tar, "the freeze step no longer packs a tar this test can read");
+  const roots = tar[1].trim().split(/\s+/).sort();
+  assert.deepEqual(roots, [".csp", ".vercel/output", "_mapped"]);
+  // The deploy extractor has an allow-list of its own; a root added to the tar
+  // without a matching entry refuses every deploy (2026-12-10 review round 2).
+  for (const literal of [
+    'key == ".vercel"',
+    'key == ".vercel/output"',
+    'key.startswith(".vercel/output/")',
+    'key == "_mapped"',
+    'key.startswith("_mapped/")',
+    'key == ".csp"',
+    'key.startswith(".csp/")',
+  ]) {
+    assert.ok(deploy.includes(literal), `the deploy extractor does not contain ${literal}`);
+  }
 });
 
 test("ignores a non-wildcard group that blocks itself", async () => {

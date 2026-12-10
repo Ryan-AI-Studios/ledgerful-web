@@ -389,19 +389,23 @@ export async function verifyIndexingArtifact({ output, target }) {
     if (!sitemap) {
       failures.push("no sitemap.xml in the frozen Production artifact");
     } else {
-      // Use the origin of the sitemap URL robots.txt advertises; a bare origin
-      // is accepted too. Falling back to the constant would hide a
-      // robots/sitemap host mismatch instead of refusing it.
+      // The canonical origin is a launch-gate fact (0027), not something the
+      // artifact gets to redefine: a build with a wrong NEXT_PUBLIC_SITE_URL
+      // would otherwise emit a self-consistent robots+sitemap pair on the wrong
+      // host and pass, while no page of the real site is advertised.
       const declared = policy?.sitemaps?.[0];
-      let declaredOrigin = null;
       if (declared) {
+        let declaredOrigin = null;
         try {
           declaredOrigin = new URL(declared).origin;
         } catch {
           failures.push(`robots.txt advertises an unparsable sitemap URL ${JSON.stringify(declared)}`);
         }
+        if (declaredOrigin && declaredOrigin !== SITE_ORIGIN) {
+          failures.push(`robots.txt advertises its sitemap on ${declaredOrigin}, expected ${SITE_ORIGIN}`);
+        }
       }
-      sitemapOrigin = declaredOrigin ?? SITE_ORIGIN;
+      sitemapOrigin = SITE_ORIGIN;
       const parsed = sitemapRoutes(sitemap.bytes.toString("utf8"), sitemapOrigin);
       if (parsed.error) {
         failures.push(parsed.error);

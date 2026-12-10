@@ -66,12 +66,11 @@ export function parseRobotsTxt(body) {
 
 // `/`, `/*`, `/**`, `/*$`, `/$` and `*` all match every path: `$` is an
 // end-of-match anchor and a star repeats, so the first fix that only knew `/`
-// and `/*` still accepted `Disallow: /**` and `Disallow: /*$`.
+// and `/*` still accepted `Disallow: /**` and `Disallow: /*$`. Any non-empty
+// run of `/` and `*` matches every path; `*/` does too.
 function matchesEveryPath(value) {
   const bare = value.endsWith("$") ? value.slice(0, -1) : value;
-  if (bare === "") return false; // an empty Disallow allows everything
-  const withoutSlash = bare.startsWith("/") ? bare.slice(1) : bare;
-  return /^\**$/.test(withoutSlash);
+  return bare !== "" && /^[*/]+$/.test(bare);
 }
 
 /**

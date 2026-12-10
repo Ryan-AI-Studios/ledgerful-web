@@ -17,7 +17,32 @@ export function bypassHeaderFor(requestUrl, origin, secret) {
   if (url.origin !== origin) return undefined;
   return {
     "x-vercel-protection-bypass": secret,
-    "x-vercel-set-bypass-cookie": "true",
     "x-vercel-skip-toolbar": "1",
   };
+}
+
+export async function routeWithDeploymentBypass(route, origin, secret) {
+  const request = route.request();
+  const bypassHeaders = bypassHeaderFor(request.url(), origin, secret);
+  if (!bypassHeaders || request.redirectedFrom()) {
+    await route.continue();
+    return;
+  }
+
+  // The browser receives the response without any request-header overrides.
+  // Playwright's API fetch makes only the original protected request.
+  let response;
+  try {
+    response = await route.fetch({
+      headers: { ...request.headers(), ...bypassHeaders },
+      maxRedirects: 0,
+    });
+    await route.fulfill({ response });
+  } catch {
+    // Playwright fetch errors can include request headers. Fail the network
+    // request without forwarding the credential-bearing error to the report.
+    await route.abort("blockedbyclient").catch(() => {});
+  } finally {
+    await response?.dispose().catch(() => {});
+  }
 }

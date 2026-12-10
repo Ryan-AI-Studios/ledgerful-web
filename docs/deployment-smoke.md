@@ -47,8 +47,9 @@ The bypass is a credential, so it is scoped three ways:
    path.
 3. **Origin.** `scripts/lib/deployment-requests.mjs` attaches the header only when the request
    origin equals `DEPLOYMENT_IMMUTABLE_ORIGIN`; `scripts/check-subresource-integrity.mjs` scopes
-   it to the document origin; `tests/e2e/bypass.mjs` injects it per request via `context.route`.
-   Redirects (`redirect: "manual"`) and third-party requests never carry it.
+   it to the document origin. The Playwright fixture makes each protected request via
+   `route.fetch()` with redirects disabled, then supplies the response to the browser. Redirect
+   requests and third-party requests receive no header override. [Playwright request routing](https://playwright.dev/docs/api/class-route#route-fetch)
 
 `bypassPermitted()` throws rather than silently dropping the secret when it is present for a
 target that must not use it, so a misconfigured run fails closed.

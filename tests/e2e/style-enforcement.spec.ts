@@ -62,11 +62,16 @@ test("0636 strict responsive security styles and print", async ({ page }) => {
     await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
     const inventory = page.locator(".network-inventory");
     await expect(inventory).toHaveCSS("margin-top", "32px");
+    await expect(inventory.locator("article").first()).toHaveCSS("padding-top", width === 375 ? "16px" : "24px");
     await expect(inventory.getByRole("heading", { name: "Update checks" })).toBeVisible();
     expect(await page.evaluate(() => matchMedia("(prefers-reduced-motion: reduce)").matches)).toBe(true);
+    const transitionDuration = await inventory.evaluate((element) => Number.parseFloat(getComputedStyle(element).transitionDuration));
+    expect(transitionDuration).toBeCloseTo(0.00001, 8);
     await page.emulateMedia({ media: "print", reducedMotion: "reduce" });
     await expect(inventory).toHaveCSS("margin-top", "32px");
-    await expect(page.locator(".trust-dataflow-print .print-flow-zone--optional")).toHaveCSS("margin-top", "12px");
+    const printZone = page.locator(".trust-dataflow-print .print-flow-zone--optional");
+    await expect(printZone).toBeVisible();
+    await expect(printZone).toHaveCSS("margin-top", "12px");
     await assertStrictDocument(page, response);
     await assertNoStyleViolations(page);
   }

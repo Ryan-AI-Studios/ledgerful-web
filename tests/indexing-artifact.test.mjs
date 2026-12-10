@@ -300,13 +300,21 @@ test("refuses robots.txt variants that block the site beside Allow: /", async ()
 });
 
 test("refuses every robots.txt pattern that matches every path", async () => {
-  for (const disallow of ["/", "/*", "/**", "/*$", "/$", "*", "*/", "/*/"]) {
+  for (const disallow of ["/", "/*", "/**", "/*$", "/$", "*", "*/"]) {
     const result = await check({
       indexing: true,
       robots: `User-Agent: *\nAllow: /\nDisallow: ${disallow}\n`,
     });
     assert.equal(result.ok, false, `accepted Disallow: ${disallow}`);
   }
+});
+
+test("a double slash is not a site-wide block", async () => {
+  const result = await check({
+    indexing: true,
+    robots: "User-Agent: *\nAllow: /\nDisallow: //\n",
+  });
+  assert.equal(result.ok, true, result.failures.join("\n"));
 });
 
 test("refuses a sitemap index and a sitemap origin mismatch", async () => {
@@ -351,18 +359,19 @@ test("the deploy extractor allows every root the build packs", async () => {
   assert.ok(tar, "the freeze step no longer packs a tar this test can read");
   const roots = tar[1].trim().split(/\s+/).sort();
   assert.deepEqual(roots, [".csp", ".vercel/output", "_mapped"]);
-  // The deploy extractor has an allow-list of its own; a root added to the tar
-  // without a matching entry refuses every deploy (2026-12-10 review round 2).
-  for (const literal of [
-    'key == ".vercel"',
-    'key == ".vercel/output"',
-    'key.startswith(".vercel/output/")',
-    'key == "_mapped"',
-    'key.startswith("_mapped/")',
-    'key == ".csp"',
-    'key.startswith(".csp/")',
-  ]) {
-    assert.ok(deploy.includes(literal), `the deploy extractor does not contain ${literal}`);
+  // Derive the extractor's requirements from the roots rather than listing them:
+  // a root added to the tar must bring its own exact-match and subtree entries,
+  // or this fails (2026-12-10 review round 2: the tar gained `.csp` while the
+  // extractor still refused it, which blocked every deploy).
+  for (const root of roots) {
+    const top = root.split("/")[0];
+    assert.ok(deploy.includes(`key == "${top}"`), `the deploy extractor has no exact-match entry for ${top}`);
+    if (root === top) {
+      assert.ok(deploy.includes(`key.startswith("${top}/")`), `the deploy extractor has no subtree entry for ${top}/`);
+    } else {
+      assert.ok(deploy.includes(`key == "${root}"`), `the deploy extractor has no exact-match entry for ${root}`);
+      assert.ok(deploy.includes(`key.startswith("${root}/")`), `the deploy extractor has no subtree entry for ${root}/`);
+    }
   }
 });
 

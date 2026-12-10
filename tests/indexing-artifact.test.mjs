@@ -300,7 +300,7 @@ test("refuses robots.txt variants that block the site beside Allow: /", async ()
 });
 
 test("refuses every robots.txt pattern that matches every path", async () => {
-  for (const disallow of ["/", "/*", "/**", "/*$", "/$", "*", "*/"]) {
+  for (const disallow of ["/", "/*", "/**", "/*$", "/$", "*", "*/", "*/*", "**/*"]) {
     const result = await check({
       indexing: true,
       robots: `User-Agent: *\nAllow: /\nDisallow: ${disallow}\n`,

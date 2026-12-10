@@ -64,13 +64,21 @@ export function parseRobotsTxt(body) {
   };
 }
 
-// `/`, `/*`, `/**`, `/*$`, `/$`, `*` and `*/` all match every path: `$` is an
-// end-of-match anchor and a star repeats, so the first fix that only knew `/`
-// and `/*` still accepted `Disallow: /**` and `Disallow: /*$`. `//` and `///`
-// do not match `/`, so they are not every-path (and are not treated as such).
-function matchesEveryPath(value) {
-  const bare = value.endsWith("$") ? value.slice(0, -1) : value;
-  return bare !== "" && /^(?:\*+|\/\**|\*+\/)$/.test(bare);
+// RFC 9309 matching: `*` matches any run of characters, a trailing `$` anchors
+// the match at the end of the path, everything else is literal. A rule affects
+// the whole site when its pattern matches the path `/`. Earlier versions
+// matched pattern *shapes* (`/`, `/*`, `/**`, ...), which kept leaving the same
+// fail-open residual (`*/*` matches `/` and was reported as allowing).
+function matchesRootPath(value) {
+  if (value === "") return false; // an empty Disallow allows everything
+  let pattern = value;
+  let anchored = false;
+  if (pattern.endsWith("$")) {
+    pattern = pattern.slice(0, -1);
+    anchored = true;
+  }
+  const escaped = pattern.replace(/[.*+?^${}()|[\]\\]/g, (character) => (character === "*" ? ".*" : `\\${character}`));
+  return new RegExp(`^${escaped}${anchored ? "$" : ""}`).test("/");
 }
 
 /**
@@ -81,8 +89,8 @@ export function robotsPolicy(body) {
   const disallow = parsed.rules.filter((rule) => rule.type === "disallow");
   const allow = parsed.rules.filter((rule) => rule.type === "allow");
   return {
-    blocksRoot: disallow.some((rule) => matchesEveryPath(rule.value)),
-    allowsRoot: allow.some((rule) => matchesEveryPath(rule.value)),
+    blocksRoot: disallow.some((rule) => matchesRootPath(rule.value)),
+    allowsRoot: allow.some((rule) => matchesRootPath(rule.value)),
     ruleCount: parsed.rules.length,
     sitemaps: parsed.sitemaps,
     groups: parsed.groups,

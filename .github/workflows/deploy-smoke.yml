@@ -120,7 +120,8 @@ jobs:
       statuses: read
       actions: read
       attestations: read
-    runs-on: ubuntu-latest
+    # Use the same Playwright dependency image as test-browser.
+    runs-on: ubuntu-24.04
     concurrency:
       group: deployed-runtime-${{ needs.resolve.outputs.deployment_id }}-${{ needs.resolve.outputs.status_id }}-${{ needs.resolve.outputs.target }}
       cancel-in-progress: false

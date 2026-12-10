@@ -72,6 +72,7 @@ test("rendered code rejects drift, extra commands, wrong ordering and hidden wra
     page().replace("<pre><code>", "<pre>unexpected<code>"),
     page().replace('aria-label="Golden path Bash commands"', 'style="display:none" aria-label="Golden path Bash commands"'),
     page().replace('aria-label="Golden path PowerShell commands"', 'aria-hidden="true" aria-label="Golden path PowerShell commands"'),
+    page().replace("Set-Location", "<span hidden>Set-Location</span>"),
     page().replace("Golden path PowerShell commands", "Golden path Bash commands"),
     `<div aria-label="Golden path Bash commands"><pre><code>${bash}</code></pre></div><div aria-label="Golden path PowerShell commands"><pre><code>${powershell}</code></pre></div>`,
   ];

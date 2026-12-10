@@ -65,11 +65,6 @@ function walk(node, visit, hidden = false) {
   visit(node, unavailable);
   for (const child of children(node)) walk(child, visit, unavailable);
 }
-function literalText(node) {
-  if (node.nodeName === "#text") return node.value;
-  return children(node).map(literalText).join("");
-}
-
 function renderedBlocks(html) {
   const document = parse(html);
   const labels = ["Golden path PowerShell commands", "Golden path Bash commands"];
@@ -91,7 +86,11 @@ function renderedBlocks(html) {
     if (extras.some((child) => child.nodeName !== "#text" || child.value.trim() !== "")) {
       throw new Error(`Rendered ${label} contains content outside its code block`);
     }
-    found.push({ label, text: literalText(codes[0]) });
+    const commandText = children(codes[0]);
+    if (commandText.some((child) => child.nodeName !== "#text")) {
+      throw new Error(`Rendered ${label} requires plain command text`);
+    }
+    found.push({ label, text: commandText.map((child) => child.value).join("") });
   });
   if (found.length !== 2 || found.some((block, i) => block.label !== labels[i])) {
     throw new Error("Rendered golden path requires one PowerShell block followed by one Bash block");

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { parse } from "parse5";
 import { expectedIndexingPolicy, isIndexingAllowed } from "../src/lib/indexing-policy.mjs";
+import { robotsPolicy } from "./lib/robots-txt.mjs";
 
 const args = process.argv.slice(2);
 const targetFlag = args.indexOf("--target");
@@ -58,41 +59,47 @@ function findRobotsContent(html) {
 const robotsContent = findRobotsContent(homepage);
 assert.ok(robotsContent, "the homepage must emit robots metadata");
 
+// Semantic robots.txt evaluation: a regex per line accepts `Disallow: /*`, a
+// trailing comment, or a lower-case directive as "allowed".
+const policy = robotsPolicy(robots);
+const tokens = (value) =>
+  value
+    .split(",")
+    .map((token) => token.trim().toLowerCase())
+    .filter(Boolean);
+
 if (indexingAllowed) {
-  assert.match(
-    robots,
-    /^Allow: \/$/m,
+  assert.equal(
+    policy.allowsRoot,
+    true,
     "robots.txt must allow crawling when indexing is explicitly enabled",
   );
-  assert.doesNotMatch(
-    robots,
-    /^Disallow: \/$/m,
-    "robots.txt must not disallow all crawling when indexing is enabled",
+  assert.equal(
+    policy.blocksRoot,
+    false,
+    "robots.txt must not block all crawling when indexing is enabled",
   );
-  assert.match(
-    robotsContent,
-    /\bindex\b.*\bfollow\b/,
+  assert.ok(
+    tokens(robotsContent).includes("index") && tokens(robotsContent).includes("follow"),
     "the homepage must emit index,follow metadata when indexing is enabled",
   );
-  assert.doesNotMatch(
-    robotsContent,
-    /\bnoindex\b|\bnofollow\b/,
+  assert.ok(
+    !tokens(robotsContent).includes("noindex") && !tokens(robotsContent).includes("nofollow"),
     "the homepage must not emit noindex or nofollow when indexing is enabled",
   );
 } else {
-  assert.match(
-    robots,
-    /^Disallow: \/$/m,
+  assert.equal(
+    policy.blocksRoot,
+    true,
     "robots.txt must disallow all crawling unless indexing is explicitly enabled",
   );
-  assert.doesNotMatch(
-    robots,
-    /^Allow: \/$/m,
+  assert.equal(
+    policy.allowsRoot,
+    false,
     "robots.txt must not allow site-wide crawling by default",
   );
-  assert.match(
-    robotsContent,
-    /\bnoindex\b.*\bnofollow\b/,
+  assert.ok(
+    tokens(robotsContent).includes("noindex") && tokens(robotsContent).includes("nofollow"),
     "the homepage must emit noindex,nofollow metadata by default",
   );
 }

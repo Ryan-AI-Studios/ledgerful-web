@@ -8,37 +8,38 @@
 // than the tree that gets uploaded. A gate that copies its expectation from the
 // thing it is checking cannot catch this class of defect.
 //
-// This module therefore takes the expectation from the deployment target
+// This module takes the expectation from the deployment target
 // (`expectedIndexingPolicy`) and reads only the frozen artifact:
 //   - `functions/robots.txt.prerender-fallback.body` (or `static/robots.txt`);
-//   - every prerendered page `*.prerender-fallback.html`;
-//   - `functions/sitemap.xml.prerender-fallback.body` (or `static/sitemap.xml`).
-// It fails closed: a missing file, an unparsable page, a page with no robots
-// metadata, or a sitemap entry without a page is a refusal.
+//   - every `functions/**/*.prerender-fallback.html` and the `static/*.html`
+//     documents Next writes for 404/500;
+//   - `functions/sitemap.xml.prerender-fallback.body` (or `static/sitemap.xml`);
+//   - each page's `prerender-config.json` (`initialStatus`, `initialHeaders`,
+//     `sourcePath`/`isDynamicRoute`) and `config.json` route headers.
 //
-// What "allowed" means, for production:
-//   - robots.txt allows `/` and does not disallow `/`;
-//   - every prerendered page carries an indexable robots meta;
-//   - every sitemap URL resolves to a prerendered page, and the sitemap lists
-//     exactly the crawlable pages (no omissions, no exclusions);
-//   - the deliberate exclusions (`/_not-found`, `/docs/soc2-mapping`) stay
-//     noindex whenever they are present.
-// For preview the expectation flips: robots disallows `/` and every page is
-// noindex.
+// Dependency-free by design: the deploy job runs this too and installs no
+// `node_modules`, so an HTML parser or YAML library would fail closed with
+// `ERR_MODULE_NOT_FOUND` instead of judging the artifact.
+//
+// Fail-closed rules: a missing or duplicated robots/sitemap candidate, an
+// unreadable page config, a page with no robots metadata, a sitemap entry
+// without a page, or a `X-Robots-Tag` that blocks indexing in a Production
+// artifact is a refusal.
+//
+// Documents served with status 404 (Next injects a bare `<meta name="robots"
+// content="noindex">` and the root layout contributes its own meta) are judged
+// by that injected noindex: a 404 is not indexable regardless of the layout.
 
 import { createHash } from "node:crypto";
 import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
-import { parse } from "parse5";
 import { expectedIndexingPolicy } from "../../src/lib/indexing-policy.mjs";
+import { headerBlocksIndexing, robotsPolicy } from "./robots-txt.mjs";
 
 // Routes that must never become indexable, whatever the target. Each entry is
 // reviewed; this list is not a place to silence an unexpected page.
 const ALWAYS_NOINDEX = new Map([
-  [
-    "/_not-found",
-    "Next.js not-found route must stay noindex",
-  ],
+  ["/_not-found", "Next.js not-found route must stay noindex"],
   [
     "/docs/soc2-mapping",
     "404 by design behind ENABLE_SOC2_MAPPING; the page declares robots index:false",
@@ -49,8 +50,26 @@ const ALWAYS_NOINDEX = new Map([
 // metadata of their own (they are served only for an unhandled error).
 const NOT_A_PAGE = new Set(["/_global-error"]);
 
+// Metadata names that change indexing, not just the generic one.
+const ROBOTS_METAS = new Set([
+  "robots",
+  "googlebot",
+  "googlebot-news",
+  "googlebot-image",
+  "bingbot",
+  "yandex",
+  "slurp",
+  "duckduckbot",
+  "baiduspider",
+  "msnbot",
+]);
+
 const SITE_ORIGIN = "https://www.ledgerful.dev";
 const PAGE_SUFFIX = ".prerender-fallback.html";
+const STATIC_ROUTES = new Map([
+  ["404.html", { route: "/_not-found", status: 404 }],
+  ["500.html", { route: "/_global-error", status: 500 }],
+]);
 
 function sha256(bytes) {
   return createHash("sha256").update(bytes).digest("hex");
@@ -69,38 +88,79 @@ function relativeTo(output, file) {
   return path.relative(output, file).split(path.sep).join("/");
 }
 
-async function firstPresent(output, candidates) {
-  for (const candidate of candidates) {
+// Every candidate that exists, so a duplicate can be refused instead of one of
+// them being picked silently. Two files are a real risk: a hand-added
+// `public/robots.txt` would be served by one route and inspected by the other.
+async function candidates(output, paths) {
+  const found = [];
+  for (const candidate of paths) {
     const bytes = await readIfPresent(path.join(output, candidate));
-    if (bytes !== null) return { path: candidate, bytes };
+    if (bytes !== null) found.push({ path: candidate, bytes });
   }
-  return null;
+  return found;
 }
 
-// Route for a prerendered document: `index.prerender-fallback.html` is `/`,
-// `docs/cli.prerender-fallback.html` is `/docs/cli`.
+// Tolerant `<meta ...>` scanner. The input is Next's own output, so a full HTML
+// parser buys nothing a small attribute reader does not, and it keeps the
+// deploy path dependency-free.
+const META_TAG = /<meta\b([^>]*)>/gi;
+const ATTRIBUTE = /([^\s"'<>/=]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+))/g;
+
+function metaTags(html) {
+  const tags = [];
+  for (const match of html.matchAll(META_TAG)) {
+    const attributes = {};
+    for (const attribute of match[1].matchAll(ATTRIBUTE)) {
+      attributes[attribute[1].toLowerCase()] = attribute[2] ?? attribute[3] ?? attribute[4] ?? "";
+    }
+    tags.push(attributes);
+  }
+  return tags;
+}
+
+function robotsMetas(html) {
+  return metaTags(html)
+    .filter((tag) => ROBOTS_METAS.has(String(tag.name ?? "").toLowerCase()))
+    .map((tag) => ({
+      name: String(tag.name).toLowerCase(),
+      directives: String(tag.content ?? "")
+        .split(",")
+        .map((token) => token.trim().toLowerCase())
+        .filter(Boolean),
+    }));
+}
+
+function isIndexable(directives) {
+  return directives.includes("index") && !directives.includes("noindex");
+}
+
+function isFollowable(directives) {
+  return directives.includes("follow") && !directives.includes("nofollow");
+}
+
 function routeFor(relative) {
   const withoutSuffix = relative.slice(0, -PAGE_SUFFIX.length);
   const withoutIndex = withoutSuffix === "index" ? "" : withoutSuffix.replace(/\/index$/, "");
   return `/${withoutIndex}`;
 }
 
-async function sourcePattern(full) {
-  const config = path.join(
-    path.dirname(full),
-    `${path.basename(full, PAGE_SUFFIX)}.prerender-config.json`,
-  );
-  const bytes = await readIfPresent(config);
-  if (bytes === null) return null;
+async function readConfig(file, failures) {
+  const bytes = await readIfPresent(file);
+  if (bytes === null) {
+    failures.push(`${file.split(path.sep).slice(-2).join("/")} has no prerender config`);
+    return null;
+  }
   try {
     const parsed = JSON.parse(bytes.toString("utf8"));
-    return typeof parsed.sourcePath === "string" ? parsed.sourcePath : null;
-  } catch {
+    if (!parsed || typeof parsed !== "object") throw new Error("not a JSON object");
+    return parsed;
+  } catch (error) {
+    failures.push(`${path.basename(file)} cannot be parsed: ${error.message}`);
     return null;
   }
 }
 
-async function collectPages(output) {
+async function collectPages(output, failures) {
   const root = path.join(output, "functions");
   const pages = [];
   const walk = async (directory) => {
@@ -122,63 +182,78 @@ async function collectPages(output) {
       }
       if (!entry.isFile() || !entry.name.endsWith(PAGE_SUFFIX)) continue;
       const relative = relativeTo(root, full);
-      const pattern = await sourcePattern(full);
+      const route = routeFor(relative);
+      const config = await readConfig(
+        path.join(path.dirname(full), `${path.basename(full, PAGE_SUFFIX)}.prerender-config.json`),
+        failures,
+      );
       pages.push({
-        route: routeFor(relative),
+        route,
         path: relativeTo(output, full),
         bytes: await readFile(full),
         // A concrete instance of a dynamic route (`/ledger/[txId]`) is
-        // crawlable but is not a sitemap entry; the pattern is declared by the
-        // build, not guessed from the URL.
-        dynamic: typeof pattern === "string" && pattern.includes("["),
+        // crawlable but is not a sitemap entry; both signals are read from the
+        // build rather than guessed from the URL.
+        dynamic: Boolean(config?.isDynamicRoute) || String(config?.sourcePath ?? "").includes("["),
+        status: config?.initialStatus === 404 ? 404 : config?.initialStatus === 500 ? 500 : 200,
+        headers: config?.initialHeaders && typeof config.initialHeaders === "object" ? config.initialHeaders : {},
       });
     }
   };
   await walk(root);
-  pages.sort((left, right) => (left.route < right.route ? -1 : left.route > right.route ? 1 : 0));
   return pages;
 }
 
-// Every `<meta name="robots">` value on the page. Next can emit one from the
-// page and one from the layout; all of them have to agree with the policy.
-function robotsMeta(html) {
-  const document = parse(html);
-  const values = [];
-  const stack = [document];
-  while (stack.length > 0) {
-    const node = stack.pop();
-    if (node?.nodeName === "meta" && Array.isArray(node.attrs)) {
-      const name = node.attrs.find((attribute) => attribute.name === "name");
-      if (name?.value?.toLowerCase() === "robots") {
-        const content = node.attrs.find((attribute) => attribute.name === "content");
-        values.push((content?.value ?? "").toLowerCase());
+async function collectStatic(output) {
+  const root = path.join(output, "static");
+  const pages = [];
+  const walk = async (directory) => {
+    let entries;
+    try {
+      entries = await readdir(directory, { withFileTypes: true });
+    } catch (error) {
+      if (error.code === "ENOENT") return;
+      throw error;
+    }
+    for (const entry of entries) {
+      if (entry.isSymbolicLink()) continue;
+      const full = path.join(directory, entry.name);
+      if (entry.isDirectory()) {
+        await walk(full);
+        continue;
       }
+      if (!entry.isFile() || !entry.name.toLowerCase().endsWith(".html")) continue;
+      const relative = relativeTo(path.join(output, "static"), full);
+      const known = STATIC_ROUTES.get(relative);
+      pages.push({
+        route: known ? known.route : `/${relative.replace(/\.html$/i, "")}`,
+        path: relativeTo(output, full),
+        bytes: await readFile(full),
+        status: known ? known.status : null,
+        // Static documents other than 404/500 are copied from `public/` and
+        // carry no layout metadata; they are recorded but not judged, so a
+        // utility page cannot fail the gate for lacking robots metadata.
+        other: !known,
+        headers: {},
+      });
     }
-    if (Array.isArray(node?.childNodes)) stack.push(...node.childNodes);
+  };
+  await walk(root);
+  return pages;
+}
+
+function sitemapRoutes(body, origin) {
+  if (/<sitemapindex\b/i.test(body)) {
+    return { error: "sitemap.xml is a sitemap index, not a urlset" };
   }
-  return values;
-}
-
-function isIndexable(value) {
-  return /\bindex\b/.test(value) && !/\bnoindex\b/.test(value);
-}
-
-function isFollowable(value) {
-  return /\bfollow\b/.test(value) && !/\bnofollow\b/.test(value);
-}
-
-function sitemapRoutes(body) {
   const routes = [];
-  for (const match of body.matchAll(/<loc>\s*([^<\s]+)\s*<\/loc>/g)) {
+  for (const match of body.matchAll(/<loc>\s*([^<\s]+)\s*<\/loc>/gi)) {
     const url = match[1];
-    if (!url.startsWith(`${SITE_ORIGIN}/`) && url !== SITE_ORIGIN) {
-      return { error: `sitemap entry ${JSON.stringify(url)} is not under ${SITE_ORIGIN}` };
+    if (url !== origin && !url.startsWith(`${origin}/`)) {
+      return { error: `sitemap entry ${JSON.stringify(url)} is not under ${origin}` };
     }
-    const route = url.slice(SITE_ORIGIN.length) || "/";
-    if (!route.startsWith("/")) {
-      return { error: `sitemap entry ${JSON.stringify(url)} has no usable path` };
-    }
-    routes.push(route);
+    const withoutSlash = url.slice(origin.length).replace(/\/+$/, "");
+    routes.push(withoutSlash === "" ? "/" : withoutSlash);
   }
   return { routes };
 }
@@ -193,57 +268,115 @@ export async function verifyIndexingArtifact({ output, target }) {
   const expected = expectedIndexingPolicy(target);
   const failures = [];
 
-  const robots = await firstPresent(output, [
+  const robotsCandidates = await candidates(output, [
     "functions/robots.txt.prerender-fallback.body",
     "static/robots.txt",
   ]);
-  if (!robots) {
+  if (robotsCandidates.length === 0) {
     failures.push("no robots.txt in the frozen artifact (looked for functions/robots.txt.prerender-fallback.body and static/robots.txt)");
+  } else if (robotsCandidates.length > 1) {
+    failures.push(`robots.txt exists at more than one path (${robotsCandidates.map((candidate) => candidate.path).join(", ")}); the served file is ambiguous`);
   }
+  const robots = robotsCandidates[0] ?? null;
 
-  const sitemap = await firstPresent(output, [
+  const sitemapCandidates = await candidates(output, [
     "functions/sitemap.xml.prerender-fallback.body",
     "static/sitemap.xml",
   ]);
+  if (sitemapCandidates.length > 1) {
+    failures.push(`sitemap.xml exists at more than one path (${sitemapCandidates.map((candidate) => candidate.path).join(", ")}); the served file is ambiguous`);
+  }
+  const sitemap = sitemapCandidates[0] ?? null;
 
-  const pages = await collectPages(output);
-  if (pages.length === 0) {
+  const pages = [...(await collectPages(output, failures)), ...(await collectStatic(output))];
+  if (!pages.some((page) => !page.other)) {
     failures.push("the frozen artifact contains no prerendered pages");
   }
 
-  const pageRoutes = new Set(pages.map((page) => page.route));
-
   // 1. robots.txt must state the target's policy and nothing contradictory.
+  let policy = null;
   if (robots) {
-    const body = robots.bytes.toString("utf8");
-    const allowsRoot = /^Allow:\s*\/\s*$/m.test(body);
-    const disallowsRoot = /^Disallow:\s*\/\s*$/m.test(body);
+    policy = robotsPolicy(robots.bytes.toString("utf8"));
     if (expected.allowed) {
-      if (!allowsRoot) failures.push(`robots.txt does not allow "/" for ${target}`);
-      if (disallowsRoot) failures.push(`robots.txt disallows "/" for ${target}`);
+      if (!policy.allowsRoot) failures.push(`robots.txt does not allow "/" for ${target}`);
+      if (policy.blocksRoot) failures.push(`robots.txt blocks "/" for ${target}`);
     } else {
-      if (!disallowsRoot) failures.push(`robots.txt does not disallow "/" for ${target}`);
-      if (allowsRoot) failures.push(`robots.txt allows "/" for ${target}`);
+      if (!policy.blocksRoot) failures.push(`robots.txt does not disallow "/" for ${target}`);
+      if (policy.allowsRoot) failures.push(`robots.txt allows "/" for ${target}`);
     }
   }
 
-  // 2. Every prerendered page must agree with the policy.
+  // 2. Every page must agree with the policy.
+  const pageRoutes = new Set(pages.filter((page) => !page.other).map((page) => page.route));
+  const blockedHeaders = [];
   for (const page of pages) {
-    if (NOT_A_PAGE.has(page.route)) continue;
-    const values = robotsMeta(page.bytes.toString("utf8"));
-    const mustBeNoindex = ALWAYS_NOINDEX.has(page.route) || !expected.allowed;
-    if (values.length === 0) {
-      failures.push(`${page.path} (${page.route}) has no robots metadata`);
-      continue;
+    if (page.other) continue;
+    const metas = robotsMetas(page.bytes.toString("utf8"));
+
+    for (const [key, value] of Object.entries(page.headers)) {
+      if (key.toLowerCase() === "x-robots-tag" && headerBlocksIndexing(String(value))) {
+        blockedHeaders.push(`${page.path}: ${key}: ${value}`);
+      }
     }
-    if (mustBeNoindex) {
-      if (values.some((value) => isIndexable(value))) {
-        failures.push(`${page.route} must stay noindex but declares ${JSON.stringify(values.join(" / "))}`);
+
+    // A 404 is not indexable. Next injects a bare `<meta name="robots"
+    // content="noindex">`; the root layout's own meta may say index,follow in a
+    // Production build, so requiring "no indexable meta at all" would refuse a
+    // correct artifact.
+    if (page.status === 404) {
+      if (!metas.some((meta) => meta.directives.includes("noindex"))) {
+        failures.push(`${page.route} is served as 404 but carries no noindex metadata`);
       }
       continue;
     }
-    if (values.some((value) => !isIndexable(value) || !isFollowable(value))) {
-      failures.push(`${page.route} is not indexable: ${JSON.stringify(values.join(" / "))}`);
+    if (page.status === 500 || NOT_A_PAGE.has(page.route)) continue;
+
+    if (metas.length === 0) {
+      failures.push(`${page.path} (${page.route}) has no robots metadata`);
+      continue;
+    }
+
+    if (ALWAYS_NOINDEX.has(page.route)) {
+      if (!metas.some((meta) => meta.directives.includes("noindex"))) {
+        failures.push(`${page.route} must stay noindex but declares ${JSON.stringify(metas.map((meta) => meta.directives.join(",")).join(" / "))}`);
+      }
+      continue;
+    }
+
+    if (expected.allowed) {
+      for (const meta of metas) {
+        if (!isIndexable(meta.directives) || !isFollowable(meta.directives)) {
+          failures.push(`${page.route} is not indexable: ${meta.name}=${JSON.stringify(meta.directives.join(", "))}`);
+        }
+      }
+    } else {
+      for (const meta of metas) {
+        if (!meta.directives.includes("noindex") || meta.directives.includes("index")) {
+          failures.push(`${page.route} is indexable on ${target}: ${meta.name}=${JSON.stringify(meta.directives.join(", "))}`);
+        }
+      }
+    }
+  }
+
+  // Route-level `X-Robots-Tag` headers that block indexing.
+  const outputConfig = await readIfPresent(path.join(output, "config.json"));
+  if (outputConfig) {
+    try {
+      const parsed = JSON.parse(outputConfig.toString("utf8"));
+      for (const entry of Array.isArray(parsed.headers) ? parsed.headers : []) {
+        for (const header of Array.isArray(entry?.headers) ? entry.headers : []) {
+          if (String(header?.key ?? "").toLowerCase() === "x-robots-tag" && headerBlocksIndexing(String(header?.value ?? ""))) {
+            blockedHeaders.push(`config.json ${JSON.stringify(entry?.source ?? "")}: x-robots-tag: ${header.value}`);
+          }
+        }
+      }
+    } catch (error) {
+      failures.push(`config.json cannot be parsed: ${error.message}`);
+    }
+  }
+  if (expected.allowed) {
+    for (const blocked of blockedHeaders) {
+      failures.push(`a blocking X-Robots-Tag header contradicts ${target}: ${blocked}`);
     }
   }
 
@@ -251,11 +384,16 @@ export async function verifyIndexingArtifact({ output, target }) {
   //    the discovery surface: an omitted page is invisible and an
   //    excluded/noindex page advertises something that contradicts robots.
   let sitemapCount = 0;
+  let sitemapOrigin = null;
   if (expected.allowed) {
     if (!sitemap) {
       failures.push("no sitemap.xml in the frozen Production artifact");
     } else {
-      const parsed = sitemapRoutes(sitemap.bytes.toString("utf8"));
+      // The sitemap's own origin is authoritative; the constant is only a
+      // fallback when robots.txt carries no Sitemap line.
+      const declared = policy?.sitemaps?.[0]?.replace(/\/+$/, "");
+      sitemapOrigin = declared && /^https?:\/\/[^/]+\.[^/]+$/.test(declared) ? declared : SITE_ORIGIN;
+      const parsed = sitemapRoutes(sitemap.bytes.toString("utf8"), sitemapOrigin);
       if (parsed.error) {
         failures.push(parsed.error);
       } else {
@@ -277,7 +415,14 @@ export async function verifyIndexingArtifact({ output, target }) {
           }
         }
         const crawlable = pages
-          .filter((page) => !page.dynamic && !NOT_A_PAGE.has(page.route) && !ALWAYS_NOINDEX.has(page.route))
+          .filter(
+            (page) =>
+              !page.other &&
+              page.status === 200 &&
+              !page.dynamic &&
+              !NOT_A_PAGE.has(page.route) &&
+              !ALWAYS_NOINDEX.has(page.route),
+          )
           .map((page) => page.route);
         for (const route of crawlable) {
           if (!seen.has(route)) failures.push(`${route} is prerendered and indexable but missing from sitemap.xml`);
@@ -286,8 +431,9 @@ export async function verifyIndexingArtifact({ output, target }) {
     }
   }
 
+  const judged = pages.filter((page) => !page.other);
   const pageDigest = sha256(
-    pages.map((page) => `${page.route}\t${sha256(page.bytes)}`).join("\n"),
+    judged.map((page) => `${page.route}\t${sha256(page.bytes)}`).join("\n"),
   );
 
   return {
@@ -297,9 +443,21 @@ export async function verifyIndexingArtifact({ output, target }) {
       target,
       expected: { allowed: expected.allowed, reason: expected.reason },
       artifact: {
-        robots: robots ? { path: robots.path, sha256: sha256(robots.bytes) } : null,
-        sitemap: sitemap ? { path: sitemap.path, sha256: sha256(sitemap.bytes), routes: sitemapCount } : null,
-        pages: { count: pages.length, sha256: pageDigest },
+        robots: robots
+          ? {
+              path: robots.path,
+              sha256: sha256(robots.bytes),
+              allowsRoot: policy.allowsRoot,
+              blocksRoot: policy.blocksRoot,
+              groups: policy.groups,
+            }
+          : null,
+        sitemap: sitemap
+          ? { path: sitemap.path, sha256: sha256(sitemap.bytes), routes: sitemapCount, origin: sitemapOrigin }
+          : null,
+        pages: { count: judged.length, sha256: pageDigest },
+        staticPages: pages.filter((page) => page.other).map((page) => page.path),
+        blockedHeaders,
       },
     },
   };

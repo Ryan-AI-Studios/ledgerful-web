@@ -747,12 +747,14 @@ jobs:
           # header, so the archive is a function of the tree. --dereference and
           # --hard-dereference materialize links as regular files.
           #
-          # The two top-level roots are passed explicitly: a `.` member would be
-          # an archive root entry the deploy-side extractor rejects.
-          # The project-root layout: the output tree plus the staged sources.
-          # Passing the two top-level entries lets tar recurse, and no `.`
-          # member is emitted.
+          # The three top-level roots are passed explicitly: a `.` member would
+          # be an archive root entry the deploy-side extractor rejects.
+          # The project-root layout: the output tree, the staged sources, and
+          # the CSP manifest the output's headers were built from. The manifest
+          # is not served (Vercel reads only `.vercel/output`), but it lets the
+          # deploy re-run the CSP gate against the shipped pages.
           test -d _mapped || { echo "no staged sources produced" >&2; exit 1; }
+          test -f .csp/csp-script-hashes.json || { echo "no CSP manifest produced" >&2; exit 1; }
           # Vercel's packer applies the process umask when it repacks the tree,
           # so normalize the frozen modes to what it will upload.
           python3 - <<'PY'
@@ -760,7 +762,7 @@ jobs:
           import stat
 
           mask = 0o022
-          for root in (".vercel/output", "_mapped"):
+          for root in (".vercel/output", "_mapped", ".csp"):
               os.chmod(root, stat.S_IMODE(os.lstat(root).st_mode) & 0o777 & ~mask)
               for dirpath, dirnames, filenames in os.walk(root):
                   for name in dirnames + filenames:
@@ -772,7 +774,7 @@ jobs:
           PY
           tar --dereference --hard-dereference \
             --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner \
-            -cf - .vercel/output _mapped | gzip -n > site.tgz
+            -cf - .vercel/output _mapped .csp | gzip -n > site.tgz
 
           # Validate the archive with the rules the deploy side applies: only
           # regular files and directories, no absolute or traversing paths, no
@@ -959,8 +961,9 @@ jobs:
           set -euo pipefail
           frozen="$RUNNER_TEMP/frozen-output"
           test -d "$frozen/.vercel/output" || { echo "refusing: no extracted artifact to verify" >&2; exit 1; }
-          rm -rf "$frozen/.csp"
-          cp -a .csp "$frozen/.csp"
+          # The archive carries the CSP manifest it was built from, so the gate
+          # runs on the extracted bytes rather than on a copy of the build tree.
+          test -f "$frozen/.csp/csp-script-hashes.json" || { echo "refusing: the archive carries no CSP manifest" >&2; exit 1; }
           node scripts/check-csp-output.mjs --root "$frozen"
           archive_sha=$(sha256sum site.tgz | cut -d' ' -f1)
           node scripts/verify-indexing-artifact.mjs --target "$TARGET" \
@@ -975,11 +978,16 @@ jobs:
               console.error("refusing: indexing-policy.json is not a pass");
               process.exit(1);
             }
+            // Bind the artifact evidence to the same build context the record
+            // already carries, so the deploy can compare both without trusting
+            // a second document.
+            indexing.buildContext = record.buildContext;
             record.indexing = indexing;
             record.csp = {
               check: "scripts/check-csp-output.mjs",
               status: "pass",
               frozen: true,
+              manifest: ".csp/csp-script-hashes.json",
               manifestSha256: process.argv[1],
             };
             writeFileSync("deploy-record.json", JSON.stringify(record, null, 2) + "\n");

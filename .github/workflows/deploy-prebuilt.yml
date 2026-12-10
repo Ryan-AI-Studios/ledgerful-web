@@ -101,6 +101,13 @@ jobs:
         with:
           node-version: 24
 
+      - name: Install the lockfile the CSP gate parses with
+        # The deploy job was dependency-free. The CSP re-check on the extracted
+        # archive uses the same `scripts/check-csp-output.mjs` as the build, and
+        # that imports parse5, so install the lockfile without running any
+        # install script.
+        run: npm ci --ignore-scripts --no-audit --no-fund
+
       - name: Test the manifest writer
         run: node --test tests/deployment-manifest.test.mjs
 
@@ -230,8 +237,17 @@ jobs:
             if (record.csp?.status !== "pass" || record.csp?.frozen !== true) {
               fail("deploy-record.json carries no passed CSP verdict for the frozen artifact");
             }
+            if (record.csp?.manifest !== ".csp/csp-script-hashes.json") {
+              fail(`CSP evidence names ${JSON.stringify(record.csp?.manifest)} instead of the archived manifest`);
+            }
             if (!/^[0-9a-f]{64}$/.test(record.csp?.manifestSha256 ?? "")) {
               fail("CSP evidence carries no manifest digest");
+            }
+            if (record.indexing?.buildContext?.target !== target) {
+              fail("indexing evidence is not bound to a build context");
+            }
+            if (JSON.stringify(record.indexing?.buildContext) !== JSON.stringify(record.buildContext)) {
+              fail("indexing evidence and deploy-record.json disagree about the build context");
             }
             writeFileSync("artifact-identity.env",
               `SOURCE_SHA=${record.commit}\nSOURCE_REF=${record.ref}\nARCHIVE_SHA256=${expectedArchive}\n`);
@@ -549,16 +565,47 @@ jobs:
           fi
           echo "extracted tree matches the build inventory ($(wc -l < build-raw/inventory.tsv) files)"
 
-      - name: Re-verify the indexing policy on the extracted artifact
-        # The record is evidence, not proof: re-run the same check against the
-        # bytes that are about to be uploaded. A record that disagrees with the
-        # tree - or a tree that disagrees with the record - stops the deploy.
+      - name: Re-run the CSP and indexing gates on the extracted artifact
+        # The record is evidence, not proof: re-run both gates against the bytes
+        # that are about to be uploaded, and require the fresh digests to equal
+        # the ones the build recorded for this archive.
         run: |
           set -euo pipefail
+          test -f "$DEPLOY_DIR/.csp/csp-script-hashes.json" || {
+            echo "refusing: the artifact carries no CSP manifest" >&2
+            exit 1
+          }
+          node scripts/check-csp-output.mjs --root "$DEPLOY_DIR"
           node scripts/verify-indexing-artifact.mjs --target "$TARGET" \
             --output "$DEPLOY_DIR/.vercel/output" \
             --record "$RUNNER_TEMP/deploy-indexing.json" \
             --archive-sha256 "$ARCHIVE_SHA256"
+          node --input-type=module -e '
+            import { readFileSync } from "node:fs";
+            const recorded = JSON.parse(readFileSync(process.env.RECORD, "utf8")).indexing;
+            const fresh = JSON.parse(readFileSync(process.argv[1], "utf8"));
+            const fail = (message) => { console.error(`refusing: ${message}`); process.exit(1); };
+            if (!recorded) fail("deploy-record.json carries no indexing evidence");
+            if (fresh.verdict !== "pass") fail("the extracted artifact fails the indexing gate");
+            if (recorded.artifact?.pages?.sha256 !== fresh.artifact?.pages?.sha256) {
+              fail("indexing page digests differ between the record and the extracted artifact");
+            }
+            if (recorded.artifact?.pages?.count !== fresh.artifact?.pages?.count) {
+              fail("indexing page counts differ between the record and the extracted artifact");
+            }
+            if (recorded.artifact?.robots?.sha256 !== fresh.artifact?.robots?.sha256) {
+              fail("robots.txt digest differs between the record and the extracted artifact");
+            }
+            const before = recorded.artifact?.sitemap;
+            const after = fresh.artifact?.sitemap;
+            if (Boolean(before) !== Boolean(after)) {
+              fail("sitemap presence differs between the record and the extracted artifact");
+            }
+            if (before && before.sha256 !== after.sha256) {
+              fail("sitemap digest differs between the record and the extracted artifact");
+            }
+            console.log(`extracted artifact matches the record: pages=${fresh.artifact.pages.count}`);
+          ' "$RUNNER_TEMP/deploy-indexing.json"
 
       - name: Inventory the extracted tree before deploying
         run: |

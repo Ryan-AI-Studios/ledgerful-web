@@ -80,8 +80,8 @@ export default function DocsGithubActionPage() {
         <div className="disclosure-notice">
           <p>
             <strong>Action package:</strong> Use{" "}
-            <code>uses: {ACTION_USES_PIN}</code> (or a commit SHA). Prefer a pin
-            you have reviewed; do not assume Marketplace or floating{" "}
+            <code>uses: {ACTION_USES_PIN}</code>. Prefer a pin you have reviewed;
+            do not assume Marketplace or floating{" "}
             <code>@latest</code>.
           </p>
           <p className="u-space-top-12">
@@ -124,7 +124,7 @@ jobs:
   risk-scan:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
         with:
           fetch-depth: 0
 
@@ -137,8 +137,6 @@ jobs:
           ledgerful-version: ${release.tag}
           ledgerful-checksum: ${release.linuxX64Sha256}
           report-path: ledgerful-pr-report.json
-        env:
-          LEDGERFUL_NO_NETWORK: "1"
 
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:

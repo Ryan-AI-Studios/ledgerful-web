@@ -3,6 +3,15 @@ import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { expect, test } from "./fixtures";
 
+test("architecture telemetry link keeps its accent color on hover", async ({ page }) => {
+  await page.goto("/architecture");
+  const link = page.getByRole("link", { name: "the security architecture page", exact: true });
+  const color = await link.evaluate((element) => getComputedStyle(element).color);
+  await link.hover();
+  await expect.poll(() => link.evaluate((element) => element.matches(":hover"))).toBe(true);
+  await expect(link).toHaveCSS("color", color);
+});
+
 test("security detail spacing survives responsive, theme, print, and reduced-motion modes", async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem("ledgerful-theme", "system"));
   for (const { width, theme } of [

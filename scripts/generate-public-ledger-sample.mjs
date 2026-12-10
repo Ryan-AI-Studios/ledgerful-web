@@ -1,7 +1,8 @@
 import { createHash, createHmac } from "node:crypto";
 import { spawnSync } from "node:child_process";
-import { existsSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync, unlinkSync, writeFileSync } from "node:fs";
 import path, { isAbsolute, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { assertPublicLedgerVerifier } from "./lib/public-ledger-verifier.mjs";
 
 // Generate a deterministic, redacted sample of the Ledgerful engine's own signed
@@ -397,7 +398,7 @@ shared with the live public ledger.
 `;
 }
 
-if (import.meta.main) {
+if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
   if (!existsSync(ENGINE_REPO)) {
     throw new Error(`Engine repo not found at ${ENGINE_REPO}`);
   }

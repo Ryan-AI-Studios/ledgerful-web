@@ -5246,7 +5246,7 @@ code {
   margin-top: 16px;
 }
 
-.web-text-accent {
+a.web-text-accent {
   color: var(--accent);
 }
 

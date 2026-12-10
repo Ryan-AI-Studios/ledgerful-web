@@ -56,7 +56,7 @@ The deployment request layer rejects a smoke run that supplies the secret for a 
 
 ## Incident response and spend controls
 
-For a targeted attack on the public site, a Vercel project member can open the project's **Firewall** overview, choose **⋯ → Enable Attack Mode**, and select a duration. Visitors and unrecognized automated clients may receive a challenge, including public smoke checks. Disable the mode from the same menu or let it expire when the incident ends, then rerun the public smoke checks. [Attack Mode](https://vercel.com/docs/vercel-firewall/attack-mode)
+For a targeted attack on the public site, a Vercel project member can open the project's **Firewall** overview, choose **⋯ → Enable Attack Mode**, and select 1, 6, or 24 hours. Visitors may see a challenge, and public smoke checks can be challenged or blocked. Disable the mode from the same menu or let it expire when the incident ends, then rerun the public smoke checks. [Attack Mode](https://vercel.com/docs/vercel-firewall/attack-mode)
 
 On an eligible Pro or Enterprise Flexible Commitment plan, a team owner or member with the Billing role can select a project budget under team **Settings → Billing → Spend Management**. Budgets send alerts by default. The optional **Pause production** action makes the site unavailable until it is resumed. Vercel checks spend periodically, so usage can exceed the budget before the pause takes effect. [Spend Management](https://vercel.com/docs/spend-management)
 

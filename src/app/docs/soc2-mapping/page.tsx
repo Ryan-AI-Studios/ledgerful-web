@@ -108,7 +108,7 @@ export default function DocsSoc2MappingPage() {
           Export evidence through a SOC 2 control lens with the shipped
           command.
         </SectionHeading>
-        <div className="terminal-window" style={{ marginTop: "12px" }}>
+        <div className="terminal-window u-space-top-12">
           <div className="terminal-bar">
             <span />
             <span />
@@ -118,7 +118,7 @@ export default function DocsSoc2MappingPage() {
             <code>{`ledgerful export evidence --profile soc2 --control CC8.1 --control "CC7.*" --out soc2-cc8.zip`}</code>
           </pre>
         </div>
-        <ul className="doc-step-list" style={{ marginTop: "16px" }}>
+        <ul className="doc-step-list u-space-top-16">
           <li>
             <code>--control</code> is repeatable.
           </li>
@@ -134,7 +134,7 @@ export default function DocsSoc2MappingPage() {
             regenerated to cover them.
           </li>
         </ul>
-        <div className="disclosure-notice" style={{ marginTop: "24px" }}>
+        <div className="disclosure-notice u-space-top-24">
           <p>
             <strong>
               The whole intact signed bundle stays whole — the lens is additive,

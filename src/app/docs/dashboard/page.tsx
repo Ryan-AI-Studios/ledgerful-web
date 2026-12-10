@@ -90,7 +90,7 @@ Open: http://127.0.0.1:52001/?token=<your-64-char-hex-token>`}
             </code>
           </pre>
         </div>
-        <div className="disclosure-notice" style={{ marginTop: "24px" }}>
+        <div className="disclosure-notice u-space-top-24">
           <p>
             <strong>Loopback only:</strong> The daemon binds exclusively to{" "}
             <code>http://127.0.0.1:52001</code>. CORS is restricted to{" "}
@@ -139,15 +139,15 @@ ledgerful web stop`}
             hex-encoded to 64 characters. This makes loopback brute-force
             attacks infeasible.
           </p>
-          <p style={{ marginTop: "12px" }}>
+          <p className="u-space-top-12">
             <strong>Token lifetime:</strong> Tokens are per-session and are
             never persisted to disk by the daemon. Restarting the daemon
             generates a new token.
           </p>
-          <p style={{ marginTop: "12px" }}>
+          <p className="u-space-top-12">
             <strong>Token safety rules:</strong>
           </p>
-          <ol className="doc-step-list" style={{ marginTop: "10px" }}>
+          <ol className="doc-step-list u-space-top-10">
             <li>
               Do not paste the full dashboard URL — including the{" "}
               <code>?token=</code> parameter — into bug reports, screenshots,

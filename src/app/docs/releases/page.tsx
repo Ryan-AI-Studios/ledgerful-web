@@ -41,7 +41,7 @@ export default function DocsReleasesPage() {
             verification process documented below is actionable for the{" "}
             {release.tag} release.
           </p>
-          <p style={{ marginTop: "12px" }}>
+          <p className="u-space-top-12">
             <strong>Install from source:</strong> You can also build from
             source. See the{" "}
             <Link href="/docs/cli" className="inline-link">
@@ -49,7 +49,7 @@ export default function DocsReleasesPage() {
             </Link>{" "}
             for instructions using <code>cargo install --git</code>.
           </p>
-          <p style={{ marginTop: "12px" }}>
+          <p className="u-space-top-12">
             <strong>OS code signing status:</strong> Windows Authenticode and
             macOS Developer ID / Gatekeeper notarization are not yet
             implemented. Binaries may trigger OS security prompts on first
@@ -93,8 +93,7 @@ sha256sum -c ledgerful-<platform>.tar.gz.sha256
           </pre>
         </div>
         <p
-          className="doc-caption"
-          style={{ marginTop: "24px", marginBottom: "16px" }}
+          className="doc-caption u-space-top-24-bottom-16"
         >
           Windows (PowerShell):
         </p>
@@ -114,7 +113,7 @@ sha256sum -c ledgerful-<platform>.tar.gz.sha256
             </code>
           </pre>
         </div>
-        <div className="disclosure-notice" style={{ marginTop: "24px" }}>
+        <div className="disclosure-notice u-space-top-24">
           <strong>Failure means do not use:</strong> Any <code>FAILED</code>{" "}
           output from <code>sha256sum</code>, or a hash mismatch on Windows,
           means the download is corrupt or has been tampered with. Delete the
@@ -142,14 +141,14 @@ ledgerful doctor`}
             </code>
           </pre>
         </div>
-        <div className="disclosure-notice" style={{ marginTop: "24px" }}>
+        <div className="disclosure-notice u-space-top-24">
           <p>
             <strong>What doctor checks:</strong> Daemon reachability, ledger
             integrity, key pair presence, and project configuration validity.
             Output is safe to share — it does not include source code, diff
             content, commit messages, or private key material.
           </p>
-          <p style={{ marginTop: "12px" }}>
+          <p className="u-space-top-12">
             <strong>Reporting issues:</strong> General (non-security) bugs
             can be reported via GitHub Issues on the public repository. For
             security vulnerabilities, see the{" "}

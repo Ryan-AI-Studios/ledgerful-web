@@ -280,7 +280,7 @@ export default function InstallPage() {
           </div>
         </div>
 
-        <div className="disclosure-notice" style={{ marginTop: "20px" }}>
+        <div className="disclosure-notice u-space-top-20">
           <strong>macOS Gatekeeper (interim):</strong> release macOS binaries are
           not yet Apple-codesigned or notarized. If a downloaded binary reports
           “developer cannot be verified”:
@@ -537,7 +537,7 @@ ledgerful verify --health`}
             Dashboard guide
           </Link>
         </div>
-        <div className="disclosure-notice" style={{ marginTop: "20px" }}>
+        <div className="disclosure-notice u-space-top-20">
           <strong>OS code signing status:</strong> Windows Authenticode and
           macOS Developer ID / Gatekeeper notarization are not yet implemented.
           Source-built or downloaded binaries may trigger OS security prompts on

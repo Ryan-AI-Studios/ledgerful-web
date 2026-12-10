@@ -59,12 +59,12 @@ export default function DocsPolicyCheckPage() {
           <p>
             <strong>Source install (includes policy check):</strong>
           </p>
-          <pre style={{ marginTop: "12px", whiteSpace: "pre-wrap" }}>
+          <pre className="web-wrapped-code-top-12">
             <code>
               {`cargo install --git https://github.com/Ryan-AI-Studios/Ledgerful --bin ledgerful --locked`}
             </code>
           </pre>
-          <p style={{ marginTop: "12px" }}>
+          <p className="u-space-top-12">
             Prebuilt {launchTruth.facts.release.tag} release binaries include{" "}
             <code>ledgerful policy check</code>. Older archives (for example
             v0.1.8) may not — use a source install or upgrade. Confirm with{" "}
@@ -81,7 +81,7 @@ export default function DocsPolicyCheckPage() {
           <p>
             <strong>Bypass-proof default:</strong> {policyCheckBaseBranchConstraint}
           </p>
-          <p style={{ marginTop: "12px" }}>
+          <p className="u-space-top-12">
             When you run{" "}
             <code>ledgerful policy check --pr origin/main...HEAD</code>,
             Ledgerful loads <code>.ledgerful/policy.toml</code> via{" "}
@@ -113,7 +113,7 @@ ledgerful policy check --pr origin/main...HEAD --format json`}
             </code>
           </pre>
         </div>
-        <div className="table-scroll-wrapper" style={{ marginTop: "20px" }}>
+        <div className="table-scroll-wrapper u-space-top-20">
           <table className="trust-table" aria-label="policy check flags">
             <thead>
               <tr>
@@ -200,7 +200,7 @@ ledgerful policy check --pr origin/main...HEAD --format json`}
             </tbody>
           </table>
         </div>
-        <div className="disclosure-notice" style={{ marginTop: "20px" }}>
+        <div className="disclosure-notice u-space-top-20">
           <p>
             <strong>Git-only vs ledger-backed:</strong>{" "}
             <code>.ledgerful/</code> is gitignored (state stays local). Force-add{" "}
@@ -247,16 +247,11 @@ ledgerful policy check --pr origin/main...HEAD --format json`}
           branch can serve it via <code>git show</code>.
         </SectionHeading>
         <h3
-          style={{
-            fontSize: "1rem",
-            fontWeight: 720,
-            marginBottom: "12px",
-            color: "var(--ink)",
-          }}
+          className="web-section-heading-compact"
         >
           CI-safe (recommended base branch)
         </h3>
-        <div className="terminal-window" style={{ marginBottom: "24px" }}>
+        <div className="terminal-window u-space-bottom-24">
           <div className="terminal-bar">
             <span />
             <span />
@@ -267,12 +262,7 @@ ledgerful policy check --pr origin/main...HEAD --format json`}
           </pre>
         </div>
         <h3
-          style={{
-            fontSize: "1rem",
-            fontWeight: 720,
-            marginBottom: "12px",
-            color: "var(--ink)",
-          }}
+          className="web-section-heading-compact"
         >
           Full local / ledger-backed
         </h3>
@@ -286,7 +276,7 @@ ledgerful policy check --pr origin/main...HEAD --format json`}
             <code>{policyTomlFull}</code>
           </pre>
         </div>
-        <div className="disclosure-notice" style={{ marginTop: "20px" }}>
+        <div className="disclosure-notice u-space-top-20">
           <p>
             <strong>Presets:</strong> <code>observe</code> evaluates and warns
             but always exits 0. <code>enforce</code> blocks (nonzero exit) on
@@ -313,7 +303,7 @@ ledgerful policy check --pr origin/main...HEAD --format json`}
             <code>{policyJsonExample}</code>
           </pre>
         </div>
-        <p style={{ marginTop: "16px", color: "var(--muted)" }}>
+        <p className="web-note-muted-top-16">
           Per violation: <code>ruleId</code>, <code>file</code>,{" "}
           <code>line</code>, <code>message</code>, <code>severity</code>.{" "}
           <code>passed</code> is true only when there are zero violations.
@@ -327,7 +317,7 @@ ledgerful policy check --pr origin/main...HEAD --format json`}
           evaluates and exits; posting comments or check-runs stays in the Action
           wrapper.
         </SectionHeading>
-        <div className="table-scroll-wrapper" style={{ marginBottom: "24px" }}>
+        <div className="table-scroll-wrapper u-space-bottom-24">
           <table className="trust-table" aria-label="CI permissions for policy check">
             <thead>
               <tr>
@@ -357,8 +347,8 @@ ledgerful policy check --pr origin/main...HEAD --format json`}
             <code>{policyCiWorkflowYaml}</code>
           </pre>
         </div>
-        <div className="disclosure-notice" style={{ marginTop: "20px" }}>
-          <ul style={{ margin: 0, paddingLeft: "1.25rem" }}>
+        <div className="disclosure-notice u-space-top-20">
+          <ul className="web-notice-bullet-list">
             <li>
               Prefer a committed base-branch <code>policy.toml</code> with{" "}
               <code>preset = &quot;enforce&quot;</code> and CI-safe rules. If
@@ -381,7 +371,7 @@ ledgerful policy check --pr origin/main...HEAD --format json`}
             </li>
           </ul>
         </div>
-        <p style={{ marginTop: "20px" }}>
+        <p className="u-space-top-20">
           Related:{" "}
           <Link href="/docs/github-action" className="inline-link">
             GitHub Action docs

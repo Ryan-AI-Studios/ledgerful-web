@@ -45,7 +45,7 @@ export default function DocsCompliancePage() {
             auditor access controls, and live attestation are enterprise-planned
             and require a future hosted control plane.
           </p>
-          <p style={{ marginTop: "12px" }}>
+          <p className="u-space-top-12">
             <strong>Two export paths:</strong> Export from the local dashboard
             (below) or from the CLI:{" "}
             <code>ledgerful export evidence --profile soc2</code>.
@@ -62,7 +62,7 @@ export default function DocsCompliancePage() {
         <ol className="doc-step-list">
           <li>
             <strong>Start the daemon</strong> from inside your repository root:
-            <div className="terminal-window" style={{ marginTop: "12px" }}>
+            <div className="terminal-window u-space-top-12">
               <div className="terminal-bar">
                 <span />
                 <span />
@@ -141,7 +141,7 @@ export default function DocsCompliancePage() {
             Both checks must pass for the export to be considered unmodified.
           </li>
         </ol>
-        <div className="disclosure-notice" style={{ marginTop: "24px" }}>
+        <div className="disclosure-notice u-space-top-24">
           <p>
             <strong>manifest.pub trust model:</strong> The{" "}
             <code>manifest.pub</code> file contains the Ed25519 verifying key
@@ -150,7 +150,7 @@ export default function DocsCompliancePage() {
             could have replaced both the ledger data and the signing key,
             producing a convincing but fraudulent export.
           </p>
-          <p style={{ marginTop: "12px" }}>
+          <p className="u-space-top-12">
             <strong>Out-of-band verification required:</strong> To close this
             gap, the receiver must verify <code>manifest.pub</code> against a
             trusted out-of-band copy of your Ed25519 public key — for example,

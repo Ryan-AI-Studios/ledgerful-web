@@ -354,7 +354,7 @@ export default function EditionsPage() {
           examples matching the Small-Entity Commercial Exception text.
         </SectionHeading>
         <LicenseExamples />
-        <p className="edition-disclaimer" style={{ marginTop: "16px", color: "var(--muted)" }}>
+        <p className="edition-disclaimer web-note-muted-top-16">
           Still unsure?{" "}
           <a
             href="mailto:hello@ledgerful.dev?subject=Ledgerful%20edition%20question"
@@ -486,20 +486,14 @@ export default function EditionsPage() {
             </div>
           ))}
         </div>
-        <div className="edition-legend" style={{ marginTop: "20px" }}>
-          <h3 style={{ fontSize: "0.95rem", marginBottom: "8px" }}>Edition columns</h3>
+        <div className="edition-legend u-space-top-20">
+          <h3 className="web-edition-legend-heading">Edition columns</h3>
           <ul
-            style={{
-              listStyle: "none",
-              padding: 0,
-              display: "grid",
-              gap: "6px",
-              color: "var(--muted)",
-            }}
+            className="web-edition-legend-list"
           >
             {(Object.keys(editionLabels) as Edition[]).map((ed) => (
-              <li key={ed} style={{ display: "flex", gap: "8px" }}>
-                <strong style={{ color: "var(--ink-primary)", minWidth: "100px" }}>
+              <li key={ed} className="web-edition-legend-row">
+                <strong className="web-edition-legend-label">
                   {editionLabels[ed]}
                 </strong>
                 <span>

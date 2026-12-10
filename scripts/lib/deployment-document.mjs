@@ -25,6 +25,9 @@ export function inspectDocument(html) {
   const scripts = [];
   const robots = [];
   const externalScripts = [];
+  const stylesheets = [];
+  const styleAttributes = Object.create(null);
+  let styleElements = 0;
   const headings = [];
   let applicationName;
   let hasMetaCsp = false;
@@ -32,6 +35,16 @@ export function inspectDocument(html) {
   while (queue.length > 0) {
     const node = queue.pop();
     if (node.childNodes) queue.push(...node.childNodes.toReversed());
+    if (node.attrs?.some(({ name }) => name === "style")) {
+      styleAttributes[node.tagName] = (styleAttributes[node.tagName] ?? 0) + 1;
+    }
+    if (node.tagName === "style") styleElements += 1;
+    if (node.tagName === "link") {
+      const attrs = attributes(node);
+      if (attrs.href && attrs.rel?.toLowerCase().split(/\s+/).includes("stylesheet")) {
+        stylesheets.push(attrs.href);
+      }
+    }
     if (node.tagName === "script") {
       const attrs = attributes(node);
       if (Object.hasOwn(attrs, "src")) {
@@ -81,6 +94,8 @@ export function inspectDocument(html) {
     headingCount: headings.length,
     inlineHashes: scripts.map((body) => `sha256-${sha256(body)}`),
     robots,
+    stylesheets,
+    inlineStyles: { attributesByElement: styleAttributes, elements: styleElements },
   };
 }
 

@@ -31,11 +31,10 @@
  * keypair (default ~/.ledgerful/keys/ or LEDGERFUL_BOT_KEY_DIR). Without a key,
  * export-public --sign fails and this script exits non-zero when enabled.
  *
- * ## CSP dual-file verifier (track 0075)
+ * ## Public ledger verifier
  *
- * Never copy engine verifier.html / verifier.js over the production dual-file
- * pair. Engine export may emit an inline-script verifier; production CSP requires
- * verifier.html + verifier.js. Overwriting would reintroduce a sink or break CSP.
+ * The site owns verifier.html, verifier.js and verifier.css. Publish the
+ * engine's data alongside those assets.
  */
 
 import {
@@ -49,12 +48,13 @@ import {
 } from "node:fs";
 import { join, resolve, isAbsolute } from "node:path";
 import { execFileSync } from "node:child_process";
+import { assertPublicLedgerVerifier } from "./lib/public-ledger-verifier.mjs";
 
 const WEB_ROOT = process.cwd();
 const WEB_LEDGER_DIR = join(WEB_ROOT, "public", "ledger");
 const EXPORT_DIR = join(WEB_ROOT, "tmp", "ledgerful-public-export");
 
-/** Data + docs only. Do NOT list verifier.html / verifier.js (CSP dual-file). */
+/** Data and docs from the engine export. */
 const bundleFiles = [
   "entries.ndjson",
   "manifest.json",
@@ -158,6 +158,7 @@ if (process.env.LEDGERFUL_PUBLISH_LEDGER_ENABLED !== "1") {
   process.exit(0);
 }
 
+assertPublicLedgerVerifier(WEB_LEDGER_DIR);
 const ENGINE_REPO = resolveEngineRepo();
 if (!existsSync(ENGINE_REPO)) {
   console.error(
@@ -279,18 +280,7 @@ if (exportedManifest.chainHead) {
   process.exit(1);
 }
 
-// Enforce CSP dual-file verifier remains in place (never overwritten above).
-const liveVerifierJs = join(WEB_LEDGER_DIR, "verifier.js");
-const liveVerifierHtml = join(WEB_LEDGER_DIR, "verifier.html");
-if (!existsSync(liveVerifierJs) || !existsSync(liveVerifierHtml)) {
-  console.error(
-    "FAIL: public/ledger must keep the CSP dual-file verifier (verifier.html + verifier.js). Restore track 0075 assets before publishing.",
-  );
-  process.exit(1);
-}
-
-// Explicit data-file staging list only — never `git add public/ledger/` (would
-// risk staging verifier.html/js if accidentally dirty).
+// Stage only the exported data and docs.
 const stagePaths = [
   "public/ledger/entries.ndjson",
   "public/ledger/manifest.json",

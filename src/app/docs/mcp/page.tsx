@@ -40,7 +40,7 @@ export default function DocsMcpPage() {
           <p>
             <strong>npm package published:</strong> {mcpPackage.note}
           </p>
-          <p style={{ marginTop: "12px" }}>
+          <p className="u-space-top-12">
             Start the server with:
             <br />
             <code>
@@ -68,7 +68,7 @@ export default function DocsMcpPage() {
 ledgerful mcp`}</code>
           </pre>
         </div>
-        <div className="disclosure-notice" style={{ marginTop: "24px" }}>
+        <div className="disclosure-notice u-space-top-24">
           <strong>Working directory matters:</strong> The MCP server auto-detects
           the project root from <code>layout.root</code> in the current working
           directory. Your MCP client must launch the server from the repository
@@ -90,14 +90,9 @@ ledgerful mcp`}</code>
           Example configuration for Claude Desktop or a compatible MCP client:
         </p>
         <div
-          style={{
-            border: "1px solid var(--line)",
-            borderRadius: "var(--radius)",
-            overflowX: "auto",
-            marginBottom: "20px",
-          }}
+          className="web-code-frame"
         >
-          <pre style={{ background: "var(--surface)", whiteSpace: "pre" }}>
+          <pre className="web-code-surface">
             <code>
               {`{
   "mcpServers": {

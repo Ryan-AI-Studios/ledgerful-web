@@ -51,7 +51,7 @@ export default function DocsGoldenPathPage() {
           data, disposable keys, observe mode. Not a compliance verdict.
         </SectionHeading>
         <div className="disclosure-notice">
-          <ul className="doc-step-list" style={{ listStyle: "disc", paddingLeft: "1.25rem" }}>
+          <ul className="doc-step-list web-doc-bullet-list">
             {goldenPathHonesty.map((item) => (
               <li key={item}>{item}</li>
             ))}
@@ -154,7 +154,7 @@ export default function DocsGoldenPathPage() {
           </pre>
         </div>
 
-        <div className="disclosure-notice" style={{ marginTop: "20px" }}>
+        <div className="disclosure-notice u-space-top-20">
           <p>
             <strong>Expected outcomes:</strong>{" "}
             <code>{goldenPathCanonicalSteps.signaturesChain}</code> → exit 0
@@ -184,7 +184,7 @@ export default function DocsGoldenPathPage() {
         <SectionHeading title="Skeptic exit-criteria">
           You should see all of the following before calling the path done.
         </SectionHeading>
-        <ul className="doc-step-list" style={{ listStyle: "disc", paddingLeft: "1.25rem" }}>
+        <ul className="doc-step-list web-doc-bullet-list">
           {goldenPathSkepticChecklist.map((item) => (
             <li key={item.id} id={`check-${item.id}`}>
               {item.label}
@@ -208,7 +208,7 @@ export default function DocsGoldenPathPage() {
         <SectionHeading title="Not in this stopwatch">
           Separate narratives — do not fold them into the T_proof clock.
         </SectionHeading>
-        <ul className="doc-step-list" style={{ listStyle: "disc", paddingLeft: "1.25rem" }}>
+        <ul className="doc-step-list web-doc-bullet-list">
           <li>
             <strong>Public ledger</strong> — browser WebCrypto on Ledgerful&apos;s
             production history at{" "}
@@ -263,7 +263,7 @@ export default function DocsGoldenPathPage() {
             See editions &amp; pricing
           </Link>
         </p>
-        <p style={{ marginTop: "12px", color: "var(--muted)" }}>
+        <p className="web-note-muted-top-12">
           {commercialPricing.fulfillmentSentence} Full terms:{" "}
           <a
             href={commercialPricing.exceptionHref}

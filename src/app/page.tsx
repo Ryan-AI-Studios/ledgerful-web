@@ -201,7 +201,7 @@ export default function Home() {
       <section className="content-band" id="stays-local">
         <SectionHeading title="Local by default">
           The engine, ledger, and dashboard run on your machine. Hosted sync is{" "}
-          <em style={{ fontStyle: "normal", color: "var(--ink-primary)" }}>
+          <em className="web-emphasis-primary">
             planned
           </em>
           , not live — see{" "}

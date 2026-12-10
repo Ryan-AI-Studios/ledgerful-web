@@ -103,7 +103,7 @@ export default async function LedgerEntryPage({
       <section className="content-band">
         <div className="ledger-entry-detail">
           <SectionHeading title="Entry details" />
-          <p style={{ color: "var(--muted)", fontSize: "0.85rem", marginBottom: "16px" }}>
+          <p className="web-ledger-detail-note">
             Signed fields (<code>summary</code>, <code>reason</code>) are displayed
             with email addresses and sign-off lines masked for readability. The
             downloadable bundle preserves the original signed bytes so Ed25519

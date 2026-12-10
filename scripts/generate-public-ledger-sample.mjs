@@ -2,6 +2,7 @@ import { createHash, createHmac } from "node:crypto";
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
 import path, { isAbsolute, resolve } from "node:path";
+import { assertPublicLedgerVerifier } from "./lib/public-ledger-verifier.mjs";
 
 // Generate a deterministic, redacted sample of the Ledgerful engine's own signed
 // change ledger for publication at /ledger on the public web site.
@@ -179,6 +180,7 @@ function inspectSignedPii(entries) {
 }
 
 function main() {
+  assertPublicLedgerVerifier(OUTPUT_DIR);
   if (!existsSync(ENGINE_REPO)) {
     throw new Error(`Engine repo not found at ${ENGINE_REPO}`);
   }
@@ -279,23 +281,6 @@ function main() {
     "utf8",
   );
 
-  // Track 0075: write the CSP dual-file shell only. Do NOT emit an inline
-  // verifier with tr.innerHTML of entry free-text (historical RT-X0 sink).
-  // The live DOM-safe logic lives in public/ledger/verifier.js and is
-  // maintained separately from this sample-data generator.
-  writeFileSync(
-    path.join(OUTPUT_DIR, "verifier.html"),
-    cspVerifierShell(),
-    "utf8",
-  );
-  const verifierJsPath = path.join(OUTPUT_DIR, "verifier.js");
-  if (!existsSync(verifierJsPath)) {
-    console.error(
-      "FAIL: public/ledger/verifier.js is missing. Restore the DOM-safe 0075 verifier before deploy.",
-    );
-    process.exit(1);
-  }
-
   console.log(
     `Wrote public/ledger sample with ${entryCount} entries (${entriesSize} bytes).`,
   );
@@ -385,7 +370,8 @@ use the banned superlatives for this ledger.
 
 ## Verification
 
-Open \`verifier.html\` in a browser (loads sibling \`verifier.js\`; works from \`file://\` when the browser allows local fetch)
+Open \`verifier.html\` in a browser with its sibling \`verifier.js\` and
+\`verifier.css\` (works from \`file://\` when the browser allows local fetch)
 to verify every entry's Ed25519 signature using WebCrypto. The manifest in
 \`manifest.json\` is **not** signed in this sample because there is no bot
 signing key yet; the real publishing cron will sign the manifest with a
@@ -398,7 +384,8 @@ separate bot key.
 | \`entries.ndjson\` | One JSON object per line, allowlisted and pseudonymized entries, ordered by \`committed_at\` ascending. |
 | \`manifest.json\` | Sample manifest: publisher, entry count, time range, allowlist, and a SHA-256 hash of \`entries.ndjson\`. Not signed. |
 | \`README.md\` | This file. |
-| \`verifier.html\` | CSP shell for the offline WebCrypto verifier (loads \`verifier.js\`). |
+| \`verifier.html\` | CSP shell for the offline WebCrypto verifier. |
+| \`verifier.css\` | Stylesheet for the offline verifier. |
 | \`verifier.js\` | DOM-safe verifier logic (\`textContent\` only for free-text; track 0075). |
 
 ## Re-generation
@@ -410,38 +397,8 @@ node scripts/generate-public-ledger-sample.mjs
 \`\`\`
 
 The script reads from the engine repo, applies the allowlist, and rewrites the
-files above deterministically.
-`;
-}
-
-function cspVerifierShell() {
-  // Matches public/ledger/verifier.html — external verifier.js for CSP script-src 'self'.
-  // Logic lives in verifier.js (DOM-safe textContent path, track 0075 / RT-X0).
-  return `<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<title>Ledgerful Public Ledger Verifier</title>
-<style>
-body { font-family: system-ui, -apple-system, sans-serif; margin: 2rem; }
-#status { font-weight: bold; }
-.valid { color: green; }
-.invalid { color: red; }
-.unsigned { color: gray; }
-pre { background: #f5f5f5; padding: 1rem; overflow-x: auto; }
-table { border-collapse: collapse; width: 100%; }
-th, td { border: 1px solid #ccc; padding: 0.5rem; text-align: left; }
-</style>
-</head>
-<body>
-<h1>Ledgerful Public Ledger Verifier</h1>
-<p>This page verifies the bundle's manifest signature and each entry's Ed25519 signature using WebCrypto. It works offline; no external resources are loaded.</p>
-<p id="status">Loading bundle files...</p>
-<div id="results"></div>
-<!-- External script: production CSP allows script-src 'self' only (no unsafe-inline). -->
-<script src="verifier.js"></script>
-</body>
-</html>
+sample data and README deterministically. The checked-in verifier assets are
+shared with the live public ledger.
 `;
 }
 

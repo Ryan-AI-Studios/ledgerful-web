@@ -5,7 +5,7 @@
   "license": "UNLICENSED",
   "scripts": {
     "dev": "next dev",
-    "build": "npm run check:positioning && npm run test:policy && node scripts/build-with-csp.mjs && npm run check:positioning:rendered",
+    "build": "npm run check:positioning && node scripts/check-inline-styles.mjs && npm run test:policy && node scripts/build-with-csp.mjs && npm run check:positioning:rendered",
     "build:next": "next build --webpack",
     "start": "next start",
     "start:links": "next start --port 4180",

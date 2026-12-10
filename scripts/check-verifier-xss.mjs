@@ -10,15 +10,24 @@
 
 import { readFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
+import { inspectDocument } from "./lib/deployment-document.mjs";
+import { assertPublicLedgerVerifier, publicLedgerVerifierFiles } from "./lib/public-ledger-verifier.mjs";
 
 const root = process.cwd();
-const verifierJs = join(root, "public", "ledger", "verifier.js");
-const verifierHtml = join(root, "public", "ledger", "verifier.html");
+const verifierDirectory = join(root, "public", "ledger");
+const verifierJs = join(verifierDirectory, "verifier.js");
+const verifierHtml = join(verifierDirectory, "verifier.html");
 
 const failures = [];
 
 function fail(msg) {
   failures.push(msg);
+}
+
+try {
+  assertPublicLedgerVerifier(verifierDirectory);
+} catch (error) {
+  fail(error.message);
 }
 
 if (!existsSync(verifierJs)) {
@@ -110,8 +119,13 @@ if (!existsSync(verifierHtml)) {
   fail(`Missing ${verifierHtml}`);
 } else {
   const html = readFileSync(verifierHtml, "utf8");
-  if (!html.includes('src="verifier.js"') && !html.includes("src='verifier.js'")) {
-    fail("verifier.html must load external verifier.js (CSP-safe)");
+  const { externalScripts, inlineHashes, inlineStyles, stylesheets } = inspectDocument(html);
+  if (externalScripts.length !== 1 || externalScripts[0] !== "verifier.js" || inlineHashes.length) {
+    fail("verifier.html must load only its sibling verifier.js");
+  }
+  if (stylesheets.length !== 1 || stylesheets[0] !== "verifier.css" ||
+      inlineStyles.elements || Object.keys(inlineStyles.attributesByElement).length) {
+    fail("verifier.html must load its styles only from sibling verifier.css");
   }
   // No inline entry-rendering script with the classic sink.
   if (/tr\.innerHTML\s*=/.test(html)) {
@@ -128,32 +142,26 @@ if (existsSync(generateSample)) {
       "generate-public-ledger-sample.mjs must not contain tr.innerHTML (would overwrite production verifier)",
     );
   }
-  if (!gen.includes("cspVerifierShell") && !gen.includes('src="verifier.js"')) {
-    fail(
-      "generate-public-ledger-sample.mjs must emit the CSP dual-file verifier shell",
-    );
+  if (!gen.includes("assertPublicLedgerVerifier(OUTPUT_DIR)") ||
+      publicLedgerVerifierFiles.some((file) => gen.includes(`"${file}"`))) {
+    fail("generate-public-ledger-sample.mjs must preserve the checked-in verifier assets");
   }
 }
 
-// Publish helper must preserve dual-file verifier (not copy engine inline HTML).
+// Publish helper must preserve the site's verifier assets.
 const publishScript = join(root, "scripts", "publish-public-ledger.mjs");
 if (existsSync(publishScript)) {
   const pub = readFileSync(publishScript, "utf8");
-  // Narrow: fail if verifier.html is still listed in the publish copy list.
   const listMatch = pub.match(/const bundleFiles\s*=\s*\[([\s\S]*?)\];/);
   if (!listMatch) {
     fail(
       "publish-public-ledger.mjs must declare `const bundleFiles = [...]` for the copy allowlist",
     );
-  } else if (listMatch[1].includes("verifier.html") || listMatch[1].includes("verifier.js")) {
-    fail(
-      "publish-public-ledger.mjs must not copy engine verifier.html/verifier.js over the CSP dual-file pair",
-    );
+  } else if (publicLedgerVerifierFiles.some((file) => listMatch[1].includes(file))) {
+    fail("publish-public-ledger.mjs must preserve the checked-in verifier assets");
   }
-  if (!pub.includes("verifier.js") || !pub.includes("dual-file")) {
-    fail(
-      "publish-public-ledger.mjs must document/enforce the CSP dual-file verifier pair",
-    );
+  if (!pub.includes("assertPublicLedgerVerifier(WEB_LEDGER_DIR)")) {
+    fail("publish-public-ledger.mjs must check that the offline verifier assets are present");
   }
   // 0120: signed publish path copies sig/pub and writes thin chain_head.json.
   for (const token of ["manifest.sig", "manifest.pub", "chain_head.json"]) {

@@ -61,7 +61,7 @@ export default function DocsSyncPage() {
             folder, or SMB mount, the behavior depends entirely on the underlying
             filesystem.
           </p>
-          <p style={{ marginTop: "12px" }}>
+          <p className="u-space-top-12">
             <strong>Network share warning:</strong> Using a{" "}
             <code>dir://</code> path over network shares — including Dropbox,
             Google Drive, and SMB mounts — can cause file-locking conflicts or
@@ -136,7 +136,7 @@ ledgerful sync init`}
             </tbody>
           </table>
         </div>
-        <div className="terminal-window" style={{ marginTop: "24px" }}>
+        <div className="terminal-window u-space-top-24">
           <div className="terminal-bar">
             <span />
             <span />

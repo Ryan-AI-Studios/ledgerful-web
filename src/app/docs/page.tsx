@@ -75,7 +75,7 @@ export default function DocsPage() {
             Open guide
           </p>
         ) : (
-          <p className="next-action" style={{ color: "var(--muted)", fontWeight: 400 }}>
+          <p className="next-action web-note-muted-regular">
             {topic.nextAction}
           </p>
         )}
@@ -125,12 +125,7 @@ export default function DocsPage() {
         {pendingTopics.length > 0 && (
           <>
             <p
-              style={{
-                color: "var(--muted)",
-                fontSize: "0.9rem",
-                marginTop: "32px",
-                marginBottom: "16px",
-              }}
+              className="web-note-muted-large-inset"
             >
               {release.value}. Surfaces marked planned below are not
               installable today (for example a future hosted GitHub App). The

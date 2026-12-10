@@ -19,7 +19,8 @@ const csp = (hashes) => `default-src 'self'; script-src 'self' ${[...new Set(has
 function document(name, code) {
   const flight = `0:${JSON.stringify({ b: sha })}`;
   const flightScript = `self.__next_f.push([1,${JSON.stringify(`${flight}\n`)}]);`;
-  return `<!doctype html><html><body><script>${flightScript}</script><script>${code}</script><main>${name}</main></body></html>`;
+  const styles = name === "/_global-error" ? '<link rel="stylesheet" href="/error-500.css">' : "";
+  return `<!doctype html><html><head>${styles}</head><body><script>${flightScript}</script><script>${code}</script><main>${name}</main></body></html>`;
 }
 
 const regex = (route) => route === "/" ? "^/(?:/)?$" : `^${route.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?:/)?$`;
@@ -47,6 +48,7 @@ async function fixture(t, mutate) {
   await put(".csp/csp-script-hashes.json", hashes);
   await put("public/ledger/verifier.html", '<!doctype html><link rel="stylesheet" href="verifier.css"><script src="/ledger/verifier.js"></script>');
   await put("public/ledger/verifier.css", "body { margin: 2rem; }");
+  await put("public/error-500.css", "body { margin: 0; }");
 
   const fallbackPolicy = csp(extraFallbackHashes);
   const records = [policyRecord("/(.*)", "^(?:/(.*))(?:/)?$", fallbackPolicy)];
@@ -132,6 +134,7 @@ async function packageFixture(cwd) {
   }
   await put("static/404.html", docs["/_not-found"]);
   await put("static/500.html", docs["/_global-error"]);
+  await put("static/error-500.css", "body { margin: 0; }");
   await put("static/ledger/verifier.html", '<!doctype html><link rel="stylesheet" href="verifier.css"><script src="/ledger/verifier.js"></script>');
   await put("static/ledger/verifier.css", "body { margin: 2rem; }");
   return pkg;
@@ -195,6 +198,28 @@ test("strict artifact mode rejects inline styles in Next HTML and a packaged 500
   const packaged = await check(cwd, ["--package", pkg, "--style-mode", "package"]);
   assert.notEqual(packaged.status, 0, packaged.stdout);
   assert.match(packaged.stderr, /\/_global-error artifact policy: Strict style policy/);
+});
+
+test("strict artifact mode requires the standalone 500 stylesheet reference and packaged bytes", async (t) => {
+  const cwd = await fixture(t);
+  const pkg = await packageFixture(cwd);
+  await setStrictStyles(cwd, pkg);
+  const nextFallback = path.join(cwd, ".next/server/app/_global-error.html");
+  const nextAlias = path.join(cwd, ".next/server/pages/500.html");
+  const body = await readFile(nextFallback, "utf8");
+  const unstyled = body.replace('<link rel="stylesheet" href="/error-500.css">', "");
+  await writeFile(nextFallback, unstyled);
+  await writeFile(nextAlias, unstyled);
+  const missing = await check(cwd, ["--style-mode", "strict"]);
+  assert.notEqual(missing.status, 0, missing.stdout);
+  assert.match(missing.stderr, /Strict global-error document must link its standalone stylesheet/);
+  await writeFile(nextFallback, body);
+  await writeFile(nextAlias, body);
+
+  await writeFile(path.join(pkg, "static/error-500.css"), "body { margin: 1rem; }");
+  const different = await check(cwd, ["--package", pkg, "--style-mode", "package"]);
+  assert.notEqual(different.status, 0, different.stdout);
+  assert.match(different.stderr, /Vercel static 500 stylesheet differs from the source artifact/);
 });
 
 test("offline checker accepts complete Next output with exact route and hash inventory", async (t) => {

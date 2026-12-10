@@ -1,6 +1,7 @@
 import type { Page, Response } from "@playwright/test";
 import { deploymentFetch } from "../../scripts/lib/deployment-requests.mjs";
 import { expect, test } from "./fixtures";
+import { assertApprovedRuntimeStyles } from "./runtime-style-assertions";
 
 // The trusted harness derives this mode from the attested package. Legacy
 // packages remain inspectable without pretending these strict tests ran.
@@ -28,19 +29,7 @@ async function assertStrictDocument(page: Page, response: Response | null) {
   expect(directives.filter(([name]) => /^style-src-(attr|elem)$/i.test(name))).toEqual([]);
   expect(response?.headers()["content-security-policy-report-only"]).toBeUndefined();
 
-  // Theme code sets one direct CSSOM property on <html>; its attribute can
-  // appear after the head script. All authored/framework inline CSS is banned.
-  const inline = await page.locator("[style]").evaluateAll((elements) => elements.map((element) => ({
-    tag: element.tagName,
-    style: element.getAttribute("style"),
-    properties: Array.from((element as HTMLElement).style),
-  })));
-  for (const item of inline) {
-    expect(item.tag).toBe("HTML");
-    expect(item.properties).toEqual(["color-scheme"]);
-    expect(item.style).toMatch(/^color-scheme:\s*(dark|light);?\s*$/);
-  }
-  await expect(page.locator("style")).toHaveCount(0);
+  await assertApprovedRuntimeStyles(page);
 }
 
 async function assertNoStyleViolations(page: Page) {

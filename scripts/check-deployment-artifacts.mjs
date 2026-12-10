@@ -10,6 +10,7 @@ const requiredRoutes = ["/", "/architecture", "/ledger", "/docs/soc2-mapping", .
 const decoder = new TextDecoder("utf-8", { fatal: true });
 const packageHtmlSuffix = ".prerender-fallback.html";
 const staticHtml = new Set(["404.html", "500.html", "ledger/verifier.html"]);
+const fallbackStylesheet = "error-500.css";
 const prerenderKeys = new Set([
   "allowHeader", "allowQuery", "bypassToken", "expiration", "experimentalBypassFor", "fallback", "group",
   "htmlSize", "initialHeaders", "initialStatus", "isDynamicRoute", "passQuery", "sourcePath", "type",
@@ -97,6 +98,10 @@ async function verifyDocuments({ files, expected, hashes, routing, verifier, exp
   sameRoutes(new Set(files.keys()), expected, "Emitted HTML");
   const notFound = await readDocument(files.get("/_not-found"));
   const globalError = await readDocument(files.get("/_global-error"));
+  if (styleMode === "strict") {
+    requireArtifact(globalError.document.stylesheets.filter((value) => value === `/${fallbackStylesheet}`).length === 1,
+      "Strict global-error document must link its standalone stylesheet exactly once");
+  }
   const extra = [...notFound.document.inlineHashes, ...globalError.document.inlineHashes];
   const verifierUrl = "https://artifact.invalid/ledger/verifier.html";
   requireArtifact(verifier.document.inlineHashes.length === 0 &&
@@ -336,6 +341,9 @@ async function main(args) {
   const result = { expectedSha, buildIdSha256: buildId.digest, routeCount: expected.size, prerenderSha256: prerender.digest,
     generatedManifestSha256: generated.digest, nextRoutesSha256: next.digest,
     verifierStylesheetSha256: verifierStylesheet.digest, styleMode };
+  if (styleMode === "strict") {
+    result.fallbackStylesheetSha256 = (await artifact(path.join("public", fallbackStylesheet))).digest;
+  }
   if (nextFiles.size || !packageDir) {
     sameRoutes(new Set(nextFiles.keys()), expected, "Emitted Next HTML");
     await verifyNextAliases(nextFiles);
@@ -361,6 +369,10 @@ async function main(args) {
     requireArtifact(files.has("/_global-error") &&
       (await artifact(path.join(staticFiles, "500.html"))).digest === (await artifact(files.get("/_global-error"))).digest,
     "Vercel global-error bytes differ from static 500 fallback");
+    if (styleMode === "strict") {
+      requireArtifact((await artifact(path.join(staticFiles, fallbackStylesheet))).digest === result.fallbackStylesheetSha256,
+        "Vercel static 500 stylesheet differs from the source artifact");
+    }
     const packagedVerifier = await readDocument(path.join(staticFiles, "ledger", "verifier.html"));
     requireArtifact(packagedVerifier.digest === verifier.digest, "Vercel static verifier differs from the source artifact");
     const packagedStylesheet = await artifact(path.join(staticFiles, "ledger", "verifier.css"));

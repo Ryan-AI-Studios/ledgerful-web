@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { join, resolve } from "node:path";
 import { expect, test } from "@playwright/test";
+import { assertApprovedRuntimeStyles } from "./runtime-style-assertions";
 
 test.skip(Boolean(process.env.PLAYWRIGHT_BASE_URL), "Requires the local compiled Next artifact");
 
@@ -14,9 +15,11 @@ type HeaderRule = {
 test("0636 compiled global error renders a styled HTTP 500 under the fallback CSP", async ({ page }) => {
   const build = resolve(".next");
   const errorPath = "/__artifact-error__/nested";
-  const [html, manifest] = await Promise.all([
+  const stylesheetPath = "/error-500.css";
+  const [html, manifest, stylesheet] = await Promise.all([
     readFile(join(build, "server", "app", "_global-error.html")),
     readFile(join(build, "routes-manifest.json"), "utf8"),
+    readFile(join("public", "error-500.css")),
   ]);
   const rules: HeaderRule[] = JSON.parse(manifest).headers;
   const policies = rules
@@ -33,6 +36,10 @@ test("0636 compiled global error renders a styled HTTP 500 under the fallback CS
     const pathname = request.url?.split("?", 1)[0];
     if (pathname === errorPath) {
       response.writeHead(500, { "Content-Type": "text/html; charset=utf-8", "Content-Security-Policy": csp }).end(html);
+      return;
+    }
+    if (pathname === stylesheetPath) {
+      response.writeHead(200, { "Content-Type": "text/css; charset=utf-8" }).end(stylesheet);
       return;
     }
 
@@ -75,9 +82,9 @@ test("0636 compiled global error renders a styled HTTP 500 under the fallback CS
     const loadedStyleUrls = await page.locator('link[rel="stylesheet"]').evaluateAll((links) =>
       links.flatMap((link) => (link as HTMLLinkElement).sheet?.href ?? []),
     );
-    expect(loadedStyleUrls.length).toBeGreaterThan(0);
+    expect(loadedStyleUrls).toContain(origin + stylesheetPath);
     for (const url of loadedStyleUrls) expect(new URL(url).origin).toBe(origin);
-    await expect(page.locator("[style], style")).toHaveCount(0);
+    await assertApprovedRuntimeStyles(page);
     expect(await page.evaluate(() =>
       (window as unknown as { __fallbackStyleViolations: string[] }).__fallbackStyleViolations,
     )).toEqual([]);

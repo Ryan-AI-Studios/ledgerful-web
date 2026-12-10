@@ -1,13 +1,12 @@
 "use client";
 
-import "./global-error.css";
-
 /** This boundary replaces the root layout, so it owns its document and CSS. */
 export default function GlobalError({ retry }: { retry?: () => void }) {
   return (
     <html lang="en">
       <head>
         <title>Page unavailable | Ledgerful</title>
+        <link rel="stylesheet" href="/error-500.css" />
       </head>
       <body className="global-error-body">
         <main className="global-error-content">

@@ -14,10 +14,10 @@ engine's own signed ledger entries.
   head`). Stable public URL after deploy:
   `https://www.ledgerful.dev/ledger/chain_head.json`.
 - `verifier.html`, `verifier.js`, and `verifier.css` — offline WebCrypto verifier
-  assets. Keep them beside the bundle data and open `verifier.html` in
-  a modern browser to verify the manifest signature, entries.ndjson integrity,
-  and (for v1 rows only) entry Ed25519 signatures. v2 entry signatures require
-  unredacted provenance fields and are verified with the local CLI.
+  assets. Keep these three files together. The browser verifies the embedded
+  manifest signature, the original bytes of `entries.ndjson`, and v1 entry
+  signatures. v2 entry signatures require unredacted provenance fields and are
+  verified with the local CLI.
 - `README.md` — this file.
 
 Browse UI for this bundle lives at `/ledger` on ledgerful.dev (SSG), not as a
@@ -46,8 +46,11 @@ trace ID, related tickets, raw author, observed flag, and previous chain hash.
 
 ## Verification
 
-1. Open `verifier.html` in a browser (manifest + entries hash always; v1 entry
-   sigs offline; v2 entry sigs honesty-fenced), or
+1. For offline verification, open the local `verifier.html` in Chromium. Choose
+   `manifest.json` and `entries.ndjson` from the same bundle, then select
+   **Verify files**. The browser reads your selections locally. On the hosted
+   page, verification runs automatically using the published files. A browser
+   without WebCrypto or Ed25519 support can use the CLI.
 2. Checkpoint against the published thin head (local must extend or equal):
    ```powershell
    curl -fsSL -o head.json https://www.ledgerful.dev/ledger/chain_head.json
@@ -61,6 +64,10 @@ If signed, the bundle also contains:
 
 - `manifest.sig` — raw Ed25519 signature over `manifest.json`
 - `manifest.pub` — raw Ed25519 verifying key
+
+The browser form checks only the selected data and the signature and key
+embedded in the manifest. It does not verify the detached signature, detached
+key, or separate chain-head file.
 
 ## Honest ceiling
 

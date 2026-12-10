@@ -206,9 +206,9 @@ jobs:
               fail(`production artifact ref is ${JSON.stringify(record.ref)}`);
             }
             // The record must prove the build judged the frozen artifact against
-            // the target's indexing intent. A record without that evidence is
-            // not deployable: the 2026-12-10 attempt shipped site-wide noindex
-            // precisely because nothing carried such a verdict.
+            // the indexing intent of the target. A record without that evidence
+            // is not deployable: the 2026-12-10 attempt shipped site-wide
+            // noindex precisely because nothing carried such a verdict.
             const expectedIndexing = target === "production";
             if (record.buildContext?.target !== target) {
               fail("deploy-record.json carries no build context for this target");

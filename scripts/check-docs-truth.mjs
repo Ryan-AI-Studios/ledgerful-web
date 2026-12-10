@@ -8,6 +8,8 @@
 import { readFileSync } from "fs";
 import { join } from "path";
 import { parse } from "parse5";
+import { goldenPathBash, goldenPathCanonicalSteps, goldenPathPowerShell } from "../src/lib/content/golden-path.ts";
+import { verifyGoldenPathParity } from "./lib/golden-path-parity.mjs";
 
 // ── HTML loader ────────────────────────────────────────────────────────────────
 // Next.js App Router emits static pages at one of two paths depending on the
@@ -792,24 +794,21 @@ if (!pages["github-action"].includes("Ryan-AI-Studios/ledgerful-action@")) {
   const page = pages["golden-path"];
   const lower = page.toLowerCase();
 
-  for (const cmd of [
-    "ledgerful demo --keep",
-    "ledgerful verify --signatures --chain",
-    "against-export",
-    "ledgerful-DEMO-evidence.zip",
-  ]) {
-    if (!page.includes(cmd) && !lower.includes(cmd.toLowerCase())) {
-      failures.push(
-        `Assert 24 FAIL [docs/golden-path]: required command/token "${cmd}" missing`,
-      );
-    }
-  }
-
-  // PowerShell + bash copy-paste surfaces
-  if (!lower.includes("powershell") || !lower.includes("bash")) {
-    failures.push(
-      "Assert 24 FAIL [docs/golden-path]: PowerShell + Bash copy-paste blocks missing",
-    );
+  try {
+    await verifyGoldenPathParity({
+      root: process.cwd(),
+      html: page,
+      canonical: [
+        goldenPathCanonicalSteps.demo,
+        goldenPathCanonicalSteps.cd,
+        goldenPathCanonicalSteps.signaturesChain,
+        goldenPathCanonicalSteps.againstExport,
+      ],
+      bash: goldenPathBash,
+      powershell: goldenPathPowerShell,
+    });
+  } catch (error) {
+    failures.push(`Assert 24 FAIL [docs/golden-path]: ${error.message}`);
   }
 
   // Two clocks, never averaged

@@ -41,7 +41,7 @@
     "test:e2e": "npm run build && playwright test",
     "test:e2e:run": "playwright test",
     "test:launch-truth": "node --test tests/launch-truth.test.mjs",
-    "test:policy": "node --test tests/indexing-policy.test.mjs tests/indexing-artifact.test.mjs tests/normalize-pulled-indexing-env.test.mjs tests/workflow-inline-scripts.test.mjs tests/positioning-terms.test.mjs tests/csp-output.test.mjs tests/vercel-check-env.test.mjs tests/deployment-smoke.test.mjs tests/deployment-artifacts.test.mjs tests/deployment-package.test.mjs tests/bypass-scope.test.mjs tests/smoke-outcome.test.mjs tests/public-ledger-verifier.test.mjs"
+    "test:policy": "node --test tests/indexing-policy.test.mjs tests/indexing-artifact.test.mjs tests/normalize-pulled-indexing-env.test.mjs tests/workflow-inline-scripts.test.mjs tests/positioning-terms.test.mjs tests/csp-output.test.mjs tests/vercel-check-env.test.mjs tests/deployment-smoke.test.mjs tests/deployment-artifacts.test.mjs tests/deployment-package.test.mjs tests/bypass-scope.test.mjs tests/smoke-outcome.test.mjs tests/public-ledger-verifier.test.mjs tests/golden-path-parity.test.mjs"
   },
   "dependencies": {
     "lucide-react": "1.87.0",

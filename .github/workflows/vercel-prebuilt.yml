@@ -80,7 +80,7 @@ jobs:
         run: npm ci
 
       - name: Test the checks themselves
-        run: node --test tests/csp-output.test.mjs tests/vercel-check-env.test.mjs
+        run: node --test tests/csp-output.test.mjs tests/vercel-check-env.test.mjs tests/indexing-artifact.test.mjs
 
       - name: Pull project settings and environment
         env:
@@ -96,6 +96,20 @@ jobs:
           # gets the local fallback id instead of the commit SHA.
           VERCEL_GIT_COMMIT_SHA: ${{ github.sha }}
         run: |
+          set -euo pipefail
+          # The indexing policy is decided at build time from VERCEL_ENV and
+          # NEXT_PUBLIC_ALLOW_INDEXING. `vercel build` does not set VERCEL_ENV in
+          # a CI-hosted prebuilt build, so the 2026-12-10 production artifact
+          # baked the fail-safe noindex and the self-referential check passed.
+          # Source exactly the values `vercel pull` returned for this target
+          # (already validated against it by write-vercel-check-env), refuse a
+          # context that cannot produce the target's policy, and record what the
+          # build actually saw so the deploy can re-check it.
+          set -a
+          . "$RUNNER_TEMP/vercel-check.env"
+          set +a
+          node scripts/verify-indexing-artifact.mjs --target "$TARGET" \
+            --build-context build-context.json --context-only
           if [ "$TARGET" = "production" ]; then
             vercel build --yes --prod
           else
@@ -570,7 +584,7 @@ jobs:
           . "$RUNNER_TEMP/vercel-check.env"
           set +a
           rm -f "$RUNNER_TEMP/vercel-check.env"
-          npm run check:indexing
+          npm run check:indexing -- --target "$TARGET"
           npm run check:bundle-secrets
 
       - name: Refuse output links that cannot be materialized
@@ -733,12 +747,14 @@ jobs:
           # header, so the archive is a function of the tree. --dereference and
           # --hard-dereference materialize links as regular files.
           #
-          # The two top-level roots are passed explicitly: a `.` member would be
-          # an archive root entry the deploy-side extractor rejects.
-          # The project-root layout: the output tree plus the staged sources.
-          # Passing the two top-level entries lets tar recurse, and no `.`
-          # member is emitted.
+          # The three top-level roots are passed explicitly: a `.` member would
+          # be an archive root entry the deploy-side extractor rejects.
+          # The project-root layout: the output tree, the staged sources, and
+          # the CSP manifest the output's headers were built from. The manifest
+          # is not served (Vercel reads only `.vercel/output`), but it lets the
+          # deploy re-run the CSP gate against the shipped pages.
           test -d _mapped || { echo "no staged sources produced" >&2; exit 1; }
+          test -f .csp/csp-script-hashes.json || { echo "no CSP manifest produced" >&2; exit 1; }
           # Vercel's packer applies the process umask when it repacks the tree,
           # so normalize the frozen modes to what it will upload.
           python3 - <<'PY'
@@ -746,7 +762,7 @@ jobs:
           import stat
 
           mask = 0o022
-          for root in (".vercel/output", "_mapped"):
+          for root in (".vercel/output", "_mapped", ".csp"):
               os.chmod(root, stat.S_IMODE(os.lstat(root).st_mode) & 0o777 & ~mask)
               for dirpath, dirnames, filenames in os.walk(root):
                   for name in dirnames + filenames:
@@ -758,7 +774,7 @@ jobs:
           PY
           tar --dereference --hard-dereference \
             --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner \
-            -cf - .vercel/output _mapped | gzip -n > site.tgz
+            -cf - .vercel/output _mapped .csp | gzip -n > site.tgz
 
           # Validate the archive with the rules the deploy side applies: only
           # regular files and directories, no absolute or traversing paths, no
@@ -887,9 +903,16 @@ jobs:
           symlinks=$(wc -l < symlinks.tsv)
 
           node --input-type=module -e '
-            import { writeFileSync } from "node:fs";
+            import { readFileSync, writeFileSync } from "node:fs";
             const [commit, ref, runId, runAttempt, target, archiveSha, archiveBytes, inventorySha, symlinksSha, members, symlinks, cli, nodeVersion] =
               process.argv.slice(1);
+            let buildContext;
+            try {
+              buildContext = JSON.parse(readFileSync("build-context.json", "utf8"));
+            } catch (error) {
+              console.error(`refusing: build-context.json is missing or unreadable: ${error.message}`);
+              process.exit(1);
+            }
             writeFileSync(
               "deploy-record.json",
               JSON.stringify(
@@ -903,6 +926,7 @@ jobs:
                   inventory: { name: "inventory.tsv", sha256: inventorySha },
                   symlinks: { name: "symlinks.tsv", sha256: symlinksSha, count: Number(symlinks) },
                   toolchain: { node: nodeVersion, vercelCli: cli, runner: "ubuntu-latest" },
+                  buildContext,
                 },
                 null,
                 2,
@@ -926,6 +950,52 @@ jobs:
             echo "| members | $members |"
             echo "| symlinks | $symlinks (materialized; archive is link-free) |"
             echo "| inventory sha256 | \`$inventory_sha\` |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Re-verify CSP and indexing on the frozen artifact
+        # The gate has to judge the bytes that get uploaded, not the build tree
+        # they came from. The archive was just extracted into `$frozen`; CSP and
+        # indexing are both re-checked there, and the verdicts are bound to
+        # `site.tgz` by its sha256 before they enter deploy-record.json.
+        run: |
+          set -euo pipefail
+          frozen="$RUNNER_TEMP/frozen-output"
+          test -d "$frozen/.vercel/output" || { echo "refusing: no extracted artifact to verify" >&2; exit 1; }
+          # The archive carries the CSP manifest it was built from, so the gate
+          # runs on the extracted bytes rather than on a copy of the build tree.
+          test -f "$frozen/.csp/csp-script-hashes.json" || { echo "refusing: the archive carries no CSP manifest" >&2; exit 1; }
+          node scripts/check-csp-output.mjs --root "$frozen"
+          archive_sha=$(sha256sum site.tgz | cut -d' ' -f1)
+          node scripts/verify-indexing-artifact.mjs --target "$TARGET" \
+            --output "$frozen/.vercel/output" \
+            --record indexing-policy.json \
+            --archive-sha256 "$archive_sha"
+          node --input-type=module -e '
+            import { readFileSync, writeFileSync } from "node:fs";
+            const record = JSON.parse(readFileSync("deploy-record.json", "utf8"));
+            const indexing = JSON.parse(readFileSync("indexing-policy.json", "utf8"));
+            if (indexing.verdict !== "pass") {
+              console.error("refusing: indexing-policy.json is not a pass");
+              process.exit(1);
+            }
+            // The artifact evidence is bound to the archive sha256 above; the
+            // build context stays a single top-level statement about the
+            // environment the build was launched with, checked on its own.
+            record.indexing = indexing;
+            record.csp = {
+              check: "scripts/check-csp-output.mjs",
+              status: "pass",
+              frozen: true,
+              manifest: ".csp/csp-script-hashes.json",
+              manifestSha256: process.argv[1],
+            };
+            writeFileSync("deploy-record.json", JSON.stringify(record, null, 2) + "\n");
+          ' "$(sha256sum .csp/csp-script-hashes.json | cut -d' ' -f1)"
+          pages=$(node -e 'console.log(JSON.parse(require("fs").readFileSync("indexing-policy.json","utf8")).artifact.pages.count)')
+          echo "indexing verdict=pass target=$TARGET pages=$pages"
+          {
+            echo "| indexing | \`pass\` (\`$TARGET\`, $pages pages) |"
+            echo "| csp (frozen) | \`pass\` |"
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload the frozen artifact

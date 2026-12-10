@@ -141,6 +141,62 @@ async function check(cwd, args = []) {
   return spawnSync(process.execPath, [script, "--sha", sha, ...args], { cwd, encoding: "utf8", timeout: 10_000 });
 }
 
+async function setStrictStyles(cwd, pkg) {
+  const nextPath = path.join(cwd, ".next/routes-manifest.json");
+  const next = JSON.parse(await readFile(nextPath, "utf8"));
+  for (const { headers } of next.headers) {
+    headers[0].value = headers[0].value.replace(" 'unsafe-inline'", "");
+  }
+  await writeFile(nextPath, JSON.stringify(next));
+  const packagePath = path.join(pkg, "config.json");
+  const config = JSON.parse(await readFile(packagePath, "utf8"));
+  for (const { headers } of config.routes) {
+    if (!headers?.["content-security-policy"]) continue;
+    headers["content-security-policy"] = headers["content-security-policy"].replace(" 'unsafe-inline'", "");
+  }
+  await writeFile(packagePath, JSON.stringify(config));
+}
+
+test("style policy is explicit for new packages and inferred from package evidence for archive inspection", async (t) => {
+  const cwd = await fixture(t);
+  const pkg = await packageFixture(cwd);
+  const legacy = await check(cwd, ["--package", pkg, "--style-mode", "package"]);
+  assert.equal(legacy.status, 0, legacy.stderr);
+  assert.equal(JSON.parse(legacy.stdout).styleMode, "legacy");
+
+  const mismatch = await check(cwd, ["--package", pkg, "--style-mode", "strict"]);
+  assert.notEqual(mismatch.status, 0, mismatch.stdout);
+  assert.match(mismatch.stderr, /Expected strict Vercel style-src policy, got legacy/);
+
+  await setStrictStyles(cwd, pkg);
+  for (const mode of ["strict", "package"]) {
+    const strict = await check(cwd, ["--package", pkg, "--style-mode", mode]);
+    assert.equal(strict.status, 0, strict.stderr);
+    assert.equal(JSON.parse(strict.stdout).styleMode, "strict");
+  }
+});
+
+test("strict artifact mode rejects inline styles in Next HTML and a packaged 500 fallback", async (t) => {
+  const cwd = await fixture(t);
+  const pkg = await packageFixture(cwd);
+  await setStrictStyles(cwd, pkg);
+  const app = path.join(cwd, ".next/server/app/index.html");
+  const initial = await readFile(app, "utf8");
+  await writeFile(app, initial.replace("<main>", '<main style="color:red">'));
+  const next = await check(cwd, ["--style-mode", "strict"]);
+  assert.notEqual(next.status, 0, next.stdout);
+  assert.match(next.stderr, /\/ artifact policy: Strict style policy/);
+  await writeFile(app, initial);
+
+  const fallback = path.join(pkg, "functions/_global-error.prerender-fallback.html");
+  const html = (await readFile(fallback, "utf8")).replace("</body>", "<style>body { color: red }</style></body>");
+  await writeFile(fallback, html);
+  await writeFile(path.join(pkg, "static/500.html"), html);
+  const packaged = await check(cwd, ["--package", pkg, "--style-mode", "package"]);
+  assert.notEqual(packaged.status, 0, packaged.stdout);
+  assert.match(packaged.stderr, /\/_global-error artifact policy: Strict style policy/);
+});
+
 test("offline checker accepts complete Next output with exact route and hash inventory", async (t) => {
   const cwd = await fixture(t);
   const result = await check(cwd);

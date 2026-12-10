@@ -513,7 +513,7 @@ test("a successful smoke that executed no browser test fails", async (t) => {
   await assert.rejects(() => runDeploymentSmoke({
     target, env: {}, cwd, transport: "test",
     run: (_command, _args, _cwd, child) => {
-      if (child.DEPLOYMENT_RECEIPT) return writeFile(child.DEPLOYMENT_RECEIPT, "receipt\n");
+      if (child.DEPLOYMENT_RECEIPT) return writeFile(child.DEPLOYMENT_RECEIPT, JSON.stringify({ styleMode: "legacy" }));
       if (child.PLAYWRIGHT_JSON_OUTPUT_NAME) {
         return writeFile(child.PLAYWRIGHT_JSON_OUTPUT_NAME, JSON.stringify({
           stats: { expected: 0, unexpected: 0, flaky: 0 },

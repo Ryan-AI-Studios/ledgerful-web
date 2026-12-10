@@ -2,7 +2,7 @@ import { mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import process from "node:process";
 import { setTimeout as delay } from "node:timers/promises";
-import { inspectDocument, sha256, verifyDocumentCsp } from "./lib/deployment-document.mjs";
+import { inspectDocument, packageStyleMode, sha256, verifyDocumentCsp } from "./lib/deployment-document.mjs";
 import { anonymousDeploymentUrl, deploymentFetch } from "./lib/deployment-requests.mjs";
 import { expectedIndexing, robotsHeaderBlocks, robotsMetaMatches, robotsTxtMatches } from "./lib/deployment-robots.mjs";
 import { immutableOrigin, publicOrigin } from "./lib/deployment-target.mjs";
@@ -21,6 +21,9 @@ const get = deploymentFetch();
 const artifacts = DEPLOYMENT_PACKAGE_DIR
   ? path.join(DEPLOYMENT_PACKAGE_DIR, "functions")
   : path.join(".next", "server", "app");
+const styleMode = DEPLOYMENT_PACKAGE_DIR
+  ? packageStyleMode(JSON.parse(await readFile(path.join(DEPLOYMENT_PACKAGE_DIR, "config.json"), "utf8")))
+  : "legacy";
 const htmlSuffix = DEPLOYMENT_PACKAGE_DIR ? ".prerender-fallback.html" : ".html";
 const draftRoute = "/docs/soc2-mapping";
 // Package mode is authoritative: the routes come from the deployed package and
@@ -77,13 +80,17 @@ const missingPackageEvidence = "Deployment package evidence is unavailable. Set 
 const verifierPath = DEPLOYMENT_PACKAGE_DIR
   ? path.join(DEPLOYMENT_PACKAGE_DIR, "static", "ledger", "verifier.html")
   : "public/ledger/verifier.html";
+const verifierAssets = styleMode === "strict" ? [
+  { route: "/ledger/verifier.css", kind: "verifier-asset", status: 200, types: ["text/css"] },
+  { route: "/ledger/verifier.js", kind: "verifier-asset", status: 200, types: ["text/javascript", "application/javascript"] },
+] : [];
 
 async function probe(route) {
   for (let attempt = 0; attempt < 3; attempt++) {
     try {
       const response = await get(new URL(route, baseUrl));
       if (![429, 502, 503, 504].includes(response.status) || attempt === 2) {
-        return { response, body: await response.text() };
+        return { response, bytes: Buffer.from(await response.arrayBuffer()) };
       }
       await response.body?.cancel();
     } catch (error) {
@@ -100,11 +107,11 @@ function enforceStatus(response, status, type) {
   }
 }
 
-async function observe({ route, kind, status, destination }) {
+async function observe({ route, kind, status, destination, types }) {
   const url = new URL(route, baseUrl).href;
   const result = { route, kind, url, utc: new Date().toISOString() };
   try {
-    const { response, body } = await probe(route);
+    const { response, bytes } = await probe(route);
     const csp = response.headers.get("content-security-policy");
     const reportOnly = response.headers.get("content-security-policy-report-only");
     const xRobotsTag = response.headers.get("x-robots-tag");
@@ -115,7 +122,7 @@ async function observe({ route, kind, status, destination }) {
       csp,
       reportOnly,
       xRobotsTag,
-      bodySha256: sha256(body, "hex"),
+      bodySha256: sha256(bytes, "hex"),
     });
     if (response.url !== url) throw new Error("Deployment response was unexpectedly redirected");
     if (kind === "redirect") {
@@ -126,6 +133,17 @@ async function observe({ route, kind, status, destination }) {
       }
       return result;
     }
+    if (kind === "verifier-asset") {
+      enforceStatus(response, status);
+      const responseType = result.contentType?.split(";")[0].trim().toLowerCase();
+      if (!types.includes(responseType)) throw new Error("Verifier asset has an unexpected content type");
+      const expectedBytes = await readFile(path.join(DEPLOYMENT_PACKAGE_DIR, "static", "ledger", path.posix.basename(route)));
+      if (result.bodySha256 !== sha256(expectedBytes, "hex")) {
+        throw new Error("Deployed verifier asset bytes differ from the retained package");
+      }
+      return result;
+    }
+    const body = new TextDecoder().decode(bytes);
     if (kind === "robots") {
       enforceStatus(response, 200, "text/plain");
       if (!robotsTxtMatches(body, indexing)) throw new Error("robots.txt does not match the deployment environment");
@@ -138,12 +156,16 @@ async function observe({ route, kind, status, destination }) {
     const policies = csp === null ? [] : [csp];
     const reportOnlyPolicies = reportOnly === null ? [] : [reportOnly];
     if (kind === "verifier") {
-      const verifierBytes = await readFile(verifierPath, "utf8");
+      const verifierBytes = await readFile(verifierPath);
       if (result.bodySha256 !== sha256(verifierBytes, "hex") ||
           document.inlineHashes.length !== 0 ||
           document.externalScripts.length !== 1 ||
           new URL(document.externalScripts[0], url).href !== new URL("/ledger/verifier.js", baseUrl).href) {
         throw new Error("Static ledger verifier does not match its external-script-only artifact");
+      }
+      if (styleMode === "strict" &&
+          (document.stylesheets.length !== 1 || document.stylesheets[0] !== "verifier.css")) {
+        throw new Error("Static ledger verifier must use its sibling stylesheet");
       }
     } else {
       if (document.applicationName !== "Ledgerful" || document.buildId !== DEPLOYMENT_SHA ||
@@ -165,7 +187,7 @@ async function observe({ route, kind, status, destination }) {
         ? [...packageFallback.notFound, ...packageFallback.globalError]
         : packageFallback.globalError;
     }
-    verifyDocumentCsp({ policies, reportOnly: reportOnlyPolicies, document, additionalHashes });
+    verifyDocumentCsp({ policies, reportOnly: reportOnlyPolicies, document, additionalHashes, styleMode });
   } catch (error) {
     result.failure = error instanceof Error ? error.message : String(error);
   }
@@ -182,6 +204,7 @@ const targets = [
   { route: "/0609-csp-parity-missing", kind: "not-found", status: 404 },
   { route: "/ledger/00000000-0000-0000-0000-000000000000", kind: "not-found", status: 404 },
   { route: "/ledger/verifier.html", kind: "verifier", status: 200 },
+  ...verifierAssets,
   { route: "/robots.txt", kind: "robots" },
   { route: "/pricing", kind: "redirect", status: 301, destination: "/editions" },
   { route: "/architecture/", kind: "redirect", status: 308, destination: "/architecture" },
@@ -201,6 +224,7 @@ const receipt = {
   deploymentId: process.env.DEPLOYMENT_ID,
   deploymentStatusId: process.env.DEPLOYMENT_STATUS_ID,
   workflowRunId: process.env.GITHUB_RUN_ID,
+  styleMode,
   aliasAssignment: baseUrl === publicOrigin ? "Requires the accompanying deployment-smoke.json" : undefined,
   inventory: {
     source: packageFallback ? "supplied-package" : "local-rebuild",

@@ -577,7 +577,7 @@ jobs:
             echo "refusing: the artifact carries no CSP manifest" >&2
             exit 1
           }
-          node scripts/check-csp-output.mjs --root "$DEPLOY_DIR"
+          node scripts/check-csp-output.mjs --root "$DEPLOY_DIR" --style-mode package
           node scripts/verify-indexing-artifact.mjs --target "$TARGET" \
             --output "$DEPLOY_DIR/.vercel/output" \
             --record "$RUNNER_TEMP/deploy-indexing.json" \

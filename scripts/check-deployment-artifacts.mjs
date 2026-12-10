@@ -1,7 +1,8 @@
 import { lstat, readFile, readdir, realpath, stat } from "node:fs/promises";
 import path from "node:path";
 import process from "node:process";
-import { inspectDocument, sha256, verifyDocumentCsp } from "./lib/deployment-document.mjs";
+import { parseArgs } from "node:util";
+import { inspectDocument, packageStyleMode, sha256, verifyDocumentCsp } from "./lib/deployment-document.mjs";
 import { nextPolicies, packagePolicies, requireArtifact } from "./lib/deployment-artifact-routes.mjs";
 
 const fallbackRoutes = ["/_not-found", "/_global-error"];
@@ -77,9 +78,9 @@ async function readDocument(filename) {
   return { digest: raw.digest, document: inspectDocument(raw.text) };
 }
 
-function validatePolicy(policy, document, additionalHashes, route) {
+function validatePolicy(policy, document, additionalHashes, route, styleMode) {
   try {
-    verifyDocumentCsp({ policies: [policy], reportOnly: [], document, additionalHashes });
+    verifyDocumentCsp({ policies: [policy], reportOnly: [], document, additionalHashes, styleMode });
   } catch (error) {
     throw new Error(`${route} artifact policy: ${error.message}`, { cause: error });
   }
@@ -92,7 +93,7 @@ function exactHashes(actual, expected, route) {
   `${route} generated CSP hash manifest does not match HTML`);
 }
 
-async function verifyDocuments({ files, expected, hashes, routing, verifier, expectedSha }) {
+async function verifyDocuments({ files, expected, hashes, routing, verifier, expectedSha, styleMode }) {
   sameRoutes(new Set(files.keys()), expected, "Emitted HTML");
   const notFound = await readDocument(files.get("/_not-found"));
   const globalError = await readDocument(files.get("/_global-error"));
@@ -107,14 +108,14 @@ async function verifyDocuments({ files, expected, hashes, routing, verifier, exp
     verifier.document.inlineStyles.elements === 0 &&
     Object.keys(verifier.document.inlineStyles.attributesByElement).length === 0,
   "Static verifier HTML must use its sibling external stylesheet");
-  validatePolicy(routing.fallback, verifier.document, extra, "/ledger/verifier.html");
+  validatePolicy(routing.fallback, verifier.document, extra, "/ledger/verifier.html", styleMode);
   const observations = [];
   for (const [route, file] of [...files].sort(([left], [right]) => left.localeCompare(right))) {
     const { digest, document } = await readDocument(file);
     requireArtifact(document.buildId === expectedSha && document.inlineHashes.length > 0, `${route} build identity or emitted inline scripts are missing`);
     exactHashes(document.inlineHashes, hashes[route], route);
     const policy = routing.policies.get(route) ?? routing.fallback;
-    validatePolicy(policy, document, fallbackRoutes.includes(route) ? extra : globalError.document.inlineHashes, route);
+    validatePolicy(policy, document, fallbackRoutes.includes(route) ? extra : globalError.document.inlineHashes, route, styleMode);
     observations.push({
       route,
       htmlSha256: digest,
@@ -283,16 +284,32 @@ async function verifyFunctionInventory(directory, files, prerender, packageRoot)
   await walk(directory);
 }
 
-function parseArgs(args) {
-  const [flag, expectedSha, packageFlag, packageDir] = args;
-  requireArtifact(flag === "--sha" && /^[a-f0-9]{40}$/.test(expectedSha ?? "") &&
-    (args.length === 2 || (args.length === 4 && packageFlag === "--package" && packageDir)),
-  "Usage: node scripts/check-deployment-artifacts.mjs --sha <40-character git SHA> [--package <output directory>]");
-  return { expectedSha, packageDir };
-}
-
 async function main(args) {
-  const { expectedSha, packageDir } = parseArgs(args);
+  const { values: { sha: expectedSha, package: packageDir, "style-mode": requestedStyleMode } } = parseArgs({
+    args,
+    options: {
+      sha: { type: "string" },
+      package: { type: "string" },
+      "style-mode": { type: "string", default: "legacy" },
+    },
+  });
+  requireArtifact(/^[a-f0-9]{40}$/.test(expectedSha ?? ""),
+    "Usage: node scripts/check-deployment-artifacts.mjs --sha <40-character git SHA> [--package <output directory>] [--style-mode strict|legacy|package]");
+  requireArtifact(["strict", "legacy", "package"].includes(requestedStyleMode) &&
+    (requestedStyleMode !== "package" || packageDir), "--style-mode must be strict, legacy, or package (requires --package)");
+  let config;
+  let packageRoot;
+  let styleMode = requestedStyleMode;
+  if (packageDir) {
+    const packageStat = await lstat(packageDir);
+    requireArtifact(packageStat.isDirectory() && !packageStat.isSymbolicLink(),
+      "Vercel package root must be a real directory", "package-symlink-refused");
+    packageRoot = await realpath(packageDir);
+    config = await manifest(path.join(packageDir, "config.json"));
+    const actual = packageStyleMode(config.value);
+    if (requestedStyleMode === "package") styleMode = actual;
+    else requireArtifact(actual === styleMode, `Expected ${styleMode} Vercel style-src policy, got ${actual}`);
+  }
   const buildId = await artifact(".next/BUILD_ID");
   requireArtifact(buildId.text.trim() === expectedSha, "Next BUILD_ID does not match the expected SHA");
   const prerender = await manifest(".next/prerender-manifest.json");
@@ -314,22 +331,17 @@ async function main(args) {
   sameRoutes(new Set(Object.keys(generated.value)), expected, "Generated CSP manifest");
   const verifier = await readDocument("public/ledger/verifier.html");
   const verifierStylesheet = await artifact("public/ledger/verifier.css");
-  const argsFor = { expected, hashes: generated.value, routing, verifier, expectedSha };
+  const argsFor = { expected, hashes: generated.value, routing, verifier, expectedSha, styleMode };
   const nextFiles = await htmlRoutes(".next/server/app", ".html", Boolean(packageDir));
   const result = { expectedSha, buildIdSha256: buildId.digest, routeCount: expected.size, prerenderSha256: prerender.digest,
     generatedManifestSha256: generated.digest, nextRoutesSha256: next.digest,
-    verifierStylesheetSha256: verifierStylesheet.digest };
+    verifierStylesheetSha256: verifierStylesheet.digest, styleMode };
   if (nextFiles.size || !packageDir) {
     sameRoutes(new Set(nextFiles.keys()), expected, "Emitted Next HTML");
     await verifyNextAliases(nextFiles);
     result.next = await verifyDocuments({ ...argsFor, files: nextFiles });
   }
   if (packageDir) {
-    const packageStat = await lstat(packageDir);
-    requireArtifact(packageStat.isDirectory() && !packageStat.isSymbolicLink(),
-      "Vercel package root must be a real directory", "package-symlink-refused");
-    const packageRoot = await realpath(packageDir);
-    const config = await manifest(path.join(packageDir, "config.json"));
     const packageRouting = packagePolicies(config.value, publicRoutes);
     requireArtifact(routing.fallback === packageRouting.fallback && publicRoutes.every((route) =>
       routing.policies.get(route) === packageRouting.policies.get(route)), "Next and Vercel CSP route rules differ");

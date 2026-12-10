@@ -37,7 +37,7 @@ function page(route, name = "ok", prefix = "static") {
 const cspRoute = (src, hashes, extra = {}) => ({
   src,
   headers: {
-    "Content-Security-Policy": `default-src 'self'; script-src 'self' ${hashes.map((h) => `'${h}'`).join(" ")}; style-src 'self'`,
+    "Content-Security-Policy": `default-src 'self'; script-src 'self' ${hashes.map((h) => `'${h}'`).join(" ")}; style-src 'self' 'unsafe-inline'`,
   },
   continue: true,
   ...extra,
@@ -81,6 +81,59 @@ test("a self-consistent build output passes", () => {
   const result = run(buildFixture({ manifest: manifestBase, pages: pagesBase, routes: routesBase }));
   assert.equal(result.status, 0, result.stderr);
   assert.match(result.stdout, /1 page\(s\) verified/);
+});
+
+const styleHeader = "Content-Security-Policy";
+const strictRoutes = () => routesBase.map((route) => ({
+  ...route,
+  headers: { [styleHeader]: route.headers[styleHeader].replace(" 'unsafe-inline'", "") },
+}));
+
+test("strict style mode is explicit and archival mode verifies both package policies", () => {
+  for (const [routes, requested, expected] of [
+    [strictRoutes(), "strict", "strict"],
+    [strictRoutes(), "package", "strict"],
+    [routesBase, "package", "legacy"],
+  ]) {
+    const result = run(buildFixture({ manifest: manifestBase, pages: pagesBase, routes }), ["--style-mode", requested]);
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(result.stdout, new RegExp(`${expected} style policy`));
+  }
+  const result = run(buildFixture({ manifest: manifestBase, pages: pagesBase, routes: routesBase }), ["--style-mode", "strict"]);
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /expected strict style-src policy, got legacy/);
+});
+
+test("archive style mode refuses mixed, weak, duplicate, and competing directives", () => {
+  for (const [value, expected] of [
+    ["style-src 'self' 'unsafe-inline'", /one consistent style policy/],
+    ["style-src 'self' data:", /Unsupported Ledgerful style-src policy/],
+    ["style-src 'self'; STYLE-SRC 'self'", /Duplicate CSP directive style-src/],
+    ["style-src 'self'; style-src-elem 'self' 'unsafe-inline'", /Competing style-src/],
+    ["style-src 'self'; style-src-attr 'unsafe-inline'", /Competing style-src/],
+  ]) {
+    const routes = strictRoutes();
+    routes[1].headers[styleHeader] = routes[1].headers[styleHeader].replace("style-src 'self'", value);
+    const result = run(buildFixture({ manifest: manifestBase, pages: pagesBase, routes }), ["--style-mode", "package"]);
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, expected);
+  }
+});
+
+test("strict style mode inspects emitted App, fallback and static documents", () => {
+  for (const [relative, markup] of [
+    ["functions/index.prerender-fallback.html", '<img style="color:transparent">'],
+    ["functions/_global-error.prerender-fallback.html", "<style>body { color: red }</style>"],
+    ["static/404.html", '<span style="color:red">error</span>'],
+    ["static/500.html", "<style>body { color: red }</style>"],
+    ["static/ledger/verifier.html", '<span style="color:red">proof</span>'],
+  ]) {
+    const pages = relative === "functions/index.prerender-fallback.html" ? [] : [...pagesBase];
+    pages.push({ relative, html: html(TEXTS[relative.includes("index.") ? "ok" : "error"]).replace("ok</body>", `${markup}</body>`) });
+    const result = run(buildFixture({ manifest: manifestBase, pages, routes: strictRoutes() }), ["--style-mode", "strict"]);
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /Strict style policy forbids emitted inline style/);
+  }
 });
 
 test("a header bound to the wrong route fails, even though the hash exists elsewhere", () => {

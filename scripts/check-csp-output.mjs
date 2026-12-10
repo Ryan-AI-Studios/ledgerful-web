@@ -27,23 +27,32 @@
 //     is not in this build's manifest;
 //   - an environment file inside the build output.
 //
-// Usage: node scripts/check-csp-output.mjs [--root <dir>]
+// Usage: node scripts/check-csp-output.mjs [--root <dir>] [--style-mode strict|legacy|package]
 // Exit codes: 0 self-consistent, 1 mismatch (never deploy), 2 missing input.
 
-import { createHash } from "node:crypto";
 import { readdir, readFile, readlink, realpath, stat } from "node:fs/promises";
 import path from "node:path";
 import process from "node:process";
-import { parse } from "parse5";
+import { parseArgs } from "node:util";
 import { compileRoutes, normaliseHash, scriptSrc, servedCsp } from "./lib/csp-routing.mjs";
+import { inspectDocument, packageStyleMode, verifyDocumentStyles } from "./lib/deployment-document.mjs";
 
-const args = process.argv.slice(2);
-const rootFlag = args.indexOf("--root");
-if (rootFlag !== -1 && !args[rootFlag + 1]) {
-  console.error("csp-output: --root requires a directory");
+let options;
+try {
+  ({ values: options } = parseArgs({
+    options: { root: { type: "string" }, "style-mode": { type: "string", default: "legacy" } },
+  }));
+  if (!["strict", "legacy", "package"].includes(options["style-mode"])) {
+    throw new Error("--style-mode must be strict, legacy, or package");
+  }
+} catch (error) {
+  const detail = error.code === "ERR_PARSE_ARGS_INVALID_OPTION_VALUE" && error.message.includes("'--root ")
+    ? "--root requires a directory"
+    : error.message;
+  console.error(`csp-output: ${detail}`);
   process.exit(2);
 }
-const root = path.resolve(rootFlag === -1 ? process.cwd() : args[rootFlag + 1]);
+const root = path.resolve(options.root ?? process.cwd());
 
 const outputDir = path.join(root, ".vercel", "output");
 // Canonical root, so internal symlinks are not mistaken for escapes when the
@@ -151,22 +160,6 @@ function routeForFile(file) {
   return null;
 }
 
-function inlineScriptHashes(html) {
-  const hashes = new Set();
-  const nodes = [parse(html)];
-  while (nodes.length > 0) {
-    const node = nodes.pop();
-    if (node.childNodes) nodes.push(...node.childNodes);
-    if (node.tagName !== "script" || node.attrs?.some((attr) => attr.name === "src")) continue;
-    const script = (node.childNodes ?? [])
-      .filter((child) => child.nodeName === "#text")
-      .map((child) => child.value)
-      .join("");
-    if (script) hashes.add(`sha256-${createHash("sha256").update(script).digest("base64")}`);
-  }
-  return [...hashes].sort();
-}
-
 const config = await readJson(configFile, "the Vercel build output config");
 const manifest = await readJson(manifestFile, "the generated CSP manifest");
 
@@ -197,6 +190,14 @@ function allowedHashes(pathname) {
 }
 
 const problems = [];
+let styleMode = options["style-mode"];
+try {
+  const actual = packageStyleMode(config);
+  if (styleMode === "package") styleMode = actual;
+  else if (actual !== styleMode) problems.push(`expected ${styleMode} style-src policy, got ${actual}`);
+} catch (error) {
+  problems.push(error.message);
+}
 
 // Audit the raw tree first: a symlink must be validated before any walker
 // follows it and reads its target.
@@ -217,7 +218,16 @@ const unmapped = [];
 
 for (const file of await walkFiles(outputDir, (name) => name.endsWith(".html"))) {
   const mapped = routeForFile(file);
-  const hashes = inlineScriptHashes(await readFile(file, "utf8"));
+  const document = inspectDocument(await readFile(file, "utf8"));
+  const hashes = [...new Set(document.inlineHashes)].sort();
+  if (styleMode === "strict") {
+    try {
+      if (document.hasMetaCsp) throw new Error("Unexpected competing CSP meta policy");
+      verifyDocumentStyles(document, styleMode);
+    } catch (error) {
+      problems.push(`${path.relative(outputDir, file)}: ${error.message}`);
+    }
+  }
   if (mapped === null) {
     if (hashes.length > 0) unmapped.push({ file: path.relative(outputDir, file), hashes });
     continue;
@@ -426,7 +436,7 @@ if (problems.length > 0) {
 
 console.log(
   `csp-output: ${pages.size} page(s) verified against ${manifestRoutes.length} manifest route(s); ` +
-    `${table.length} CSP rule(s); 0 mismatches`,
+    `${table.length} CSP rule(s); ${styleMode} style policy; 0 mismatches`,
 );
 if (unmapped.length > 0) {
   console.log(`csp-output: ${unmapped.length} page(s) mapped by fallback only (checked against the fallback CSP)`);

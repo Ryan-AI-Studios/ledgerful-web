@@ -77,7 +77,6 @@ const missingPackageEvidence = "Deployment package evidence is unavailable. Set 
 const verifierPath = DEPLOYMENT_PACKAGE_DIR
   ? path.join(DEPLOYMENT_PACKAGE_DIR, "static", "ledger", "verifier.html")
   : "public/ledger/verifier.html";
-const verifierBytes = await readFile(verifierPath, "utf8");
 
 async function probe(route) {
   for (let attempt = 0; attempt < 3; attempt++) {
@@ -139,6 +138,7 @@ async function observe({ route, kind, status, destination }) {
     const policies = csp === null ? [] : [csp];
     const reportOnlyPolicies = reportOnly === null ? [] : [reportOnly];
     if (kind === "verifier") {
+      const verifierBytes = await readFile(verifierPath, "utf8");
       if (result.bodySha256 !== sha256(verifierBytes, "hex") ||
           document.inlineHashes.length !== 0 ||
           document.externalScripts.length !== 1 ||

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdir, mkdtemp, readFile, writeFile, readdir, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, writeFile, readdir, rm, unlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
@@ -404,6 +404,19 @@ test("deployed document CLI distinguishes response checks from package fallback 
     for (const route of ["/ledger", "/ledger/verifier.html"]) {
       assert.match(receipt.results.find((result) => result.route === route).failure, /documented fallback/);
     }
+  });
+
+  await t.test("records a missing packaged verifier without falling back to the checkout", async () => {
+    await unlink(path.join(cwd, "package", "static", "ledger", "verifier.html"));
+    const { child, receipt } = await run("missing-packaged-verifier", true, {
+      "/ledger/verifier.html": responses["/ledger/verifier.html"],
+    });
+    assert.notEqual(child.status, 0, child.stdout);
+    assert.equal(receipt.outcome, "observation-failed");
+    const failures = receipt.results.filter((result) => result.failure);
+    assert.equal(failures.length, 1);
+    assert.equal(failures[0].route, "/ledger/verifier.html");
+    assert.match(failures[0].failure, /ENOENT.*verifier\.html/);
   });
 });
 

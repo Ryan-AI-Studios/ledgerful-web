@@ -1,17 +1,9 @@
 // check-proof-assets.mjs
 //
 // Static, no-server truth check for the 0021-WebProofAssets proof assets:
-// dashboard captures (public/product/), per-route OG images (public/og/),
-// hero-proof.tsx's <Image> contract, and the SOC2 sample export.
-//
-// Why a static script and not a Playwright test: hero-proof.tsx and
-// artifact-preview.tsx are not yet wired into any route (that's 0022+), so
-// there is no page to navigate to and assert rendered DOM against. Everything
-// checkable right now is checkable by reading files on disk — real pixel
-// dimensions via sharp, and the component source as text — so that's what
-// this script does. Once 0022+ wires these into a page, browser-level tests
-// (rendered <img> attributes, CLS, mobile legibility) belong in Playwright
-// and can supplement, not replace, this script.
+// the native picture contracts on the homepage and hero-proof component,
+// image dimensions, OG images, and the signed SOC2 sample. Browser checks
+// supplement these source and file checks with rendered behavior.
 //
 // Exit code: 0 only if every HARD check below passes. Soft warnings (see
 // section 7) are reported but do not fail the run.
@@ -56,52 +48,62 @@ async function dims(filePath) {
 // ---------------------------------------------------------------------------
 console.log("\n== 1. Image dimensions ==");
 
-const heroProofPath = path.join(root, "src/components/hero-proof.tsx");
-const heroProofSrc = await readFile(heroProofPath, "utf8");
-const imageTagMatch = heroProofSrc.match(/<Image\b[\s\S]*?\/>/);
+const expectedCapture = "/product/dashboard-risk-summary";
+const expectedAlt = "Ledgerful local dashboard showing Project Health and Recent Changes for a scanned sample repository, with per-file risk state";
+const expectedDimensions = { width: 2560, height: 1600 };
+const pictureSources = [
+  ["src/app/page.tsx", `${expectedCapture}.webp`],
+  ["src/components/hero-proof.tsx", `${expectedCapture}.webp`],
+];
 
-if (!imageTagMatch) {
-  fail(`No <Image> element found in ${heroProofPath}`);
+for (const [relativePath, fallback] of pictureSources) {
+  const source = await readFile(path.join(root, relativePath), "utf8");
+  const pictures = [...source.matchAll(/<picture\b[^>]*>[\s\S]*?<\/picture>/g)]
+    .map((match) => match[0])
+    .filter((picture) => picture.includes(expectedCapture));
+  if (pictures.length !== 1) {
+    fail(`${relativePath}: expected exactly one dashboard-capture picture`);
+    continue;
+  }
+  const picture = pictures[0];
+  const sourceTags = [...picture.matchAll(/<source\b[^>]*\/>/g)].map((match) => match[0]);
+  const imageTags = [...picture.matchAll(/<img\b[^>]*\/>/g)].map((match) => match[0]);
+  const attr = (tag, name) => tag.match(new RegExp(`\\b${name}="([^"]*)"`))?.[1];
+  const ordered = sourceTags.length === 2 &&
+    attr(sourceTags[0], "srcSet") === `${expectedCapture}.avif` &&
+    attr(sourceTags[0], "type") === "image/avif" &&
+    attr(sourceTags[1], "srcSet") === `${expectedCapture}.webp` &&
+    attr(sourceTags[1], "type") === "image/webp";
+  if (!ordered) fail(`${relativePath}: dashboard picture must offer AVIF then WebP`);
+  else pass(`${relativePath}: dashboard picture offers AVIF then WebP`);
+
+  if (imageTags.length !== 1 || /<Image\b/.test(picture)) {
+    fail(`${relativePath}: expected exactly one native image fallback`);
+    continue;
+  }
+  const image = imageTags[0];
+  if (attr(image, "src") !== fallback || attr(image, "alt") !== expectedAlt ||
+      attr(image, "loading") !== "lazy" || attr(image, "decoding") !== "async" ||
+      attr(image, "className") !== "evidence-frame-media" ||
+      !/\bwidth=\{2560\}/.test(image) || !/\bheight=\{1600\}/.test(image) ||
+      /\bstyle\s*=|\{\s*\.\.\./.test(picture)) {
+    fail(`${relativePath}: image fallback source, alt, dimensions, loading, class or inline style contract changed`);
+  } else {
+    pass(`${relativePath}: native fallback retains the capture, descriptive alt, dimensions and lazy loading`);
+  }
 }
 
-let heroSrcRel = null;
-let heroPropWidth = null;
-let heroPropHeight = null;
-
-if (imageTagMatch) {
-  const tag = imageTagMatch[0];
-  const srcMatch = tag.match(/\bsrc="([^"]+)"/);
-  const widthMatch = tag.match(/\bwidth=\{(\d+)\}/);
-  const heightMatch = tag.match(/\bheight=\{(\d+)\}/);
-
-  if (!srcMatch || !widthMatch || !heightMatch) {
-    fail(
-      "hero-proof.tsx <Image> is missing src/width/height props needed to cross-check against the real asset dimensions",
-    );
+for (const ext of ["avif", "webp"]) {
+  const p = path.join(root, "public/product", `dashboard-risk-summary.${ext}`);
+  if (!existsSync(p)) {
+    fail(`Missing expected asset: ${path.relative(root, p)}`);
+    continue;
+  }
+  const { width, height } = await dims(p);
+  if (width === expectedDimensions.width && height === expectedDimensions.height) {
+    pass(`${path.basename(p)} is ${width}x${height}, matching the native image declarations`);
   } else {
-    heroSrcRel = srcMatch[1];
-    heroPropWidth = Number(widthMatch[1]);
-    heroPropHeight = Number(heightMatch[1]);
-
-    const avifPath = path.join(root, "public", heroSrcRel.replace(/^\//, ""));
-    const webpPath = avifPath.replace(/\.avif$/, ".webp");
-
-    for (const p of [avifPath, webpPath]) {
-      if (!existsSync(p)) {
-        fail(`hero-proof.tsx references ${path.relative(root, p)} but the file does not exist`);
-        continue;
-      }
-      const { width, height } = await dims(p);
-      if (width === heroPropWidth && height === heroPropHeight) {
-        pass(
-          `${path.basename(p)} is ${width}x${height}, matches hero-proof.tsx <Image> props (width={${heroPropWidth}} height={${heroPropHeight}})`,
-        );
-      } else {
-        fail(
-          `${path.basename(p)} is ${width}x${height}, but hero-proof.tsx declares width={${heroPropWidth}} height={${heroPropHeight}} — the component props and the real asset have drifted apart`,
-        );
-      }
-    }
+    fail(`${path.basename(p)} is ${width}x${height}, expected ${expectedDimensions.width}x${expectedDimensions.height}`);
   }
 }
 
@@ -165,71 +167,6 @@ if (existsSync(ogDir)) {
   }
 } else {
   fail(`Missing directory: ${path.relative(root, ogDir)}`);
-}
-
-// ---------------------------------------------------------------------------
-// 2. Alt text on hero-proof.tsx's <Image>
-// ---------------------------------------------------------------------------
-console.log("\n== 2. Alt text ==");
-
-if (imageTagMatch) {
-  const altMatch = imageTagMatch[0].match(/\balt="([^"]*)"/);
-  if (!altMatch) {
-    fail("hero-proof.tsx <Image> has no alt attribute");
-  } else {
-    const alt = altMatch[1].trim();
-    const placeholderPatterns = [
-      /^image$/i,
-      /^screenshot$/i,
-      /^photo$/i,
-      /^picture$/i,
-      /^dashboard$/i,
-      /^dashboard screenshot$/i,
-      /^placeholder$/i,
-    ];
-    if (alt.length <= 15) {
-      fail(`hero-proof.tsx alt text is too short (${alt.length} chars) to be meaningfully descriptive: "${alt}"`);
-    } else if (placeholderPatterns.some((re) => re.test(alt))) {
-      fail(`hero-proof.tsx alt text looks like a generic placeholder: "${alt}"`);
-    } else {
-      pass(`hero-proof.tsx alt text is descriptive (${alt.length} chars): "${alt}"`);
-    }
-  }
-}
-
-// ---------------------------------------------------------------------------
-// 3. Responsive `sizes` prop
-// ---------------------------------------------------------------------------
-console.log("\n== 3. Responsive `sizes` prop ==");
-
-if (imageTagMatch) {
-  if (/\bsizes="[^"]+"/.test(imageTagMatch[0])) {
-    pass("hero-proof.tsx <Image> declares a `sizes` prop");
-  } else {
-    fail(
-      "hero-proof.tsx <Image> is missing the `sizes` prop — without it, next/image falls back to a wide default that can serve an oversized source on narrow viewports",
-    );
-  }
-}
-
-// ---------------------------------------------------------------------------
-// 4. Loading-priority ownership (informational, does not hard-fail either way)
-// ---------------------------------------------------------------------------
-console.log("\n== 4. Loading-priority ownership (informational) ==");
-
-if (imageTagMatch) {
-  const tag = imageTagMatch[0];
-  const hasPriority = /\bpriority\b/.test(tag);
-  const hasLoading = /\bloading=/.test(tag);
-  if (hasPriority || hasLoading) {
-    note(
-      `hero-proof.tsx <Image> sets ${hasPriority ? "`priority`" : ""}${hasPriority && hasLoading ? " and " : ""}${hasLoading ? "`loading`" : ""}. This component doesn't know where it will land on a page yet (not wired into a route until 0022+); double-check the wiring page makes a deliberate choice rather than inheriting this.`,
-    );
-  } else {
-    note(
-      "hero-proof.tsx <Image> does not hardcode `priority` or `loading` — treated as correct: deciding LCP/above-the-fold priority is a page-composition concern, not this component's, since it isn't wired into a route yet (0022+ decides where it lands and should set `priority` explicitly if/when it's above the fold there).",
-    );
-  }
 }
 
 // ---------------------------------------------------------------------------

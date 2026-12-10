@@ -16,7 +16,7 @@ const cspFor = (hashes: string[]) => {
     "'self'",
     ...[...new Set(hashes)].map((hash) => `'${hash}'`),
   ].join(" ");
-  return `default-src 'self'; script-src ${scriptSource}; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'`;
+  return `default-src 'self'; script-src ${scriptSource}; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'`;
 };
 
 const buildId = () =>

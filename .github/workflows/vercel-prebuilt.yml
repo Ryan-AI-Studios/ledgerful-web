@@ -745,10 +745,10 @@ jobs:
           PY
 
       - name: Verify the CSP headers match the pages that will be served
-        run: node scripts/check-csp-output.mjs
+        run: node scripts/check-csp-output.mjs --style-mode strict
 
       - name: Check the Vercel package against the Next output
-        run: node scripts/check-deployment-artifacts.mjs --sha "$(git rev-parse HEAD)" --package .vercel/output
+        run: node scripts/check-deployment-artifacts.mjs --sha "$(git rev-parse HEAD)" --package .vercel/output --style-mode strict
       - name: Freeze the artifact and record its identity
         run: |
           set -euo pipefail
@@ -976,7 +976,7 @@ jobs:
           # The archive carries the CSP manifest it was built from, so the gate
           # runs on the extracted bytes rather than on a copy of the build tree.
           test -f "$frozen/.csp/csp-script-hashes.json" || { echo "refusing: the archive carries no CSP manifest" >&2; exit 1; }
-          node scripts/check-csp-output.mjs --root "$frozen"
+          node scripts/check-csp-output.mjs --root "$frozen" --style-mode strict
           archive_sha=$(sha256sum site.tgz | cut -d' ' -f1)
           node scripts/verify-indexing-artifact.mjs --target "$TARGET" \
             --output "$frozen/.vercel/output" \
@@ -998,6 +998,7 @@ jobs:
               check: "scripts/check-csp-output.mjs",
               status: "pass",
               frozen: true,
+              styleMode: "strict",
               manifest: ".csp/csp-script-hashes.json",
               manifestSha256: process.argv[1],
             };

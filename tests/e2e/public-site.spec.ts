@@ -2,6 +2,7 @@ import type { ConsoleMessage, Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import AxeBuilder from "@axe-core/playwright";
 import { primaryNavigation, publicRoutes } from "./routes";
+import { goldenPathBash, goldenPathPowerShell } from "../../src/lib/content/golden-path";
 
 const viewportWidths = [320, 375, 768, 1280, 1440] as const;
 const expectIndexing = process.env.EXPECT_INDEXING === "true";
@@ -555,9 +556,14 @@ test("docs/golden-path shows two clocks, crypto commands, honesty, and commercia
 }) => {
   await page.goto("/docs/golden-path");
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Golden path");
-  await expect(page.locator("body")).toContainText("ledgerful demo --keep");
-  await expect(page.locator("body")).toContainText("verify --signatures --chain");
-  await expect(page.locator("body")).toContainText("against-export");
+  for (const [label, commands] of [
+    ["Golden path PowerShell commands", goldenPathPowerShell],
+    ["Golden path Bash commands", goldenPathBash],
+  ]) {
+    const code = page.getByLabel(label, { exact: true }).locator("pre > code");
+    await expect(code).toBeVisible();
+    expect(await code.textContent()).toBe(commands);
+  }
   await expect(page.locator("body")).toContainText("T_proof");
   await expect(page.locator("body")).toContainText("T_first");
   await expect(page.locator("body")).toContainText("5.31");

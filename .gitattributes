@@ -1,1 +1,2 @@
 * text=auto eol=lf
+vendor/ledgerful/golden-path.md -text !eol

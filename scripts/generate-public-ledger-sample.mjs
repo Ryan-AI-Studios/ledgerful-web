@@ -179,13 +179,8 @@ function inspectSignedPii(entries) {
   return { exclude, report };
 }
 
-function main() {
-  assertPublicLedgerVerifier(OUTPUT_DIR);
-  if (!existsSync(ENGINE_REPO)) {
-    throw new Error(`Engine repo not found at ${ENGINE_REPO}`);
-  }
-
-  const rawEntries = runLedgerfulExport();
+export function writeSample(rawEntries, outputDir) {
+  assertPublicLedgerVerifier(outputDir);
   if (!Array.isArray(rawEntries)) {
     throw new Error("Expected ledger export to be an array of entries");
   }
@@ -213,9 +208,9 @@ function main() {
 
   const ndjson = entries.map((e) => stableJsonStringify(e)).join("\n");
   if (ndjson) {
-    writeFileSync(path.join(OUTPUT_DIR, "entries.ndjson"), ndjson + "\n", "utf8");
+    writeFileSync(path.join(outputDir, "entries.ndjson"), ndjson + "\n", "utf8");
   } else {
-    writeFileSync(path.join(OUTPUT_DIR, "entries.ndjson"), "", "utf8");
+    writeFileSync(path.join(outputDir, "entries.ndjson"), "", "utf8");
   }
 
   const sizes = new Map();
@@ -229,7 +224,7 @@ function main() {
   const generatedAt = lastCommittedAt ?? formatUtcRfc3339(new Date());
 
   const entriesNdjsonBytes = readFileSync(
-    path.join(OUTPUT_DIR, "entries.ndjson"),
+    path.join(outputDir, "entries.ndjson"),
     "utf8",
   );
   const entriesSha256 = createHash("sha256")
@@ -273,10 +268,10 @@ function main() {
     },
     2,
   )}\n`;
-  writeFileSync(path.join(OUTPUT_DIR, "manifest.json"), manifestJson, "utf8");
+  writeFileSync(path.join(outputDir, "manifest.json"), manifestJson, "utf8");
 
   writeFileSync(
-    path.join(OUTPUT_DIR, "README.md"),
+    path.join(outputDir, "README.md"),
     readmeContent(entryCount, firstCommittedAt, lastCommittedAt, generatedAt, sizes),
     "utf8",
   );
@@ -402,4 +397,9 @@ shared with the live public ledger.
 `;
 }
 
-main();
+if (import.meta.main) {
+  if (!existsSync(ENGINE_REPO)) {
+    throw new Error(`Engine repo not found at ${ENGINE_REPO}`);
+  }
+  writeSample(runLedgerfulExport(), OUTPUT_DIR);
+}

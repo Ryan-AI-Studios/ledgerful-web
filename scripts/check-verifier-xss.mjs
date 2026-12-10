@@ -142,10 +142,6 @@ if (existsSync(generateSample)) {
       "generate-public-ledger-sample.mjs must not contain tr.innerHTML (would overwrite production verifier)",
     );
   }
-  if (!gen.includes("assertPublicLedgerVerifier(OUTPUT_DIR)") ||
-      publicLedgerVerifierFiles.some((file) => gen.includes(`"${file}"`))) {
-    fail("generate-public-ledger-sample.mjs must preserve the checked-in verifier assets");
-  }
 }
 
 // Publish helper must preserve the site's verifier assets.

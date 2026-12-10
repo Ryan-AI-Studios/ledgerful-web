@@ -1,5 +1,6 @@
 import type { NextConfig } from "next";
 import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 
 const routeScriptHashes = (() => {
   try {
@@ -16,7 +17,7 @@ const cspFor = (hashes: string[]) => {
     "'self'",
     ...[...new Set(hashes)].map((hash) => `'${hash}'`),
   ].join(" ");
-  return `default-src 'self'; script-src ${scriptSource}; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'`;
+  return `default-src 'self'; script-src ${scriptSource}; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'`;
 };
 
 const buildId = () =>
@@ -44,6 +45,18 @@ const fallbackHashes = [
 const nextConfig: NextConfig = {
   outputFileTracingRoot: process.cwd(),
   generateBuildId: async () => buildId(),
+  // The static App Router 500 is a distinct Next built-in from global-error.
+  // Replace only that exact module so its HTML honors the strict style policy.
+  webpack(config, { webpack }) {
+    config.plugins.push(new webpack.NormalModuleReplacementPlugin(
+      /^next\/dist\/client\/components\/builtin\/app-error\.js$/,
+      fileURLToPath(new URL("./src/app/static-500.tsx", import.meta.url)),
+    ));
+    return config;
+  },
+  // Explicitly acknowledge the custom webpack configuration while keeping
+  // Next's default Turbopack development server available.
+  turbopack: {},
   // Next 16 treats localhost vs 127.0.0.1 as cross-origin for dev assets/HMR.
   // Without this, hydration (theme toggle, etc.) can hang when browsing via 127.0.0.1.
   allowedDevOrigins: ["127.0.0.1", "localhost"],

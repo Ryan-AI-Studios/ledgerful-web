@@ -1,0 +1,47 @@
+/* This document replaces the root layout and cannot rely on globals.css. */
+.global-error-body {
+  margin: 0;
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 1.5rem;
+  box-sizing: border-box;
+  color: #e7f0f1;
+  background: #10191b;
+  color-scheme: dark;
+  font-family: system-ui, sans-serif;
+}
+
+.global-error-content {
+  max-width: 36rem;
+}
+
+.global-error-brand {
+  color: #80d4c6;
+  font-weight: 700;
+}
+
+.global-error-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem;
+  margin-top: 1.5rem;
+}
+
+.global-error-actions button,
+.global-error-actions a {
+  border: 1px solid #80d4c6;
+  border-radius: 0.4rem;
+  padding: 0.65rem 1rem;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.global-error-actions button:focus-visible,
+.global-error-actions a:focus-visible {
+  outline: 3px solid #80d4c6;
+  outline-offset: 3px;
+}

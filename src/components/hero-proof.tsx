@@ -1,4 +1,3 @@
-import Image from "next/image";
 import { artifactPreviews } from "./captured-evidence";
 
 // Real captured URL from the Playwright dashboard capture (see
@@ -55,34 +54,22 @@ export function HeroProof() {
       <div className="hero-proof-receipt">
         <figure className="evidence-frame">
           {/*
-            Both AVIF and WebP are real, already-shipped outputs of
-            optimize-assets.mjs (see dashboard-risk-summary.{avif,webp} and
-            their .provenance.json companions) — ship both rather than only
-            the AVIF <source>, since a real (if shrinking) slice of
-            traffic supports WebP but not AVIF. The next/image component
-            below is the plain-img fallback for browsers matching neither
-            source's type. `unoptimized` is intentional and matches this
-            track's static-first stance (see spec.md DoD-5's OG-image
-            reasoning, which applies equally here): the AVIF is already a
-            final, pre-optimized, exact-dimension build-time artifact, so
-            routing it through Next's runtime image-optimization endpoint
-            on every request would add per-request compute for an image
-            that never changes — and a <picture> with raw <source>s
-            bypasses that endpoint for every browser that takes a <source>
-            branch anyway, so `unoptimized` just makes the <img> fallback
-            path consistent with the two <source> paths above it.
+            AVIF and WebP are pre-optimized, exact-dimension build-time
+            artifacts (see their provenance files). Native picture selection
+            serves them directly; the WebP fallback keeps the same dimensions
+            and lazy-loading behavior without a runtime image optimizer.
           */}
           <picture>
             <source srcSet="/product/dashboard-risk-summary.avif" type="image/avif" />
             <source srcSet="/product/dashboard-risk-summary.webp" type="image/webp" />
-            <Image
-              unoptimized
+            <img
+              loading="lazy"
+              decoding="async"
               className="evidence-frame-media"
               src="/product/dashboard-risk-summary.webp"
               alt="Ledgerful local dashboard showing Project Health and Recent Changes for a scanned sample repository, with per-file risk state"
               width={2560}
               height={1600}
-              sizes="(max-width: 900px) 100vw, 100vw"
             />
           </picture>
           <figcaption className="evidence-frame-meta">

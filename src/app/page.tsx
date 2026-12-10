@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import type { SoftwareApplication, WithContext } from "schema-dts";
-import Image from "next/image";
 import Link from "next/link";
 import { ArtifactPreview } from "@/components/artifact-preview";
 import { AudienceRoutes } from "@/components/audience-routes";
@@ -45,14 +44,14 @@ function RiskSummaryPreview() {
       <picture>
         <source srcSet="/product/dashboard-risk-summary.avif" type="image/avif" />
         <source srcSet="/product/dashboard-risk-summary.webp" type="image/webp" />
-        <Image
-          unoptimized
+        <img
+          loading="lazy"
+          decoding="async"
           className="evidence-frame-media"
           src="/product/dashboard-risk-summary.webp"
           alt="Ledgerful local dashboard showing Project Health and Recent Changes for a scanned sample repository, with per-file risk state"
           width={2560}
           height={1600}
-          sizes="(max-width: 900px) 100vw, 100vw"
         />
       </picture>
       <figcaption className="evidence-frame-meta">

@@ -74,7 +74,10 @@ const packageFallback = DEPLOYMENT_PACKAGE_DIR ? {
   notFound: inspectDocument(await readFile(routes.get("/_not-found"), "utf8")).inlineHashes,
 } : undefined;
 const missingPackageEvidence = "Deployment package evidence is unavailable. Set DEPLOYMENT_PACKAGE_DIR to the package from the same deployment.";
-const verifierBytes = await readFile("public/ledger/verifier.html", "utf8");
+const verifierPath = DEPLOYMENT_PACKAGE_DIR
+  ? path.join(DEPLOYMENT_PACKAGE_DIR, "static", "ledger", "verifier.html")
+  : "public/ledger/verifier.html";
+const verifierBytes = await readFile(verifierPath, "utf8");
 
 async function probe(route) {
   for (let attempt = 0; attempt < 3; attempt++) {

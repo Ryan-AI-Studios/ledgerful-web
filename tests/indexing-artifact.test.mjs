@@ -299,6 +299,38 @@ test("refuses robots.txt variants that block the site beside Allow: /", async ()
   }
 });
 
+test("refuses every robots.txt pattern that matches every path", async () => {
+  for (const disallow of ["/", "/*", "/**", "/*$", "/$", "*"]) {
+    const result = await check({
+      indexing: true,
+      robots: `User-Agent: *\nAllow: /\nDisallow: ${disallow}\n`,
+    });
+    assert.equal(result.ok, false, `accepted Disallow: ${disallow}`);
+  }
+});
+
+test("refuses a sitemap index and a sitemap origin mismatch", async () => {
+  const index = await check({
+    indexing: true,
+    sitemap: '<?xml version="1.0"?><sitemapindex><sitemap><loc>https://www.ledgerful.dev/sitemap-1.xml</loc></sitemap></sitemapindex>',
+  });
+  assert.equal(index.ok, false);
+  assert.ok(
+    index.failures.some((failure) => /sitemap index/.test(failure)),
+    index.failures.join("\n"),
+  );
+
+  const mismatch = await check({
+    indexing: true,
+    robots: "User-Agent: *\nAllow: /\nSitemap: https://ledgerful.dev/sitemap.xml\n",
+  });
+  assert.equal(mismatch.ok, false);
+  assert.ok(
+    mismatch.failures.some((failure) => /is not under https:\/\/ledgerful\.dev/.test(failure)),
+    mismatch.failures.join("\n"),
+  );
+});
+
 test("ignores a non-wildcard group that blocks itself", async () => {
   const result = await check({
     indexing: true,

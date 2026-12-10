@@ -389,10 +389,19 @@ export async function verifyIndexingArtifact({ output, target }) {
     if (!sitemap) {
       failures.push("no sitemap.xml in the frozen Production artifact");
     } else {
-      // The sitemap's own origin is authoritative; the constant is only a
-      // fallback when robots.txt carries no Sitemap line.
-      const declared = policy?.sitemaps?.[0]?.replace(/\/+$/, "");
-      sitemapOrigin = declared && /^https?:\/\/[^/]+\.[^/]+$/.test(declared) ? declared : SITE_ORIGIN;
+      // Use the origin of the sitemap URL robots.txt advertises; a bare origin
+      // is accepted too. Falling back to the constant would hide a
+      // robots/sitemap host mismatch instead of refusing it.
+      const declared = policy?.sitemaps?.[0];
+      let declaredOrigin = null;
+      if (declared) {
+        try {
+          declaredOrigin = new URL(declared).origin;
+        } catch {
+          failures.push(`robots.txt advertises an unparsable sitemap URL ${JSON.stringify(declared)}`);
+        }
+      }
+      sitemapOrigin = declaredOrigin ?? SITE_ORIGIN;
       const parsed = sitemapRoutes(sitemap.bytes.toString("utf8"), sitemapOrigin);
       if (parsed.error) {
         failures.push(parsed.error);
@@ -431,7 +440,7 @@ export async function verifyIndexingArtifact({ output, target }) {
     }
   }
 
-  const judged = pages.filter((page) => !page.other);
+  const judged = pages.filter((page) => !page.other).sort((left, right) => (left.route < right.route ? -1 : left.route > right.route ? 1 : 0));
   const pageDigest = sha256(
     judged.map((page) => `${page.route}\t${sha256(page.bytes)}`).join("\n"),
   );

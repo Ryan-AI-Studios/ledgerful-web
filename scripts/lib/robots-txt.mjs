@@ -64,20 +64,26 @@ export function parseRobotsTxt(body) {
   };
 }
 
-const EVERY_PATH = new Set(["/", "/*", "*"]);
+// `/`, `/*`, `/**`, `/*$`, `/$` and `*` all match every path: `$` is an
+// end-of-match anchor and a star repeats, so the first fix that only knew `/`
+// and `/*` still accepted `Disallow: /**` and `Disallow: /*$`.
+function matchesEveryPath(value) {
+  const bare = value.endsWith("$") ? value.slice(0, -1) : value;
+  if (bare === "") return false; // an empty Disallow allows everything
+  const withoutSlash = bare.startsWith("/") ? bare.slice(1) : bare;
+  return /^\**$/.test(withoutSlash);
+}
 
 /**
- * The `*` group's effect on the site root. `blocksRoot` is true for `Disallow: /`
- * and `Disallow: /*` (which also blocks `/`); `allowsRoot` requires an explicit
- * `Allow: /` or `Allow: /*`.
+ * The `*` group's effect on the site root.
  */
 export function robotsPolicy(body) {
   const parsed = parseRobotsTxt(body);
   const disallow = parsed.rules.filter((rule) => rule.type === "disallow");
   const allow = parsed.rules.filter((rule) => rule.type === "allow");
   return {
-    blocksRoot: disallow.some((rule) => EVERY_PATH.has(rule.value)),
-    allowsRoot: allow.some((rule) => EVERY_PATH.has(rule.value)),
+    blocksRoot: disallow.some((rule) => matchesEveryPath(rule.value)),
+    allowsRoot: allow.some((rule) => matchesEveryPath(rule.value)),
     ruleCount: parsed.rules.length,
     sitemaps: parsed.sitemaps,
     groups: parsed.groups,

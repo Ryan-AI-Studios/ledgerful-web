@@ -243,12 +243,6 @@ jobs:
             if (!/^[0-9a-f]{64}$/.test(record.csp?.manifestSha256 ?? "")) {
               fail("CSP evidence carries no manifest digest");
             }
-            if (record.indexing?.buildContext?.target !== target) {
-              fail("indexing evidence is not bound to a build context");
-            }
-            if (JSON.stringify(record.indexing?.buildContext) !== JSON.stringify(record.buildContext)) {
-              fail("indexing evidence and deploy-record.json disagree about the build context");
-            }
             writeFileSync("artifact-identity.env",
               `SOURCE_SHA=${record.commit}\nSOURCE_REF=${record.ref}\nARCHIVE_SHA256=${expectedArchive}\n`);
           ' "$archive_sha"
@@ -310,12 +304,18 @@ jobs:
                       if any(part == ".." for part in parts):
                           fail(f"traversing member path {name!r}")
                       key = "/".join(parts)
+                      # The build packs exactly these three roots. `.csp` carries
+                      # only the CSP manifest the deploy re-checks the pages
+                      # against; it is never served. Keep this list in step with
+                      # the `tar` roots in vercel-prebuilt.yml.
                       if not (
                           key == ".vercel"
                           or key == ".vercel/output"
                           or key.startswith(".vercel/output/")
                           or key == "_mapped"
                           or key.startswith("_mapped/")
+                          or key == ".csp"
+                          or key.startswith(".csp/")
                       ):
                           fail(f"member outside the frozen layout: {name!r}")
                       if member.issparse():

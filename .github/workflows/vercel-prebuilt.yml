@@ -978,10 +978,9 @@ jobs:
               console.error("refusing: indexing-policy.json is not a pass");
               process.exit(1);
             }
-            // Bind the artifact evidence to the same build context the record
-            // already carries, so the deploy can compare both without trusting
-            // a second document.
-            indexing.buildContext = record.buildContext;
+            // The artifact evidence is bound to the archive sha256 above; the
+            // build context stays a single top-level statement about the
+            // environment the build was launched with, checked on its own.
             record.indexing = indexing;
             record.csp = {
               check: "scripts/check-csp-output.mjs",

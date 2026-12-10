@@ -9,7 +9,18 @@
 <h1>Ledgerful Public Ledger Verifier</h1>
 <p>This page verifies the bundle's manifest signature and entry integrity using WebCrypto. It works offline; no external resources are loaded.</p>
 <p><strong>Honesty fence:</strong> v1 entries (sig_version missing or 1) re-verify Ed25519 over the published five-field payload. v2 entries (sig_version ≥ 2) bind redacted provenance fields and are <em>not</em> re-verified offline here — use <code>ledgerful verify --signatures</code> on the local ledger.</p>
-<p id="status">Loading bundle files...</p>
+<form id="local-bundle" hidden novalidate>
+  <fieldset>
+    <legend>Verify local bundle files</legend>
+    <p>Choose the two files from the same bundle. The verifier reads them in your browser without uploading them. It uses the signature and key embedded in the manifest. Detached signature, key, and chain-head files are outside this check.</p>
+    <p><label for="manifest">Manifest (manifest.json)</label>
+      <input id="manifest" type="file" accept=".json,application/json" required></p>
+    <p><label for="entries">Entries (entries.ndjson)</label>
+      <input id="entries" type="file" accept=".ndjson,application/x-ndjson" required></p>
+    <button type="submit">Verify files</button>
+  </fieldset>
+</form>
+<p id="status" role="status">Loading verifier...</p>
 <div id="results"></div>
 <!-- External script: production CSP allows script-src 'self' only (no unsafe-inline). -->
 <script src="verifier.js"></script>

@@ -11,6 +11,7 @@ const entries = [{
   category: "DOCS",
   committed_at: "2026-01-01T12:00:00Z",
   summary: "Update a synthetic fixture",
+  sig_version: 2,
 }];
 
 async function makeBundle(t, files = verifierFiles) {
@@ -36,7 +37,16 @@ test("sample regeneration keeps the published verifier files byte-identical", as
   writeSample(entries, directory);
   const generated = await snapshot(directory);
   for (const file of verifierFiles) assert.deepEqual(generated[file], before[file], file);
-  assert.equal(JSON.parse(generated["manifest.json"]).entryCount, 1);
+  const manifest = JSON.parse(generated["manifest.json"]);
+  assert.equal(manifest.entryCount, 1);
+  assert.equal(manifest.bundleType, "sample");
+  assert.equal(manifest.files[0].size, generated["entries.ndjson"].length);
+  assert.equal(JSON.parse(generated["entries.ndjson"]).sig_version, 2);
+  const readme = generated["README.md"].toString("utf8");
+  assert.match(readme, /choose `manifest\.json` and\n`entries\.ndjson`/);
+  assert.match(readme, /A matching hash does not authenticate the sample/);
+  assert.match(readme, /v2 signatures bind redacted provenance/);
+  assert.doesNotMatch(readme, /local fetch|verify every entry/);
   writeSample(entries, directory);
   assert.deepEqual(await snapshot(directory), generated);
 });

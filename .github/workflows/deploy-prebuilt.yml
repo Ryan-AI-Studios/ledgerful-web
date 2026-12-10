@@ -216,7 +216,9 @@ jobs:
             if (record.buildContext?.vercelEnv !== target) {
               fail(`build context VERCEL_ENV ${JSON.stringify(record.buildContext?.vercelEnv)} != ${target}`);
             }
-            if (record.buildContext?.indexingAllowed !== expectedIndexing) {
+            if (!["placeholder", "absent", "readable", "unchanged"].includes(record.buildContext?.allowIndexingSource)) {
+              fail("deploy-record.json does not record where the indexing opt-in came from");
+            }            if (record.buildContext?.indexingAllowed !== expectedIndexing) {
               fail(`build context indexing was ${record.buildContext?.indexingAllowed}, ${target} requires ${expectedIndexing}`);
             }
             if (record.indexing?.verdict !== "pass") {

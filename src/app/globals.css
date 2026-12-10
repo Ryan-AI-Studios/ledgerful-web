@@ -3554,6 +3554,22 @@ code {
   margin: 0;
 }
 
+.install-channel-copy-row {
+  display: flex;
+  min-width: 0;
+}
+
+.install-channel-copy {
+  min-height: 44px;
+}
+
+@media (max-width: 360px) {
+  .install-channel-copy-row,
+  .install-channel-copy {
+    width: 100%;
+  }
+}
+
 .install-script-block {
   margin-top: 28px;
   display: grid;

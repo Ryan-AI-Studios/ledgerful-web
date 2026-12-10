@@ -45,13 +45,14 @@ The bypass is a credential, so it is scoped three ways:
 2. **Trigger.** For Production the secret is released only on a manual dispatch
    (`workflow_dispatch`) from `refs/heads/main`. Preview immutable probes keep their existing
    path.
-3. **Origin.** `scripts/lib/deployment-requests.mjs` attaches the header only when the request
-   origin equals `DEPLOYMENT_IMMUTABLE_ORIGIN`; `scripts/check-subresource-integrity.mjs` scopes
-   it to the document origin; `tests/e2e/bypass.mjs` injects it per request via `context.route`.
-   Redirects (`redirect: "manual"`) and third-party requests never carry it.
+3. **Origin.** The integrity and deployed-document checks share a client that sends the header
+   only to `DEPLOYMENT_IMMUTABLE_ORIGIN` and stops at redirects. The Playwright fixture requires
+   the same verified origin. It makes each protected request via `route.fetch()` with redirects
+   disabled, then supplies the response to the browser. For an intentional protected redirect,
+   verify the status and canonical location first, then open the canonical route directly.
+   [Playwright request routing](https://playwright.dev/docs/api/class-page#page-route)
 
-`bypassPermitted()` throws rather than silently dropping the secret when it is present for a
-target that must not use it, so a misconfigured run fails closed.
+The deployment request layer rejects a smoke run that supplies the secret for a disallowed target.
 
 ## Configuring the bypass secret
 

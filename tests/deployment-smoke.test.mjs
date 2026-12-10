@@ -291,6 +291,11 @@ test("deployed document CLI distinguishes response checks from package fallback 
       .map((file) => [file === "index" ? "/" : `/${file}`, { dataRoute: `/${file}.rsc` }])),
   }));
   await put("public/ledger/verifier.html", verifier);
+  const strictPolicy = (value) => value.replace("style-src 'self' 'unsafe-inline'", "style-src 'self'");
+  const writePackageStyle = (csp) => put("package/config.json", JSON.stringify({
+    routes: [{ src: "/.*", continue: true, headers: { "content-security-policy": csp } }],
+  }));
+  await writePackageStyle(policy(""));
 
   const cspFor = (...documents) => policy([...new Set(documents.flatMap((html) => inspectDocument(html).inlineHashes))]
     .map((hash) => `'${hash}'`).join(" "));
@@ -341,13 +346,17 @@ test("deployed document CLI distinguishes response checks from package fallback 
       cwd, env, encoding: "utf8", timeout: 10_000,
     });
     assert.ifError(child.error);
-    return { child, receipt: JSON.parse(await readFile(receiptFile, "utf8")) };
+    const receipt = await readFile(receiptFile, "utf8").catch((error) => {
+      throw new Error(`${name} receipt missing: ${child.stderr || child.stdout}`, { cause: error });
+    });
+    return { child, receipt: JSON.parse(receipt) };
   };
 
   await t.test("checks matching fallback hashes from the supplied package", async () => {
     const { child, receipt } = await run("matching-package", true);
     assert.equal(child.status, 0, child.stderr);
     assert.equal(receipt.outcome, "supplied-package-check-passed");
+    assert.equal(receipt.styleMode, "legacy");
     assert.equal(receipt.inventory.source, "supplied-package");
     assert.deepEqual(receipt.fallbackEvidence, {
       source: "supplied-package", deploymentBinding: "requires-independent-verification",
@@ -403,6 +412,49 @@ test("deployed document CLI distinguishes response checks from package fallback 
     assert.equal(receipt.outcome, "observation-failed");
     for (const route of ["/ledger", "/ledger/verifier.html"]) {
       assert.match(receipt.results.find((result) => result.route === route).failure, /documented fallback/);
+    }
+  });
+
+  await t.test("strict smoke binds the live style policy and verifier assets to its package", async () => {
+    const css = "body { margin: 2rem; }";
+    const js = "console.log('verifier fixture');";
+    await put("package/static/ledger/verifier.css", css);
+    await put("package/static/ledger/verifier.js", js);
+    await writePackageStyle(strictPolicy(policy("")));
+    try {
+      const strictResponses = Object.fromEntries(Object.entries(responses)
+        .filter(([, response]) => response.headers["content-security-policy"])
+        .map(([route, response]) => [route, {
+          ...response,
+          headers: {
+            ...response.headers,
+            "content-security-policy": strictPolicy(response.headers["content-security-policy"]),
+          },
+        }]));
+      strictResponses["/ledger/verifier.html"].body = packagedVerifier;
+      strictResponses["/ledger/verifier.css"] = {
+        body: css, status: 200, headers: { "content-type": "text/css" },
+      };
+      strictResponses["/ledger/verifier.js"] = {
+        body: js, status: 200, headers: { "content-type": "application/javascript; charset=utf-8" },
+      };
+      const matching = await run("strict-matching-package", true, strictResponses);
+      assert.equal(matching.child.status, 0, matching.child.stderr);
+      assert.equal(matching.receipt.styleMode, "strict");
+      assert.equal(matching.receipt.results.find(({ route }) => route === "/ledger/verifier.css").bodySha256, sha256(css, "hex"));
+
+      const mismatch = await run("strict-package-mismatch", true, {
+        ...strictResponses,
+        "/architecture": responses["/architecture"],
+        "/ledger/verifier.css": { ...strictResponses["/ledger/verifier.css"], body: "body { margin: 1rem; }" },
+      });
+      assert.notEqual(mismatch.child.status, 0, mismatch.child.stdout);
+      assert.equal(mismatch.receipt.outcome, "observation-failed");
+      const failed = mismatch.receipt.results.filter((result) => result.failure);
+      assert.deepEqual(failed.map(({ route }) => route), ["/architecture", "/ledger/verifier.css"]);
+      assert.match(failed[1].failure, /asset bytes differ from the retained package/);
+    } finally {
+      await writePackageStyle(policy(""));
     }
   });
 
@@ -755,7 +807,7 @@ test("Vercel metadata reads use fixed API authority and discard protection metad
 
 test("alias qualification brackets anonymous HTTP and Chromium, and detects reassignment on the same SHA", async (t) => {
   const target = verifyDeployment(dispatch("public-alias"), deployment, status);
-  async function exercise(t, after, token = providerToken) {
+  async function exercise(t, after, token = providerToken, styleMode = "legacy", skipStyle = false) {
     const cwd = await mkdtemp(path.join(tmpdir(), "ledgerful-alias-fixture-"));
     t.after(async () => {
       const { rm } = await import("node:fs/promises");
@@ -768,11 +820,18 @@ test("alias qualification brackets anonymous HTTP and Chromium, and detects reas
       assert.equal(Object.hasOwn(child, "VERCEL_AUTOMATION_BYPASS_SECRET"), false);
       assert.equal(Object.hasOwn(child, "GH_TOKEN"), false);
       seen.push(args[0]);
-      if (child.DEPLOYMENT_RECEIPT) return writeFile(child.DEPLOYMENT_RECEIPT, "anonymous HTTP receipt\n");
+      if (child.DEPLOYMENT_RECEIPT) return writeFile(child.DEPLOYMENT_RECEIPT, JSON.stringify({ styleMode }));
       if (child.PLAYWRIGHT_JSON_OUTPUT_NAME) {
+        const strict = args.includes("tests/e2e/style-enforcement.spec.ts");
+        assert.equal(child.DEPLOYMENT_STYLE_POLICY, strict ? "strict" : undefined);
+        const skipped = strict && skipStyle;
+        const count = strict ? 6 : 1;
+        const specs = Array.from({ length: count }, () => ({
+          tests: [{ results: [{ status: skipped ? "skipped" : "passed", errors: [] }] }],
+        }));
         return writeFile(child.PLAYWRIGHT_JSON_OUTPUT_NAME, JSON.stringify({
-          stats: { expected: 1, unexpected: 0, flaky: 0 },
-          suites: [{ specs: [{ tests: [{ results: [{ status: "passed", errors: [] }] }] }] }],
+          stats: { expected: skipped ? 0 : count, unexpected: 0, flaky: 0, skipped: skipped ? count : 0 },
+          suites: [{ specs }],
         }));
       }
     };
@@ -804,6 +863,15 @@ test("alias qualification brackets anonymous HTTP and Chromium, and detects reas
     "node_modules/@playwright/test/cli.js", "alias-after",
   ]);
   assert.match((await stable.receipt()).documentsSha256, /^[0-9a-f]{64}$/);
+
+  const strict = await exercise(t, aliasBody, providerToken, "strict");
+  const strictReceipt = await strict.runSmoke();
+  assert.equal(strictReceipt.styleMode, "strict");
+  assert.equal(strictReceipt.styleBrowserCases, 6);
+  assert.equal(strict.seen.filter((command) => command === "node_modules/@playwright/test/cli.js").length, 2);
+  const skippedStyle = await exercise(t, aliasBody, providerToken, "strict", true);
+  await assert.rejects(skippedStyle.runSmoke(), /did not execute and pass all strict stylesheet cases/);
+  assert.equal((await skippedStyle.receipt()).outcome, "failed");
 
   const newId = "dpl_other";
   const moved = await exercise(t, {

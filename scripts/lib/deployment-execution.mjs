@@ -142,7 +142,13 @@ export async function runDeploymentSmoke({
     try {
       await run(process.execPath, ["scripts/check-subresource-integrity.mjs"], cwd, child);
       await run(process.execPath, ["scripts/check-deployed-documents.mjs"], cwd, { ...child, DEPLOYMENT_RECEIPT: httpPath });
-      receipt.documentsSha256 = createHash("sha256").update(await readFile(httpPath)).digest("hex");
+      const documentsBytes = await readFile(httpPath);
+      receipt.documentsSha256 = createHash("sha256").update(documentsBytes).digest("hex");
+      const { styleMode } = JSON.parse(documentsBytes);
+      if (styleMode !== "strict" && styleMode !== "legacy") {
+        throw new Error("Document receipt did not establish the package stylesheet policy");
+      }
+      receipt.styleMode = styleMode;
       const reportPath = path.join(directory, "playwright-report.json");
       try {
         await run(process.execPath, [
@@ -160,6 +166,20 @@ export async function runDeploymentSmoke({
         // does not. The report is the only evidence that separates them.
         receipt.browserRun = await browserRan(reportPath);
         throw error;
+      }
+      if (styleMode === "strict") {
+        const styleReport = path.join(directory, "style-policy-report.json");
+        await run(process.execPath, [
+          "node_modules/@playwright/test/cli.js", "test", "tests/e2e/style-enforcement.spec.ts",
+          "--reporter=json",
+        ], cwd, { ...child, DEPLOYMENT_STYLE_POLICY: styleMode, PLAYWRIGHT_JSON_OUTPUT_NAME: styleReport });
+        const { stats } = JSON.parse(await readFile(styleReport, "utf8"));
+        if (stats?.expected !== 6 ||
+            stats.skipped !== 0 || stats.unexpected !== 0 || stats.flaky !== 0 ||
+            !await browserRan(styleReport)) {
+          throw new Error("Playwright did not execute and pass all strict stylesheet cases");
+        }
+        receipt.styleBrowserCases = stats.expected;
       }
     } finally {
       if (alias) {

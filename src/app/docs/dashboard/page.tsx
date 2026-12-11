@@ -178,7 +178,12 @@ ledgerful web stop`}
           access. After you stop the dashboard with Ctrl+C, the script restores
           the original shell directory and environment.
         </SectionHeading>
-        <div className="web-code-frame">
+        <div
+          className="web-code-frame"
+          role="region"
+          aria-label="Change Evidence fixture commands"
+          tabIndex={0}
+        >
           <pre className="web-code-surface"><code>{`& {
   $ErrorActionPreference = 'Stop'
   $PSNativeCommandUseErrorActionPreference = $true

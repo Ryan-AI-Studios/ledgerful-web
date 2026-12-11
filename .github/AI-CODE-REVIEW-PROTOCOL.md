@@ -3,10 +3,11 @@
 ## How the `ai-reviewed` status check works
 
 1. A pull request is opened against `main`.
-2. The `AI Review Gate` workflow automatically posts a `pending` status check
-   named `ai-reviewed` on the PR's head commit.
-3. Branch protection requires `ai-reviewed` before merge — the PR cannot be
-   merged until it reports `success`.
+2. The `AI Review Gate` workflow posts `pending` as `ai-reviewed` on the head
+   commit of a same-repository PR. Fork and Dependabot runs report that they
+   skipped posting. A denied status write fails the workflow step.
+3. Reviewed Preview requires the repository owner's `ai-reviewed` success on
+   the exact eligible head commit. The required merge checks are listed below.
 4. An independent AI adversarial review (cross-model, read-only) is run
    against the PR diff. The reviewer checks for:
    - Security vulnerabilities (injection, secrets, auth bypass)
@@ -41,12 +42,11 @@
 ## Required automated checks (live branch protection)
 
 Live `main` branch protection (`required_status_checks.contexts`, re-verified
-2026-09-03) requires a pull request plus these four checks before merge:
+2026-12-11) requires a pull request plus these three checks before merge:
 
 - `build-and-lint` (GitHub Actions)
 - `test-links` (GitHub Actions)
 - `test-browser` (GitHub Actions)
-- `ai-reviewed` (AI Review Gate + orchestrator)
 
 `launch-truth-drift` runs on `pull_request` as well as push to `main`, the
 weekday schedule, and `workflow_dispatch`. It is **not** a required PR check:

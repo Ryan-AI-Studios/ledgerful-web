@@ -116,11 +116,11 @@ function findStaleVersionHits(filePath, content) {
   // case for every retired entry.
   let historicalText = content;
   if (filePath === join(root, "src", "lib", "content", "launch-facts.ts")) {
-    // The measured package-manager catalog can lag the current engine release.
-    // Keep that dated external observation separate from stale engine claims.
+    // The indexed catalog version can lag the current engine release. Exempt
+    // only its quoted numeric version field; scan every other claim normally.
     historicalText = historicalText.replace(
-      /const wingetCatalog\s*=\s*\{[^}]*\}/s,
-      " ",
+      /(const wingetCatalog\s*=\s*\{[^}]*?\bversion\s*:\s*)"(\d+\.\d+\.\d+)"/s,
+      '$1""',
     );
   }
   if (filePath === join(root, "src", "lib", "content", "changelog.ts")) {

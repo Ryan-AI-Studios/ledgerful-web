@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { readFile } from "node:fs/promises";
+import { mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import test from "node:test";
 import ts from "typescript";
 import { actionsOutput, checkLaunchTruth, evaluateStaleness } from "../scripts/check-launch-truth.mjs";
@@ -23,6 +25,9 @@ const { changelogEntries } = await import(
 const now = new Date("2026-03-01T00:30:00Z");
 const { repository, release, mcpPackage } = launchTruth.facts;
 const endpoints = [repository.apiUrl, release.apiUrl, mcpPackage.registryUrl];
+const captureHygieneScript = fileURLToPath(
+  new URL("../scripts/check-capture-hygiene.mjs", import.meta.url),
+);
 
 test("release facts and newest launch entry share the verified release pair", () => {
   assert.equal(launchTruth.verifiedAt, "2026-12-11");
@@ -34,6 +39,39 @@ test("release facts and newest launch entry share the verified release pair", ()
   assert.match(changelogEntries[0].details, /npm @ledgerful\/mcp-server 0\.1\.30 \(engine pin v0\.2\.21\)/);
   assert.match(changelogEntries[0].details, /winget catalog was still at 0\.2\.20 on December 11, 2026/);
   assert.match(release.note, /community winget catalog showed Ledgerful\.Ledgerful 0\.2\.20 on 2026-12-11/);
+});
+
+test("capture hygiene exempts only the indexed version and still rejects stale engine claims", async () => {
+  const root = await mkdtemp(join(tmpdir(), "ledgerful-capture-hygiene-"));
+  try {
+    await mkdir(join(root, "src", "lib", "content"), { recursive: true });
+    await mkdir(join(root, "public", "evidence"), { recursive: true });
+    await mkdir(join(root, "scripts"), { recursive: true });
+    await writeFile(
+      join(root, "src", "lib", "content", "launch-facts.ts"),
+      'export const launchTruth = { facts: { release: { localSourceVersion: "0.2.21" } } };\n' +
+        'const wingetCatalog = { version: "0.2.20", observedAt: "2026-12-11" };\n',
+    );
+
+    const measuredCatalog = spawnSync(process.execPath, [captureHygieneScript], {
+      cwd: root,
+      encoding: "utf8",
+    });
+    assert.ifError(measuredCatalog.error);
+    assert.equal(measuredCatalog.status, 0, measuredCatalog.stdout + measuredCatalog.stderr);
+
+    await writeFile(join(root, "src", "current-engine-claim.ts"),
+      'export const currentVersion = "v0.2.20";\n');
+    const staleClaim = spawnSync(process.execPath, [captureHygieneScript], {
+      cwd: root,
+      encoding: "utf8",
+    });
+    assert.ifError(staleClaim.error);
+    assert.equal(staleClaim.status, 1, staleClaim.stdout + staleClaim.stderr);
+    assert.match(staleClaim.stderr, /stale engine version older than launch-facts 0\.2\.21/);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
 });
 
 async function run({ verifiedAt = "2026-03-01", live = false, schemaVersion = 1, replies = {} } = {}) {

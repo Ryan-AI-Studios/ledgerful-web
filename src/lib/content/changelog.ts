@@ -28,7 +28,7 @@ const rawEntries: Omit<ChangelogEntry, "slug">[] = [
     title: "Launch facts refreshed for v0.2.21",
     state: "completed",
     details:
-      "Checked-in release facts now reflect GitHub Latest v0.2.21 and npm @ledgerful/mcp-server 0.1.30 (engine pin v0.2.21). The community winget catalog was still at 0.2.20 on December 11, 2026; this update does not claim v0.2.21 is indexed there.",
+      "Checked-in release facts now reflect GitHub Latest v0.2.21 and npm @ledgerful/mcp-server 0.1.30 (engine pin v0.2.21). Earlier on December 11, 2026, the community winget catalog was measured on 0.2.20. After microsoft/winget-pkgs #503659 merged, the catalog listed Ledgerful.Ledgerful 0.2.21.",
   },
   {
     date: "2026-12-08",

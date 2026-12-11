@@ -37,8 +37,9 @@ test("release facts and newest launch entry share the verified release pair", ()
   assert.equal(mcpPackage.engineTag, release.tag);
   assert.equal(changelogEntries[0].title, `Launch facts refreshed for ${release.tag}`);
   assert.match(changelogEntries[0].details, /npm @ledgerful\/mcp-server 0\.1\.30 \(engine pin v0\.2\.21\)/);
-  assert.match(changelogEntries[0].details, /winget catalog was still at 0\.2\.20 on December 11, 2026/);
-  assert.match(release.note, /community winget catalog showed Ledgerful\.Ledgerful 0\.2\.20 on 2026-12-11/);
+  assert.match(changelogEntries[0].details, /Earlier on December 11, 2026, the community winget catalog was measured on 0\.2\.20/);
+  assert.match(changelogEntries[0].details, /#503659 merged, the catalog listed Ledgerful\.Ledgerful 0\.2\.21/);
+  assert.match(release.note, /community winget catalog showed Ledgerful\.Ledgerful 0\.2\.21 on 2026-12-11/);
 });
 
 test("capture hygiene exempts only the indexed version and still rejects stale engine claims", async () => {

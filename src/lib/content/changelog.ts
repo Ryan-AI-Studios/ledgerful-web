@@ -23,6 +23,14 @@ export function changelogSlug(date: string, title: string): string {
 
 const rawEntries: Omit<ChangelogEntry, "slug">[] = [
   {
+    date: "2026-12-11",
+    area: "Public web",
+    title: "Launch facts refreshed for v0.2.21",
+    state: "completed",
+    details:
+      "Checked-in release facts now reflect GitHub Latest v0.2.21 and npm @ledgerful/mcp-server 0.1.30 (engine pin v0.2.21). The community winget catalog was still at 0.2.20 on December 11, 2026; this update does not claim v0.2.21 is indexed there.",
+  },
+  {
     date: "2026-12-08",
     area: "Public web",
     title: "Launch facts refreshed for v0.2.20",

@@ -13,9 +13,28 @@ const { outputText } = ts.transpileModule(source, {
 const { launchTruth, launchFacts } = await import(
   `data:text/javascript;base64,${Buffer.from(outputText).toString("base64")}`
 );
+const changelogSource = await readFile(new URL("../src/lib/content/changelog.ts", import.meta.url), "utf8");
+const { outputText: changelogOutput } = ts.transpileModule(changelogSource, {
+  compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
+});
+const { changelogEntries } = await import(
+  `data:text/javascript;base64,${Buffer.from(changelogOutput).toString("base64")}`
+);
 const now = new Date("2026-03-01T00:30:00Z");
 const { repository, release, mcpPackage } = launchTruth.facts;
 const endpoints = [repository.apiUrl, release.apiUrl, mcpPackage.registryUrl];
+
+test("release facts and newest launch entry share the verified release pair", () => {
+  assert.equal(launchTruth.verifiedAt, "2026-12-11");
+  assert.equal(release.tag, "v0.2.21");
+  assert.equal(release.localSourceVersion, "0.2.21");
+  assert.equal(mcpPackage.version, "0.1.30");
+  assert.equal(mcpPackage.engineTag, release.tag);
+  assert.equal(changelogEntries[0].title, `Launch facts refreshed for ${release.tag}`);
+  assert.match(changelogEntries[0].details, /npm @ledgerful\/mcp-server 0\.1\.30 \(engine pin v0\.2\.21\)/);
+  assert.match(changelogEntries[0].details, /winget catalog was still at 0\.2\.20 on December 11, 2026/);
+  assert.match(release.note, /community winget catalog showed Ledgerful\.Ledgerful 0\.2\.20 on 2026-12-11/);
+});
 
 async function run({ verifiedAt = "2026-03-01", live = false, schemaVersion = 1, replies = {} } = {}) {
   const defaults = {

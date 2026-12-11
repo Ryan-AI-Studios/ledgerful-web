@@ -114,14 +114,22 @@ function findStaleVersionHits(filePath, content) {
   // Only the newest entry speaks in the present tense, so only it must agree
   // with launch-facts. Scanning the whole array forced a per-release special
   // case for every retired entry.
-  let historicalChangelog = content;
+  let historicalText = content;
+  if (filePath === join(root, "src", "lib", "content", "launch-facts.ts")) {
+    // The measured package-manager catalog can lag the current engine release.
+    // Keep that dated external observation separate from stale engine claims.
+    historicalText = historicalText.replace(
+      /const wingetCatalog\s*=\s*\{[^}]*\}/s,
+      " ",
+    );
+  }
   if (filePath === join(root, "src", "lib", "content", "changelog.ts")) {
     const arrStart = content.indexOf("const rawEntries");
     const firstOpen = arrStart === -1 ? -1 : content.indexOf("  {", arrStart);
     const firstClose = firstOpen === -1 ? -1 : content.indexOf("\n  },", firstOpen);
-    if (firstClose !== -1) historicalChangelog = content.slice(0, firstClose + 6);
+    if (firstClose !== -1) historicalText = content.slice(0, firstClose + 6);
   }
-  const scrubbed = historicalChangelog.replace(HISTORICAL_ALLOW, " ");
+  const scrubbed = historicalText.replace(HISTORICAL_ALLOW, " ");
   const re = /\bv?0\.\d+\.\d+\b/g;
   /** @type {string[]} */
   const hits = [];

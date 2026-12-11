@@ -280,9 +280,9 @@ export default function InstallPage() {
             bundle against the Ledgerful release workflow for the selected tag
             and the GitHub Actions OIDC issuer. See the{" "}
             <Link href="/docs/releases" className="inline-link">
-              release verification docs
+              release checksum instructions
             </Link>{" "}
-            for manual verification. A missing archive or failed verification
+            for a manual SHA-256 check. A missing archive or failed verification
             stops the direct install. To build from source, follow the{" "}
             <Link href="/docs/cli" className="inline-link">
               Cargo source-install instructions

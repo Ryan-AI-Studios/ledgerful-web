@@ -172,7 +172,7 @@ ledgerful web stop`}
       <section className="content-band" id="change-evidence">
         <SectionHeading title="Walk through revision-bound Change Evidence">
           This public example uses three small Rust files and two commits. In
-          a new PowerShell 7 session on Windows or Linux, start in a directory
+          a new PowerShell 7.4 or later session on Windows or Linux, start in a directory
           you own, using its real path. Put a published Ledgerful CLI on PATH.
           The fixture uses an isolated Git home and disables model network
           access. After you stop the dashboard with Ctrl+C, the script restores

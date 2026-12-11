@@ -29,7 +29,7 @@ export default function DependencyBaselinesPage() {
           On the clean pre-edit commit, refresh the index and inspect coverage
           before creating a named baseline.
         </SectionHeading>
-        <div className="web-code-frame">
+        <div className="web-code-frame" role="region" aria-label="Baseline setup commands" tabIndex={0}>
           <pre className="web-code-surface"><code>{`ledgerful index --full
 ledgerful index --check --dependency-evidence --json
 ledgerful baseline create before-edit --json`}</code></pre>
@@ -48,7 +48,7 @@ ledgerful baseline create before-edit --json`}</code></pre>
           <code>.ledgerful/architecture.toml</code>. This example forbids a
           resolved cross-file call from core to UI.
         </SectionHeading>
-        <div className="web-code-frame">
+        <div className="web-code-frame" role="region" aria-label="Architecture configuration example" tabIndex={0}>
           <pre className="web-code-surface"><code>{`schema_version = 1
 
 [[components]]
@@ -66,7 +66,7 @@ from = "core"
 to = "ui"`}</code></pre>
         </div>
         <p className="doc-caption">After making and committing the change, refresh and compare the same scope.</p>
-        <div className="web-code-frame">
+        <div className="web-code-frame" role="region" aria-label="Commands to compare the edited repository" tabIndex={0}>
           <pre className="web-code-surface"><code>{`ledgerful index --full
 ledgerful baseline compare before-edit --json
 ledgerful architecture check --baseline before-edit --json`}</code></pre>
@@ -87,7 +87,7 @@ ledgerful architecture check --baseline before-edit --json`}</code></pre>
           files in distinct components. Replace the sample paths and{" "}
           <code>HEAD_SHA</code> with your paths and full indexed commit SHA.
         </SectionHeading>
-        <div className="web-code-frame">
+        <div className="web-code-frame" role="region" aria-label="Dependency proposal commands" tabIndex={0}>
           <pre className="web-code-surface"><code>{`ledgerful architecture propose --from src/core/a.rs --to src/ui/b.rs --kind fileCall --head HEAD_SHA --json
 ledgerful architecture propose --from src/core/a.rs --to src/ui/b.rs --kind fileCall --head HEAD_SHA --context RETURNED_TOKEN --json`}</code></pre>
         </div>

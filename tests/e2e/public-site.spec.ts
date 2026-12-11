@@ -356,7 +356,7 @@ const homepageH2Order = [
   "What Ledgerful does",
   "Proof points, linked to evidence",
   "The volume of change has outpaced the evidence for it.",
-  "What a scan actually produces",
+  "From change risk to evidence",
   "What's available today",
   "Local by default",
   "See the public ledger",

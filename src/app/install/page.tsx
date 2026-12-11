@@ -269,13 +269,15 @@ export default function InstallPage() {
         <div className="install-script-block">
           <h3 id="one-line-installers">One-line release installers</h3>
           <p>
-            Download the matching prebuilt archive when one exists for your
-            platform, or fall back to a source build. These scripts do not
-            re-check the published <code>.sha256</code> sidecars — use the{" "}
+            The scripts try the matching release archive. An unavailable or
+            failed archive install can trigger a source build from the current
+            <code> main</code> branch, which moves independently of the release tag.
+            These scripts do not check the published <code>.sha256</code>{" "}
+            sidecars. Use the{" "}
             <Link href="/docs/releases" className="inline-link">
               release verification docs
             </Link>{" "}
-            when you need checksum verification.
+            to install a verified prebuilt archive for a known release.
           </p>
           <div className="install-channel-grid install-channel-grid--scripts">
             {scriptChannels.map((channel) => (

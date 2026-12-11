@@ -42,8 +42,10 @@ export default function DocsReleasesPage() {
             {release.tag} release.
           </p>
           <p className="u-space-top-12">
-            <strong>Install from source:</strong> You can also build from
-            source. See the{" "}
+            <strong>Install from a known release:</strong> Download and verify
+            the tagged prebuilt archive below. If an archive install fails,
+            the one-line installers can fall back to the current{" "}
+            <code>main</code> branch. For a deliberate source build, see the{" "}
             <Link href="/docs/cli" className="inline-link">
               CLI install page
             </Link>{" "}

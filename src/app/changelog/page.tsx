@@ -31,8 +31,11 @@ export default function ChangelogPage() {
         <p className="hero-kicker">Milestones</p>
         <h1>Public, local, dashboard, and hosted work are tracked separately.</h1>
         <p>
-          This changelog prevents public web milestones from being confused with
-          local engine releases or future hosted control-plane capabilities.
+          This changelog follows public site and product surface milestones.
+          For shipped CLI and dashboard changes, read the{" "}
+          <a href="https://github.com/Ryan-AI-Studios/Ledgerful/releases" className="inline-link">
+            engine release notes
+          </a>.
         </p>
       </section>
       <section className="content-band">

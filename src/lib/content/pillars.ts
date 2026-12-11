@@ -15,8 +15,8 @@ export const pillars: Pillar[] = [
   {
     id: "assess",
     label: "Assess risk",
-    capabilities: ["Blast radius analysis", "Affected files", "Tests to run", "Complexity hotspots"],
-    description: "Before a commit, Ledgerful analyzes the blast radius of a change — affected files, which tests to run, risk level, and complexity hotspots.",
+    capabilities: ["Blast radius analysis", "Affected files", "Suggested verification steps", "Complexity hotspots"],
+    description: "Before a commit, Ledgerful analyzes affected files, risk level, and complexity hotspots. Verification can suggest steps or record actual command results.",
   },
   {
     id: "prove",
@@ -32,4 +32,4 @@ export const pillars: Pillar[] = [
   },
 ];
 
-export const askCaveat = "Ask is local-model-capable (Ollama). Any cloud model (Gemini/OpenRouter) is strictly opt-in and user-configured — nothing uploads by default.";
+export const askCaveat = "Ask supports local models. If you select a configured cloud model, Ask can send relevant context to that provider.";

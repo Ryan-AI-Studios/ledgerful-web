@@ -260,6 +260,12 @@ ledgerful web start`}
 
       {/* ── Doc nav ───────────────────────────────────────────── */}
       <section className="content-band">
+        <p>
+          Before merging a change,{" "}
+          <Link href="/docs/dependency-baselines" className="inline-link">
+            compare an indexed dependency baseline and check architecture boundaries
+          </Link>.
+        </p>
         <div className="doc-nav">
           <Link href="/docs">← All docs</Link>
           <Link href="/docs/dashboard">Dashboard →</Link>

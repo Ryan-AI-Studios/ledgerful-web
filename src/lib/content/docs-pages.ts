@@ -9,8 +9,16 @@ export type McpTool = {
   description: string;
 };
 
-/** 10 MCP tools confirmed from mcp/manifest.rs */
+/** Tool inventory from the released engine's mcp/manifest.rs. */
 export const mcpTools: McpTool[] = [
+  {
+    name: "architecture_propose",
+    description: "Estimate how one additional resolved cross-file call could affect configured boundaries and observed cycles. Permission remains unknown. Check the actual edit after committing and indexing it.",
+  },
+  {
+    name: "change_context",
+    description: "Get a capped change packet with structural risk, a read set, current readiness and ledger state, and suggested tests where available.",
+  },
   {
     name: "scan",
     description: "Run a risk scan on changed files and return structured impact data.",

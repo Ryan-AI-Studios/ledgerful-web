@@ -30,7 +30,8 @@ const taskGroups = [
     topics: [
       "CLI install and smoke test",
       "Golden path (prove it yourself)",
-      "Local dashboard launch",
+      "Local dashboard and Change Evidence",
+      "Dependency baselines and architecture checks",
     ],
   },
   {

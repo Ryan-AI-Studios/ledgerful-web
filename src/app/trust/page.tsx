@@ -65,11 +65,11 @@ export default function TrustPage() {
             <tbody>
               <tr>
                 <th scope="row">Is source uploaded by default?</th>
-                <td>No. Analysis runs on your machine.</td>
+                <td>Core analysis and evidence run locally. Model-assisted features can send inputs to configured origins.</td>
               </tr>
               <tr>
                 <th scope="row">Where does analysis run?</th>
-                <td>Your machine. Local daemon at 127.0.0.1:52001.</td>
+                <td>Your machine. The dashboard daemon listens on 127.0.0.1 and uses a session bearer token.</td>
               </tr>
               <tr>
                 <th scope="row">Where are keys stored?</th>

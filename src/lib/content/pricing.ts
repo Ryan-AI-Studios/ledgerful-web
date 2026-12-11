@@ -71,6 +71,7 @@ export const pricingBoundaryStatement =
 export const localCapabilities: EditionItem[] = [
   { label: "Local CLI and engine", maturity: "available", deployment: "runs-locally" },
   { label: "Local dashboard", maturity: "available", deployment: "runs-locally" },
+  { label: "Dependency baselines and architecture checks", maturity: "available", deployment: "runs-locally" },
   { label: "Signed ledger provenance", maturity: "available", deployment: "runs-locally" },
   { label: "Manual SOC 2-style evidence ZIP", maturity: "available", deployment: "runs-locally" },
   {

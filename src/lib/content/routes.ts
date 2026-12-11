@@ -15,6 +15,7 @@ export const indexableRoutes = [
   "/docs/cli",
   "/docs/compliance",
   "/docs/dashboard",
+  "/docs/dependency-baselines",
   "/docs/github-action",
   "/docs/golden-path",
   "/docs/mcp",

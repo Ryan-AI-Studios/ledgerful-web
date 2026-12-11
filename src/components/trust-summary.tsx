@@ -17,8 +17,7 @@ export function TrustSummary() {
     <aside className="trust-summary" aria-labelledby="trust-summary-title">
       <p className="trust-summary-kicker">Five-minute executive summary</p>
       <h2 id="trust-summary-title">
-        The default stays on your machine. Two paths can cross the boundary —
-        both are off unless you turn them on.
+        Core analysis and evidence storage run on your machine.
       </h2>
       <dl className="trust-summary-list">
         <div>
@@ -26,9 +25,8 @@ export function TrustSummary() {
           <dd>
             Local-first engine on your machine. Reads git state and project
             structure; writes ledger, reports, and an Ed25519 signing key to
-            <code> .ledgerful/</code> and <code>~/.ledgerful/keys/</code>. No
-            outbound network is required for scan, audit, ledger, verify,
-            dashboard, or the local SOC 2-style evidence export.
+            <code> .ledgerful/</code> and <code>~/.ledgerful/keys/</code>. The
+            dashboard daemon uses loopback and an ephemeral bearer token.
           </dd>
         </div>
         <div>
@@ -37,7 +35,8 @@ export function TrustSummary() {
             Reads: git history, project files, <code>.ledgerful/ledger.db</code>,
             config, and selected model settings. Writes: ledger, reports, and
             signing keys by default. Sync bundles are written only after opt-in
-            using local <code>dir://</code>. Uploads: none by default. See the
+            using a <code>dir://</code> directory you choose. Model requests,
+            opt-in telemetry, and release requests have separate flows in the
             boundary table below.
           </dd>
         </div>
@@ -52,13 +51,13 @@ export function TrustSummary() {
           </dd>
         </div>
         <div>
-          <dt>Configured cloud-model egress</dt>
+          <dt>Model network access</dt>
           <dd>
-            The <code>ask</code> workflow can send sanitized, truncated impact
-            and retrieved context to Gemini, Ollama Cloud, or OpenRouter only
-            when a provider is configured and selected. API credentials may be
-            read from the process environment or a repository-local{" "}
-            <code>.env</code> file.
+            Ask, semantic extraction, embedding, and reranking can send
+            feature-specific inputs to configured model origins. Set{" "}
+            <code>LEDGERFUL_NO_NETWORK=1</code> to disable model requests,
+            including loopback. The commit hook drafts intent only with a
+            plain HTTP loopback model.
           </dd>
         </div>
         <div>
@@ -78,6 +77,8 @@ export function TrustSummary() {
             signing, SLSA provenance) shipped since v0.1.8 and continues in{" "}
             {releaseTag} — see the supply chain attestation section below. OS code
             signing (Windows Authenticode, macOS notarization) is planned.
+            Release checks and updates can request GitHub release metadata
+            and assets.
           </dd>
         </div>
         <div>
@@ -92,15 +93,13 @@ export function TrustSummary() {
           <dt>Subprocessors</dt>
           <dd>
             Vercel hosts the public marketing site only and does not process
-            project data. Supabase (telemetry, opt-in) and the configured
-            model provider are the only current product sub-processors. See
-            the two clearly-separated lists below.
+            project data. See the product and public site provider lists below.
           </dd>
         </div>
       </dl>
       <p className="trust-summary-foot">
-        Boundary answer first: <strong>local by default, opt-in by name</strong>.
-        For the source of every claim above, see the changelog.
+        See the data-flow and release verification sections below for the
+        conditions that apply to each outbound request.
       </p>
     </aside>
   );

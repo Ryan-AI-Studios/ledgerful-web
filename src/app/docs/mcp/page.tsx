@@ -25,7 +25,7 @@ export default function DocsMcpPage() {
         <h1>MCP server setup.</h1>
         <StatusPill maturity="available" deployment="runs-locally" />
         <p>
-          The Ledgerful MCP stdio server exposes 10 tools to AI assistants that
+          The Ledgerful MCP stdio server exposes {mcpTools.length} tools to AI assistants that
           support the Model Context Protocol.
         </p>
       </section>
@@ -83,6 +83,8 @@ ledgerful mcp`}</code>
         <SectionHeading title="Client configuration">
           Configure your AI client to start the Ledgerful MCP server as a stdio
           process. The <code>cwd</code> field must point to your repository root.
+          The server supports newline-delimited JSON-RPC for clients such as
+          Claude Code and Codex, as well as legacy Content-Length framing.
         </SectionHeading>
         <p
           className="doc-caption"
@@ -118,8 +120,12 @@ ledgerful mcp`}</code>
       {/* ── Section 4: MCP tools ─────────────────────────────── */}
       <section className="content-band">
         <SectionHeading title="Available tools">
-          The server exposes 10 tools. All tools operate over local data — no
-          source code is uploaded.
+          The server operates on local data by default. Model-backed MCP calls
+          forbid cloud egress unless the host process opts in with{" "}
+          <code>LEDGERFUL_MCP_ALLOW_CLOUD_EGRESS=1</code>. A configured remote
+          model can then receive relevant context. A repository cannot clear
+          that restriction. Set <code>LEDGERFUL_NO_NETWORK=1</code> to disable
+          model traffic, including loopback model requests.
         </SectionHeading>
         <div className="table-scroll-wrapper">
           <table className="trust-table" aria-label="Ledgerful MCP tools">

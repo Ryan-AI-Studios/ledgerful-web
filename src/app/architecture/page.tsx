@@ -55,7 +55,7 @@ const surfaces: Surface[] = [
     title: "Local CLI and engine",
     icon: "monitor",
     body: "The Ledgerful binary runs entirely on your machine. The default build owns the ledger, scan, audit, verify, web (daemon), and MCP command surfaces. The standard CLI includes local sync, which stays disabled until you configure it and opt in. No remote service is required for normal operation.",
-    meta: "Runs on host · no network calls by default",
+    meta: "Runs on host · local analysis and storage",
     maturity: "available",
     deployment: "runs-locally",
   },
@@ -90,7 +90,7 @@ const iconMap = {
 const stateRows: StateRow[] = [
   {
     scope: "Local default",
-    body: "Ledgerful runs on your machine, reads from your repo and local files, writes to .ledgerful/. Source code never leaves the host. No remote calls for scan, ledger, audit, or export.",
+    body: "Ledgerful runs analysis and stores evidence locally. Project state lives under .ledgerful/, with signing keys and optional configuration at the user level.",
     maturity: "available",
     deployment: "runs-locally",
   },
@@ -108,7 +108,7 @@ const stateRows: StateRow[] = [
   },
   {
     scope: "Configured cloud model",
-    body: "The ask workflow can send sanitized, truncated impact and retrieved codebase context to Gemini, Ollama Cloud, or OpenRouter when that provider is configured and selected. Separately, ledgerful index --fast can send code chunks to a configured Gemini model for semantic extraction. Local-model operation does not use these paths.",
+    body: "Model-assisted retrieval and generation can contact configured model origins. Ask may send relevant context to a selected cloud provider. Semantic extraction, embedding and reranking depend on their own configured endpoints.",
     maturity: "available",
     deployment: "runs-locally",
   },
@@ -129,8 +129,8 @@ export default function ArchitecturePage() {
       <section className="page-hero compact">
         <h1>How Ledgerful works locally.</h1>
         <p>
-          Ledgerful reads your repo, analyzes it entirely on your machine, and
-          writes real evidence to disk. The local engine, the loopback
+          Ledgerful analyzes your repo locally by default and writes evidence
+          to disk. The local engine, the loopback
           dashboard, and this public site are three distinct surfaces — a
           future hosted control plane is planned and always marked as such,
           never shown as already live.
@@ -154,38 +154,38 @@ export default function ArchitecturePage() {
             <div className="surface-head">
               <span className="surface-role">READS</span>
             </div>
-            <h3>Your repo. Nothing more.</h3>
+            <h3>Repository inputs and local state.</h3>
             <p>
               Ledgerful reads your local git repository: the working tree,
               diffs against a base ref, commit history, and its own local
-              config and state under <code>.ledgerful/</code>. It does not
-              read files outside the repo, and source code, diffs, and commit
-              messages are not uploaded anywhere by default.
+              config and state under <code>.ledgerful/</code>. Signing keys
+              and user defaults can be stored outside the repo.
             </p>
           </article>
           <article className="surface-card">
             <div className="surface-head">
               <span className="surface-role">ANALYZES</span>
             </div>
-            <h3>A deterministic local engine.</h3>
+            <h3>Risk and verification.</h3>
             <p>
-              <code>scan</code>, <code>verify</code>, and <code>audit</code>{" "}
-              run entirely on your machine — deterministic checks against
-              repo state, no network calls by default. The <code>ask</code>{" "}
-              workflow is the one path that can leave the box, and only when
-              you configure and select a cloud model; it is a separate,
-              explicitly configured mode, not part of the default analysis.
+              <code>scan</code> reports structural impact and risk. Use{" "}
+              <code>verify</code> for a dry-run plan of suggested steps or
+              to record the outcomes of commands you execute. Use{" "}
+              <Link href="/docs/dependency-baselines" className="inline-link">
+                a dependency baseline
+              </Link>{" "}
+              to assess observed boundary and cycle changes before merging.
             </p>
           </article>
           <article className="surface-card">
             <div className="surface-head">
               <span className="surface-role">PRODUCES</span>
             </div>
-            <h3>Three real outputs, each with real evidence.</h3>
+            <h3>Provenance and export.</h3>
             <p>
-              A scan can produce a risk summary, a verification plan, and a
-              signed provenance record written to the ledger; the dashboard
-              can turn ledger history into a SOC 2-style evidence export.
+              The commit flow writes a signed provenance record to the
+              ledger. The dashboard can package ledger history as a
+              SOC 2-style evidence export.
               Below is real, redacted output from a dated {captureTag} capture of
               each — the same artifacts shown on the homepage.
             </p>
@@ -194,7 +194,7 @@ export default function ArchitecturePage() {
 
         <div className="produces-grid u-space-top-8">
           <article>
-            <p className="artifact-why">Tells you what to test before you merge.</p>
+            <p className="artifact-why">Suggested verification steps before merging.</p>
             <h3>Verification plan</h3>
             <ArtifactPreview id="verificationPlan" />
           </article>
@@ -209,6 +209,14 @@ export default function ArchitecturePage() {
             <ArtifactPreview id="evidenceExport" />
           </article>
         </div>
+        <p className="doc-caption">
+          Follow the{" "}
+          <Link href="/docs/dashboard#change-evidence" className="inline-link">Change Evidence walkthrough</Link>{" "}
+          to compare a named baseline and view a plan and an executed attempt
+          for one exact revision. The{" "}
+          <Link href="/docs/golden-path" className="inline-link">golden path</Link>{" "}
+          checks the signed export separately.
+        </p>
       </section>
 
       {/* ── Diagram + Surfaces — consolidated ──────────────────── */}
@@ -225,9 +233,10 @@ export default function ArchitecturePage() {
           <ArchitectureDiagram />
           <figcaption className="arch-diagram-caption">
             Your machine hosts the engine (CLI) and the embedded dashboard,
-            grouped inside the &ldquo;YOUR MACHINE&rdquo; boundary. Nothing in
-            that boundary uploads by default; the dashboard binds to{" "}
-            <code>127.0.0.1</code> only and telemetry is opt-in. Outside the
+            grouped inside the &ldquo;YOUR MACHINE&rdquo; boundary. The
+            dashboard binds to <code>127.0.0.1</code> and uses a session
+            bearer token. Model calls, opt-in telemetry, and release
+            checks have separate network behavior. Outside the
             boundary, the public web is a static site with no hosted backend.
             The hosted control plane, shown with a dashed border and labeled
             &ldquo;planned · not live,&rdquo; does not exist yet.

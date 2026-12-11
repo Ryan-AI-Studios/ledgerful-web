@@ -46,13 +46,11 @@ function DataFlowDiagram() {
         Two zones. Left zone &quot;Your machine&quot; contains the git repository,
         the .ledgerful/ project directory, the ~/.ledgerful/keys/ signing key
         directory, and config.toml. Arrows show local reads and writes between
-        the engine and these paths. Right zone &quot;External&quot; shows three
-        explicit outbound paths: opt-in aggregate telemetry to Supabase,
-        sanitized, truncated context sent by the ask workflow when a cloud
-        model provider is configured and selected, and code chunks sent by
-        ledgerful index --fast to a configured Gemini model for semantic
-        extraction. None of these paths is active in the default local
-        workflow.
+        the engine and these paths. Right zone &quot;External&quot; shows
+        examples of model requests and opt-in aggregate telemetry to
+        Supabase. Ask and semantic extraction are two examples of
+        model-assisted features. The network inventory below also covers
+        release checks, updates, and model network controls.
       </desc>
 
       {/* ── Your machine box ─────────────────────────────── */}
@@ -907,8 +905,9 @@ export default function SecurityPage() {
           {/* ── Section 3: Data flow diagram ────────────────── */}
           <section id="data-flow" className="content-band trust-section">
             <SectionHeading title="Data flow">
-              Five modes describe how data moves in Ledgerful. The default
-              mode uploads nothing. Source code is never uploaded by default.
+              Core evidence collection and storage run locally. The outbound
+              behavior depends on the command, configured model origins and
+              opt-in features.
             </SectionHeading>
             <div className="trust-grid">
               {trustDataFlows.map((flow) => {
@@ -965,28 +964,22 @@ export default function SecurityPage() {
                   <p className="print-flow-kicker">Optional outbound paths</p>
                   <ol className="print-flow-optional-list">
                     <li>
-                      <code>ask</code> → configured cloud model
-                      (sanitized, truncated context only)
+                      Model-assisted features → configured model origins
                     </li>
                     <li>
-                      <code>index --fast</code> → Gemini (code chunks for
-                      semantic extraction)
+                      Release checks and updates → GitHub release information
+                      and assets
                     </li>
                     <li>
                       opt-in telemetry → Supabase (aggregate metrics)
                     </li>
                   </ol>
-                  <p className="print-flow-note">None of these paths is active in the default local workflow.</p>
                 </div>
               </div>
               <figcaption className="diagram-caption">
-                Every arrow inside the <strong>Your machine</strong> box is
-                local. Three configured paths can cross the boundary: opt-in
-                aggregate telemetry to Supabase, sanitized, truncated
-                context from the <code>ask</code> workflow to a selected
-                cloud model, and code chunks from <code>index --fast</code>{" "}
-                to a configured Gemini model for semantic extraction. None
-                of these paths is active in the default local workflow.
+                The diagram shows local evidence storage and examples of
+                configured or opted-in traffic. The inventory below also
+                covers release requests and model network controls.
               </figcaption>
             </figure>
             <div className="network-inventory u-space-top-32">

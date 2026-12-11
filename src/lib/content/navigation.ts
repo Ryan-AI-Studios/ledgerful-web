@@ -49,8 +49,8 @@ export const pageDescriptions = {
   waitlist: "Get launch announcements and changelog updates from Ledgerful. Double opt-in, no purchase required.",
   docsCli:
     "Install the Ledgerful CLI with Homebrew, Scoop, cargo binstall, or a Cargo source build, then run your first scan.",
-  docsDashboard: "Launch the local daemon, open the dashboard, and understand token security.",
-  docsMcp: "Configure the Ledgerful MCP stdio server for AI assistant integration.",
+  docsDashboard: "Launch the local dashboard and inspect revision-bound Git changes, baseline comparisons, and captured verification attempts.",
+  docsMcp: "Connect the Ledgerful MCP stdio server to use capped change context, advisory architecture proposals, and other local tools.",
   docsGithubAction: "Add Ledgerful risk comments to GitHub pull requests with the GitHub Action.",
   docsCompliance: "Export local SOC 2-style evidence as a signed ZIP from the Ledgerful dashboard.",
   docsSync: "Set up local team sync with signed, encrypted bundles over a dir:// transport.",

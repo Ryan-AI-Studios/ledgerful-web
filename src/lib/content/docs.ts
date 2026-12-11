@@ -1,4 +1,5 @@
 import type { Deployment, Maturity } from "./features";
+import { mcpTools } from "./docs-pages";
 import { launchTruth } from "./launch-facts";
 
 export type DocTopic = {
@@ -33,13 +34,13 @@ export const docTopics: DocTopic[] = [
     href: "/docs/golden-path",
   },
   {
-    title: "Local dashboard launch",
+    title: "Local dashboard and Change Evidence",
     maturity: "available",
     deployment: "runs-locally",
     pillar: "track",
     summary:
-      "Dashboard access is loopback daemon-backed: a one-time launch token is stripped from the URL, held in memory, and sent as Authorization: Bearer.",
-    nextAction: "Document token handling without exposing tokens in examples or logs.",
+      "Open the loopback dashboard and use the public walkthrough to inspect a change, a named baseline comparison, and captured verification attempts for the same revision.",
+    nextAction: "Run the Change Evidence walkthrough.",
     href: "/docs/dashboard",
   },
   {
@@ -47,10 +48,18 @@ export const docTopics: DocTopic[] = [
     maturity: "available",
     deployment: "runs-locally",
     pillar: "ask",
-    summary:
-      launchTruth.facts.mcpPackage.note,
+    summary: `Connect a local MCP server with ${mcpTools.length} tools, including capped change context and advisory architecture proposals. ${launchTruth.facts.mcpPackage.note}`,
     nextAction: "Install via npx or npm install; configure your MCP client.",
     href: "/docs/mcp",
+  },
+  {
+    title: "Dependency baselines and architecture checks",
+    maturity: "available",
+    deployment: "runs-locally",
+    pillar: "assess",
+    summary: "Compare observed dependencies before and after a change, assess configured boundaries and cycles, and check what the index can support.",
+    nextAction: "Inspect dependency evidence and compare a named baseline.",
+    href: "/docs/dependency-baselines",
   },
   {
     title: "GitHub Action setup",
@@ -88,9 +97,9 @@ export const docTopics: DocTopic[] = [
     deployment: "runs-locally",
     pillar: "prove",
     summary:
-      "A draft mapping of Ledgerful's framework-agnostic evidence to named SOC 2 controls. Draft — pending design-partner validation; the page is noindex until auditor interviews validate the map.",
+      "A draft mapping of Ledgerful's evidence to named SOC 2 controls is pending design-partner validation.",
     nextAction:
-      "Open the draft mapping page (noindex, direct-link only) to review the control-to-evidence map.",
+      "The draft is currently unavailable on the public site.",
   },
   {
     title: "Local team sync",

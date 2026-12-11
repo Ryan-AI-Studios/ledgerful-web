@@ -97,8 +97,8 @@ export default function Home() {
       {/* What Ledgerful does — above the sample receipt */}
       <section className="content-band" id="pillars">
         <SectionHeading title="What Ledgerful does">
-          Four capabilities, all running on your machine. Nothing uploads by
-          default.
+          Core analysis and evidence run on your machine. Model-assisted
+          features use the endpoints you configure.
         </SectionHeading>
         <div className="pillar-grid">
           {pillars.map((pillar) => (
@@ -164,8 +164,10 @@ export default function Home() {
 
       {/* What Ledgerful produces */}
       <section className="content-band" id="produces">
-        <SectionHeading title="What a scan actually produces">
-          Each output is a captured artifact from a real {captureTag} run.
+        <SectionHeading title="From change risk to evidence">
+          Scan reports risk. Verification plans suggested steps or records
+          executed commands. The commit flow records signed provenance, and
+          an export packages evidence for offline review.
         </SectionHeading>
         <div className="produces-grid">
           <article>
@@ -181,6 +183,15 @@ export default function Home() {
             <ArtifactPreview id="evidenceExport" />
           </article>
         </div>
+        <p className="doc-caption">
+          These artifacts come from a dated {captureTag} run. Try the{" "}
+          <Link href="/docs/dashboard#change-evidence" className="inline-link">
+            Change Evidence walkthrough
+          </Link>{" "}
+          to inspect a changed file, a named dependency baseline comparison,
+          a dry-run plan, and an executed verification attempt bound to the
+          same Git revision.
+        </p>
       </section>
 
       {/* Available today vs. planned */}

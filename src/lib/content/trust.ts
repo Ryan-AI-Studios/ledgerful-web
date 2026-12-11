@@ -59,7 +59,7 @@ export const trustDataFlows: TrustDataFlow[] = [
   {
     iconName: "Cloud",
     title: "Configured cloud model",
-    body: "The ask workflow can send sanitized, truncated impact and retrieved codebase context to Gemini, Ollama Cloud, or OpenRouter when a user configures and selects one of those providers. Separately, ledgerful index --fast can send code chunks to a configured Gemini model for semantic extraction instead of the local model. Neither path is active in the default local workflow.",
+    body: "Ask can send selected project context to a configured model. Semantic extraction, embedding and reranking have their own model endpoints and inputs. The model-offline setting disables all of these model network requests.",
     maturity: "available",
     deployment: "runs-locally",
   },
@@ -79,7 +79,7 @@ export const readsLocally: string[] = [
   "config.toml — user configuration and feature flags",
   "~/.ledgerful/keys/ — Ed25519 signing key pair (read/write on first use)",
   "Selected configuration variables from the process environment, including model endpoints, model names, dimensions, and provider API keys",
-  "A repository-local .env file for those same named model settings and credentials when they are not already configured; Ledgerful does not sweep arbitrary environment variables",
+  "A repository-local .env file can supply supported provider API keys when it is a regular file at the repository root, ignored by Git and untracked. Ledgerful ignores model URLs and other settings in that file.",
 ];
 
 export const writesLocally: string[] = [
@@ -94,11 +94,11 @@ export const writesLocally: string[] = [
 
 export const networkOutbound = {
   updateChecks:
-    "None. The CLI does not check for updates automatically. No outbound HTTP requests are made to GitHub or any external server for version checking.",
+    "Release checks such as the latest-version check in doctor can contact GitHub. The update command also requests release metadata and assets. These flows concern the CLI release, separately from model traffic and opted-in telemetry.",
   crashReporting:
     "None. Ledgerful does not integrate a crash reporter. Panics are handled by Rust's default behavior (stderr output) and are not transmitted anywhere. No crash data is ever sent to a remote service.",
   cloudModels:
-    "Configured only. Two distinct workflows can send data to a configured cloud model. The ask command sends sanitized, truncated impact and retrieved codebase context to Gemini, Ollama Cloud, or OpenRouter when that provider is configured and selected. The index --fast flag sends code chunks to a configured Gemini model for semantic extraction instead of the local model. API credentials may be read from the process environment or repository-local .env file. Neither path is active in the default local workflow.",
+    "Ask can send sanitized, truncated project context to a configured cloud model such as Gemini, Ollama Cloud or OpenRouter. Semantic extraction, embedding and reranking use their configured endpoints. Supported provider API keys can come from the process environment or a repository-local .env file, which must be a regular file at the repository root, ignored by Git and untracked. Model URLs and other settings in that file are ignored. Set LEDGERFUL_NO_NETWORK=1 to disable all model endpoint access, including loopback. The commit hook drafts intent only with a plain HTTP loopback model and otherwise records the commit message.",
 } as const;
 
 /**
@@ -145,12 +145,19 @@ export const boundaryRows: BoundaryRow[] = [
   {
     surface: "Configured cloud model (Gemini / Ollama Cloud / OpenRouter)",
     reads:
-      "Local sanitized, truncated impact and retrieved codebase context (only when a provider is configured and selected)",
+      "Inputs specific to the configured model-assisted feature",
     writes: "Nothing local beyond normal ledger entries",
     uploads:
-      "Sanitized, truncated context to the selected provider; API credentials may be read from the process environment or repository-local .env file",
+      "The selected origin receives the feature’s model request. A credential goes only to its admitted provider origin.",
     staysLocal:
-      "Raw source files beyond the sanitized retrieval window; secrets unrelated to the configured model provider",
+      "Project data outside the feature’s request and credentials for other origins",
+  },
+  {
+    surface: "Release checks and updates",
+    reads: "Installed version and selected release channel",
+    writes: "An update can replace the installed binary",
+    uploads: "GitHub requests for release metadata and assets",
+    staysLocal: "Repository files, ledger, and verification history",
   },
   {
     surface: "Local dashboard (loopback)",
@@ -384,7 +391,7 @@ export const productSubprocessors: ProductSubprocessor[] = [
   {
     name: "Configured model provider",
     purpose:
-      "Gemini, Ollama Cloud, or OpenRouter receives sanitized, truncated context only when a user configures and selects that cloud-backed ask workflow.",
+      "Configured model origins can receive feature-specific input for Ask, semantic extraction, embedding, or reranking.",
     maturity: "available",
     deployment: "runs-locally",
     tier: "current-product",
@@ -413,9 +420,8 @@ export const productSubprocessors: ProductSubprocessor[] = [
  *   - the SOC 2-style export page (local ZIP export, not a hosted SOC 2 portal)
  *   - the signing section (private key at rest protected only by filesystem
  *     permissions; FDE is the primary recommended mitigation)
- *   - the data flow content above (no zero-network / zero-telemetry absolutes;
- *     opt-in telemetry, configured cloud-model egress are the only external
- *     paths and are off by default).
+ *   - the data flow content above (release requests, opted-in telemetry,
+ *     and configured model access have separate boundaries).
  *
  * No new security claims — every bullet restates something already implied by
  * the rest of this page.
@@ -434,8 +440,8 @@ export const threatModel: { heading: string; body: string }[] = [
     body: "The dashboard bind address is 127.0.0.1:52001; CORS is restricted to loopback origins; the session token is 256-bit random, validated in constant time, and never persisted to disk. This is not an exposure surface for an external network — it is an exposure surface for a local attacker who can read process memory.",
   },
   {
-    heading: "External paths are opt-in and narrow",
-    body: "Opt-in telemetry sends a fixed aggregate JSON payload (no source, paths, query text, or commit messages). Two configured cloud-model workflows can send data: ask sends sanitized, truncated context, and index --fast sends code chunks to a configured Gemini model for semantic extraction. Both are opt-in (require a configured API key) and neither is active in the default local workflow.",
+    heading: "Outbound traffic has distinct purposes",
+    body: "Opt-in telemetry sends an aggregate payload without project content. Model-assisted features send feature-specific inputs to configured origins. Release checks and updates request CLI release information or assets. The model-offline setting only governs model traffic.",
   },
 ];
 
@@ -443,7 +449,7 @@ export const nonGoals: string[] = [
   "Hosted-mode guarantees. The local-first engine does not promise the SLAs, RBAC, audit log retention, or team-scope guarantees of a hosted control plane. Hosted mode is planned and does not exist today.",
   "We are not SOC 2 certified or SOC 2 compliant. Ledgerful generates a local SOC 2-style evidence export from your ledger; we are not a certified audit firm and do not claim third-party SOC 2 attestation.",
   "FedRAMP, FIPS 140, or other government baselines. No claim is made about FedRAMP authorization, FIPS-validated cryptography, or comparable government certification.",
-  "Zero-network or zero-telemetry absolutes. The default Cargo feature set excludes telemetry; opt-in telemetry and the configured cloud-model ask and index --fast workflows are the outbound paths for project data. The optional viz command generates a local HTML file that loads the vis-network library from a public CDN when opened in a browser. Nothing here is a 'no network ever' guarantee.",
+  "Zero-network or zero-telemetry absolutes. The default Cargo feature set excludes telemetry. Network use depends on the command, configured model origins and opted-in features. The optional viz command generates local HTML that loads the vis-network library from a public CDN when opened in a browser.",
   "Air-gap. The engine can run fully offline, but this page does not claim that every install configuration is air-gapped. Operators are responsible for their own network posture.",
   "SSO / SAML / OIDC / SCIM / RBAC in the local daemon. None of these are implemented locally. They are planned for enterprise for a future control plane.",
 ];

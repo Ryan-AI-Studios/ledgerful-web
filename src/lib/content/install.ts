@@ -34,7 +34,7 @@ export const SCOOP_COMMANDS = [
 /** Community winget package (microsoft/winget-pkgs). */
 export const WINGET_COMMAND = "winget install Ledgerful.Ledgerful";
 
-/** One-line installers (download release archive when available; fall back to cargo). */
+/** One-line installers for signed GitHub release archives. */
 export const INSTALL_SCRIPT_UNIX =
   "curl -fsSL https://raw.githubusercontent.com/Ryan-AI-Studios/Ledgerful/main/install/install.sh | sh";
 
@@ -133,7 +133,10 @@ export const packageChannels: readonly InstallChannel[] = [
   },
 ];
 
-/** One-line release installers (download release archive when present). */
+const directArchivePrerequisite =
+  "Stable Cosign v3.1.3 or newer on PATH, installed from a trusted channel.";
+
+/** One-line installers for supported release archives. */
 export const scriptChannels: readonly InstallChannel[] = [
   {
     id: "install-sh",
@@ -142,7 +145,8 @@ export const scriptChannels: readonly InstallChannel[] = [
     status: "available",
     commands: [INSTALL_SCRIPT_UNIX],
     summary:
-      "Downloads the matching prebuilt release archive when one exists for your platform, then installs it under ~/.local/bin. Falls back to cargo install when no asset matches. Does not re-verify published .sha256 sidecars (use release verification docs for that).",
+      "Installs the verified release binary under ~/.local/bin on Intel or Apple Silicon macOS and x86-64 Linux.",
+    prereq: directArchivePrerequisite,
   },
   {
     id: "install-ps1",
@@ -151,6 +155,7 @@ export const scriptChannels: readonly InstallChannel[] = [
     status: "available",
     commands: [INSTALL_SCRIPT_WINDOWS],
     summary:
-      "Downloads the portable Windows zip when available and installs under %USERPROFILE%\\.ledgerful\\bin. Falls back to cargo install when needed. Does not re-verify published .sha256 sidecars (use release verification docs for that).",
+      "Installs the verified Windows x86-64 executable under %USERPROFILE%\\.ledgerful\\bin.",
+    prereq: directArchivePrerequisite,
   },
 ];

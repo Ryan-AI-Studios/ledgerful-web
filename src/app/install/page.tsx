@@ -269,15 +269,25 @@ export default function InstallPage() {
         <div className="install-script-block">
           <h3 id="one-line-installers">One-line release installers</h3>
           <p>
-            The scripts try the matching release archive. An unavailable or
-            failed archive install can trigger a source build from the current
-            <code> main</code> branch, which moves independently of the release tag.
-            These scripts do not check the published <code>.sha256</code>{" "}
-            sidecars. Use the{" "}
+            Get Cosign through a trusted package manager or follow the{" "}
+            <a
+              href="https://docs.sigstore.dev/cosign/system_config/installation/"
+              className="inline-link"
+            >
+              Sigstore installation guide
+            </a>
+            . Before extraction, both scripts verify the archive’s Sigstore
+            bundle against the Ledgerful release workflow for the selected tag
+            and the GitHub Actions OIDC issuer. See the{" "}
             <Link href="/docs/releases" className="inline-link">
               release verification docs
             </Link>{" "}
-            to install a verified prebuilt archive for a known release.
+            for manual verification. A missing archive or failed verification
+            stops the direct install. To build from source, follow the{" "}
+            <Link href="/docs/cli" className="inline-link">
+              Cargo source-install instructions
+            </Link>
+            .
           </p>
           <div className="install-channel-grid install-channel-grid--scripts">
             {scriptChannels.map((channel) => (

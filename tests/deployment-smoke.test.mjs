@@ -535,6 +535,57 @@ test("the smoke workflow releases the bypass only for an immutable probe from ma
   );
 });
 
+test("the smoke workflow admits only trusted manual dispatches and external successful deployment events", async () => {
+  const workflow = (await readFile(".github/workflows/deploy-smoke.yml", "utf8")).replace(/\r\n/g, "\n");
+  const resolveJob = workflow.match(/(?:^|\n)  resolve:\n([\s\S]*?)(?=\n  [A-Za-z0-9_-]+:|\s*$)/)?.[1];
+  assert.ok(resolveJob, "resolve job must exist");
+  const predicate = resolveJob.match(/^    if: >-\n((?:^      .*\n)+)/m)?.[1]
+    .split("\n").map((line) => line.trim()).filter(Boolean).join(" ");
+  assert.ok(predicate, "resolve.if must be a folded workflow expression");
+  assert.match(predicate, /^github\.repository == 'Ryan-AI-Studios\/ledgerful-web' && \(\(github\.event_name == 'workflow_dispatch' && github\.ref == 'refs\/heads\/main'\) \|\| \(github\.event_name == 'deployment_status' &&/);
+  assert.match(predicate, /github\.event\.deployment_status\.state == 'success' && github\.event\.deployment\.environment != 'vercel-web'\)\)$/);
+  assert.doesNotMatch(predicate, /github\.event\.deployment\.environment != 'vercel-web'.*workflow_dispatch/);
+
+  // Parse the workflow's known folded predicate shape into source atoms. This
+  // keeps fixture evaluation tied to the actual expression without eval.
+  const parsed = predicate.match(/^\s*(github\.[A-Za-z0-9_.]+\s*(?:==|!=)\s*'[^']*')\s*&&\s*\(\(([^()]*)\)\s*\|\|\s*\(([^()]*)\)\)\s*$/);
+  assert.ok(parsed, "resolve.if must have one repository clause and two grouped branches");
+  const parseAtom = (source) => {
+    const match = source.trim().match(/^(github\.[A-Za-z0-9_.]+)\s*(==|!=)\s*'([^']*)'$/);
+    assert.ok(match, `unsupported resolve.if atom: ${source}`);
+    return { path: match[1], operator: match[2], expected: match[3] };
+  };
+  const repositoryClause = parseAtom(parsed[1]);
+  const branches = [parsed[2], parsed[3]].map((branch) => branch.split(/\s+&&\s+/).map(parseAtom));
+  const lookup = {
+    "github.repository": "repository",
+    "github.event_name": "event_name",
+    "github.ref": "ref",
+    "github.event.deployment_status.state": "deploymentStatus",
+    "github.event.deployment.environment": "environment",
+  };
+  const matches = (atom, context) => {
+    const actual = String(context[lookup[atom.path]] ?? "").toLowerCase();
+    const equal = actual === atom.expected.toLowerCase();
+    return atom.operator === "==" ? equal : !equal;
+  };
+  const evaluate = (context) => {
+    return matches(repositoryClause, context) && branches.some((branch) => branch.every((atom) => matches(atom, context)));
+  };
+  const repository = "Ryan-AI-Studios/ledgerful-web";
+  const cases = [
+    ["canonical successful external deployment", { repository, event_name: "deployment_status", deploymentStatus: "success", environment: "Preview" }, true],
+    ["internal vercel-web success", { repository, event_name: "deployment_status", deploymentStatus: "success", environment: "vercel-web" }, false],
+    ["non-success deployment status", { repository, event_name: "deployment_status", deploymentStatus: "failure", environment: "Preview" }, false],
+    ["wrong repository", { repository: "someone/else", event_name: "deployment_status", deploymentStatus: "success", environment: "Preview" }, false],
+    ["manual main dispatch", { repository, event_name: "workflow_dispatch", ref: "refs/heads/main" }, true],
+    ["manual non-main dispatch", { repository, event_name: "workflow_dispatch", ref: "refs/heads/topic" }, false],
+  ];
+  for (const [name, fields, expected] of cases) {
+    assert.equal(evaluate({ repository: "", event_name: "", ref: "", deploymentStatus: "", environment: "", ...fields }), expected, name);
+  }
+});
+
 test("an immutable Preview mislabeled Production cannot release a bypass through the wrapper or direct checks", async () => {
   const previewOrigin = "https://ledgerful-8hcb0waf2-ryan-bourgoin-s-projects.vercel.app";
   const target = {

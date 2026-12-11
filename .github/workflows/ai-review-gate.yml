@@ -1,10 +1,10 @@
 name: AI Review Gate
 
 # Enforces the AI-code adversarial review protocol.
-# On PR open/synchronize, creates a `pending` status check for `ai-reviewed`.
+# On same-repository PR open/synchronize, creates a pending `ai-reviewed` status.
 # The orchestrator pushes `success` via `gh api` after an independent
 # adversarial review reports no blocking findings.
-# Branch protection requires this check before merge.
+# Reviewed Preview requires the owner's successful status on the exact head.
 
 on:
   pull_request:
@@ -12,21 +12,36 @@ on:
 
 permissions:
   statuses: write
-  contents: read
 
 jobs:
   pending-status:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Report read-only pull request
+        if: >-
+          github.event.pull_request.head.repo.full_name != github.repository ||
+          github.actor == 'dependabot[bot]' || github.event.pull_request.user.login == 'dependabot[bot]'
+        run: echo 'Skipped ai-reviewed status publication for a fork or Dependabot pull request. No status was written.'
       - name: Create pending ai-reviewed status
+        if: >-
+          github.event.pull_request.head.repo.full_name == github.repository &&
+          github.actor != 'dependabot[bot]' && github.event.pull_request.user.login != 'dependabot[bot]'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           REPO: ${{ github.repository }}
         run: |
-          curl -X POST \
+          if ! status="$(curl --silent --show-error --max-time 30 --output /dev/null --write-out '%{http_code}' -X POST \
             -H "Authorization: token $GH_TOKEN" \
             -H "Accept: application/vnd.github+json" \
+            -H "Content-Type: application/json" \
             "https://api.github.com/repos/$REPO/statuses/$PR_HEAD_SHA" \
-            -d '{"state":"pending","context":"ai-reviewed","description":"AI-code adversarial review pending — orchestrator sets success after cross-model review passes","target_url":"https://github.com/Ryan-AI-Studios/ledgerful-web/blob/main/.github/AI-CODE-REVIEW-PROTOCOL.md"}'
+            -d '{"state":"pending","context":"ai-reviewed","description":"AI-code adversarial review pending — orchestrator sets success after cross-model review passes","target_url":"https://github.com/Ryan-AI-Studios/ledgerful-web/blob/main/.github/AI-CODE-REVIEW-PROTOCOL.md"}')"; then
+            echo '::error::Could not reach the GitHub commit status API.'
+            exit 1
+          fi
+          if [ "$status" != 201 ]; then
+            echo "::error::GitHub did not create the ai-reviewed status (HTTP $status)."
+            exit 1
+          fi
+          echo 'Created pending ai-reviewed status.'

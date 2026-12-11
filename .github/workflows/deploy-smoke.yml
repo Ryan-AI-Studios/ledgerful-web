@@ -52,7 +52,9 @@ jobs:
     if: >-
       github.repository == 'Ryan-AI-Studios/ledgerful-web' &&
       ((github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
-      github.event.deployment_status.state == 'success')
+      (github.event_name == 'deployment_status' &&
+      github.event.deployment_status.state == 'success' &&
+      github.event.deployment.environment != 'vercel-web'))
     permissions:
       contents: read
       deployments: read

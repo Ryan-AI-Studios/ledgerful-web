@@ -79,7 +79,7 @@ export const readsLocally: string[] = [
   "config.toml — user configuration and feature flags",
   "~/.ledgerful/keys/ — Ed25519 signing key pair (read/write on first use)",
   "Selected configuration variables from the process environment, including model endpoints, model names, dimensions, and provider API keys",
-  "A repository-local .env file for those same named model settings and credentials when they are not already configured; Ledgerful does not sweep arbitrary environment variables",
+  "A repository-local .env file can supply supported provider API keys when it is a regular file at the repository root, ignored by Git and untracked. Ledgerful ignores model URLs and other settings in that file.",
 ];
 
 export const writesLocally: string[] = [
@@ -98,7 +98,7 @@ export const networkOutbound = {
   crashReporting:
     "None. Ledgerful does not integrate a crash reporter. Panics are handled by Rust's default behavior (stderr output) and are not transmitted anywhere. No crash data is ever sent to a remote service.",
   cloudModels:
-    "Model-assisted features use configured model origins. Ask can send relevant context to a selected provider. Semantic extraction, embedding and reranking use their configured endpoints. Set LEDGERFUL_NO_NETWORK=1 to disable all model endpoint access, including loopback. The commit hook drafts intent only with a plain HTTP loopback model and otherwise records the commit message.",
+    "Ask can send sanitized, truncated project context to a configured cloud model such as Gemini, Ollama Cloud or OpenRouter. Semantic extraction, embedding and reranking use their configured endpoints. Supported provider API keys can come from the process environment or a repository-local .env file, which must be a regular file at the repository root, ignored by Git and untracked. Model URLs and other settings in that file are ignored. Set LEDGERFUL_NO_NETWORK=1 to disable all model endpoint access, including loopback. The commit hook drafts intent only with a plain HTTP loopback model and otherwise records the commit message.",
 } as const;
 
 /**

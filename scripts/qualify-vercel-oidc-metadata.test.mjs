@@ -23,11 +23,12 @@ const claims = {
   run_id: "111", run_attempt: "1", runner_environment: "github-hosted",
 };
 
-function fixture({ subject = claims, siblingStatus = 403 } = {}) {
+function fixture({ subject = claims, siblingStatus = 403, aliasDeploymentId } = {}) {
   const calls = [];
-  const hostname = "ledgerful-4b3c04bzo-ryan-bourgoin-s-projects.vercel.app";
+  const hostname = "ledgerful-6mmzfojlr-ryan-bourgoin-s-projects.vercel.app";
   const projectId = "prj_hPZMXiFe9adD6YMuDQRNMIK9KLut";
-  const id = "dpl_3henCwkbFynLRoWzqbJN8om1jnZM";
+  const id = "dpl_6RnXzUvxdxxmQ5zueUT9AHaN4mjw";
+  const assignedId = aliasDeploymentId ?? id;
   const jwt = "header." + Buffer.from(JSON.stringify(subject)).toString("base64url") + ".signature";
   const fetchImpl = async (url, options) => {
     const parsed = new URL(url);
@@ -41,10 +42,11 @@ function fixture({ subject = claims, siblingStatus = 403 } = {}) {
     }
     assert.equal(options.headers.Authorization, "Bearer fake-vercel-token");
     if (parsed.pathname === "/v4/aliases/www.ledgerful.dev") return Response.json({
-      alias: "www.ledgerful.dev", projectId, deploymentId: id, deployment: { id, url: hostname }, uid: "alias_test", createdAt: 1,
+      alias: "www.ledgerful.dev", projectId, deploymentId: assignedId,
+      deployment: { id: assignedId, url: hostname }, uid: "alias_test", createdAt: 1,
     });
     if (parsed.pathname === "/v13/deployments/" + hostname) return Response.json({
-      id, url: hostname, projectId, readyState: "READY", target: "production", meta: { githubCommitSha: "392f6cfa9f3f0b74b6b68ed7ab22461b3254b730" },
+      id, url: hostname, projectId, readyState: "READY", target: "production", meta: { githubCommitSha: "f465443eb05c50ac73dd6d2decc28837ac62e55a" },
     });
     return new Response(null, { status: siblingStatus });
   };
@@ -60,11 +62,17 @@ test("one exchange, exact metadata endpoints, and denied known sibling", async (
   assert.deepEqual(calls.slice(1).map(([url]) => url.href), [
     "https://api.vercel.com/login/oauth/token",
     "https://api.vercel.com/v4/aliases/www.ledgerful.dev?projectId=prj_hPZMXiFe9adD6YMuDQRNMIK9KLut&slug=ryan-bourgoin-s-projects",
-    "https://api.vercel.com/v13/deployments/ledgerful-4b3c04bzo-ryan-bourgoin-s-projects.vercel.app?teamId=team_o9nNTbdLvS8IZevdRRvRWbOu",
+    "https://api.vercel.com/v13/deployments/ledgerful-6mmzfojlr-ryan-bourgoin-s-projects.vercel.app?teamId=team_o9nNTbdLvS8IZevdRRvRWbOu",
     "https://api.vercel.com/v13/deployments/ledgerful-frontend-l1br4q0ah-ryan-bourgoin-s-projects.vercel.app?teamId=team_o9nNTbdLvS8IZevdRRvRWbOu",
     "https://api.vercel.com/v4/aliases/ledgerful-frontend.vercel.app?projectId=prj_vOaA14PKvnWfkYYLsdRsVtSko7Q6&slug=ryan-bourgoin-s-projects",
   ]);
   assert.ok(calls.every(([, options]) => options.redirect === "error"));
+});
+
+test("a stale website alias refuses the trial before dashboard reads", async () => {
+  const { calls, fetchImpl } = fixture({ aliasDeploymentId: "dpl_3henCwkbFynLRoWzqbJN8om1jnZM" });
+  await assert.rejects(qualify(env, fetchImpl), /Website deployment and alias assignment differ/);
+  assert.equal(calls.length, 4);
 });
 
 test("invalid host context or workflow claim blocks exchange", async () => {

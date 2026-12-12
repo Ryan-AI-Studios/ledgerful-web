@@ -1,0 +1,26 @@
+name: Vercel OIDC metadata qualification
+
+on: workflow_dispatch
+
+permissions: {}
+
+jobs:
+  qualify:
+    if: >-
+      github.repository == 'Ryan-AI-Studios/ledgerful-web' &&
+      github.repository_id == '1280786427' && github.ref == 'refs/heads/main' &&
+      github.ref_protected && github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Exchange once and qualify the website metadata scope
+        run: node scripts/qualify-vercel-oidc-metadata.mjs
+        env:
+          PROTECTED_REF: ${{ github.ref_protected }}

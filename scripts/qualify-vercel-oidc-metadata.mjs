@@ -1,0 +1,123 @@
+import { pathToFileURL } from "node:url";
+import { immutableOrigin, resolvePrebuiltDeployment } from "./lib/deployment-target.mjs";
+import { readAliasAssignment } from "./lib/vercel-deployment.mjs";
+
+const repository = "Ryan-AI-Studios/ledgerful-web";
+const repositoryId = "1280786427";
+const ownerId = "156494218";
+const ref = "refs/heads/main";
+const workflowRef = repository + "/.github/workflows/vercel-oidc-metadata-qualification.yml@" + ref;
+const issuer = "https://token.actions.githubusercontent.com";
+const audience = "https://vercel.com/ryan-bourgoin-s-projects/ledgerful-web/metadata-qualification";
+const api = "https://api.vercel.com";
+const teamSlug = "ryan-bourgoin-s-projects";
+const websiteProject = "prj_hPZMXiFe9adD6YMuDQRNMIK9KLut";
+const websiteHost = "ledgerful-4b3c04bzo-ryan-bourgoin-s-projects.vercel.app";
+const deploymentId = "dpl_3henCwkbFynLRoWzqbJN8om1jnZM";
+const policy = "pol_58277507-e6c8-45d8-8328-6395da655f23";
+const deployedSha = "392f6cfa9f3f0b74b6b68ed7ab22461b3254b730";
+const teamId = "team_o9nNTbdLvS8IZevdRRvRWbOu";
+const siblingProject = "prj_vOaA14PKvnWfkYYLsdRsVtSko7Q6";
+const siblingHost = "ledgerful-frontend-l1br4q0ah-ryan-bourgoin-s-projects.vercel.app";
+const siblingAlias = "ledgerful-frontend.vercel.app";
+const sha = /^[a-f0-9]{40}$/;
+
+function ensure(condition, message) {
+  if (!condition) throw new Error(message);
+}
+
+function validated(value, pattern, label) {
+  ensure(typeof value === "string" && pattern.test(value), "Missing or invalid " + label);
+  return value;
+}
+
+async function requestJson(fetchImpl, url, options, stage) {
+  const response = await fetchImpl(url, {
+    ...options, cache: "no-store", redirect: "error", signal: AbortSignal.timeout(15_000),
+  });
+  ensure(response.ok, stage + " rejected");
+  return response.json();
+}
+
+export async function qualify(env, fetchImpl) {
+  for (const [key, expected] of Object.entries({
+    GITHUB_ACTIONS: "true", RUNNER_OS: "Linux", RUNNER_ENVIRONMENT: "github-hosted",
+    GITHUB_REPOSITORY: repository, GITHUB_REPOSITORY_ID: repositoryId,
+    GITHUB_REF: ref, GITHUB_WORKFLOW_REF: workflowRef, GITHUB_EVENT_NAME: "workflow_dispatch",
+    PROTECTED_REF: "true",
+  })) ensure(env[key] === expected, "Invalid GitHub context: " + key);
+  const gitSha = validated(env.GITHUB_SHA, sha, "workflow commit");
+  const origin = immutableOrigin("https://" + websiteHost);
+  const gh = new URL(env.ACTIONS_ID_TOKEN_REQUEST_URL);
+  ensure(gh.protocol === "https:" && gh.hostname.endsWith(".actions.githubusercontent.com")
+    && !gh.username && !gh.password && !gh.port && !gh.hash, "Invalid GitHub OIDC endpoint");
+  gh.searchParams.set("audience", audience);
+  const requestToken = validated(env.ACTIONS_ID_TOKEN_REQUEST_TOKEN, /^\S+$/, "OIDC request authority");
+  const issued = await requestJson(fetchImpl, gh, {
+    headers: { Authorization: "Bearer " + requestToken },
+  }, "GitHub OIDC request");
+  const jwt = validated(issued.value, /^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/, "GitHub OIDC response");
+  // Inspect the directly obtained claims before exchange. Vercel verifies the signature.
+  const claims = JSON.parse(Buffer.from(jwt.split(".")[1], "base64url"));
+  for (const [key, expected] of Object.entries({
+    iss: issuer, aud: audience, sub: "repo:" + repository + ":ref:" + ref,
+    repository, repository_id: repositoryId, repository_owner: "Ryan-AI-Studios",
+    repository_owner_id: ownerId, ref, ref_type: "branch", event_name: "workflow_dispatch",
+    workflow_ref: workflowRef, workflow_sha: gitSha, sha: gitSha,
+    run_id: validated(env.GITHUB_RUN_ID, /^\d+$/, "run ID"),
+    run_attempt: validated(env.GITHUB_RUN_ATTEMPT, /^\d+$/, "run attempt"),
+    runner_environment: "github-hosted",
+  })) ensure(claims[key] === expected, "OIDC claim differs: " + key);
+  ensure(!Object.hasOwn(claims, "environment"), "Unexpected GitHub environment");
+
+  const subject = await requestJson(fetchImpl, api + "/login/oauth/token", {
+    method: "POST",
+    headers: { "content-type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({
+      grant_type: "urn:ietf:params:oauth:grant-type:token-exchange",
+      client_id: "cl_HYyOPBNtFMfHhaUn9L4QPfTZz6TP47bp",
+      subject_token_type: "urn:ietf:params:oauth:token-type:id_token",
+      requested_token_type: "urn:ietf:params:oauth:token-type:access_token",
+      team_id_or_slug: teamId,
+      policy_id: policy,
+      subject_token: jwt,
+    }),
+  }, "Vercel CLI token exchange");
+  const token = validated(subject.access_token, /^\S+$/, "Vercel CLI access token");
+  ensure(subject.token_type == null || /^Bearer$/i.test(subject.token_type), "Unexpected Vercel token type");
+  ensure(subject.expires_in == null || (Number.isSafeInteger(subject.expires_in) && subject.expires_in > 0),
+    "Unexpected Vercel token lifetime");
+
+  const assignment = await readAliasAssignment(origin, token, fetchImpl);
+  await resolvePrebuiltDeployment({
+    vercelDeploymentId: deploymentId, origin, sha: deployedSha, environment: "Production",
+    target: "public-alias", token, teamId, projectId: websiteProject, fetchImpl,
+  });
+  ensure(assignment.deploymentId === deploymentId && assignment.projectId === websiteProject,
+    "Website deployment and alias assignment differ");
+
+  const rejected = [];
+  for (const url of [
+    api + "/v13/deployments/" + siblingHost + "?teamId=" + teamId,
+    api + "/v4/aliases/" + siblingAlias + "?projectId=" + siblingProject + "&slug=" + teamSlug,
+  ]) {
+    const response = await fetchImpl(url, {
+      headers: { Authorization: "Bearer " + token }, cache: "no-store", redirect: "error",
+      signal: AbortSignal.timeout(15_000),
+    });
+    ensure([403, 404].includes(response.status), "Sibling permission denial was not established");
+    await response.body?.cancel();
+    rejected.push(response.status);
+  }
+  return { websiteDeployment: "READY", websiteAlias: "match", siblingDeployment: rejected[0], siblingAlias: rejected[1] };
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  try {
+    console.log(JSON.stringify(await qualify(process.env, fetch)));
+  } catch {
+    // Provider errors and response bodies can contain sensitive material.
+    console.error("Vercel OIDC metadata qualification failed. No provider response was logged.");
+    process.exitCode = 1;
+  }
+}

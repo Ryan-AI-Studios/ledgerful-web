@@ -52,7 +52,8 @@ The probe reuses the smoke's deployment and alias readers on the website,
 then tries the exact sibling deployment and alias URLs in that same team.
 Only 403 or 404 from both known-existing sibling resources counts as denial.
 The access token exists only inside the Node process. The job logs only the
-four result statuses on success and a generic failure otherwise.
+four result statuses on success. On failure it records the fixed stage name
+and HTTP status when one exists.
 
 Local verification uses stubbed network transport:
 

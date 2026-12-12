@@ -12,10 +12,10 @@ const audience = "https://vercel.com/ryan-bourgoin-s-projects/ledgerful-web/meta
 const api = "https://api.vercel.com";
 const teamSlug = "ryan-bourgoin-s-projects";
 const websiteProject = "prj_hPZMXiFe9adD6YMuDQRNMIK9KLut";
-const websiteHost = "ledgerful-4b3c04bzo-ryan-bourgoin-s-projects.vercel.app";
-const deploymentId = "dpl_3henCwkbFynLRoWzqbJN8om1jnZM";
+const websiteHost = "ledgerful-6mmzfojlr-ryan-bourgoin-s-projects.vercel.app";
+const deploymentId = "dpl_6RnXzUvxdxxmQ5zueUT9AHaN4mjw";
 const policy = "pol_58277507-e6c8-45d8-8328-6395da655f23";
-const deployedSha = "392f6cfa9f3f0b74b6b68ed7ab22461b3254b730";
+const deployedSha = "f465443eb05c50ac73dd6d2decc28837ac62e55a";
 const teamId = "team_o9nNTbdLvS8IZevdRRvRWbOu";
 const siblingProject = "prj_vOaA14PKvnWfkYYLsdRsVtSko7Q6";
 const siblingHost = "ledgerful-frontend-l1br4q0ah-ryan-bourgoin-s-projects.vercel.app";
@@ -39,7 +39,8 @@ async function requestJson(fetchImpl, url, options, stage) {
   return response.json();
 }
 
-export async function qualify(env, fetchImpl) {
+export async function qualify(env, fetchImpl, stage = () => {}) {
+  stage("github-context");
   for (const [key, expected] of Object.entries({
     GITHUB_ACTIONS: "true", RUNNER_OS: "Linux", RUNNER_ENVIRONMENT: "github-hosted",
     GITHUB_REPOSITORY: repository, GITHUB_REPOSITORY_ID: repositoryId,
@@ -53,9 +54,11 @@ export async function qualify(env, fetchImpl) {
     && !gh.username && !gh.password && !gh.port && !gh.hash, "Invalid GitHub OIDC endpoint");
   gh.searchParams.set("audience", audience);
   const requestToken = validated(env.ACTIONS_ID_TOKEN_REQUEST_TOKEN, /^\S+$/, "OIDC request authority");
+  stage("github-oidc-assertion");
   const issued = await requestJson(fetchImpl, gh, {
     headers: { Authorization: "Bearer " + requestToken },
   }, "GitHub OIDC request");
+  stage("github-oidc-claims");
   const jwt = validated(issued.value, /^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/, "GitHub OIDC response");
   // Inspect the directly obtained claims before exchange. Vercel verifies the signature.
   const claims = JSON.parse(Buffer.from(jwt.split(".")[1], "base64url"));
@@ -70,6 +73,7 @@ export async function qualify(env, fetchImpl) {
   })) ensure(claims[key] === expected, "OIDC claim differs: " + key);
   ensure(!Object.hasOwn(claims, "environment"), "Unexpected GitHub environment");
 
+  stage("vercel-token-exchange");
   const subject = await requestJson(fetchImpl, api + "/login/oauth/token", {
     method: "POST",
     headers: { "content-type": "application/x-www-form-urlencoded" },
@@ -88,7 +92,9 @@ export async function qualify(env, fetchImpl) {
   ensure(subject.expires_in == null || (Number.isSafeInteger(subject.expires_in) && subject.expires_in > 0),
     "Unexpected Vercel token lifetime");
 
+  stage("website-alias");
   const assignment = await readAliasAssignment(origin, token, fetchImpl);
+  stage("website-deployment");
   await resolvePrebuiltDeployment({
     vercelDeploymentId: deploymentId, origin, sha: deployedSha, environment: "Production",
     target: "public-alias", token, teamId, projectId: websiteProject, fetchImpl,
@@ -97,10 +103,11 @@ export async function qualify(env, fetchImpl) {
     "Website deployment and alias assignment differ");
 
   const rejected = [];
-  for (const url of [
-    api + "/v13/deployments/" + siblingHost + "?teamId=" + teamId,
-    api + "/v4/aliases/" + siblingAlias + "?projectId=" + siblingProject + "&slug=" + teamSlug,
+  for (const [kind, url] of [
+    ["dashboard-deployment", api + "/v13/deployments/" + siblingHost + "?teamId=" + teamId],
+    ["dashboard-alias", api + "/v4/aliases/" + siblingAlias + "?projectId=" + siblingProject + "&slug=" + teamSlug],
   ]) {
+    stage(kind);
     const response = await fetchImpl(url, {
       headers: { Authorization: "Bearer " + token }, cache: "no-store", redirect: "error",
       signal: AbortSignal.timeout(15_000),
@@ -112,12 +119,35 @@ export async function qualify(env, fetchImpl) {
   return { websiteDeployment: "READY", websiteAlias: "match", siblingDeployment: rejected[0], siblingAlias: rejected[1] };
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+export async function runQualification(env, fetchImpl) {
+  let stage = "startup";
+  let httpStatus;
   try {
-    console.log(JSON.stringify(await qualify(process.env, fetch)));
+    const result = await qualify(env, async (...args) => {
+      httpStatus = undefined;
+      const response = await fetchImpl(...args);
+      httpStatus = response.status;
+      return response;
+    }, (name) => {
+      stage = name;
+      httpStatus = undefined;
+    });
+    return { ok: true, output: result };
   } catch {
-    // Provider errors and response bodies can contain sensitive material.
-    console.error("Vercel OIDC metadata qualification failed. No provider response was logged.");
+    // The stage names are fixed and fetch supplies only a numeric HTTP status.
+    // Never log the exception, request, response body or provider headers.
+    const status = Number.isInteger(httpStatus) && httpStatus >= 100 && httpStatus <= 599
+      ? httpStatus : undefined;
+    return { ok: false, output: { outcome: "failed", stage, httpStatus: status } };
+  }
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const result = await runQualification(process.env, fetch);
+  if (result.ok) {
+    console.log(JSON.stringify(result.output));
+  } else {
+    console.error(JSON.stringify(result.output));
     process.exitCode = 1;
   }
 }

@@ -11,7 +11,7 @@ export type LaunchFact = {
 
 const wingetCatalog = {
   version: "0.2.21",
-  observedAt: "2026-12-11",
+  observedAt: "2026-12-12",
 } as const;
 
 export const wingetCatalogNote =
@@ -74,7 +74,7 @@ export const launchTruth = {
       label: "MCP npm package",
       status: "resolved",
       value: "Published on npm",
-      note: "@ledgerful/mcp-server is published on the public npm registry at version 0.1.32 (engine pin v0.2.23). The GitHub release includes the ledgerful-mcp-server-0.1.32.tgz wrapper. On Windows, npm 0.1.32 can fail to unpack the engine ZIP. Install the signed Windows binary and run ledgerful mcp.",
+      note: "@ledgerful/mcp-server is published on the public npm registry at version 0.1.32 (engine pin v0.2.23). The GitHub release includes the ledgerful-mcp-server-0.1.32.tgz wrapper. Windows users may hit a known engine ZIP extraction failure in npm 0.1.32. The signed Windows CLI runs the same MCP server.",
       name: "@ledgerful/mcp-server",
       version: "0.1.32",
       engineTag: "v0.2.23",

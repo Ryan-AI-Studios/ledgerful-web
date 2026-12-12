@@ -41,6 +41,12 @@ export default function DocsMcpPage() {
             <strong>npm package published:</strong> {mcpPackage.note}
           </p>
           <p className="u-space-top-12">
+            On Windows, <Link href="/install#one-line-installers">install the signed CLI</Link>{" "}
+            and run <code>ledgerful mcp</code> from the repository root. If your client needs the
+            npm wrapper, set <code>LEDGERFUL_MCP_BIN_OVERRIDE</code> in the client environment
+            to the absolute path of the installed <code>ledgerful.exe</code>.
+          </p>
+          <p className="u-space-top-12">
             On macOS and Linux, start the npm wrapper with:
             <br />
             <code>

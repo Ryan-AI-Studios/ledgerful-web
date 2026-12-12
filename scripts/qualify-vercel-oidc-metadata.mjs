@@ -12,10 +12,10 @@ const audience = "https://vercel.com/ryan-bourgoin-s-projects/ledgerful-web/meta
 const api = "https://api.vercel.com";
 const teamSlug = "ryan-bourgoin-s-projects";
 const websiteProject = "prj_hPZMXiFe9adD6YMuDQRNMIK9KLut";
-const websiteHost = "ledgerful-6mmzfojlr-ryan-bourgoin-s-projects.vercel.app";
-const deploymentId = "dpl_6RnXzUvxdxxmQ5zueUT9AHaN4mjw";
+const websiteHost = "ledgerful-enbcyeyt6-ryan-bourgoin-s-projects.vercel.app";
+const deploymentId = "dpl_BLiWYH5YWAA4i812Gm7hq35aAHVF";
 const policy = "pol_58277507-e6c8-45d8-8328-6395da655f23";
-const deployedSha = "f465443eb05c50ac73dd6d2decc28837ac62e55a";
+const deployedSha = "1d018e492c77cf1539fba0155bd673fc9b4731d2";
 const teamId = "team_o9nNTbdLvS8IZevdRRvRWbOu";
 const siblingProject = "prj_vOaA14PKvnWfkYYLsdRsVtSko7Q6";
 const siblingHost = "ledgerful-frontend-l1br4q0ah-ryan-bourgoin-s-projects.vercel.app";
@@ -37,6 +37,38 @@ async function requestJson(fetchImpl, url, options, stage) {
   });
   ensure(response.ok, stage + " rejected");
   return response.json();
+}
+
+function validHttpStatus(status) {
+  return Number.isInteger(status) && status >= 100 && status <= 599 ? status : undefined;
+}
+
+async function observeMetadata(stage, acceptedStatus, fetchImpl, check) {
+  let httpStatus;
+  let matched = false;
+  try {
+    const identityMatches = await check(async (...args) => {
+      const response = await fetchImpl(...args);
+      httpStatus = validHttpStatus(response.status);
+      return response;
+    });
+    matched = identityMatches && acceptedStatus.includes(httpStatus);
+  } catch {
+    // Retain the endpoint label and status only. A body, header or thrown error
+    // can contain credentials or protected data.
+  }
+  return { stage, matched, httpStatus };
+}
+
+function observeDeploymentScope(stage, url, token, fetchImpl) {
+  return observeMetadata(stage, [403, 404], fetchImpl, async (fetchObserved) => {
+    const response = await fetchObserved(url, {
+      headers: { Authorization: "Bearer " + token }, cache: "no-store", redirect: "error",
+      signal: AbortSignal.timeout(15_000),
+    });
+    await response.body?.cancel();
+    return true;
+  });
 }
 
 export async function qualify(env, fetchImpl, stage = () => {}) {
@@ -92,38 +124,29 @@ export async function qualify(env, fetchImpl, stage = () => {}) {
   ensure(subject.expires_in == null || (Number.isSafeInteger(subject.expires_in) && subject.expires_in > 0),
     "Unexpected Vercel token lifetime");
 
-  stage("website-alias");
-  const assignment = await readAliasAssignment(origin, token, fetchImpl);
-  stage("website-deployment");
-  await resolvePrebuiltDeployment({
-    vercelDeploymentId: deploymentId, origin, sha: deployedSha, environment: "Production",
-    target: "public-alias", token, teamId, projectId: websiteProject, fetchImpl,
-  });
-  ensure(assignment.deploymentId === deploymentId && assignment.projectId === websiteProject,
-    "Website deployment and alias assignment differ");
-
-  const rejected = [];
-  for (const [kind, url] of [
-    ["dashboard-deployment", api + "/v13/deployments/" + siblingHost + "?teamId=" + teamId],
-    ["dashboard-alias", api + "/v4/aliases/" + siblingAlias + "?projectId=" + siblingProject + "&slug=" + teamSlug],
-  ]) {
-    stage(kind);
-    const response = await fetchImpl(url, {
-      headers: { Authorization: "Bearer " + token }, cache: "no-store", redirect: "error",
-      signal: AbortSignal.timeout(15_000),
+  const websiteDeployment = await observeMetadata("website-deployment", [200], fetchImpl, async (fetchObserved) => {
+    await resolvePrebuiltDeployment({
+      vercelDeploymentId: deploymentId, origin, sha: deployedSha, environment: "Production",
+      target: "public-alias", token, teamId, projectId: websiteProject, fetchImpl: fetchObserved,
     });
-    ensure([403, 404].includes(response.status), "Sibling permission denial was not established");
-    await response.body?.cancel();
-    rejected.push(response.status);
-  }
-  return { websiteDeployment: "READY", websiteAlias: "match", siblingDeployment: rejected[0], siblingAlias: rejected[1] };
+    return true;
+  });
+  const websiteAlias = await observeMetadata("website-alias", [200], fetchImpl, async (fetchObserved) => {
+    const assignment = await readAliasAssignment(origin, token, fetchObserved);
+    return assignment.deploymentId === deploymentId && assignment.projectId === websiteProject;
+  });
+  const dashboardDeployment = await observeDeploymentScope("dashboard-deployment",
+    api + "/v13/deployments/" + siblingHost + "?teamId=" + teamId, token, fetchImpl);
+  const dashboardAlias = await observeDeploymentScope("dashboard-alias",
+    api + "/v4/aliases/" + siblingAlias + "?projectId=" + siblingProject + "&slug=" + teamSlug, token, fetchImpl);
+  return [websiteDeployment, websiteAlias, dashboardDeployment, dashboardAlias];
 }
 
 export async function runQualification(env, fetchImpl) {
   let stage = "startup";
   let httpStatus;
   try {
-    const result = await qualify(env, async (...args) => {
+    const observations = await qualify(env, async (...args) => {
       httpStatus = undefined;
       const response = await fetchImpl(...args);
       httpStatus = response.status;
@@ -132,13 +155,12 @@ export async function runQualification(env, fetchImpl) {
       stage = name;
       httpStatus = undefined;
     });
-    return { ok: true, output: result };
+    const ok = observations.every((entry) => entry.matched);
+    return { ok, output: { outcome: ok ? "metadata-checks-matched" : "metadata-checks-incomplete", observations } };
   } catch {
     // The stage names are fixed and fetch supplies only a numeric HTTP status.
     // Never log the exception, request, response body or provider headers.
-    const status = Number.isInteger(httpStatus) && httpStatus >= 100 && httpStatus <= 599
-      ? httpStatus : undefined;
-    return { ok: false, output: { outcome: "failed", stage, httpStatus: status } };
+    return { ok: false, output: { outcome: "failed", stage, httpStatus: validHttpStatus(httpStatus) } };
   }
 }
 

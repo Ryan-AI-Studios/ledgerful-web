@@ -51,9 +51,14 @@ with the authorized owner credential immediately before the probe. A sibling
 The probe reuses the smoke's deployment and alias readers on the website,
 then tries the exact sibling deployment and alias URLs in that same team.
 Only 403 or 404 from both known-existing sibling resources counts as denial.
-The access token exists only inside the Node process. The job logs only the
-four result statuses on success. On failure it records the fixed stage name
-and HTTP status when one exists.
+The access token exists only inside the Node process. The workflow measures
+the website deployment, website alias, dashboard deployment and dashboard
+alias separately. Each observation contains its fixed endpoint name, whether
+it matched the expected result, and an HTTP status when one exists. A failure
+at one metadata endpoint leaves the other observations available for diagnosis.
+Every endpoint must match for the diagnostic to exit successfully. An error in
+the GitHub context, claim check or token exchange stops before metadata reads.
+The job does not record response bodies, headers, credentials or error text.
 
 Local verification uses stubbed network transport:
 

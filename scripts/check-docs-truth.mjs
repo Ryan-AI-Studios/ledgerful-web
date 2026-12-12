@@ -306,6 +306,22 @@ function hasAncestor(node, predicate) {
   }
 }
 
+// Verify that the published npm version’s Windows workaround is actionable.
+{
+  const doc = parseHtml(pages["mcp"]);
+  const installerLinks = collectElements(doc, (node) => node.tagName === "a" &&
+    getAttr(node, "href") === "/install#one-line-installers");
+  const installerTargets = collectElements(parseHtml(installHtml), (node) =>
+    getAttr(node, "id") === "one-line-installers");
+  const wrapperOverride = collectElements(doc, (node) => node.tagName === "code" &&
+    getText(node).trim() === "LEDGERFUL_MCP_BIN_OVERRIDE");
+  if (installerLinks.length === 0 || installerTargets.length === 0 ||
+      wrapperOverride.length === 0 ||
+      !getText(doc).includes("On macOS and Linux, start the npm wrapper with:")) {
+    failures.push("Assert 2a FAIL [docs/mcp]: Windows installer link or target, executable override, or Unix npm scope missing");
+  }
+}
+
 // ── Assert 3: /docs/mcp — no premature npmjs.com link before package is live ──
 // (Package is now published on npm; a link to npmjs.com is acceptable)
 // Removed — no assertion needed.

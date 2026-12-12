@@ -14,7 +14,7 @@ jobs:
     timeout-minutes: 12
     env:
       ENABLE_SOC2_MAPPING: "false"
-      WEBSITE_TREE: "b100e40636219fb363ae66a6bbc605e1106b7032"
+      WEBSITE_TREE: "25d949291e76ecd60ef38b247ce8c92f66b3a166"
       WORKFLOW_FILE: ".github/workflows/verify-v023-website-build.yml"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -43,7 +43,7 @@ jobs:
           if ! test -f "$mcp_doc"; then
             mcp_doc=".next/server/app/docs/mcp/index.html"
           fi
-          grep -qF 'npm 0.1.32 can fail to unpack the engine ZIP' "$mcp_doc"
+          grep -qF 'known engine ZIP extraction failure' "$mcp_doc"
           grep -qF 'On macOS and Linux, start the npm wrapper with:' "$mcp_doc"
           git diff --exit-code
           printf -- 'Verified source tree: %s\n' "$WEBSITE_TREE" >> "$GITHUB_STEP_SUMMARY"

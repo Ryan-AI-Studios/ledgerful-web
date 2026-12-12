@@ -119,25 +119,35 @@ export async function qualify(env, fetchImpl, stage = () => {}) {
   return { websiteDeployment: "READY", websiteAlias: "match", siblingDeployment: rejected[0], siblingAlias: rejected[1] };
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+export async function runQualification(env, fetchImpl) {
   let stage = "startup";
   let httpStatus;
   try {
-    const result = await qualify(process.env, async (...args) => {
-      const response = await fetch(...args);
+    const result = await qualify(env, async (...args) => {
+      httpStatus = undefined;
+      const response = await fetchImpl(...args);
       httpStatus = response.status;
       return response;
     }, (name) => {
       stage = name;
       httpStatus = undefined;
     });
-    console.log(JSON.stringify(result));
+    return { ok: true, output: result };
   } catch {
     // The stage names are fixed and fetch supplies only a numeric HTTP status.
     // Never log the exception, request, response body or provider headers.
     const status = Number.isInteger(httpStatus) && httpStatus >= 100 && httpStatus <= 599
       ? httpStatus : undefined;
-    console.error(JSON.stringify({ outcome: "failed", stage, httpStatus: status }));
+    return { ok: false, output: { outcome: "failed", stage, httpStatus: status } };
+  }
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const result = await runQualification(process.env, fetch);
+  if (result.ok) {
+    console.log(JSON.stringify(result.output));
+  } else {
+    console.error(JSON.stringify(result.output));
     process.exitCode = 1;
   }
 }

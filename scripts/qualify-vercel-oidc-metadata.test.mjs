@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { qualify } from "./qualify-vercel-oidc-metadata.mjs";
+import { qualify, runQualification } from "./qualify-vercel-oidc-metadata.mjs";
 
 const repository = "Ryan-AI-Studios/ledgerful-web";
 const workflowRef = repository + "/.github/workflows/vercel-oidc-metadata-qualification.yml@refs/heads/main";
@@ -93,4 +93,34 @@ test("sanitized stages show which fixed endpoint was attempted", async () => {
   await assert.rejects(qualify(env, fixture({ subject: { ...claims, aud: "wrong" } }).fetchImpl,
     (...args) => failure.push(args)), /OIDC claim differs: aud/);
   assert.deepEqual(failure, [["github-context"], ["github-oidc-assertion"], ["github-oidc-claims"]]);
+});
+
+test("failure output contains only the stage and an optional valid status", async () => {
+  const { fetchImpl } = fixture();
+  const serialized = (result) => JSON.parse(JSON.stringify(result));
+  for (const status of [403, 900]) {
+    const result = await runQualification(env, async (url, options) => {
+      if (new URL(url).pathname === "/login/oauth/token") {
+        return {
+          ok: false, status,
+          headers: { Authorization: "fake-provider-header" },
+          async json() { throw new Error("fake-provider-response-body"); },
+        };
+      }
+      return fetchImpl(url, options);
+    });
+    const output = { outcome: "failed", stage: "vercel-token-exchange" };
+    if (status === 403) output.httpStatus = status;
+    assert.deepEqual(serialized(result), { ok: false, output });
+  }
+
+  const rejected = await runQualification(env, async (url, options) => {
+    if (new URL(url).pathname === "/login/oauth/token") {
+      throw new Error("fake-provider-secret");
+    }
+    return fetchImpl(url, options);
+  });
+  assert.deepEqual(serialized(rejected), {
+    ok: false, output: { outcome: "failed", stage: "vercel-token-exchange" },
+  });
 });

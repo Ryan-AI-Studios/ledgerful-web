@@ -1,0 +1,49 @@
+name: Verify v0.2.23 website draft on GitHub
+on:
+  push:
+    branches:
+      - proof/verify-v023-website-build
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Website build with exact release facts and Windows MCP guidance
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      ENABLE_SOC2_MAPPING: "false"
+      WEBSITE_TREE: "cf8701f208f23dee999c33e98f483c27adefc07a"
+      WORKFLOW_FILE: ".github/workflows/verify-v023-website-build.yml"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check out the exact reviewed site source in the hosted runner
+        shell: bash
+        run: |
+          set -euo pipefail
+          git log -1 --format=%B | grep -qiF '[no-vercel-deploy]'
+          git rm -f -- "$WORKFLOW_FILE"
+          test "$(git write-tree)" = "$WEBSITE_TREE"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          cache: npm
+      - name: Build and verify the published facts copy
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm ci
+          npm run test:launch-truth
+          npm run build
+          node scripts/check-docs-truth.mjs
+          mcp_doc=".next/server/app/docs/mcp.html"
+          if ! test -f "$mcp_doc"; then
+            mcp_doc=".next/server/app/docs/mcp/index.html"
+          fi
+          grep -qF 'npm 0.1.32 can fail to unpack the engine ZIP' "$mcp_doc"
+          grep -qF 'On macOS and Linux, start the npm wrapper with:' "$mcp_doc"
+          git diff --exit-code
+          printf -- 'Verified source tree: %s\n' "$WEBSITE_TREE" >> "$GITHUB_STEP_SUMMARY"

@@ -74,10 +74,10 @@ export const launchTruth = {
       label: "MCP npm package",
       status: "resolved",
       value: "Published on npm",
-      note: "@ledgerful/mcp-server is published on the public npm registry at version 0.1.32 (engine pin v0.2.23). The GitHub release includes the ledgerful-mcp-server-0.1.32.tgz wrapper. On Windows, npm 0.1.32 may fail during postinstall. The Windows CLI from the GitHub release runs the same MCP server.",
+      note: "@ledgerful/mcp-server is published on the public npm registry at version 0.1.33 (engine pin v0.2.24). The GitHub release includes the ledgerful-mcp-server-0.1.33.tgz wrapper.",
       name: "@ledgerful/mcp-server",
-      version: "0.1.32",
-      engineTag: "v0.2.23",
+      version: "0.1.33",
+      engineTag: "v0.2.24",
       registryUrl:
         "https://registry.npmjs.org/@ledgerful%2fmcp-server/latest",
       publiclyAvailable: true,
@@ -85,11 +85,11 @@ export const launchTruth = {
     release: {
       label: "Release downloads and checksums",
       status: "resolved",
-      value: "v0.2.23 with SHA-256 checksums, SBOM, and cosign signing",
-      note: `GitHub Release v0.2.23 includes four platform archives with SHA-256 checksums, signed CycloneDX SBOMs for the engine and MCP wrapper, and GitHub provenance and SBOM attestations for the archives and wrapper tarball. Homebrew and Scoop manifests match the release checksums. ${wingetCatalogNote}`,
-      tag: "v0.2.23",
-      linuxX64Sha256: "a47262707ec904e4be2935fa6535fc610b5e3b3adb9ea87cbc08075bbcb657f1",
-      localSourceVersion: "0.2.23",
+      value: "v0.2.24 with SHA-256 checksums, SBOM, and cosign signing",
+      note: `GitHub Release v0.2.24 includes four platform archives with SHA-256 checksums, signed CycloneDX SBOMs for the engine and MCP wrapper, and GitHub provenance and SBOM attestations for the archives and wrapper tarball. ${wingetCatalogNote}`,
+      tag: "v0.2.24",
+      linuxX64Sha256: "a4244b85a0d905b4d967a6ba0c32554417b4a4af0e06688fe14d7170cb952a7d",
+      localSourceVersion: "0.2.24",
       apiUrl:
         "https://api.github.com/repos/Ryan-AI-Studios/Ledgerful/releases/latest",
       publiclyAvailable: true,
@@ -162,8 +162,8 @@ export const launchTruth = {
     supplyChainAttestation: {
       label: "Supply chain attestation",
       status: "resolved",
-      value: "SBOM, cosign signing, SLSA provenance shipped with v0.1.8+ (current: v0.2.23)",
-      note: "Supply-chain attestation has shipped since v0.1.8 and continues in the current v0.2.23 release: CycloneDX SBOM (engine + MCP), cosign keyless signing (Sigstore Fulcio, GitHub OIDC), SLSA build-provenance attestation (actions/attest), SBOM attestation (actions/attest-sbom), and cargo-auditable dependency embedding. Two honest SBOM gaps: the cozo git-dependency has no registry coordinate (not automatically CVE-matched), and bundled native SQLite is not enumerated as its own component.",
+      value: "SBOM, cosign signing, SLSA provenance shipped with v0.1.8+ (current: v0.2.24)",
+      note: "Supply-chain attestation has shipped since v0.1.8 and continues in the current v0.2.24 release: CycloneDX SBOM (engine + MCP), cosign keyless signing (Sigstore Fulcio, GitHub OIDC), SLSA build-provenance attestation (actions/attest), SBOM attestation (actions/attest-sbom), and cargo-auditable dependency embedding. Two honest SBOM gaps: the cozo git-dependency has no registry coordinate (not automatically CVE-matched), and bundled native SQLite is not enumerated as its own component.",
       components: [
         "CycloneDX SBOM (engine --all-features + MCP npm)",
         "cosign keyless signing (Sigstore Fulcio, GitHub OIDC)",

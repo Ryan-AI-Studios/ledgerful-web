@@ -25,6 +25,14 @@ const rawEntries: Omit<ChangelogEntry, "slug">[] = [
   {
     date: "2026-12-12",
     area: "Public web",
+    title: "Launch facts refreshed for v0.2.24",
+    state: "completed",
+    details:
+      "Launch facts now reflect GitHub Latest v0.2.24 and npm @ledgerful/mcp-server 0.1.33 with its v0.2.24 engine pin. The npm wrapper installs the pinned CLI automatically on Windows x64. The community WinGet 0.2.24 submission is pending (#504272).",
+  },
+  {
+    date: "2026-12-12",
+    area: "Public web",
     title: "Launch facts refreshed for v0.2.23",
     state: "completed",
     details:

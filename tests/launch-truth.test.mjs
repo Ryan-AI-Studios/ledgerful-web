@@ -31,14 +31,16 @@ const captureHygieneScript = fileURLToPath(
 
 test("release facts and newest launch entry share the verified release pair", () => {
   assert.equal(launchTruth.verifiedAt, "2026-12-12");
-  assert.equal(release.tag, "v0.2.23");
-  assert.equal(release.localSourceVersion, "0.2.23");
-  assert.equal(mcpPackage.version, "0.1.32");
+  assert.equal(release.tag, "v0.2.24");
+  assert.equal(release.localSourceVersion, "0.2.24");
+  assert.equal(release.linuxX64Sha256, "a4244b85a0d905b4d967a6ba0c32554417b4a4af0e06688fe14d7170cb952a7d");
+  assert.equal(mcpPackage.version, "0.1.33");
   assert.equal(mcpPackage.engineTag, release.tag);
   assert.equal(changelogEntries[0].title, `Launch facts refreshed for ${release.tag}`);
-  assert.match(changelogEntries[0].details, /npm @ledgerful\/mcp-server 0\.1\.32 with its v0\.2\.23 engine pin/);
-  assert.match(mcpPackage.note, /On Windows, npm 0\.1\.32 may fail during postinstall/);
-  assert.match(changelogEntries[0].details, /community WinGet 0\.2\.23 submission is pending/);
+  assert.match(changelogEntries[0].details, /npm @ledgerful\/mcp-server 0\.1\.33 with its v0\.2\.24 engine pin/);
+  assert.match(mcpPackage.note, /ledgerful-mcp-server-0\.1\.33\.tgz wrapper/);
+  assert.match(changelogEntries[0].details, /installs the pinned CLI automatically on Windows x64/);
+  assert.match(changelogEntries[0].details, /community WinGet 0\.2\.24 submission is pending \(#504272\)/);
   const previousLaunch = changelogEntries.find((entry) => entry.title === "Launch facts refreshed for v0.2.21");
   assert.ok(previousLaunch);
   assert.match(previousLaunch.details, /Earlier on December 11, 2026, the community winget catalog was measured on 0\.2\.20/);

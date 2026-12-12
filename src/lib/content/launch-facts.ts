@@ -10,7 +10,7 @@ export type LaunchFact = {
 };
 
 const wingetCatalog = {
-  version: "0.2.21",
+  version: "0.2.24",
   observedAt: "2026-12-12",
 } as const;
 

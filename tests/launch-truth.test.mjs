@@ -37,7 +37,7 @@ test("release facts and newest launch entry share the verified release pair", ()
   assert.equal(mcpPackage.engineTag, release.tag);
   assert.equal(changelogEntries[0].title, `Launch facts refreshed for ${release.tag}`);
   assert.match(changelogEntries[0].details, /npm @ledgerful\/mcp-server 0\.1\.32 with its v0\.2\.23 engine pin/);
-  assert.match(mcpPackage.note, /Windows users may hit a known engine ZIP extraction failure in npm 0\.1\.32/);
+  assert.match(mcpPackage.note, /On Windows, npm 0\.1\.32 may fail during postinstall/);
   assert.match(changelogEntries[0].details, /community WinGet 0\.2\.23 submission is pending/);
   const previousLaunch = changelogEntries.find((entry) => entry.title === "Launch facts refreshed for v0.2.21");
   assert.ok(previousLaunch);

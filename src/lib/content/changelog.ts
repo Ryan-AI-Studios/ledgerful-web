@@ -28,7 +28,7 @@ const rawEntries: Omit<ChangelogEntry, "slug">[] = [
     title: "Launch facts refreshed for v0.2.24",
     state: "completed",
     details:
-      "Launch facts now reflect GitHub Latest v0.2.24 and npm @ledgerful/mcp-server 0.1.33 with its v0.2.24 engine pin. The npm wrapper installs the pinned CLI automatically on Windows x64. The community WinGet 0.2.24 submission is pending (#504272).",
+      "Launch facts now reflect GitHub Latest v0.2.24 and npm @ledgerful/mcp-server 0.1.33 with its v0.2.24 engine pin. The npm wrapper installs the pinned CLI automatically on Windows x64. The community WinGet catalog lists Ledgerful.Ledgerful 0.2.24 after #504272 merged.",
   },
   {
     date: "2026-12-12",
@@ -36,7 +36,7 @@ const rawEntries: Omit<ChangelogEntry, "slug">[] = [
     title: "Launch facts refreshed for v0.2.23",
     state: "completed",
     details:
-      "Launch facts now reflect GitHub Latest v0.2.23 and npm @ledgerful/mcp-server 0.1.32 with its v0.2.23 engine pin. The MCP guide links to the Windows CLI installer and explains how to use its executable with the npm wrapper. The community WinGet 0.2.23 submission is pending.",
+      "Launch facts now reflect GitHub Latest v0.2.23 and npm @ledgerful/mcp-server 0.1.32 with its v0.2.23 engine pin. The MCP guide links to the Windows CLI installer and explains how to use its executable with the npm wrapper. The community WinGet 0.2.23 submission was later closed as superseded.",
   },
   {
     date: "2026-12-11",

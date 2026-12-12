@@ -41,7 +41,7 @@ export default function DocsMcpPage() {
             <strong>npm package published:</strong> {mcpPackage.note}
           </p>
           <p className="u-space-top-12">
-            Start the server with:
+            On macOS and Linux, start the npm wrapper with:
             <br />
             <code>
               npx {mcpPackage.name}

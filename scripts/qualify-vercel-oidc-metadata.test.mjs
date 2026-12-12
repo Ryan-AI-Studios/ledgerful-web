@@ -80,3 +80,17 @@ test("accessible sibling and upstream failure both fail qualification", async ()
     await assert.rejects(qualify(env, fixture({ siblingStatus }).fetchImpl), /denial was not established/);
   }
 });
+
+test("sanitized stages show which fixed endpoint was attempted", async () => {
+  const stages = [];
+  await qualify(env, fixture().fetchImpl, (...args) => stages.push(args));
+  assert.deepEqual(stages, [
+    ["github-context"], ["github-oidc-assertion"], ["github-oidc-claims"],
+    ["vercel-token-exchange"], ["website-alias"], ["website-deployment"],
+    ["dashboard-deployment"], ["dashboard-alias"],
+  ]);
+  const failure = [];
+  await assert.rejects(qualify(env, fixture({ subject: { ...claims, aud: "wrong" } }).fetchImpl,
+    (...args) => failure.push(args)), /OIDC claim differs: aud/);
+  assert.deepEqual(failure, [["github-context"], ["github-oidc-assertion"], ["github-oidc-claims"]]);
+});

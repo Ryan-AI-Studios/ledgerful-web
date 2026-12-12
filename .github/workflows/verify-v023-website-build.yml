@@ -14,7 +14,7 @@ jobs:
     timeout-minutes: 12
     env:
       ENABLE_SOC2_MAPPING: "false"
-      WEBSITE_TREE: "cf8701f208f23dee999c33e98f483c27adefc07a"
+      WEBSITE_TREE: "b100e40636219fb363ae66a6bbc605e1106b7032"
       WORKFLOW_FILE: ".github/workflows/verify-v023-website-build.yml"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

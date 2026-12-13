@@ -65,6 +65,10 @@ export default function DocsDashboardPage() {
           then run plain <code>ledgerful web start</code>. Use the file path it
           prints for the current token and sign in manually.
         </p>
+        <p>
+          After signing in, close the welcome dialog if it opens. Select{" "}
+          <strong>Ledger</strong> in the sidebar to see recorded changes.
+        </p>
         <div className="disclosure-notice u-space-top-24">
           <p>
             By default, the dashboard binds to <code>127.0.0.1:52001</code>.

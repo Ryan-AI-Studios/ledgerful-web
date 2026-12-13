@@ -69,7 +69,7 @@ export default function TrustPage() {
               </tr>
               <tr>
                 <th scope="row">Where does analysis run?</th>
-                <td>Your machine. The dashboard daemon listens on 127.0.0.1 and uses a session bearer token.</td>
+                <td>Your machine. The dashboard daemon listens on 127.0.0.1 by default and uses a session bearer token.</td>
               </tr>
               <tr>
                 <th scope="row">Where are keys stored?</th>

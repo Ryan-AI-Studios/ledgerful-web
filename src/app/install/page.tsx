@@ -471,14 +471,16 @@ ledgerful verify --health`}
           </div>
           <div className="step-body">
             <p>
-              Run from inside a git repository root. The scan reads the working
-              tree and produces a compact per-file risk summary. No source is
-              uploaded by default.
+              From a Git repository root, run <code>ledgerful init</code> if
+              you have not initialized Ledgerful there yet. The scan reads the
+              working tree and produces a compact per-file risk summary. No
+              source is uploaded by default.
             </p>
           </div>
         </div>
         <CodeBlock caption="scan · first pass">
-          {`ledgerful scan --summary`}
+          {`ledgerful init
+ledgerful scan --summary`}
         </CodeBlock>
         <ExpectedOutput caption="Expected result">
           <p>
@@ -502,13 +504,15 @@ ledgerful verify --health`}
           </div>
         </div>
         <CodeBlock caption="dashboard · local loopback">
-          {`ledgerful web start`}
+          {`ledgerful web start --open`}
         </CodeBlock>
         <ExpectedOutput caption="Expected result">
           <p>
-            A browser opens to the local dashboard (or visit{" "}
-            <code>http://127.0.0.1:52001</code>). The dashboard shows Project
-            Health and Recent Changes for the scanned repo.
+            The browser opens and signs in to the default local dashboard at{" "}
+            <code>http://127.0.0.1:52001</code>. The dashboard shows Project
+            Health and Recent Changes for the scanned repo. For manual sign-in,
+            background startup, or recovery, see the{" "}
+            <Link href="/docs/dashboard" className="inline-link">dashboard guide</Link>.
           </p>
         </ExpectedOutput>
 

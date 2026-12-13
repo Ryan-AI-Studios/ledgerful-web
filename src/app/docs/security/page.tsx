@@ -619,18 +619,13 @@ function TokenModelDiagram() {
       className="trust-token-diagram"
     >
       <title id="trust-token-title">
-        Local dashboard token model: one-time launch token and Bearer requests
+        Local dashboard token model: one-use handoff and Bearer requests
       </title>
       <desc id="trust-token-desc">
-        Five steps in a horizontal flow. Step one, a developer runs
-        &quot;ledgerful web start&quot; on their machine. Step two, the daemon
-        generates a 256-bit random token in memory. Step three, the CLI opens
-        a browser to http://127.0.0.1:52001 with the token appended as
-        &quot;?token=&lt;hex&gt;&quot;. Step four, the dashboard captures the
-        token in memory and strips it from the URL. Step five, API requests use
-        an Authorization Bearer header and the daemon validates the token with
-        constant-time comparison. The token is never persisted to disk and the
-        bind address stays on the loopback interface, not the network.
+        Five steps for default foreground launch. The daemon generates a token
+        and writes it to a local file by default. The browser opens with a
+        one-use fragment, clears it before exchanging it, and holds the bearer
+        token in memory for API requests. The default bind is loopback.
       </desc>
 
       {/* ── Five nodes ─────────────────────────────────────── */}
@@ -639,25 +634,25 @@ function TokenModelDiagram() {
           x: 28,
           kicker: "STEP 1",
           title: "Start daemon",
-          body: "ledgerful web start",
+          body: "start --open",
         },
         {
           x: 174,
           kicker: "STEP 2",
           title: "Generate token",
-          body: "256-bit in memory",
+          body: "default token file",
         },
         {
           x: 320,
           kicker: "STEP 3",
           title: "Open URL",
-          body: "127.0.0.1:52001/?token=…",
+          body: "one-use fragment",
         },
         {
           x: 466,
           kicker: "STEP 4",
-          title: "Capture + strip",
-          body: "token held in memory",
+          title: "Clear + exchange",
+          body: "bearer in memory",
         },
         {
           x: 612,
@@ -727,7 +722,7 @@ function TokenModelDiagram() {
         />
       ))}
 
-      {/* ── Boundary band: loopback only ──────────────────── */}
+      {/* ── Boundary band: default loopback bind ─────────── */}
       <rect
         x="20"
         y="220"
@@ -760,8 +755,7 @@ function TokenModelDiagram() {
         fontWeight="600"
         fill="currentColor"
       >
-        Loopback only — bound to 127.0.0.1:52001, not reachable from your
-        network or the internet.
+        Default bind: 127.0.0.1:52001 (loopback).
       </text>
       <text
         x="36"
@@ -771,7 +765,7 @@ function TokenModelDiagram() {
         fill="currentColor"
         opacity="0.78"
       >
-        URL is stripped; Bearer token is never persisted to disk.
+        Browser keeps the bearer in memory. Daemon writes a token file by default.
       </text>
 
       {/* ── Arrowhead marker ─────────────────────────────── */}
@@ -1003,9 +997,8 @@ export default function SecurityPage() {
             <SectionHeading title="Three-surface boundary">
               Ledgerful is shipped as three local surfaces — CLI, daemon, and
               dashboard — plus an optional configured cloud model. The
-              dashboard bind address is 127.0.0.1:52001; CORS is restricted to
-              loopback origins; the session token is 256-bit random, validated
-              in constant time, and never persisted to disk.
+              dashboard binds to 127.0.0.1:52001 by default. The browser holds
+              the bearer token in memory. The daemon writes a token file by default.
             </SectionHeading>
             <div className="trust-dl-grid">
               <div>
@@ -1020,21 +1013,18 @@ export default function SecurityPage() {
               <div>
                 <h3>Daemon</h3>
                 <p>
-                  The loopback HTTP server backing the dashboard. Bound to
-                  <code> 127.0.0.1:52001</code>. The launch URL hands the
-                  dashboard an ephemeral <code>?token=&lt;hex&gt;</code> once;
-                  the dashboard strips it, keeps it in memory, and authenticates
-                  API requests with{" "}
-                  <code>Authorization: Bearer &lt;hex&gt;</code>. The daemon
-                  validates it constant-time and never persists it to disk.
+                  The HTTP server backing the dashboard binds to loopback by
+                  default. Foreground <code>--open</code> uses a one-use fragment
+                  for sign-in. The browser clears it before exchange and keeps
+                  the bearer token in memory. The daemon writes a token file by
+                  default and validates bearer requests in constant time.
                 </p>
               </div>
               <div>
                 <h3>Dashboard</h3>
                 <p>
-                  A static SPA that opens against the daemon URL with the
-                  ephemeral token. Lives in your browser. It does not call any
-                  remote service; the bind address is loopback only.
+                  A static SPA that runs in your browser and connects to the
+                  daemon. The default bind address is loopback.
                 </p>
               </div>
             </div>
@@ -1046,11 +1036,10 @@ export default function SecurityPage() {
             className="content-band trust-section"
           >
             <SectionHeading title="Dashboard and token model">
-              The local dashboard is loopback-only. It is not accessible from
-              the internet or from other machines on your network.
+              The local dashboard binds to loopback by default.
             </SectionHeading>
             <figure
-              aria-label="Token model diagram: one-time launch token becomes in-memory Bearer authentication on loopback"
+              aria-label="Token model diagram: one-use handoff becomes in-memory Bearer authentication"
               className="u-space-block-8-24"
             >
               <TokenModelDiagram />
@@ -1058,25 +1047,25 @@ export default function SecurityPage() {
                 <div className="print-token-step">
                   <p className="print-token-kicker">Step 1</p>
                   <p className="print-token-title">Start daemon</p>
-                  <p className="print-token-body">ledgerful web start</p>
+                  <p className="print-token-body">start --open</p>
                 </div>
                 <p className="print-token-arrow" aria-hidden="true">▼</p>
                 <div className="print-token-step">
                   <p className="print-token-kicker">Step 2</p>
                   <p className="print-token-title">Generate token</p>
-                  <p className="print-token-body">256-bit in memory</p>
+                  <p className="print-token-body">default token file</p>
                 </div>
                 <p className="print-token-arrow" aria-hidden="true">▼</p>
                 <div className="print-token-step">
                   <p className="print-token-kicker">Step 3</p>
                   <p className="print-token-title">Open URL</p>
-                  <p className="print-token-body">127.0.0.1:52001/?token=…</p>
+                  <p className="print-token-body">one-use fragment</p>
                 </div>
                 <p className="print-token-arrow" aria-hidden="true">▼</p>
                 <div className="print-token-step">
                   <p className="print-token-kicker">Step 4</p>
-                  <p className="print-token-title">Capture + strip</p>
-                  <p className="print-token-body">token held in memory</p>
+                  <p className="print-token-title">Clear + exchange</p>
+                  <p className="print-token-body">bearer in memory</p>
                 </div>
                 <p className="print-token-arrow" aria-hidden="true">▼</p>
                 <div className="print-token-step">
@@ -1085,49 +1074,45 @@ export default function SecurityPage() {
                   <p className="print-token-body">constant-time validate</p>
                 </div>
                 <div className="print-token-boundary">
-                  <strong>Loopback only</strong> — bound to
-                  <code> 127.0.0.1:52001</code>, not reachable from your
-                  network or the internet. The launch URL is stripped; the
-                  in-memory Bearer token is never persisted to disk.
+                  <strong>Default bind:</strong> 127.0.0.1:52001 (loopback).
+                  Browser keeps the bearer in memory. Daemon writes a token file by default.
                 </div>
               </div>
               <figcaption className="diagram-caption">
-                Five steps from <code>ledgerful web start</code> to an active
-                loopback dashboard. The URL is stripped after the token is
-                captured in dashboard memory; Bearer requests are validated
-                constant-time and the token is never persisted to disk.
+                Foreground <code>--open</code> uses a one-use fragment, cleared
+                before exchange. The browser keeps the bearer in memory. The
+                daemon writes a token file by default. See the <Link href="/docs/dashboard">dashboard guide</Link>
+                {" "}for manual sign-in and recovery.
               </figcaption>
             </figure>
             <div className="disclosure-notice">
               <p>
-                <strong>Bind address:</strong> The daemon binds exclusively
+                <strong>Bind address:</strong> The daemon binds by default
                 to <code>http://127.0.0.1:52001</code>. CORS is restricted to{" "}
                 <code>localhost</code> and <code>127.0.0.1</code> on any port
                 — cross-origin requests from remote or hosted domains are
                 rejected.
               </p>
               <p className="u-space-top-12">
-                <strong>Token authentication:</strong> Every dashboard session
-                starts from an ephemeral <code>?token=&lt;hex&gt;</code> launch
-                URL. The dashboard captures the token in memory, strips it from
-                the address bar, and sends subsequent requests with{" "}
-                <code>Authorization: Bearer &lt;hex&gt;</code>. The daemon
-                validates tokens using constant-time comparison to prevent
-                timing attacks.
+                <strong>Token authentication:</strong> Foreground <code>--open</code>
+                {" "}uses a one-use fragment that the browser clears before
+                exchanging it for a bearer token. The browser holds the bearer
+                in memory and sends it in the <code>Authorization</code> header.
+                The daemon validates
+                tokens using constant-time comparison.
               </p>
               <p className="u-space-top-12">
-                <strong>Token entropy:</strong> Tokens are 256-bit
-                cryptographically random values (32 bytes via{" "}
-                <code>rand::thread_rng().fill_bytes</code>, seeded from OS
-                entropy), hex-encoded to 64 characters. Entropy is sufficient
-                to make loopback brute-force attacks infeasible.
+                <strong>Token entropy:</strong> By default, the daemon
+                generates 32 random bytes and encodes them as 64 hexadecimal
+                characters.
               </p>
               <p className="u-space-top-12">
-                <strong>Token safety rules:</strong> Tokens are per-session
-                and never persisted to disk by the daemon. Tokens must not
-                appear in browser logs, screenshot-based bug reports, or
-                documentation examples. If a token is accidentally exposed,
-                restart the daemon to generate a new one.
+                <strong>Token safety rules:</strong> The daemon writes the
+                generated token to a file by default. On Unix the file uses
+                mode 0600. On Windows Ledgerful attempts a restricted ACL and
+                warns if that fails. Keep tokens out of logs, screenshots and
+                documentation. Restarting generates a fresh default token.
+                If you supplied your own token, replace the configured value.
               </p>
             </div>
           </section>

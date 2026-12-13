@@ -160,13 +160,13 @@ export const boundaryRows: BoundaryRow[] = [
     staysLocal: "Repository files, ledger, and verification history",
   },
   {
-    surface: "Local dashboard (loopback)",
+    surface: "Local dashboard (loopback by default)",
     reads:
-      "Local daemon API at http://127.0.0.1:52001 with an ephemeral session token",
-    writes: "No persistent writes outside the local ledger / report paths",
-    uploads: "None — bind address is 127.0.0.1 only",
+      "Local daemon API at http://127.0.0.1:52001 by default, with a session bearer token",
+    writes: "The daemon writes a token file by default, alongside local ledger and report writes",
+    uploads: "None for the dashboard. It binds to 127.0.0.1 by default.",
     staysLocal:
-      "Dashboard session, ephemeral token (in-memory, never persisted to disk), and all served data",
+      "Dashboard session and served data. The browser keeps the bearer in memory and the daemon writes a token file by default.",
   },
 ];
 
@@ -429,15 +429,15 @@ export const productSubprocessors: ProductSubprocessor[] = [
 export const threatModel: { heading: string; body: string }[] = [
   {
     heading: "Trusted local machine assumption",
-    body: "Ledgerful assumes the local machine is the trust boundary. Every claim on this page — ephemeral token, signing key, local sync transport, redacted evidence export — depends on the integrity of the local OS, filesystem, and the user running the CLI.",
+    body: "Ledgerful assumes the local machine is the trust boundary. Every claim on this page — dashboard token, signing key, local sync transport, redacted evidence export — depends on the integrity of the local OS, filesystem, and the user running the CLI.",
   },
   {
     heading: "Local compromise equals key compromise",
     body: "Private keys are stored as plain hex files protected only by filesystem permissions. Malware or a stolen laptop without Full Disk Encryption (FDE) can extract the signing key and forge ledger entries. FDE is the primary recommended mitigation. Hardware-backed key storage (TPM, Secure Enclave) and hosted KMS are planned for enterprise and require a future control plane.",
   },
   {
-    heading: "Local dashboard is loopback-only",
-    body: "The dashboard bind address is 127.0.0.1:52001; CORS is restricted to loopback origins; the session token is 256-bit random, validated in constant time, and never persisted to disk. This is not an exposure surface for an external network — it is an exposure surface for a local attacker who can read process memory.",
+    heading: "Local dashboard binds to loopback by default",
+    body: "The dashboard defaults to 127.0.0.1:52001. The browser keeps the bearer token in memory. The daemon writes a token file by default. Local attackers who can access the token file or process memory may be able to use the session.",
   },
   {
     heading: "Outbound traffic has distinct purposes",

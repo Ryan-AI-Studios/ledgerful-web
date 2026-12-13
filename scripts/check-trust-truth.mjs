@@ -1,5 +1,6 @@
 import { readFileSync, existsSync } from "fs";
 import { join } from "path";
+import { dashboardAuthCopyFailures } from "./lib/dashboard-auth-copy.mjs";
 
 function readHtml(route) {
   const htmlPath = join(process.cwd(), `.next/server/app${route}.html`);
@@ -63,12 +64,13 @@ for (const banned of ["tamper-proof", "immutable", "blockchain-grade"]) {
 
 // Assertions that must hold on the deep /docs/security page.
 
-// Assert 4 (deep): hardened token details.
-for (const required of ["authorization", "bearer", "in memory", "stripped"]) {
-  if (!securityLower.includes(required)) {
-    failures.push(
-      `Auth-flow FAIL: /docs/security is missing hardened token detail "${required}"`,
-    );
+// Include accessible diagram text and print-only copy in the same guard.
+for (const [route, html, explainHandoff] of [
+  ["/trust", trustHtmlRaw, false],
+  ["/docs/security", securityHtmlRaw, true],
+]) {
+  for (const detail of dashboardAuthCopyFailures(html, { explainHandoff })) {
+    failures.push(`Auth-flow FAIL [${route}]: ${detail}`);
   }
 }
 

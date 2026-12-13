@@ -723,12 +723,43 @@ for (const width of [320, 375]) {
   });
 }
 
+test("dashboard sign-in instructions are readable at 375px", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto("/docs/dashboard");
+
+  const manualHeading = page.getByRole("heading", { name: "Sign in manually" });
+  const manual = page.locator("section.content-band").filter({ has: manualHeading });
+  const procedure = [
+    page.locator("pre").filter({ hasText: /^ledgerful web start --open$/ }),
+    manualHeading,
+    manual.getByText(/file path printed at startup/),
+    manual.getByText(/Background startup does not perform the automatic handoff/),
+    manual.getByText(/If automatic sign-in fails, stop the foreground process/),
+  ];
+  for (const step of procedure) {
+    await step.scrollIntoViewIfNeeded();
+    await expect(step).toBeVisible();
+    await expect(step).toBeInViewport({ ratio: 1 });
+    expect(await step.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+  }
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+});
+
 // WEB-0024 — automate the PDF generation step. This is a regression
 // guard that `@media print` doesn't silently break; a human still
 // eyeballs the artifact for cut tables/diagrams.
 test("trust page generates a printable PDF for human review", async ({ page }) => {
   await page.goto("/docs/security");
+  const tokenDiagram = page.locator("#trust-token-desc");
+  await expect(tokenDiagram).toContainText(/one-use fragment, clears it before exchanging it/);
+  await expect(tokenDiagram).not.toContainText(/\?token\s*=/i);
   await page.emulateMedia({ media: "print" });
+
+  const printTokenModel = page.locator(".trust-token-print");
+  await expect(printTokenModel).toBeVisible();
+  await expect(printTokenModel).toContainText("one-use fragment");
+  await expect(printTokenModel).toContainText("Daemon writes a token file by default.");
+  await expect(printTokenModel).not.toContainText(/\?token\s*=|never persists|never persisted/i);
 
   // Assert the print CSS actually applied before generating the PDF:
   // the section nav + hero CTAs must be hidden, and the collapsible

@@ -10,6 +10,7 @@ import { join } from "path";
 import { parse } from "parse5";
 import { goldenPathBash, goldenPathCanonicalSteps, goldenPathPowerShell } from "../src/lib/content/golden-path.ts";
 import { verifyGoldenPathParity } from "./lib/golden-path-parity.mjs";
+import { dashboardAuthCopyFailures } from "./lib/dashboard-auth-copy.mjs";
 
 // ── HTML loader ────────────────────────────────────────────────────────────────
 // Next.js App Router emits static pages at one of two paths depending on the
@@ -259,29 +260,15 @@ function hasAncestor(node, predicate) {
   }
 }
 
-// ── Assert 19: dashboard auth docs match the hardened Bearer flow ────────────
-
-{
-  const lower = pages["dashboard"].toLowerCase();
-  for (const required of ["authorization", "bearer", "in memory", "strip"]) {
-    if (!lower.includes(required)) {
-      failures.push(
-        `Assert 19 FAIL [docs/dashboard]: hardened auth explanation is missing "${required}"`,
-      );
-    }
-  }
-}
-
-// ── Assert 20: architecture matches the one-time launch-token handoff ────────
-
-{
-  const lower = architectureHtml.toLowerCase();
-  for (const required of ["authorization", "bearer", "in memory", "strip"]) {
-    if (!lower.includes(required)) {
-      failures.push(
-        `Assert 20 FAIL [architecture]: hardened auth explanation is missing "${required}"`,
-      );
-    }
+// Dashboard handoff and storage claims must agree across the public guides.
+for (const [route, html, explainHandoff] of [
+  ["/docs/dashboard", pages.dashboard, true],
+  ["/architecture", architectureHtml, true],
+  ["/docs/compliance", pages.compliance, false],
+  ["/install", installHtml, false],
+]) {
+  for (const detail of dashboardAuthCopyFailures(html, { explainHandoff })) {
+    failures.push(`Auth-flow FAIL [${route}]: ${detail}`);
   }
 }
 

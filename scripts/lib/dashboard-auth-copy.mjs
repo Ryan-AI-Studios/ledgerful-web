@@ -25,7 +25,7 @@ function copyBlocks(root, includeAttributes) {
 
 const fragmentAction = "(?:clear(?:s|ed|ing)?|strip(?:s|ped|ping)?|remov(?:e|es|ed|ing))";
 const fragment = "(?:(?:one-use|one-time|url) )*fragment";
-const bindClaim = /\b(?:dashboard|daemon|server)\b[^.!?;]{0,100}?\b(?<verb>binds?(?: by default)?(?: only)?(?: to)?|(?:default )?bind address is|defaults to|uses|listens? (?:only )?(?:on|at)|serves? (?:only )?(?:on|at)|(?:is )?bound (?:only )?to|is served by the cli on) (?<address>loopback|localhost|(?:https?:\/\/)?127\.0\.0\.1)(?::\d+)?\/?(?: only)?/g;
+const bindClaim = /\b(?:dashboard|daemon|server)\b[^.!?;]{0,100}?\b(?<verb>binds?(?: by default)?(?: only)?(?: to)?|(?:default )?bind address is|defaults to|uses|listens? (?:only )?(?:on|at)|serves? (?:only )?(?:on|at)|(?:is )?bound (?:only )?to|is served by the cli on) (?<address>loopback|localhost|(?:https?:\/\/)?127\.0\.0\.1)(?![a-z0-9-]|\.[a-z0-9])(?::\d+)?\/?(?: only)?/g;
 
 function bindIsDefault(sentence, match) {
   const before = sentence.slice(0, match.index);
@@ -33,6 +33,12 @@ function bindIsDefault(sentence, match) {
   if (/\bonly\b/.test(match[0])) return false;
   return /^\s*by default,?\s*(?:the\s+)?(?:(?:local|ledgerful)\s+)?$/.test(before) ||
     /\b(?:binds? by default|defaults to|default bind address is)\b/.test(match.groups.verb) || /^\s+by default\b/.test(after);
+}
+
+function hasBindOverclaim(sentence) {
+  return /\b(?:loopback[- ]only|no external bind|binds? exclusively|bind address is (?:https?:\/\/)?127\.0\.0\.1(?::\d+)? only|(?:binds?|listens?) only (?:on|to) (?:loopback|(?:https?:\/\/)?127\.0\.0\.1))\b/.test(sentence) ||
+    /\b(?:dashboard|daemon|server)\b[^.!?;]{0,100}\b(?:has no network access|is not (?:accessible|reachable) from (?:the internet|(?:any )?other machines?|your network))\b/.test(sentence) ||
+    [...sentence.matchAll(bindClaim)].some((match) => !bindIsDefault(sentence, match));
 }
 
 const subject = "(?:the )?(?:ledgerful )?(?:browser|daemon|dashboard|server|cli|it)";
@@ -71,17 +77,17 @@ export function dashboardAuthCopyFailures(html, { explainHandoff = false } = {})
   if (copy.some(hasStorageOverclaim)) {
     failures.push("makes an unqualified claim that the session token is never written to disk");
   }
-  if (sentences.some((sentence) => {
-    const matches = [...sentence.matchAll(bindClaim)];
-    return /\b(?:loopback[- ]only|no external bind|binds? exclusively|bind address is (?:https?:\/\/)?127\.0\.0\.1(?::\d+)? only|(?:binds?|listens?) only (?:on|to) (?:loopback|(?:https?:\/\/)?127\.0\.0\.1))\b/.test(sentence) ||
-      /\b(?:dashboard|daemon|server)\b[^.!?;]{0,100}\b(?:has no network access|is not (?:accessible|reachable) from (?:the internet|(?:any )?other machines?|your network))\b/.test(sentence) ||
-      matches.some((match) => !bindIsDefault(sentence, match));
-  }) || copy.some((block) => {
+  if (sentences.some(hasBindOverclaim) || copy.some((block) => {
     const parts = block.split(clauseSplit);
-    return parts.some((sentence, index) => index > 0 &&
-      (/\b(?:dashboard|daemon|server)\b/.test(parts[index - 1]) &&
-        ([...parts[index - 1].matchAll(bindClaim)].length > 0 || /^(?:and|while|but)\s+it\b/.test(sentence.trim()))) &&
-      /^(?:(?:and|while|but)\s+)?it\s+(?:has no network access|is not (?:accessible|reachable) from (?:the internet|(?:any )?other machines?|your network)|binds? to (?:https?:\/\/)?127\.0\.0\.1)\b/.test(sentence.trim()));
+    return parts.some((sentence, index) => {
+      if (index === 0) return false;
+      const previous = parts[index - 1];
+      const actor = /\b(dashboard|daemon|server)\b/.exec(previous);
+      const pronoun = /^(?:(?:and|while|but)\s+)?it\s+/;
+      if (!actor || !pronoun.test(sentence.trim()) ||
+          (![...previous.matchAll(bindClaim)].length && !/^(?:and|while|but)\s+it\b/.test(sentence.trim()))) return false;
+      return hasBindOverclaim(sentence.trim().replace(pronoun, `${actor[1]} `));
+    });
   })) {
     failures.push("describes the loopback bind address as an unconditional restriction");
   }

@@ -234,5 +234,8 @@ test("independent be26 source review matrix", () => {
     "The daemon's default bind address is http://127.0.0.1:52001.",
     "By default, the Ledgerful daemon binds to 127.0.0.1:52001.",
     "The daemon binds to http://127.0.0.1:52001/ by default.",
+    "The daemon writes a token file, and it binds to http://127.0.0.1:52001 by default.",
+    "The daemon listens on localhost.example.",
+    "The daemon listens on 127.0.0.1.example.",
   ]) assert.deepEqual(dashboardAuthCopyFailures(`<p>${claim}</p>`), [], claim);
 });

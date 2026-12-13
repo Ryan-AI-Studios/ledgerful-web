@@ -8,11 +8,11 @@ const blockTags = new Set([
 
 function readCopy(node, includeAttributes) {
   if (hiddenTags.has(node.tagName)) return "";
-  if (!includeAttributes && (node.namespaceURI === "http://www.w3.org/2000/svg" ||
+  if (!includeAttributes && (node.tagName === "head" || node.namespaceURI === "http://www.w3.org/2000/svg" ||
       (node.attrs ?? []).some(({ name, value }) => name === "hidden" || (name === "aria-hidden" && value === "true")))) return "";
   if (node.nodeName === "#text") return node.value.replace(/\s+/g, " ");
   const children = (node.childNodes ?? []).map((child) => readCopy(child, includeAttributes));
-  const copy = children.join(" ");
+  const copy = children.join("");
   return blockTags.has(node.tagName) ? `\n${copy}\n` : copy;
 }
 
@@ -32,7 +32,7 @@ export function dashboardAuthCopyFailures(html, { explainHandoff = false } = {})
     if (hiddenTags.has(node.tagName)) return;
     if (node.tagName === "span") separate.push(...copyBlocks(node, true));
     for (const { name, value } of node.attrs ?? []) {
-      if (copyAttributes.has(name)) separate.push(value.toLowerCase().replace(/\s+/g, " ").trim());
+      if (copyAttributes.has(name) || (node.tagName === "meta" && name === "content")) separate.push(value.toLowerCase().replace(/\s+/g, " ").trim());
     }
     for (const child of node.childNodes ?? []) collectSeparate(child);
   }
@@ -43,20 +43,25 @@ export function dashboardAuthCopyFailures(html, { explainHandoff = false } = {})
   if (copy.some((block) => /[?&]token\s*=|\btokeni[sz]ed url\b/.test(block))) {
     failures.push("describes a dashboard URL containing the session token");
   }
-  const sentences = copy.flatMap((block) => block.split(/[.!?]\s+|;\s*/));
+  const sentences = copy.flatMap((block) => block.split(/[.!?]\s+|;\s*|(?:,?\s+and\s+)(?=(?:the )?(?:browser|daemon)\b)/));
   if (sentences.some((sentence) =>
     /\b(?:token|bearer)\b/.test(sentence) &&
     /\b(?:never|not)\s+(?:persist\w*|writ\w*|stor\w*|sav\w*)\b[^.!?]{0,60}\b(?:disk|(?:local )?files?)\b/.test(sentence) &&
     !/\bbrowser\s+(?:(?:does|do|is)\s+not\b|never\b)/.test(sentence)
-  )) {
+  ) || copy.some((block) => /\b(?:token|bearer)\b[^.!?;]{0,100}\bdaemon\b[^.!?;]{0,50}\b(?:never|not)\s+(?:persist\w*|writ\w*|stor\w*|sav\w*)\s+it\b[^.!?;]{0,30}\b(?:disk|(?:local )?files?)\b/.test(block))) {
     failures.push("makes an unqualified claim that the session token is never written to disk");
   }
   if (sentences.some((sentence) =>
-    /\b(?:loopback[- ]only|no external bind|binds? exclusively|bind address is 127\.0\.0\.1(?::\d+)? only|(?:binds?|listens?) only (?:on|to) (?:loopback|127\.0\.0\.1))\b/.test(sentence) ||
-    /\b(?:dashboard|daemon|server)\b[^!?;]{0,100}\b(?:has no network access|is not accessible from (?:the internet|other machines))\b/.test(sentence) ||
-    (/\b(?:dashboard|daemon|server)\b[^!?;]{0,100}\b(?:binds?(?: to)?|bind address is|uses|listens? (?:on|at)|serves? (?:on|at)|(?:is )?bound to|is served by the cli on) (?:loopback|127\.0\.0\.1)\b/.test(sentence) &&
+    /\b(?:loopback[- ]only|no external bind|binds? exclusively|bind address is (?:https?:\/\/)?127\.0\.0\.1(?::\d+)? only|(?:binds?|listens?) only (?:on|to) (?:loopback|(?:https?:\/\/)?127\.0\.0\.1))\b/.test(sentence) ||
+    /\b(?:dashboard|daemon|server)\b[^!?;]{0,100}\b(?:has no network access|is not (?:accessible|reachable) from (?:the internet|(?:any )?other machines?|your network))\b/.test(sentence) ||
+    (/\b(?:dashboard|daemon|server)\b[^!?;]{0,100}\b(?:binds?(?: to)?|bind address is|uses|listens? (?:on|at)|serves? (?:on|at)|(?:is )?bound to|is served by the cli on) (?:loopback|(?:https?:\/\/)?127\.0\.0\.1)\b/.test(sentence) &&
       !/\b(?:by default|default (?:address|bind))\b/.test(sentence))
-  )) {
+  ) || copy.some((block) => {
+    const parts = block.split(/[.!?]\s+|;\s*/);
+    return parts.some((sentence, index) => index > 0 &&
+      /\b(?:dashboard|daemon|server)\b/.test(parts[index - 1]) &&
+      /^it is not (?:accessible|reachable) from (?:the internet|(?:any )?other machines?|your network)\b/.test(sentence.trim()));
+  })) {
     failures.push("describes the loopback bind address as an unconditional restriction");
   }
 

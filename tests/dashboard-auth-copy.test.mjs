@@ -137,3 +137,30 @@ test("required handoff prose cannot come from hidden or SVG descriptions", () =>
     assert.ok(dashboardAuthCopyFailures(wrapper(currentExplanation), fullExplanation).some((failure) => failure.startsWith("omits ")));
   }
 });
+
+test("catches legacy URL and adjacent dashboard reachability claims", () => {
+  for (const claim of [
+    "The daemon binds to http://127.0.0.1:52001.",
+    "The dashboard listens at https://127.0.0.1:52001.",
+    "The dashboard bind address is http://127.0.0.1:52001 only.",
+    "The dashboard is not reachable from your network or the internet.",
+    "The dashboard is not accessible from any other machine.",
+    "The dashboard binds to 127.0.0.1 by default. It is not accessible from the internet or other machines on your network.",
+  ]) assert.deepEqual(dashboardAuthCopyFailures(`<p>${claim}</p>`), ["describes the loopback bind address as an unconditional restriction"], claim);
+  for (const claim of [
+    "The daemon binds to http://127.0.0.1:52001 by default.",
+    "Open http://127.0.0.1:52001 to sign in.",
+    "The dashboard binds to 127.0.0.1 by default. The report is not accessible from the internet.",
+    "The server grants CORS access only to loopback hosts.",
+  ]) assert.deepEqual(dashboardAuthCopyFailures(`<p>${claim}</p>`), [], claim);
+});
+
+test("separates compound storage claims and checks metadata and inline tokens", () => {
+  assert.deepEqual(dashboardAuthCopyFailures('<p>The browser never writes the bearer token to disk and the daemon never persists it to disk.</p>'),
+    ["makes an unqualified claim that the session token is never written to disk"]);
+  assert.deepEqual(dashboardAuthCopyFailures('<meta name="description" content="The dashboard is loopback-only">'),
+    ["describes the loopback bind address as an unconditional restriction"]);
+  assert.deepEqual(dashboardAuthCopyFailures('<p>The dashboard is <code>loopback</code>-only.</p>'),
+    ["describes the loopback bind address as an unconditional restriction"]);
+  assert.ok(dashboardAuthCopyFailures(`<head><title>${currentExplanation}</title></head>`, fullExplanation).some((f) => f.startsWith("omits ")));
+});

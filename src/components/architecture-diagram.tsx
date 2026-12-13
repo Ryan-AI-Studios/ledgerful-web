@@ -68,8 +68,8 @@ export function ArchitectureDiagram() {
           <ArchNode
             kicker="SURFACE 02 · DASHBOARD"
             title="Embedded UI"
-            body="launch token → in-memory Bearer auth"
-            meta="loopback only · no external bind"
+            body="One-use handoff · bearer token in browser memory"
+            meta="Default bind · 127.0.0.1:52001"
           />
         </div>
       </div>

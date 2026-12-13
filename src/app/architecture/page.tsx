@@ -64,8 +64,8 @@ const surfaces: Surface[] = [
     role: "Dashboard",
     title: "Embedded loopback dashboard",
     icon: "globe",
-    body: "The dashboard is a local web UI served by the Ledgerful daemon, bound to 127.0.0.1:52001 with an ephemeral session token. It is not accessible from the internet or other machines on your network.",
-    meta: "Binds 127.0.0.1:52001 · one-time launch token → Bearer auth",
+    body: "The dashboard is a local web UI served by the Ledgerful daemon, which binds to 127.0.0.1:52001 by default and uses a session bearer token.",
+    meta: "Default bind 127.0.0.1:52001 · one-use handoff → Bearer auth",
     maturity: "available",
     deployment: "runs-locally",
   },
@@ -234,7 +234,7 @@ export default function ArchitecturePage() {
           <figcaption className="arch-diagram-caption">
             Your machine hosts the engine (CLI) and the embedded dashboard,
             grouped inside the &ldquo;YOUR MACHINE&rdquo; boundary. The
-            dashboard binds to <code>127.0.0.1</code> and uses a session
+            dashboard binds by default to <code>127.0.0.1</code> and uses a session
             bearer token. Model calls, opt-in telemetry, and release
             checks have separate network behavior. Outside the
             boundary, the public web is a static site with no hosted backend.
@@ -345,18 +345,14 @@ export default function ArchitecturePage() {
             <div className="surface-head">
               <span className="surface-role">DETAIL · DAEMON BIND</span>
             </div>
-            <h3>The dashboard is loopback-only.</h3>
+            <h3>The dashboard binds to loopback by default.</h3>
             <p>
-              The local daemon binds exclusively to{" "}
-              <code>http://127.0.0.1:52001</code>. CORS is restricted to{" "}
-              <code>localhost</code> and <code>127.0.0.1</code> on any port —
-              cross-origin requests from remote or hosted domains are
-              rejected. The launch URL carries an ephemeral{" "}
-              <code>?token=&lt;hex&gt;</code> once. The dashboard captures it
-              in memory, strips it from the browser URL, and sends subsequent
-              API requests with{" "}
-              <code>Authorization: Bearer &lt;hex&gt;</code>. Tokens are
-              per-session and are never persisted to disk.
+              The daemon defaults to <code>http://127.0.0.1:52001</code>.
+              Foreground <code>--open</code> uses a one-use fragment that the
+              browser clears before exchange. The browser keeps the bearer token
+              in memory and sends it in the <code>Authorization</code> header.
+              The daemon writes a token file by default. See the{" "}
+              <Link href="/docs/dashboard">dashboard guide</Link> for sign-in.
             </p>
           </article>
           <article className="surface-card">

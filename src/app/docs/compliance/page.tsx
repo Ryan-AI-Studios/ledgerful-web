@@ -61,7 +61,7 @@ export default function DocsCompliancePage() {
         </SectionHeading>
         <ol className="doc-step-list">
           <li>
-            <strong>Start the daemon</strong> from inside your repository root:
+            <strong>Start the daemon</strong> from an initialized Git repository root:
             <div className="terminal-window u-space-top-12">
               <div className="terminal-bar">
                 <span />
@@ -69,14 +69,14 @@ export default function DocsCompliancePage() {
                 <span />
               </div>
               <pre>
-                <code>{`ledgerful web start`}</code>
+                <code>{`ledgerful web start --open`}</code>
               </pre>
             </div>
           </li>
           <li>
-            <strong>Open the dashboard URL</strong> printed at startup — it
-            includes your session token:{" "}
-            <code>http://127.0.0.1:52001/?token=&lt;your-token&gt;</code>
+            <strong>Sign in to the dashboard.</strong> The default foreground
+            launch opens and signs in your browser. For manual or background
+            startup, follow the <Link href="/docs/dashboard" className="inline-link">dashboard sign-in guide</Link>.
           </li>
           <li>
             <strong>Navigate to the compliance route</strong> in the dashboard.

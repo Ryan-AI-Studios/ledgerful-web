@@ -24,82 +24,63 @@ export default function DocsDashboardPage() {
         <p>
           The Ledgerful dashboard is a local web UI that runs on your machine. It ships with the
           Ledgerful CLI — there is nothing separate to install. It runs as a
-          loopback daemon and requires an ephemeral session token to access.
+          daemon and requires a session token to access.
         </p>
       </section>
 
       {/* ── Section 1: Start the daemon ──────────────────────── */}
       <section className="content-band">
         <SectionHeading title="Start the daemon">
-          Run <code>ledgerful web start</code> from inside a git repository root.
-          The daemon binds exclusively to <code>127.0.0.1</code> and is not
-          accessible from any other machine or network interface.
+          From the root of a Git repository, run <code>ledgerful init</code> if
+          you have not initialized Ledgerful there yet. Then start the dashboard:
         </SectionHeading>
         <div className="terminal-window">
-          <div className="terminal-bar">
-            <span />
-            <span />
-            <span />
-          </div>
-          <pre>
-            <code>
-              {`# Start the dashboard and open it in your browser (recommended)
-ledgerful web start --open
-
-# Start without opening a browser (prints the tokenized URL to copy)
-ledgerful web start
-
-# Custom port, running in the background
-ledgerful web start --port 3001 --background`}
-            </code>
-          </pre>
+          <div className="terminal-bar" aria-hidden="true"><span /><span /><span /></div>
+          <pre><code>{`ledgerful web start --open`}</code></pre>
         </div>
-        <p
-          className="doc-caption"
-        >
-          With <code>--open</code>, the daemon launches your browser at the
-          tokenized URL automatically. Without it, the daemon prints the
-          dashboard URL including a session token — copy the full URL, including
-          the <code>?token=</code> query parameter, and open it in your browser.
-          Either way, the dashboard immediately captures the token in memory and
-          strips it from the address bar.
+        <p className="doc-caption">
+          At <code>http://127.0.0.1:52001</code>, <code>--open</code> opens your
+          browser and signs it in. The dashboard clears the one-use URL fragment
+          as it signs in. The terminal prints the base URL, and the daemon writes
+          the session token to a local file by default. Keep the foreground
+          process running while you use the dashboard.
         </p>
       </section>
 
-      {/* ── Section 2: Access URL ─────────────────────────────── */}
       <section className="content-band">
-        <SectionHeading title="Opening the dashboard">
-          The URL printed at startup includes the session token. Open this URL
-          in a browser on the same machine. The dashboard captures the token in
-          memory, strips the query string with <code>history.replaceState</code>,
-          and sends daemon API requests with an{" "}
-          <code>Authorization: Bearer &lt;token&gt;</code> header. The dashboard
-          will not load without a valid token.
+        <SectionHeading title="Sign in manually">
+          To start without opening a browser, run <code>ledgerful web start</code>.
+          Open the printed dashboard URL on the same machine. Read the token from
+          the file path printed at startup and paste its value into the dashboard&apos;s{" "}
+          <strong>Sign in</strong> prompt.
         </SectionHeading>
-        <div className="terminal-window">
-          <div className="terminal-bar">
-            <span />
-            <span />
-            <span />
-          </div>
-          <pre>
-            <code>
-              {`# Example output from ledgerful web start:
-Ledgerful dashboard listening on http://127.0.0.1:52001
-Open: http://127.0.0.1:52001/?token=<your-64-char-hex-token>`}
-            </code>
-          </pre>
-        </div>
+        <p>
+          For a background daemon, run <code>ledgerful web start --background</code>{" "}
+          and use the printed URL and token file path to sign in the same way.
+          Background startup does not perform the automatic handoff, even with{" "}
+          <code>--open</code>.
+        </p>
+        <p>
+          If automatic sign-in fails, stop the foreground process with Ctrl+C,
+          then run plain <code>ledgerful web start</code>. Use the file path it
+          prints for the current token and sign in manually.
+        </p>
         <div className="disclosure-notice u-space-top-24">
           <p>
-            <strong>Loopback only:</strong> The daemon binds exclusively to{" "}
-            <code>http://127.0.0.1:52001</code>. CORS is restricted to{" "}
-            <code>localhost</code> and <code>127.0.0.1</code> on any port.
-            Cross-origin requests from remote or hosted domains are rejected.
-            The dashboard is not a hosted service and is not accessible from
-            other machines on your network.
+            By default, the dashboard binds to <code>127.0.0.1:52001</code>.
+            The browser keeps the bearer token in memory and attaches it to API
+            requests in the <code>Authorization</code> header. The daemon&apos;s
+            token file is separate from browser memory.
           </p>
         </div>
+      </section>
+
+      <section className="content-band">
+        <SectionHeading title="Open Ledger">
+          After signing in, close the welcome dialog if it opens. If the
+          sidebar is hidden, use <strong>Toggle menu</strong> to open it.
+          Select <strong>Ledger</strong> to see recorded changes.
+        </SectionHeading>
       </section>
 
       {/* ── Section 3: Daemon management ─────────────────────── */}
@@ -115,7 +96,7 @@ Open: http://127.0.0.1:52001/?token=<your-64-char-hex-token>`}
           </div>
           <pre>
             <code>
-              {`# Check whether the daemon is running and get its port
+              {`# Check whether the daemon is running
 ledgerful web status
 
 # Stop the daemon
@@ -128,44 +109,22 @@ ledgerful web stop`}
       {/* ── Section 4: Token security ─────────────────────────── */}
       <section className="content-band">
         <SectionHeading title="Token security">
-          Each daemon session uses a 256-bit cryptographically random token.
-          Treat the token like a temporary password for the duration of the
-          session.
+          Treat the dashboard token like a password. Do not share it in bug
+          reports, screenshots, recordings, or documentation.
         </SectionHeading>
         <div className="disclosure-notice">
           <p>
-            <strong>Token entropy:</strong> Tokens are 256-bit values (32 bytes
-            from OS entropy via <code>rand::thread_rng().fill_bytes</code>),
-            hex-encoded to 64 characters. This makes loopback brute-force
-            attacks infeasible.
+            By default, restarting the daemon generates a new token and writes
+            it to a local file. For manual sign-in, you can run{" "}
+            <code>ledgerful web start --print-token=true</code> to print the token
+            in your terminal instead. Protect any file or terminal output that
+            contains the token.
           </p>
           <p className="u-space-top-12">
-            <strong>Token lifetime:</strong> Tokens are per-session and are
-            never persisted to disk by the daemon. Restarting the daemon
-            generates a new token.
+            If a default-generated token is exposed, stop and restart the daemon.
+            If you set <code>LEDGERFUL_WEB_TOKEN</code>, replace its value before
+            restarting.
           </p>
-          <p className="u-space-top-12">
-            <strong>Token safety rules:</strong>
-          </p>
-          <ol className="doc-step-list u-space-top-10">
-            <li>
-              Do not paste the full dashboard URL — including the{" "}
-              <code>?token=</code> parameter — into bug reports, screenshots,
-              screencasts, or documentation examples.
-            </li>
-            <li>
-              Do not store the token in environment variables, shell history, or
-              scripts.
-            </li>
-            <li>
-              If a token is accidentally exposed, stop and restart the daemon
-              immediately to generate a new one.
-            </li>
-            <li>
-              The token is validated with constant-time comparison on every
-              request to prevent timing attacks.
-            </li>
-          </ol>
         </div>
       </section>
 
@@ -252,7 +211,9 @@ ledgerful web stop`}
 }`}</code></pre>
         </div>
         <p className="doc-caption">
-          Open the URL printed by the dashboard daemon. In <strong>Change
+          Open the URL printed by the dashboard daemon, read the token from the
+          printed file path, and paste it into the <strong>Sign in</strong> prompt.
+          In <strong>Change
           evidence</strong>, choose the child commit and the <code>parent</code>{" "}
           baseline. Look for <code>src/scan.rs</code> in the change, and the
           stronger observed dependency from that file to <code>src/rules.rs</code>{" "}

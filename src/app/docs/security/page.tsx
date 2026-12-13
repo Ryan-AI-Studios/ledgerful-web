@@ -1088,10 +1088,10 @@ export default function SecurityPage() {
             <div className="disclosure-notice">
               <p>
                 <strong>Bind address:</strong> The daemon binds by default
-                to <code>http://127.0.0.1:52001</code>. CORS is restricted to{" "}
-                <code>localhost</code> and <code>127.0.0.1</code> on any port
-                — cross-origin requests from remote or hosted domains are
-                rejected.
+                to <code>http://127.0.0.1:52001</code>. For cross-origin browser
+                requests, the server grants CORS access only to loopback hosts
+                such as <code>localhost</code>, <code>127.0.0.1</code>, and{" "}
+                <code>[::1]</code>.
               </p>
               <p className="u-space-top-12">
                 <strong>Token authentication:</strong> Foreground <code>--open</code>

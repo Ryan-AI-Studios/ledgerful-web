@@ -194,3 +194,45 @@ test("rejects the legacy storage and listener clause corpus", () => {
   assert.deepEqual(dashboardAuthCopyFailures("The bearer token is short-lived. The daemon writes it to a local file by default. The browser never persists it to disk."), []);
   assert.deepEqual(dashboardAuthCopyFailures("The dashboard defaults to 127.0.0.1:52001."), []);
 });
+
+test("independent be26 source review matrix", () => {
+  const bind = "describes the loopback bind address as an unconditional restriction";
+  const storage = "makes an unqualified claim that the session token is never written to disk";
+  for (const claim of [
+    "The daemon binds to 127.0.0.1:52001 by default, and it is not accessible from the internet.",
+    "The daemon writes a token file by default, and it binds to http://127.0.0.1:52001.",
+    "The dashboard serves a local UI and it has no network access.",
+    "The dashboard binds to 127.0.0.1:52001 by default. It has no network access.",
+    "The daemon listens only at http://127.0.0.1:52001.",
+    "The daemon serves only on 127.0.0.1:52001.",
+    "The dashboard is bound only to 127.0.0.1:52001.",
+    "By default, the daemon binds to http://127.0.0.1:52001 only.",
+    "The daemon defaults to port 52001 and binds to 127.0.0.1:52001.",
+    "Although the token file is written by default, the dashboard binds to 127.0.0.1:52001.",
+  ]) assert.deepEqual(dashboardAuthCopyFailures(`<p>${claim}</p>`), [bind], claim);
+  for (const claim of [
+    "The bearer token is short-lived. The browser keeps it in memory. The daemon never persists it to disk.",
+    "Session tokens are per-session. The daemon never persists them to disk.",
+    "The browser never writes the bearer token to disk, nor does the server persist it to disk.",
+    "The browser never writes the bearer token to disk, nor is it persisted to disk.",
+    "The browser never writes the bearer token to disk, and the CLI never persists it to disk.",
+    "The daemon doesn't write the session token to disk.",
+    '<em>The browser never writes the token to disk.</em><em>The server never writes the token to disk.</em>',
+    'The browser never writes the token to disk.<br>The server never writes the token to disk.',
+  ]) assert.deepEqual(dashboardAuthCopyFailures(`<p>${claim}</p>`), [storage], claim);
+  for (const claim of [
+    "The browser never writes the daemon's bearer token to disk.",
+    "The browser never writes the daemon’s bearer token to disk.",
+    "The browser does not persist the token from the daemon to a local file.",
+    "Unlike the daemon, the browser never writes the bearer token to disk.",
+    "The browser never writes the bearer token to disk, whereas the daemon writes it to a local file by default.",
+    "The browser never writes the bearer token to disk, and the Ledgerful daemon writes a token file by default.",
+    'The browser <strong>never writes the bearer token to disk</strong>.',
+    'By default, <strong>the dashboard binds to 127.0.0.1:52001</strong>.',
+    '<strong>The daemon binds to http://127.0.0.1:52001</strong> by default.',
+    '<span>The dashboard binds to 127.0.0.1 by default.</span><span>The report is not accessible from the internet.</span>',
+    "The daemon's default bind address is http://127.0.0.1:52001.",
+    "By default, the Ledgerful daemon binds to 127.0.0.1:52001.",
+    "The daemon binds to http://127.0.0.1:52001/ by default.",
+  ]) assert.deepEqual(dashboardAuthCopyFailures(`<p>${claim}</p>`), [], claim);
+});

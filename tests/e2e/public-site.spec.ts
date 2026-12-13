@@ -729,12 +729,17 @@ test("dashboard sign-in instructions are readable at 375px", async ({ page }) =>
 
   const manualHeading = page.getByRole("heading", { name: "Sign in manually" });
   const manual = page.locator("section.content-band").filter({ has: manualHeading });
+  const ledgerHeading = page.getByRole("heading", { name: "Open Ledger", exact: true });
+  const ledger = page.locator("section.content-band").filter({ has: ledgerHeading });
+  const ledgerInstructions = ledger.getByText(/close the welcome dialog/);
   const procedure = [
     page.locator("pre").filter({ hasText: /^ledgerful web start --open$/ }),
     manualHeading,
     manual.getByText(/file path printed at startup/),
     manual.getByText(/Background startup does not perform the automatic handoff/),
     manual.getByText(/If automatic sign-in fails, stop the foreground process/),
+    ledgerHeading,
+    ledgerInstructions,
   ];
   for (const step of procedure) {
     await step.scrollIntoViewIfNeeded();
@@ -742,6 +747,8 @@ test("dashboard sign-in instructions are readable at 375px", async ({ page }) =>
     await expect(step).toBeInViewport({ ratio: 1 });
     expect(await step.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
   }
+  await expect(ledgerInstructions).toContainText("Toggle menu");
+  await expect(ledgerInstructions).toContainText("Select Ledger");
   await expect(page.getByText("ledgerful web start --print-token=true", { exact: true })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
 });

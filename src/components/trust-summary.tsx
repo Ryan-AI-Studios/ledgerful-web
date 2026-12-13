@@ -25,10 +25,10 @@ export function TrustSummary() {
           <dd>
             Local-first engine on your machine. Reads git state and project
             structure; writes ledger, reports, and an Ed25519 signing key to
-            <code> .ledgerful/</code> and <code>~/.ledgerful/keys/</code>. The
-            dashboard daemon binds to loopback and writes its generated token to
-            a local file by default. The browser keeps the session bearer token
-            in memory.
+            <code> .ledgerful/</code> and <code>~/.ledgerful/keys/</code>. By
+            default, the dashboard daemon binds to loopback and writes its
+            generated token to a local file. The browser keeps the session
+            bearer token in memory.
           </dd>
         </div>
         <div>

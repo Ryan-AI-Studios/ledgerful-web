@@ -498,8 +498,8 @@ ledgerful scan --summary`}
           </div>
           <div className="step-body">
             <p>
-              The dashboard is served by the CLI on <code>127.0.0.1:52001</code>{" "}
-              with an ephemeral local token. Nothing is hosted externally.
+              By default, the dashboard listens at <code>127.0.0.1:52001</code>{" "}
+              and uses a session token.
             </p>
           </div>
         </div>

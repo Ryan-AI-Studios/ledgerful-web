@@ -26,7 +26,8 @@ export function TrustSummary() {
             Local-first engine on your machine. Reads git state and project
             structure; writes ledger, reports, and an Ed25519 signing key to
             <code> .ledgerful/</code> and <code>~/.ledgerful/keys/</code>. The
-            dashboard daemon uses loopback and an ephemeral bearer token.
+            dashboard daemon binds to loopback by default. The browser keeps the
+            session bearer token in memory.
           </dd>
         </div>
         <div>

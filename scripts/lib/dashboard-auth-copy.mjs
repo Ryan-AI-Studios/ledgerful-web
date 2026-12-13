@@ -6,19 +6,23 @@ const blockTags = new Set([
   "dd", "div", "dt", "figcaption", "h1", "h2", "h3", "h4", "li", "p", "pre", "td", "th", "text", "tspan", "desc", "title",
 ]);
 
-function readCopy(node, includeAttributes) {
+function readCopy(node, includeAttributes, spacedSiblings = false) {
   if (hiddenTags.has(node.tagName)) return "";
   if (node.tagName === "br") return "\n";
   if (!includeAttributes && (node.tagName === "head" || node.namespaceURI === "http://www.w3.org/2000/svg" ||
       (node.attrs ?? []).some(({ name, value }) => name === "hidden" || (name === "aria-hidden" && value === "true")))) return "";
   if (node.nodeName === "#text") return node.value.replace(/\s+/g, " ");
-  const children = (node.childNodes ?? []).map((child) => readCopy(child, includeAttributes));
-  const copy = children.reduce((text, child) => text + (/[.!?]$/.test(text) && /^[A-Za-z]/.test(child) ? " " : "") + child, "");
+  const children = node.childNodes ?? [];
+  const copy = children.reduce((text, child, index) => {
+    const value = readCopy(child, includeAttributes, spacedSiblings);
+    const siblingBoundary = spacedSiblings && index > 0 && children[index - 1].tagName && child.tagName && /[\p{L}\p{N}]$/u.test(text) && /^[\p{L}\p{N}]/u.test(value);
+    return text + ((siblingBoundary || (/[.!?]$/.test(text) && /^[A-Za-z]/.test(value))) ? " " : "") + value;
+  }, "");
   return blockTags.has(node.tagName) ? `\n${copy}\n` : copy;
 }
 
-function copyBlocks(root, includeAttributes) {
-  return readCopy(root, includeAttributes).toLowerCase().split("\n")
+function copyBlocks(root, includeAttributes, spacedSiblings = false) {
+  return readCopy(root, includeAttributes, spacedSiblings).toLowerCase().split("\n")
     .map((block) => block.replace(/\s+/g, " ").trim())
     .filter(Boolean);
 }
@@ -41,14 +45,14 @@ function hasBindOverclaim(sentence) {
     [...sentence.matchAll(bindClaim)].some((match) => !bindIsDefault(sentence, match));
 }
 
-const subject = "(?:the )?(?:ledgerful )?(?:browser|daemon|dashboard|server|cli|it)";
+const subject = "(?:the )?(?:ledgerful |session )?(?:browser|daemon|dashboard|server|cli|it|tokens?|bearer)";
 const clauseSplit = new RegExp(`[.!?]\\s+|;\\s*|,?\\s+(?=(?:and|while|whereas|nor|but)\\s+(?:(?:does|is)\\s+)?${subject}\\b)`);
 
 function hasStorageOverclaim(block) {
   const clauses = block.replace(/’/g, "'").split(clauseSplit);
   return clauses.some((clause, index) => {
     const negative = /\b(?:never|not|doesn't|isn't|aren't)\s+(?:persist\w*|writ\w*|stor\w*|sav\w*)\b[^.!?;]{0,60}\b(?:disk|(?:local )?files?)\b/.test(clause) ||
-      /\bnor\s+(?:does\s+(?:the\s+)?(?:daemon|server|dashboard|cli)|is\s+it)\s+(?:persist\w*|writ\w*|stor\w*|sav\w*)\b[^.!?;]{0,60}\b(?:disk|(?:local )?files?)\b/.test(clause);
+      /\bnor\s+(?:does\s+(?:the\s+)?(?:daemon|server|dashboard|cli)|is\s+(?:it|the\s+token))\s+(?:persist\w*|writ\w*|stor\w*|sav\w*)\b[^.!?;]{0,60}\b(?:disk|(?:local )?files?)\b/.test(clause);
     const token = /\b(?:tokens?|bearer)\b/.test(clause) ||
       (/\b(?:it|them|they)\b/.test(clause) && clauses.slice(Math.max(0, index - 2), index).some((prior) => /\b(?:tokens?|bearer)\b/.test(prior)));
     const browserOnly = /\bbrowser\s+(?:(?:does|do|is)\s+not\b|never\b|(?:doesn't|isn't|aren't)\b)/.test(clause) && !/\b(?:daemon|server|cli)\s+(?:never|doesn't|does not)\b/.test(clause);
@@ -67,7 +71,7 @@ export function dashboardAuthCopyFailures(html, { explainHandoff = false } = {})
     for (const child of node.childNodes ?? []) collectSeparate(child);
   }
   collectSeparate(root);
-  const copy = [...copyBlocks(root, true), ...separate];
+  const copy = [...copyBlocks(root, true), ...copyBlocks(root, true, true), ...separate];
   const failures = [];
 
   if (copy.some((block) => /[?&]token\s*=|\btokeni[sz]ed url\b/.test(block))) {

@@ -247,3 +247,23 @@ test("independent be26 source review matrix", () => {
     "The daemon listens on 127.0.0.1.example.",
   ]) assert.deepEqual(dashboardAuthCopyFailures(`<p>${claim}</p>`), [], claim);
 });
+
+test("checks adjacent grid labels and explicit token subjects", () => {
+  const bind = "describes the loopback bind address as an unconditional restriction";
+  const storage = "makes an unqualified claim that the session token is never written to disk";
+  for (const html of [
+    '<div><span>Embedded UI</span><span>loopback only</span></div>',
+    '<div><span>Embedded UI</span><span>loopback-only</span></div>',
+  ]) assert.deepEqual(dashboardAuthCopyFailures(html), [bind]);
+  assert.deepEqual(dashboardAuthCopyFailures('<div><span>One-use handoff</span><span>tokenized URL</span></div>'),
+    ["describes a dashboard URL containing the session token"]);
+  assert.deepEqual(dashboardAuthCopyFailures('<div><span>Session token</span><span>never persisted to disk</span></div>'), [storage]);
+  for (const claim of [
+    "The browser never writes the bearer token to disk, and the token is never persisted to disk.",
+    "The browser never writes the bearer token to disk, nor is the token persisted to disk.",
+    "The browser never writes the bearer token to disk, while session tokens are never stored on disk.",
+  ]) assert.deepEqual(dashboardAuthCopyFailures(`<p>${claim}</p>`), [storage], claim);
+  assert.deepEqual(dashboardAuthCopyFailures('<p>By default, <strong>the dashboard binds to 127.0.0.1:52001</strong>.</p>'), []);
+  assert.deepEqual(dashboardAuthCopyFailures('<p>The browser <strong>never writes the bearer token to disk</strong>.</p>'), []);
+  assert.deepEqual(dashboardAuthCopyFailures('<p>The dashboard is <code>loopback</code>-only.</p>'), [bind]);
+});

@@ -51,7 +51,7 @@ export function dashboardAuthCopyFailures(html, { explainHandoff = false } = {})
   if (copy.some((block) => /[?&]token\s*=|\btokeni[sz]ed url\b/.test(block))) {
     failures.push("describes a dashboard URL containing the session token");
   }
-  const sentences = copy.flatMap((block) => block.split(/[.!?]\s+|;\s*|(?:,?\s+and\s+)(?=(?:the )?(?:browser|daemon)\b)/));
+  const sentences = copy.flatMap((block) => block.split(/[.!?]\s+|;\s*|(?:,?\s+and\s+)(?=(?:the )?(?:browser|daemon|dashboard|server)\b)/));
   if (sentences.some((sentence) =>
     /\b(?:token|bearer)\b/.test(sentence) &&
     /\b(?:never|not)\s+(?:persist\w*|writ\w*|stor\w*|sav\w*)\b[^.!?]{0,60}\b(?:disk|(?:local )?files?)\b/.test(sentence) &&
@@ -59,11 +59,12 @@ export function dashboardAuthCopyFailures(html, { explainHandoff = false } = {})
   ) || copy.some((block) => /\b(?:token|bearer)\b[^.!?;]{0,100}\bdaemon\b[^.!?;]{0,50}\b(?:never|not)\s+(?:persist\w*|writ\w*|stor\w*|sav\w*)\s+it\b[^.!?;]{0,30}\b(?:disk|(?:local )?files?)\b/.test(block))) {
     failures.push("makes an unqualified claim that the session token is never written to disk");
   }
-  if (sentences.some((sentence) =>
-    /\b(?:loopback[- ]only|no external bind|binds? exclusively|bind address is (?:https?:\/\/)?127\.0\.0\.1(?::\d+)? only|(?:binds?|listens?) only (?:on|to) (?:loopback|(?:https?:\/\/)?127\.0\.0\.1))\b/.test(sentence) ||
-    /\b(?:dashboard|daemon|server)\b[^!?;]{0,100}\b(?:has no network access|is not (?:accessible|reachable) from (?:the internet|(?:any )?other machines?|your network))\b/.test(sentence) ||
-    (() => { const match = bindClaim.exec(sentence); return match !== null && !bindIsDefault(sentence, match); })()
-  ) || copy.some((block) => {
+  if (sentences.some((sentence) => {
+    const match = bindClaim.exec(sentence);
+    return /\b(?:loopback[- ]only|no external bind|binds? exclusively|bind address is (?:https?:\/\/)?127\.0\.0\.1(?::\d+)? only|(?:binds?|listens?) only (?:on|to) (?:loopback|(?:https?:\/\/)?127\.0\.0\.1))\b/.test(sentence) ||
+      /\b(?:dashboard|daemon|server)\b[^!?;]{0,100}\b(?:has no network access|is not (?:accessible|reachable) from (?:the internet|(?:any )?other machines?|your network))\b/.test(sentence) ||
+      (match !== null && !bindIsDefault(sentence, match));
+  }) || copy.some((block) => {
     const parts = block.split(/[.!?]\s+|;\s*/);
     return parts.some((sentence, index) => index > 0 &&
       bindClaim.test(parts[index - 1]) &&

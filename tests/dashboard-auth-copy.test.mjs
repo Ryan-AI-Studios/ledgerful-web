@@ -147,6 +147,8 @@ test("catches legacy URL and adjacent dashboard reachability claims", () => {
     "The dashboard is not accessible from any other machine.",
     "The dashboard binds to 127.0.0.1 by default. It is not accessible from the internet or other machines on your network.",
     "The daemon binds to http://127.0.0.1:52001 and writes a token file by default.",
+    "The daemon binds by default to 127.0.0.1:52001 and the dashboard binds to 127.0.0.1:52001.",
+    "The daemon binds to 127.0.0.1:52001 and the dashboard binds by default to 127.0.0.1:52001.",
   ]) assert.deepEqual(dashboardAuthCopyFailures(`<p>${claim}</p>`), ["describes the loopback bind address as an unconditional restriction"], claim);
   for (const claim of [
     "The daemon binds to http://127.0.0.1:52001 by default.",

@@ -33,6 +33,18 @@ function bindIsDefault(sentence, match) {
     /\b(?:binds? by default|defaults to)\b/.test(match[0]) || /^\s+by default\b/.test(after);
 }
 
+function hasStorageOverclaim(block) {
+  const clauses = block.split(/[.!?]\s+|;\s*|(?:,?\s+)(?=(?:and|while|nor|but)\s+(?:does\s+)?(?:the )?(?:browser|daemon|dashboard|server|it)\b)/);
+  return clauses.some((clause, index) => {
+    const negative = /\b(?:never|not)\s+(?:persist\w*|writ\w*|stor\w*|sav\w*)\b[^.!?;]{0,60}\b(?:disk|(?:local )?files?)\b/.test(clause) ||
+      /\bnor\s+does\s+(?:the\s+)?daemon\s+(?:persist\w*|writ\w*|stor\w*|sav\w*)\b[^.!?;]{0,60}\b(?:disk|(?:local )?files?)\b/.test(clause);
+    const token = /\b(?:tokens?|bearer)\b/.test(clause) ||
+      (index > 0 && /\bit\b/.test(clause) && /\b(?:tokens?|bearer)\b/.test(clauses[index - 1]));
+    const browserOnly = /\bbrowser\s+(?:(?:does|do|is)\s+not\b|never\b)/.test(clause) && !/\bdaemon\b/.test(clause);
+    return negative && token && !browserOnly;
+  });
+}
+
 export function dashboardAuthCopyFailures(html, { explainHandoff = false } = {}) {
   const root = parse(html);
   const separate = [];
@@ -52,11 +64,7 @@ export function dashboardAuthCopyFailures(html, { explainHandoff = false } = {})
     failures.push("describes a dashboard URL containing the session token");
   }
   const sentences = copy.flatMap((block) => block.split(/[.!?]\s+|;\s*|(?:,?\s+(?:and|while|nor|but)\s+)(?=(?:the )?(?:browser|daemon|dashboard|server|it)\b)/));
-  if (sentences.some((sentence) =>
-    /\b(?:tokens?|bearer)\b/.test(sentence) &&
-    /\b(?:never|not)\s+(?:persist\w*|writ\w*|stor\w*|sav\w*)\b[^.!?]{0,60}\b(?:disk|(?:local )?files?)\b/.test(sentence) &&
-    !/\bbrowser\s+(?:(?:does|do|is)\s+not\b|never\b)/.test(sentence)
-  ) || copy.some((block) => /\b(?:tokens?|bearer)\b[^;]{0,180}(?:\bdaemon\b[^;]{0,80}\b(?:never|not)\s+(?:persist\w*|writ\w*|stor\w*|sav\w*)\s+it\b|\bit\s+is\s+never\s+(?:persist\w*|writ\w*|stor\w*|sav\w*))[^.!?;]{0,30}\b(?:disk|(?:local )?files?)\b/.test(block))) {
+  if (copy.some(hasStorageOverclaim)) {
     failures.push("makes an unqualified claim that the session token is never written to disk");
   }
   if (sentences.some((sentence) => {

@@ -180,6 +180,7 @@ test("rejects the legacy storage and listener clause corpus", () => {
     "The browser never writes the bearer token to disk, while the daemon never persists the token to disk.",
     "The browser never writes the bearer token to disk, but the daemon never persists the token to disk.",
     "The browser never writes the bearer token to disk, nor the daemon never persists the token to disk.",
+    "The browser never writes the bearer token to disk, nor does the daemon persist it to disk.",
     "The browser never writes the bearer token to disk and it is never persisted to disk.",
     '<p><strong>The browser never writes the token to disk.</strong><strong>The daemon never writes the token to disk.</strong></p>',
   ]) assert.deepEqual(dashboardAuthCopyFailures(claim), ["makes an unqualified claim that the session token is never written to disk"], claim);
@@ -190,5 +191,6 @@ test("rejects the legacy storage and listener clause corpus", () => {
   ]) assert.deepEqual(dashboardAuthCopyFailures(claim), ["describes the loopback bind address as an unconditional restriction"], claim);
   assert.deepEqual(dashboardAuthCopyFailures("By default, the local dashboard binds to 127.0.0.1:52001."), []);
   assert.deepEqual(dashboardAuthCopyFailures("The browser never writes the bearer token to disk."), []);
+  assert.deepEqual(dashboardAuthCopyFailures("The bearer token is short-lived. The daemon writes it to a local file by default. The browser never persists it to disk."), []);
   assert.deepEqual(dashboardAuthCopyFailures("The dashboard defaults to 127.0.0.1:52001."), []);
 });

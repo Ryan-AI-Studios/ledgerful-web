@@ -106,14 +106,16 @@ ledgerful web stop`}
         </SectionHeading>
         <div className="disclosure-notice">
           <p>
-            By default, the daemon generates a new token on restart and writes it
-            to a local file. With a manual start, <code>--print-token</code>{" "}
-            prints the token instead of writing the file. Protect any file or
-            terminal output that contains the token.
+            By default, restarting the daemon generates a new token and writes
+            it to a local file. For manual sign-in, you can run{" "}
+            <code>ledgerful web start --print-token=true</code> to print the token
+            in your terminal instead. Protect any file or terminal output that
+            contains the token.
           </p>
           <p className="u-space-top-12">
             If a default-generated token is exposed, stop and restart the daemon.
-            For an explicitly configured token, replace the configured value.
+            If you set <code>LEDGERFUL_WEB_TOKEN</code>, replace its value before
+            restarting.
           </p>
         </div>
       </section>

@@ -494,7 +494,7 @@ ledgerful scan --summary`}
         <div className="step-block">
           <div className="step-head">
             <span className="step-index">04 · LAUNCH DASHBOARD</span>
-            <h2>Start the local loopback dashboard.</h2>
+            <h2>Start the local dashboard.</h2>
           </div>
           <div className="step-body">
             <p>

@@ -634,7 +634,7 @@ function TokenModelDiagram() {
           x: 28,
           kicker: "STEP 1",
           title: "Start daemon",
-          body: "start --open",
+          body: "web start --open",
         },
         {
           x: 174,
@@ -1047,7 +1047,7 @@ export default function SecurityPage() {
                 <div className="print-token-step">
                   <p className="print-token-kicker">Step 1</p>
                   <p className="print-token-title">Start daemon</p>
-                  <p className="print-token-body">start --open</p>
+                  <p className="print-token-body">web start --open</p>
                 </div>
                 <p className="print-token-arrow" aria-hidden="true">▼</p>
                 <div className="print-token-step">
@@ -1109,10 +1109,12 @@ export default function SecurityPage() {
               <p className="u-space-top-12">
                 <strong>Token safety rules:</strong> The daemon writes the
                 generated token to a file by default. On Unix the file uses
-                mode 0600. On Windows Ledgerful attempts a restricted ACL and
-                warns if that fails. Keep tokens out of logs, screenshots and
-                documentation. Restarting generates a fresh default token.
-                If you supplied your own token, replace the configured value.
+                mode 0600. On Windows, Ledgerful attempts a restricted ACL when
+                it can identify the user account and warns if that attempt fails.
+                Keep tokens out of logs, screenshots and documentation.
+                Restarting generates a fresh default token. If you set{" "}
+                <code>LEDGERFUL_WEB_TOKEN</code>, replace its value before
+                restarting.
               </p>
             </div>
           </section>

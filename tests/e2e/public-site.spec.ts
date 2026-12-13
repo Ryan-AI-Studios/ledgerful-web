@@ -742,6 +742,7 @@ test("dashboard sign-in instructions are readable at 375px", async ({ page }) =>
     await expect(step).toBeInViewport({ ratio: 1 });
     expect(await step.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
   }
+  await expect(page.getByText("ledgerful web start --print-token=true", { exact: true })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
 });
 

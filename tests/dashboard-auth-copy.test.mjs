@@ -78,6 +78,11 @@ test("rejects the old architecture diagram bind claim", () => {
     "<dd>The dashboard daemon uses loopback and an ephemeral bearer token.</dd>",
   ), ["describes the loopback bind address as an unconditional restriction"]);
   assert.deepEqual(dashboardAuthCopyFailures("<dd>The dashboard daemon binds to loopback by default.</dd>"), []);
+  assert.deepEqual(dashboardAuthCopyFailures("<p>The server grants CORS access only to loopback hosts.</p>"), []);
+  assert.deepEqual(dashboardAuthCopyFailures("<p>The dashboard binds only to loopback.</p>"),
+    ["describes the loopback bind address as an unconditional restriction"]);
+  assert.deepEqual(dashboardAuthCopyFailures("<p>The daemon listens only on loopback.</p>"),
+    ["describes the loopback bind address as an unconditional restriction"]);
 });
 
 test("checks accessible names, tooltips, and links for legacy handoff copy", () => {

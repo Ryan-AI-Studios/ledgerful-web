@@ -45,7 +45,7 @@ export function dashboardAuthCopyFailures(html, { explainHandoff = false } = {})
     failures.push("makes an unqualified claim that the session token is never written to disk");
   }
   if (sentences.some((sentence) =>
-    (/\b(?:loopback[- ]only|only (?:on|to) loopback|no external bind|binds? exclusively)\b/.test(sentence) ||
+    (/\b(?:loopback[- ]only|no external bind|binds? exclusively|(?:binds?|listens?) only (?:on|to) loopback)\b/.test(sentence) ||
       /\b(?:dashboard|daemon)\b[^.!?]{0,65}\b(?:binds? to|uses) loopback\b/.test(sentence)) &&
     !/\b(?:by default|default (?:address|bind))\b/.test(sentence)
   )) {

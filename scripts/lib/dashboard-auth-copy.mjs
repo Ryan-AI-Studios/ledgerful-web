@@ -24,6 +24,14 @@ function copyBlocks(root, includeAttributes) {
 
 const fragmentAction = "(?:clear(?:s|ed|ing)?|strip(?:s|ped|ping)?|remov(?:e|es|ed|ing))";
 const fragment = "(?:(?:one-use|one-time|url) )*fragment";
+const bindClaim = /\b(?:dashboard|daemon|server)\b[^!?;]{0,100}\b(?:binds?(?: by default)?(?: to)?|bind address is|uses|listens? (?:on|at)|serves? (?:on|at)|(?:is )?bound to|is served by the cli on) (?:loopback|(?:https?:\/\/)?127\.0\.0\.1)(?::\d+)?\b/;
+
+function bindIsDefault(sentence, match) {
+  const before = sentence.slice(0, match.index);
+  const after = sentence.slice(match.index + match[0].length);
+  return /\bby default,?\s*(?:the\s+)?$/.test(before) ||
+    /\bbinds? by default\b/.test(match[0]) || /^\s+by default\b/.test(after);
+}
 
 export function dashboardAuthCopyFailures(html, { explainHandoff = false } = {}) {
   const root = parse(html);
@@ -54,12 +62,11 @@ export function dashboardAuthCopyFailures(html, { explainHandoff = false } = {})
   if (sentences.some((sentence) =>
     /\b(?:loopback[- ]only|no external bind|binds? exclusively|bind address is (?:https?:\/\/)?127\.0\.0\.1(?::\d+)? only|(?:binds?|listens?) only (?:on|to) (?:loopback|(?:https?:\/\/)?127\.0\.0\.1))\b/.test(sentence) ||
     /\b(?:dashboard|daemon|server)\b[^!?;]{0,100}\b(?:has no network access|is not (?:accessible|reachable) from (?:the internet|(?:any )?other machines?|your network))\b/.test(sentence) ||
-    (/\b(?:dashboard|daemon|server)\b[^!?;]{0,100}\b(?:binds?(?: to)?|bind address is|uses|listens? (?:on|at)|serves? (?:on|at)|(?:is )?bound to|is served by the cli on) (?:loopback|(?:https?:\/\/)?127\.0\.0\.1)\b/.test(sentence) &&
-      !/\b(?:by default|default (?:address|bind))\b/.test(sentence))
+    (() => { const match = bindClaim.exec(sentence); return match !== null && !bindIsDefault(sentence, match); })()
   ) || copy.some((block) => {
     const parts = block.split(/[.!?]\s+|;\s*/);
     return parts.some((sentence, index) => index > 0 &&
-      /\b(?:dashboard|daemon|server)\b/.test(parts[index - 1]) &&
+      bindClaim.test(parts[index - 1]) &&
       /^it is not (?:accessible|reachable) from (?:the internet|(?:any )?other machines?|your network)\b/.test(sentence.trim()));
   })) {
     failures.push("describes the loopback bind address as an unconditional restriction");

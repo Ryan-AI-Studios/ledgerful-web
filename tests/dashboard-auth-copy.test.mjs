@@ -146,11 +146,17 @@ test("catches legacy URL and adjacent dashboard reachability claims", () => {
     "The dashboard is not reachable from your network or the internet.",
     "The dashboard is not accessible from any other machine.",
     "The dashboard binds to 127.0.0.1 by default. It is not accessible from the internet or other machines on your network.",
+    "The daemon binds to http://127.0.0.1:52001 and writes a token file by default.",
   ]) assert.deepEqual(dashboardAuthCopyFailures(`<p>${claim}</p>`), ["describes the loopback bind address as an unconditional restriction"], claim);
   for (const claim of [
     "The daemon binds to http://127.0.0.1:52001 by default.",
     "Open http://127.0.0.1:52001 to sign in.",
     "The dashboard binds to 127.0.0.1 by default. The report is not accessible from the internet.",
+    "The dashboard shows a report. It is not accessible from the internet.",
+    "By default, the dashboard listens at 127.0.0.1:52001 and uses a session token.",
+    "The daemon binds by default to http://127.0.0.1:52001.",
+    "The dashboard binds to 127.0.0.1:52001 by default and uses a session token.",
+    '<a href="http://127.0.0.1:52001">Open the dashboard</a>',
     "The server grants CORS access only to loopback hosts.",
   ]) assert.deepEqual(dashboardAuthCopyFailures(`<p>${claim}</p>`), [], claim);
 });

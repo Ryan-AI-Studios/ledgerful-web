@@ -11,13 +11,8 @@ function readCopy(node, includeAttributes) {
   if (!includeAttributes && (node.namespaceURI === "http://www.w3.org/2000/svg" ||
       (node.attrs ?? []).some(({ name, value }) => name === "hidden" || (name === "aria-hidden" && value === "true")))) return "";
   if (node.nodeName === "#text") return node.value.replace(/\s+/g, " ");
-  const attributes = includeAttributes
-    ? (node.attrs ?? [])
-      .filter(({ name }) => copyAttributes.has(name))
-      .map(({ value }) => `\n${value.replace(/\s+/g, " ")}\n`)
-    : [];
   const children = (node.childNodes ?? []).map((child) => readCopy(child, includeAttributes));
-  const copy = [...attributes, ...children].join(" ");
+  const copy = children.join(" ");
   return blockTags.has(node.tagName) ? `\n${copy}\n` : copy;
 }
 
@@ -32,14 +27,17 @@ const fragment = "(?:(?:one-use|one-time|url) )*fragment";
 
 export function dashboardAuthCopyFailures(html, { explainHandoff = false } = {}) {
   const root = parse(html);
-  const spans = [];
-  function collectSpans(node) {
+  const separate = [];
+  function collectSeparate(node) {
     if (hiddenTags.has(node.tagName)) return;
-    if (node.tagName === "span") spans.push(...copyBlocks(node, true));
-    for (const child of node.childNodes ?? []) collectSpans(child);
+    if (node.tagName === "span") separate.push(...copyBlocks(node, true));
+    for (const { name, value } of node.attrs ?? []) {
+      if (copyAttributes.has(name)) separate.push(value.toLowerCase().replace(/\s+/g, " ").trim());
+    }
+    for (const child of node.childNodes ?? []) collectSeparate(child);
   }
-  collectSpans(root);
-  const copy = [...copyBlocks(root, true), ...spans];
+  collectSeparate(root);
+  const copy = [...copyBlocks(root, true), ...separate];
   const failures = [];
 
   if (copy.some((block) => /[?&]token\s*=|\btokeni[sz]ed url\b/.test(block))) {

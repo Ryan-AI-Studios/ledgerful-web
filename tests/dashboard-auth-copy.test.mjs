@@ -113,6 +113,7 @@ test("rejects absolute bind assertions and keeps independent clauses separate", 
     "By default the dashboard bind address is 127.0.0.1:52001 only.",
     "By default the dashboard binds to 127.0.0.1;loopback-only, no external bind.",
     '<p>The daemon listens on <span>127.0.0.1</span>.</p>',
+    '<p>The daemon listens on <code title="Example address">127.0.0.1</code>.</p>',
     "Default bind: 127.0.0.1; loopback-only, no external bind.",
     '<svg><text>Default bind</text><text>loopback-only</text></svg>',
     '<p title="Default bind">The daemon listens on 127.0.0.1.</p>',
@@ -122,6 +123,7 @@ test("rejects absolute bind assertions and keeps independent clauses separate", 
   assert.deepEqual(dashboardAuthCopyFailures('<p><span>The browser never writes the token to disk.</span><span>The daemon never writes the token to disk.</span></p>'),
     ["makes an unqualified claim that the session token is never written to disk"]);
   assert.deepEqual(dashboardAuthCopyFailures('<p>The daemon listens on 127.0.0.1 by default.</p>'), []);
+  assert.deepEqual(dashboardAuthCopyFailures('<p>The daemon listens on <code title="Example address">127.0.0.1</code> by default.</p>'), []);
   assert.deepEqual(dashboardAuthCopyFailures('<p>The server grants CORS access only to loopback hosts.</p>'), []);
   assert.deepEqual(dashboardAuthCopyFailures('<p>CI has no network access. Nothing is hosted externally.</p>'), []);
 });

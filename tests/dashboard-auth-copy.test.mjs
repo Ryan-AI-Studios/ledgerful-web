@@ -172,3 +172,23 @@ test("separates compound storage claims and checks metadata and inline tokens", 
     ["describes the loopback bind address as an unconditional restriction"]);
   assert.ok(dashboardAuthCopyFailures(`<head><title>${currentExplanation}</title></head>`, fullExplanation).some((f) => f.startsWith("omits ")));
 });
+
+test("rejects the legacy storage and listener clause corpus", () => {
+  for (const claim of [
+    "Tokens are per-session and are never persisted to disk.",
+    "Authorization: Bearer abc. The daemon validates it constant-time and never persists it to disk.",
+    "The browser never writes the bearer token to disk, while the daemon never persists the token to disk.",
+    "The browser never writes the bearer token to disk, but the daemon never persists the token to disk.",
+    "The browser never writes the bearer token to disk, nor the daemon never persists the token to disk.",
+    "The browser never writes the bearer token to disk and it is never persisted to disk.",
+    '<p><strong>The browser never writes the token to disk.</strong><strong>The daemon never writes the token to disk.</strong></p>',
+  ]) assert.deepEqual(dashboardAuthCopyFailures(claim), ["makes an unqualified claim that the session token is never written to disk"], claim);
+  for (const claim of [
+    "The daemon binds by default to 127.0.0.1, while the dashboard listens on 127.0.0.1.",
+    "By default, the daemon binds to 127.0.0.1, but the dashboard listens on 127.0.0.1.",
+    "The daemon defaults to http://127.0.0.1:52001. It is not accessible from the internet or other machines on your network.",
+  ]) assert.deepEqual(dashboardAuthCopyFailures(claim), ["describes the loopback bind address as an unconditional restriction"], claim);
+  assert.deepEqual(dashboardAuthCopyFailures("By default, the local dashboard binds to 127.0.0.1:52001."), []);
+  assert.deepEqual(dashboardAuthCopyFailures("The browser never writes the bearer token to disk."), []);
+  assert.deepEqual(dashboardAuthCopyFailures("The dashboard defaults to 127.0.0.1:52001."), []);
+});

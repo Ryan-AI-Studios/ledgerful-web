@@ -24,13 +24,13 @@ function copyBlocks(root, includeAttributes) {
 
 const fragmentAction = "(?:clear(?:s|ed|ing)?|strip(?:s|ped|ping)?|remov(?:e|es|ed|ing))";
 const fragment = "(?:(?:one-use|one-time|url) )*fragment";
-const bindClaim = /\b(?:dashboard|daemon|server)\b[^!?;]{0,100}\b(?:binds?(?: by default)?(?: to)?|bind address is|uses|listens? (?:on|at)|serves? (?:on|at)|(?:is )?bound to|is served by the cli on) (?:loopback|(?:https?:\/\/)?127\.0\.0\.1)(?::\d+)?\b/;
+const bindClaim = /\b(?:dashboard|daemon|server)\b[^!?;]{0,100}?\b(?:binds?(?: by default)?(?: to)?|bind address is|defaults to|uses|listens? (?:on|at)|serves? (?:on|at)|(?:is )?bound to|is served by the cli on) (?:loopback|(?:https?:\/\/)?127\.0\.0\.1)(?::\d+)?\b/g;
 
 function bindIsDefault(sentence, match) {
   const before = sentence.slice(0, match.index);
   const after = sentence.slice(match.index + match[0].length);
-  return /\bby default,?\s*(?:the\s+)?$/.test(before) ||
-    /\bbinds? by default\b/.test(match[0]) || /^\s+by default\b/.test(after);
+  return /\bby default,?\s*(?:the\s+)?(?:local\s+)?$/.test(before) ||
+    /\b(?:binds? by default|defaults to)\b/.test(match[0]) || /^\s+by default\b/.test(after);
 }
 
 export function dashboardAuthCopyFailures(html, { explainHandoff = false } = {}) {
@@ -38,7 +38,7 @@ export function dashboardAuthCopyFailures(html, { explainHandoff = false } = {})
   const separate = [];
   function collectSeparate(node) {
     if (hiddenTags.has(node.tagName)) return;
-    if (node.tagName === "span") separate.push(...copyBlocks(node, true));
+    if (node.tagName === "span" || node.tagName === "strong") separate.push(...copyBlocks(node, true));
     for (const { name, value } of node.attrs ?? []) {
       if (copyAttributes.has(name) || (node.tagName === "meta" && name === "content")) separate.push(value.toLowerCase().replace(/\s+/g, " ").trim());
     }
@@ -51,23 +51,23 @@ export function dashboardAuthCopyFailures(html, { explainHandoff = false } = {})
   if (copy.some((block) => /[?&]token\s*=|\btokeni[sz]ed url\b/.test(block))) {
     failures.push("describes a dashboard URL containing the session token");
   }
-  const sentences = copy.flatMap((block) => block.split(/[.!?]\s+|;\s*|(?:,?\s+and\s+)(?=(?:the )?(?:browser|daemon|dashboard|server)\b)/));
+  const sentences = copy.flatMap((block) => block.split(/[.!?]\s+|;\s*|(?:,?\s+(?:and|while|nor|but)\s+)(?=(?:the )?(?:browser|daemon|dashboard|server|it)\b)/));
   if (sentences.some((sentence) =>
-    /\b(?:token|bearer)\b/.test(sentence) &&
+    /\b(?:tokens?|bearer)\b/.test(sentence) &&
     /\b(?:never|not)\s+(?:persist\w*|writ\w*|stor\w*|sav\w*)\b[^.!?]{0,60}\b(?:disk|(?:local )?files?)\b/.test(sentence) &&
     !/\bbrowser\s+(?:(?:does|do|is)\s+not\b|never\b)/.test(sentence)
-  ) || copy.some((block) => /\b(?:token|bearer)\b[^.!?;]{0,100}\bdaemon\b[^.!?;]{0,50}\b(?:never|not)\s+(?:persist\w*|writ\w*|stor\w*|sav\w*)\s+it\b[^.!?;]{0,30}\b(?:disk|(?:local )?files?)\b/.test(block))) {
+  ) || copy.some((block) => /\b(?:tokens?|bearer)\b[^;]{0,180}(?:\bdaemon\b[^;]{0,80}\b(?:never|not)\s+(?:persist\w*|writ\w*|stor\w*|sav\w*)\s+it\b|\bit\s+is\s+never\s+(?:persist\w*|writ\w*|stor\w*|sav\w*))[^.!?;]{0,30}\b(?:disk|(?:local )?files?)\b/.test(block))) {
     failures.push("makes an unqualified claim that the session token is never written to disk");
   }
   if (sentences.some((sentence) => {
-    const match = bindClaim.exec(sentence);
+    const matches = [...sentence.matchAll(bindClaim)];
     return /\b(?:loopback[- ]only|no external bind|binds? exclusively|bind address is (?:https?:\/\/)?127\.0\.0\.1(?::\d+)? only|(?:binds?|listens?) only (?:on|to) (?:loopback|(?:https?:\/\/)?127\.0\.0\.1))\b/.test(sentence) ||
       /\b(?:dashboard|daemon|server)\b[^!?;]{0,100}\b(?:has no network access|is not (?:accessible|reachable) from (?:the internet|(?:any )?other machines?|your network))\b/.test(sentence) ||
-      (match !== null && !bindIsDefault(sentence, match));
+      matches.some((match) => !bindIsDefault(sentence, match));
   }) || copy.some((block) => {
     const parts = block.split(/[.!?]\s+|;\s*/);
     return parts.some((sentence, index) => index > 0 &&
-      bindClaim.test(parts[index - 1]) &&
+      [...parts[index - 1].matchAll(bindClaim)].length > 0 &&
       /^it is not (?:accessible|reachable) from (?:the internet|(?:any )?other machines?|your network)\b/.test(sentence.trim()));
   })) {
     failures.push("describes the loopback bind address as an unconditional restriction");

@@ -45,13 +45,13 @@ const subject = "(?:the )?(?:ledgerful )?(?:browser|daemon|dashboard|server|cli|
 const clauseSplit = new RegExp(`[.!?]\\s+|;\\s*|,?\\s+(?=(?:and|while|whereas|nor|but)\\s+(?:(?:does|is)\\s+)?${subject}\\b)`);
 
 function hasStorageOverclaim(block) {
-  const clauses = block.split(clauseSplit);
+  const clauses = block.replace(/’/g, "'").split(clauseSplit);
   return clauses.some((clause, index) => {
     const negative = /\b(?:never|not|doesn't|isn't|aren't)\s+(?:persist\w*|writ\w*|stor\w*|sav\w*)\b[^.!?;]{0,60}\b(?:disk|(?:local )?files?)\b/.test(clause) ||
       /\bnor\s+(?:does\s+(?:the\s+)?(?:daemon|server|dashboard|cli)|is\s+it)\s+(?:persist\w*|writ\w*|stor\w*|sav\w*)\b[^.!?;]{0,60}\b(?:disk|(?:local )?files?)\b/.test(clause);
     const token = /\b(?:tokens?|bearer)\b/.test(clause) ||
       (/\b(?:it|them|they)\b/.test(clause) && clauses.slice(Math.max(0, index - 2), index).some((prior) => /\b(?:tokens?|bearer)\b/.test(prior)));
-    const browserOnly = /\bbrowser\s+(?:(?:does|do|is)\s+not\b|never\b)/.test(clause) && !/\b(?:daemon|server|cli)\s+(?:never|doesn't|does not)\b/.test(clause);
+    const browserOnly = /\bbrowser\s+(?:(?:does|do|is)\s+not\b|never\b|doesn't\b)/.test(clause) && !/\b(?:daemon|server|cli)\s+(?:never|doesn't|does not)\b/.test(clause);
     return negative && token && !browserOnly;
   });
 }

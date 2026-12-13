@@ -191,6 +191,11 @@ test("rejects the legacy storage and listener clause corpus", () => {
   ]) assert.deepEqual(dashboardAuthCopyFailures(claim), ["describes the loopback bind address as an unconditional restriction"], claim);
   assert.deepEqual(dashboardAuthCopyFailures("By default, the local dashboard binds to 127.0.0.1:52001."), []);
   assert.deepEqual(dashboardAuthCopyFailures("The browser never writes the bearer token to disk."), []);
+  for (const apostrophe of ["'", "’"]) {
+    assert.deepEqual(dashboardAuthCopyFailures(`The browser doesn${apostrophe}t write the bearer token to disk.`), []);
+    assert.deepEqual(dashboardAuthCopyFailures(`The daemon doesn${apostrophe}t write the bearer token to disk.`),
+      ["makes an unqualified claim that the session token is never written to disk"]);
+  }
   assert.deepEqual(dashboardAuthCopyFailures("The bearer token is short-lived. The daemon writes it to a local file by default. The browser never persists it to disk."), []);
   assert.deepEqual(dashboardAuthCopyFailures("The dashboard defaults to 127.0.0.1:52001."), []);
 });

@@ -97,3 +97,41 @@ test("checks accessible names, tooltips, and links for legacy handoff copy", () 
     ]);
   }
 });
+
+test("rejects absolute bind assertions and keeps independent clauses separate", () => {
+  for (const claim of [
+    "The dashboard listens on 127.0.0.1.",
+    "The daemon serves on 127.0.0.1.",
+    "The dashboard is bound to 127.0.0.1.",
+    "The dashboard is served by the CLI on 127.0.0.1:52001 with an ephemeral local token. Nothing is hosted externally.",
+    "The dashboard is a local web UI served by the Ledgerful daemon, bound to 127.0.0.1:52001 with an ephemeral session token. It is not accessible from the internet or other machines on your network.",
+    "Local dashboard is loopback-only",
+    "None — bind address is 127.0.0.1 only",
+    "The dashboard bind address is 127.0.0.1:52001; CORS is restricted to loopback origins",
+    "The dashboard has no network access.",
+    "By default the daemon binds only to 127.0.0.1.",
+    "By default the dashboard bind address is 127.0.0.1:52001 only.",
+    "By default the dashboard binds to 127.0.0.1;loopback-only, no external bind.",
+    '<p>The daemon listens on <span>127.0.0.1</span>.</p>',
+    "Default bind: 127.0.0.1; loopback-only, no external bind.",
+    '<svg><text>Default bind</text><text>loopback-only</text></svg>',
+    '<p title="Default bind">The daemon listens on 127.0.0.1.</p>',
+  ]) {
+    assert.deepEqual(dashboardAuthCopyFailures(claim), ["describes the loopback bind address as an unconditional restriction"], claim);
+  }
+  assert.deepEqual(dashboardAuthCopyFailures('<p><span>The browser never writes the token to disk.</span><span>The daemon never writes the token to disk.</span></p>'),
+    ["makes an unqualified claim that the session token is never written to disk"]);
+  assert.deepEqual(dashboardAuthCopyFailures('<p>The daemon listens on 127.0.0.1 by default.</p>'), []);
+  assert.deepEqual(dashboardAuthCopyFailures('<p>The server grants CORS access only to loopback hosts.</p>'), []);
+  assert.deepEqual(dashboardAuthCopyFailures('<p>CI has no network access. Nothing is hosted externally.</p>'), []);
+});
+
+test("required handoff prose cannot come from hidden or SVG descriptions", () => {
+  for (const wrapper of [
+    (text) => `<div hidden>${text}</div>`,
+    (text) => `<div aria-hidden="true">${text}</div>`,
+    (text) => `<svg><desc>${text}</desc></svg>`,
+  ]) {
+    assert.ok(dashboardAuthCopyFailures(wrapper(currentExplanation), fullExplanation).some((failure) => failure.startsWith("omits ")));
+  }
+});

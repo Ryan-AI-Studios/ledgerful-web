@@ -9,7 +9,8 @@ any later inventory walk can refuse it. Here the central directory is trusted
 for nothing except names, and the two members are streamed to disk by
 `zipfile.open`, so no link, device or traversal entry is ever created.
 
-Usage: extract-deployment-artifact.py <artifact.zip> <destination>
+Usage: extract-deployment-artifact.py [--reviewed-preview] <artifact.zip> <destination>
+The reviewed Preview input carries one regular site.tgz member.
 
 Exit: 0 extracted, 3 rejected (member policy), 4 host/filesystem failure.
 Both failures print one JSON line on stderr:
@@ -61,7 +62,9 @@ def member_type_ok(info):
     return file_type in (0, stat.S_IFREG)
 
 
-def extract(archive, root):
+def extract(archive, root, *, reviewed_preview=False):
+    expected_members = ("site.tgz",) if reviewed_preview else EXPECTED_MEMBERS
+    expected_directories = () if reviewed_preview else EXPECTED_DIRECTORIES
     root = os.path.abspath(root)
     os.makedirs(root, exist_ok=True)
     seen = set()
@@ -92,10 +95,10 @@ def extract(archive, root):
             key = "/".join(parts)
             directory = info.is_dir()
             if directory:
-                if key not in EXPECTED_DIRECTORIES:
+                if key not in expected_directories:
                     fail("archive-entry-rejected",
                          f"unexpected artifact directory {name!r}", name)
-            elif name not in EXPECTED_MEMBERS:
+            elif name not in expected_members:
                 fail("archive-entry-rejected", f"unexpected artifact member {name!r}", name)
             if key in seen:
                 fail("archive-entry-rejected", f"duplicate artifact member {name!r}", name)
@@ -104,17 +107,17 @@ def extract(archive, root):
                 fail("archive-entry-rejected",
                      f"artifact member {name!r} is not a regular file or directory", name)
 
-        missing = [name for name in EXPECTED_MEMBERS if name not in seen]
+        missing = [name for name in expected_members if name not in seen]
         if missing:
             fail("package-evidence-missing",
                  f"artifact is missing {', '.join(missing)}", missing[0])
 
         written = {}
-        for name in EXPECTED_MEMBERS:
+        for name in expected_members:
             target = os.path.join(root, *name.split("/"))
             os.makedirs(os.path.dirname(target), exist_ok=True)
             size = 0
-            with zf.open(name) as source, open(target, "wb") as out:
+            with zf.open(name) as source, open(target, "xb" if reviewed_preview else "wb") as out:
                 for chunk in iter(lambda: source.read(1 << 20), b""):
                     size += len(chunk)
                     if size > MAX_FILE_BYTES:
@@ -127,13 +130,15 @@ def extract(archive, root):
 
 
 def main():
-    if len(sys.argv) != 3:
-        host_failure("usage: extract-deployment-artifact.py <artifact.zip> <destination>")
-    archive, root = sys.argv[1], sys.argv[2]
+    args = sys.argv[1:]
+    reviewed_preview = len(args) == 3 and args[0] == "--reviewed-preview"
+    if not reviewed_preview and len(args) != 2:
+        host_failure("usage: extract-deployment-artifact.py [--reviewed-preview] <artifact.zip> <destination>")
+    archive, root = args[-2:]
     if not os.path.isfile(archive):
         host_failure(f"artifact is not a readable file: {archive}")
     try:
-        written = extract(archive, root)
+        written = extract(archive, root, reviewed_preview=reviewed_preview)
     except (zipfile.BadZipFile, EOFError) as error:
         host_failure(f"artifact could not be parsed: {error}")
     except (ValueError, OSError, RuntimeError, NotImplementedError,

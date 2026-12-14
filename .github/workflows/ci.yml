@@ -40,6 +40,9 @@ jobs:
       - name: Lint
         run: npm run lint
 
+      - name: Test reviewed Preview package handoff
+        run: npm run test:reviewed-preview-consumer
+
       - name: Test launch truth verdicts
         run: npm run test:launch-truth
 

@@ -101,14 +101,14 @@ function extractReviewedRoutes(git, checkout, trustedCheckout, sourceSha, destin
  * return. This already-loaded composition module and sibling imports, plus Node
  * and Python, must come from a caller-verified protected source closure/runtime;
  * loaded code cannot authenticate itself. Production must co-locate these files
- * in that protected checkout. `useVerifiedPackage`, when supplied, belongs to
+ * in that protected checkout. `onVerifiedPackage`, when supplied, belongs to
  * that same trusted caller. It borrows the package paths until it returns.
  * This function contacts no providers or deploys. */
 export async function verifyRetainedSealedPreview({ zipPath, privateDirectory, trustedCheckout, reviewedSourceCheckout,
-  git, python, extractorSha256, coordinates, expected, verifyAttestation, useVerifiedPackage }) {
+  git, python, extractorSha256, coordinates, expected, verifyAttestation, onVerifiedPackage }) {
   if (![zipPath, privateDirectory, trustedCheckout, reviewedSourceCheckout, git, python].every((p) => typeof p === 'string' && path.isAbsolute(p)) ||
       path.dirname(zipPath) !== privateDirectory || typeof verifyAttestation !== 'function' ||
-      (useVerifiedPackage !== undefined && typeof useVerifiedPackage !== 'function') ||
+      (onVerifiedPackage !== undefined && typeof onVerifiedPackage !== 'function') ||
       !coordinates || !Number.isSafeInteger(coordinates.bytes) || coordinates.bytes <= 0 || coordinates.bytes > MAX_ZIP ||
       !sha(coordinates.sha256) || !sha(extractorSha256)) throw Error('Invalid retained package inputs');
   const pinned = structuredClone({ coordinates, expected });
@@ -148,8 +148,8 @@ export async function verifyRetainedSealedPreview({ zipPath, privateDirectory, t
     const receiptBytes = readFileSync(receipt);
     const verifiedPackage = validateSealReceipt({ receiptBytes, expected: pinned.expected,
       subjects: { archiveSha256: a.sha256, receiptSha256: r.sha256 }, recomputed: evidence });
-    if (useVerifiedPackage) {
-      await useVerifiedPackage(structuredClone(verifiedPackage), Object.freeze({ archive, frozen }));
+    if (onVerifiedPackage) {
+      await onVerifiedPackage(structuredClone(verifiedPackage), Object.freeze({ archive, frozen }));
     }
     return verifiedPackage;
   } finally { rmSync(workspace, { recursive: true, force: true }); }

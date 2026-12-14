@@ -111,7 +111,7 @@ function verifyReceipt(command, workflow, receiptPath) {
 
 export async function admitReviewedPreviewForDeploy({
   caller, runId, attempt, workflowSha, pull, sourceSha, sealedArtifactId, rawArtifactId,
-  gh, git, python, trustedCheckout, privateParent, extractorSha256, token, useVerifiedPackage,
+  gh, git, python, trustedCheckout, privateParent, extractorSha256, token, onVerifiedPackage,
 }, { fetchImpl = fetch, run = spawn, verify = verifyRetainedSealedPreview } = {}) {
   if (caller?.VERCEL_TOKEN || caller?.VERCEL_AUTOMATION_BYPASS_SECRET
       || process.env.VERCEL_TOKEN || process.env.VERCEL_AUTOMATION_BYPASS_SECRET) {
@@ -119,7 +119,7 @@ export async function admitReviewedPreviewForDeploy({
   }
   requireProtectedConsumer(caller);
   if (![runId, attempt, pull, sealedArtifactId, rawArtifactId].every(positiveId) ||
-      (useVerifiedPackage !== undefined && typeof useVerifiedPackage !== 'function') ||
+      (onVerifiedPackage !== undefined && typeof onVerifiedPackage !== 'function') ||
       rawArtifactId === sealedArtifactId || !hex(workflowSha, 40) || !hex(sourceSha, 40) ||
       !hex(extractorSha256, 64) || typeof token !== 'string' || !/^[A-Za-z0-9_]+$/.test(token) ||
       ![gh, git, python, trustedCheckout, privateParent].every((path) => typeof path === 'string' && isAbsolute(path))) {
@@ -156,19 +156,19 @@ export async function admitReviewedPreviewForDeploy({
       zipPath, privateDirectory, trustedCheckout, reviewedSourceCheckout: join(trustedCheckout, '.reviewed-preview-source'),
       git, python, extractorSha256, coordinates, expected,
       verifyAttestation: ({ receiptPath }) => verifyReceipt(command, workflow, receiptPath),
-      useVerifiedPackage: useVerifiedPackage && (async (verified, privatePaths) => {
+      onVerifiedPackage: onVerifiedPackage && (async (verified, privatePaths) => {
         await confirmCurrentIdentity();
-        await useVerifiedPackage({ verified, sealedArtifact }, privatePaths);
+        await onVerifiedPackage({ verified, sealedArtifact }, privatePaths);
       }),
     });
-    if (!useVerifiedPackage) await confirmCurrentIdentity();
+    if (!onVerifiedPackage) await confirmCurrentIdentity();
     return { verified: result, sealedArtifact };
   } finally {
     await rm(privateDirectory, { recursive: true, force: true });
   }
 }
 
-export function admitReviewedPreviewFromStepEnvironment(env, useVerifiedPackage) {
+export function admitReviewedPreviewFromStepEnvironment(env, onVerifiedPackage) {
   const token = env.GH_TOKEN;
   if (env === process.env) {
     delete env.GH_TOKEN;
@@ -180,7 +180,7 @@ export function admitReviewedPreviewFromStepEnvironment(env, useVerifiedPackage)
     sealedArtifactId: env.PREVIEW_SEALED_ARTIFACT_ID, rawArtifactId: env.PREVIEW_RAW_ARTIFACT_ID,
     gh: env.PREVIEW_GH_PATH, git: env.PREVIEW_GIT_PATH, python: env.PREVIEW_PYTHON_PATH,
     trustedCheckout: env.PREVIEW_TRUSTED_CHECKOUT,
-    privateParent: env.RUNNER_TEMP, extractorSha256: env.PREVIEW_ZIP_EXTRACTOR_SHA256, useVerifiedPackage,
+    privateParent: env.RUNNER_TEMP, extractorSha256: env.PREVIEW_ZIP_EXTRACTOR_SHA256, onVerifiedPackage,
   });
 }
 

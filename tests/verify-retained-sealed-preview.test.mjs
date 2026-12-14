@@ -85,7 +85,7 @@ for (const mode of ['missing checkout', 'missing public', 'wrong repository root
       if (mode === 'modified public') writeFileSync(path.join(publicRoot, 'fixture.txt'), 'changed fixture');
       await assert.rejects(verifyRetainedSealedPreview({ ...f.args,
         verifyAttestation() { assert.fail('wrong source reached attestation'); },
-        useVerifiedPackage() { assert.fail('wrong source reached retention'); },
+        onVerifiedPackage() { assert.fail('wrong source reached retention'); },
       }), /Expected a clean public directory in the exact reviewed source checkout/);
     } finally { rmSync(f.root, { recursive: true, force: true }); }
   });
@@ -96,7 +96,7 @@ for (const [label, contents] of [['empty', ''], ['oversized', 'a'.repeat(128 * 1
     try {
       await assert.rejects(verifyRetainedSealedPreview({ ...f.args,
         verifyAttestation() { assert.fail('invalid registry reached attestation'); },
-        useVerifiedPackage() { assert.fail('invalid registry reached retention'); },
+        onVerifiedPackage() { assert.fail('invalid registry reached retention'); },
       }), /route registry exceeds its byte limit/);
     } finally { rmSync(f.root, { recursive: true, force: true }); }
   });
@@ -113,7 +113,7 @@ test('static preflight failure stops before later verifiers and package retentio
       f.put(script, mark);
     }
     await assert.rejects(verifyRetainedSealedPreview({ ...f.args,
-      useVerifiedPackage() { assert.fail('preflight exposed retained bytes'); },
+      onVerifiedPackage() { assert.fail('preflight exposed retained bytes'); },
     }), /Trusted package verifier failed: reviewed-preview-package\.mjs/);
     assert.equal(existsSync(marker), false);
   } finally {

@@ -178,20 +178,20 @@ with zipfile.ZipFile(sys.argv[1], 'w', zipfile.ZIP_STORED) as f:
       verifyAttestation: async () => verified };
     if (configVersion !== 3 || alteredPublicAsset || alteredCsp || alteredRegistry) {
       await assert.rejects(verifyRetainedSealedPreview({ ...args,
-        useVerifiedPackage() { assert.fail('rejected package reached retention'); },
+        onVerifiedPackage() { assert.fail('rejected package reached retention'); },
       }), /Trusted package verifier failed: reviewed-preview-package\.mjs/);
       assert.equal(existsSync(path.join(deployCheckout, 'build-raw')), false);
       return;
     }
-    const admitFixture = async (_env, useVerifiedPackage) => ({
+    const admitFixture = async (_env, onVerifiedPackage) => ({
       sealedArtifact,
       verified: await verifyRetainedSealedPreview({ ...args,
-        useVerifiedPackage: useVerifiedPackage && (async (verified, held) => {
+        onVerifiedPackage: onVerifiedPackage && (async (verified, held) => {
           assert.deepEqual(verified, admitted);
           assert.equal(hash(readFileSync(held.archive)), archiveSha256);
           assert.equal(inventoryDigest(collectInventory(held.frozen)), receipt.inventory.sha256);
           custody = held;
-          await useVerifiedPackage({ verified, sealedArtifact }, held);
+          await onVerifiedPackage({ verified, sealedArtifact }, held);
         }),
       }),
     });
@@ -217,7 +217,7 @@ with zipfile.ZipFile(sys.argv[1], 'w', zipfile.ZIP_STORED) as f:
 
     await assert.rejects(verifyRetainedSealedPreview({ ...args,
       coordinates: { ...args.coordinates, sha256: '0'.repeat(64) },
-      useVerifiedPackage() { assert.fail('invalid input exposed private bytes'); },
+      onVerifiedPackage() { assert.fail('invalid input exposed private bytes'); },
     }), /differs from provider coordinates/);
   } finally {
     rmSync(root, { recursive: true, force: true });

@@ -102,7 +102,7 @@ async function fixture(t, changes = {}) {
     assert.deepEqual(await checked.verifyAttestation({ receiptPath: join(directory, 'reviewed-preview-seal.json') }), [{ stub: true }]);
     const result = { archive: { name: 'site.tgz', bytes: 100, sha256: rawDigest }, source: checked.expected.source,
       workflow: checked.expected.workflow };
-    await checked.useVerifiedPackage?.(result, { archive: checked.zipPath });
+    await checked.onVerifiedPackage?.(result, { archive: checked.zipPath });
     return result;
   };
   return { directory, params, deps: { fetchImpl, run, verify }, calls, commands };
@@ -172,7 +172,7 @@ test('offers temporary custody only after post-verification review and attempt c
   let uses = 0;
   const result = await admitReviewedPreviewForDeploy({
     ...f.params,
-    async useVerifiedPackage(receipt, { archive }) {
+    async onVerifiedPackage(receipt, { archive }) {
       uses += 1;
       assert.equal(f.calls.filter((route) => route === 'pulls/10').length, 2);
       assert.equal(receipt.sealedArtifact.sha256, zipDigest);
@@ -186,7 +186,7 @@ test('offers temporary custody only after post-verification review and attempt c
 
   const revoked = await fixture(t, { reviewChanged: true });
   await assert.rejects(admitReviewedPreviewForDeploy({
-    ...revoked.params, useVerifiedPackage: () => { uses += 1; },
+    ...revoked.params, onVerifiedPackage: () => { uses += 1; },
   }, revoked.deps), /identity changed/);
   assert.equal(uses, 1);
 });

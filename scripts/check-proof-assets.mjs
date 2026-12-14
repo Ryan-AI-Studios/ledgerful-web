@@ -8,6 +8,7 @@
 // Informational notes do not affect the exit code.
 
 import sharp from "sharp";
+import { readInvoiceCardContent } from "./lib/invoice-proof-cards.mjs";
 import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
 import { readdir, readFile } from "node:fs/promises";
@@ -55,7 +56,26 @@ function sha256(buffer) {
 if (sha256(receiptBytes) !== expectedReceiptSha256) {
   fail("Invoice receipt does not match the qualified hosted capture");
 } else {
-  pass("Invoice receipt matches the qualified hosted capture");
+  pass("Invoice receipt matches the pinned digest");
+}
+
+const captureProvenance = JSON.parse(await readFile(path.join(root, "public/evidence/invoice-capture-provenance.json"), "utf8"));
+const { proof, dashboard, relationship } = captureProvenance;
+if (proof.receiptSha256 !== expectedReceiptSha256 ||
+    proof.revision !== receipt.proofRevision ||
+    proof.runId !== receipt.hostedRun.id || proof.attempt !== receipt.hostedRun.attempt ||
+    dashboard.sha256 !== receipt.screenshot.sha256 ||
+    dashboard.assertion !== "authenticated_dashboard_capture" ||
+    dashboard.visibleTextCheck !== "pass" ||
+    receipt.checks[dashboard.assertion] !== "pass" ||
+    dashboard.program !== "invoice-capture/dashboard.mjs" ||
+    dashboard.url !== "http://127.0.0.1:52001/changes" ||
+    relationship.relation !== "calls" ||
+    relationship.assertion !== "authenticated_exact_edge_and_evidence" ||
+    receipt.checks[relationship.assertion] !== "pass") {
+  fail("Invoice capture provenance does not bind the reviewed screenshot and graph checks");
+} else {
+  pass("Invoice capture provenance binds both recorded checks to the pinned receipt");
 }
 
 const pictures = [
@@ -82,6 +102,15 @@ const pictures = [
     },
   },
 ];
+
+const { left, top, right, bottom } = dashboard.sourceBox;
+const [detail, full] = pictures;
+if (![left, top, right, bottom].every(Number.isInteger) ||
+    left < 0 || top < 0 || right > full.width || bottom > full.height ||
+    right - left !== detail.width || bottom - top !== detail.height ||
+    dashboard.width !== full.width || dashboard.height !== full.height) {
+  fail("Invoice detail crop does not match the source image coordinates");
+}
 
 for (const { source: relativePath, asset, alt, width, height } of pictures) {
   const expectedCapture = `/product/${asset}`;
@@ -191,6 +220,10 @@ const soc2Verifier = path.join(soc2Dir, "verify-soc2-sample.mjs");
 if (!existsSync(soc2Zip) || !existsSync(soc2Verifier)) {
   fail(`Missing SOC2 sample zip and/or verifier script under ${path.relative(root, soc2Dir)}`);
 } else {
+  const historicalSha256 = "b682e0570f322dcd91ea3ee0db6487cceeeb8d7152d986852291bb9b70da3edc";
+  if (sha256(await readFile(soc2Zip)) !== historicalSha256) {
+    fail("The historical SOC2 sample ZIP was modified");
+  }
   const result = spawnSync(process.execPath, [soc2Verifier, soc2Zip], { encoding: "utf8" });
   const output = `${result.stdout ?? ""}${result.stderr ?? ""}`;
   const printedValid = /^VALID:/m.test(output);
@@ -297,19 +330,25 @@ if (provenance.receipt.path !== receiptPath ||
     provenance.releaseTag !== receipt.release.tag) {
   fail("Social cards cite a different invoice capture or dashboard crop");
 }
-const expectedCards = ["architecture.png", "home.png", "install.png", "pricing.png", "trust.png"];
+const { cards, ...expectedCopy } = await readInvoiceCardContent(root, receipt);
+if (Object.entries(expectedCopy).some(([key, value]) => provenance[key] !== value)) {
+  fail("Social card command, outcome or caption does not match the capture receipt");
+}
+const expectedCards = cards.map(({ filename }) => filename).sort();
 if (JSON.stringify(provenance.cards.map(({ filename }) => filename).sort()) !== JSON.stringify(expectedCards) ||
     JSON.stringify((await readdir(ogDir)).filter((name) => name.endsWith(".png")).sort()) !== JSON.stringify(expectedCards)) {
   fail("Social card PNGs and provenance must match the five route cards");
 }
-for (const filename of expectedCards) {
+for (const expected of cards) {
+  const { filename } = expected;
   const card = provenance.cards.find((entry) => entry.filename === filename);
   const bytes = await readFile(path.join(ogDir, filename));
-  if (!card?.titleSource || !card?.descriptionSource || !provenance.commandSource ||
-      sha256(bytes) !== card.sha256) {
-    fail(`${filename}: social card bytes or citations differ from generation provenance`);
+  if (Object.entries(expected).some(([key, value]) => card?.[key] !== value)) {
+    fail(`${filename}: social card copy or citations differ from the page sources`);
+  } else if (sha256(bytes) !== card.sha256) {
+    fail(`${filename}: social card bytes differ from generation provenance`);
   } else {
-    pass(`${filename}: verified against invoice social card provenance`);
+    pass(`${filename}: verified image digest and sourced social card copy`);
   }
 }
 

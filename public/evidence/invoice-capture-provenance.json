@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "proof": {
+    "repository": "Ryan-AI-Studios/ledgerful-verification",
+    "revision": "87f3ff43ac7deb7e7d4c35a4750efd7613ba32ee",
+    "runId": "49194197351",
+    "attempt": 1,
+    "jobId": "151336194204",
+    "artifactId": "16709422667",
+    "artifactSha256": "c0f7239c051adf5cddc9001e215e5310826fe377eeb2de46a05dcebba391e4cc",
+    "receiptSha256": "1b9a3a57a6273eac2b1e902c855de19ac13b711d5b9551861060b3f18bd0296a"
+  },
+  "dashboard": {
+    "url": "http://127.0.0.1:52001/changes",
+    "sha256": "cc21ee30872c50a89c36741e2becfb4f3b2da09485c69c6fe32e1ac8e2094278",
+    "width": 1440,
+    "height": 2640,
+    "sourceBox": {
+      "left": 317,
+      "top": 909,
+      "right": 1291,
+      "bottom": 1469
+    },
+    "assertion": "authenticated_dashboard_capture",
+    "visibleTextCheck": "pass",
+    "program": "invoice-capture/dashboard.mjs"
+  },
+  "relationship": {
+    "relation": "calls",
+    "assertion": "authenticated_exact_edge_and_evidence"
+  }
+}

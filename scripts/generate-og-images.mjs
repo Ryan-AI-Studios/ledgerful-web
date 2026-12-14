@@ -7,6 +7,7 @@
  */
 
 import { chromium } from "@playwright/test";
+import { readInvoiceCardContent } from "./lib/invoice-proof-cards.mjs";
 import { readFile, mkdir, writeFile } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import path from "node:path";
@@ -54,51 +55,6 @@ const SHIELD_CHECK_PATHS = [
   "M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z",
   "m9 12 2 2 4-4",
 ];
-
-const ROUTES = [
-  {
-    slug: "home",
-    routePath: "/",
-    metadataPath: "src/app/page.tsx",
-    title: "Understand code change risk before it ships. Runs locally.",
-    descriptionKey: "home",
-  },
-  {
-    slug: "trust",
-    routePath: "/trust",
-    metadataPath: "src/app/trust/page.tsx",
-    title: "Trust and security — local-first data flow and SOC 2-style evidence",
-    descriptionKey: "trust",
-  },
-  {
-    slug: "pricing",
-    routePath: "/editions",
-    metadataPath: "src/app/editions/page.tsx",
-    title: "Editions — licenses and feature states",
-    descriptionKey: "pricing",
-  },
-  {
-    slug: "install",
-    routePath: "/install",
-    metadataPath: "src/app/install/page.tsx",
-    title: "Install the Ledgerful CLI",
-    descriptionKey: "install",
-  },
-  {
-    slug: "architecture",
-    routePath: "/architecture",
-    metadataPath: "src/app/architecture/page.tsx",
-    title: "How Ledgerful works locally",
-    descriptionKey: "architecture",
-  },
-];
-
-function routeDescription(navigation, key) {
-  const descriptions = navigation.split("export const pageDescriptions = {")[1];
-  const description = descriptions?.match(new RegExp(String.raw`^  ${key}:\s*"([^"]+)"`, "m"))?.[1];
-  if (!description) throw new Error(`Missing navigation description for ${key}`);
-  return description;
-}
 
 function escapeHtml(value) {
   return value
@@ -284,16 +240,13 @@ function buildHtml({ title, routePath, description, command, commandLabel, dashb
 
 async function main() {
   await mkdir(OUTPUT_DIR, { recursive: true });
-  const [receiptBytes, dashboardBuffer, navigation] = await Promise.all([
+  const [receiptBytes, dashboardBuffer] = await Promise.all([
     readFile(path.join(REPO_ROOT, "public", RECEIPT_REL)),
     readFile(DASHBOARD_IMAGE_PATH),
-    readFile(path.join(REPO_ROOT, "src/lib/content/navigation.ts"), "utf8"),
   ]);
   const receipt = JSON.parse(receiptBytes);
   const dashboardDataUri = `data:image/avif;base64,${dashboardBuffer.toString("base64")}`;
-  const command = [receipt.commands["child-package"].command, ...receipt.commands["child-package"].args].join(" ");
-  const commandLabel = `Invoice fixture · ${receipt.parentTest.observedTotalCents}¢ failed · ${receipt.childTest.observedTotalCents}¢ passed`;
-  const evidenceCaption = "Synthetic invoice · Change Evidence";
+  const { cards, ...copy } = await readInvoiceCardContent(REPO_ROOT, receipt);
   const provenance = {
     schemaVersion: 1,
     size: SIZE,
@@ -303,38 +256,21 @@ async function main() {
       sha256: sha256(dashboardBuffer),
       sourceSha256: receipt.screenshot.sha256,
     },
-    command,
-    commandLabel,
-    commandSource: "commands.child-package, parentTest and childTest in the capture receipt",
-    evidenceCaption,
-    releaseTag: receipt.release.tag,
+    ...copy,
     cards: [],
   };
 
   const browser = await chromium.launch({ headless: true });
   try {
     const page = await browser.newPage({ viewport: SIZE, deviceScaleFactor: 1, colorScheme: "dark" });
-    for (const route of ROUTES) {
-      const metadata = await readFile(path.join(REPO_ROOT, route.metadataPath), "utf8");
-      if (!metadata.includes(route.title)) throw new Error(`Title drift in ${route.metadataPath}`);
-      const description = routeDescription(navigation, route.descriptionKey);
+    for (const card of cards) {
       await page.setContent(buildHtml({
-        ...route, description, command, commandLabel, dashboardDataUri, evidenceCaption,
-        releaseTag: receipt.release.tag,
+        ...copy, ...card, routePath: card.route, dashboardDataUri,
       }), { waitUntil: "load" });
 
-      const filename = `${route.slug}.png`;
-      const screenshot = await page.screenshot({ path: path.join(OUTPUT_DIR, filename), type: "png" });
-      provenance.cards.push({
-        filename,
-        sha256: sha256(screenshot),
-        route: route.routePath,
-        title: route.title,
-        titleSource: route.metadataPath,
-        description,
-        descriptionSource: `src/lib/content/navigation.ts pageDescriptions.${route.descriptionKey}`,
-      });
-      console.log(`[generate-og-images] rendered ${filename}`);
+      const screenshot = await page.screenshot({ path: path.join(OUTPUT_DIR, card.filename), type: "png" });
+      provenance.cards.push({ ...card, sha256: sha256(screenshot) });
+      console.log(`[generate-og-images] rendered ${card.filename}`);
     }
     await writeFile(PROVENANCE_PATH, JSON.stringify(provenance, null, 2) + "\n", "utf8");
   } finally {

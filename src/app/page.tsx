@@ -10,7 +10,7 @@ import { PageShell } from "@/components/page-shell";
 import { ProofStrip } from "@/components/proof-strip";
 import { SectionHeading } from "@/components/section-heading";
 import { WaitlistForm } from "@/components/waitlist-form";
-import { captureDate, captureReceiptUrl, captureTag, invoiceChange } from "@/components/captured-evidence";
+import { captureDashboardUrl, captureDate, captureReceiptUrl, captureTag, invoiceChange } from "@/components/captured-evidence";
 import { launchTruth } from "@/lib/content/launch-facts";
 import { pageDescriptions, siteUrl } from "@/lib/content/navigation";
 import { pillars, askCaveat } from "@/lib/content/pillars";
@@ -32,8 +32,6 @@ const softwareApplicationJsonLd: WithContext<SoftwareApplication> = {
   featureList: pillars.map((p) => p.label),
 };
 
-const DASHBOARD_CAPTURE_URL = "http://127.0.0.1:52001/changes";
-
 function ChangeEvidencePreview() {
   return (
     <figure className="evidence-frame">
@@ -52,7 +50,7 @@ function ChangeEvidencePreview() {
       </picture>
       <figcaption className="evidence-frame-meta">
         <span className="evidence-frame-caption">Synthetic invoice fixture · {captureDate}</span>
-        <span className="evidence-frame-url">{DASHBOARD_CAPTURE_URL}</span>
+        <span className="evidence-frame-url">{captureDashboardUrl}</span>
         <a href="/product/dashboard-risk-summary.webp" className="inline-link">View full capture</a>
       </figcaption>
     </figure>

@@ -21,48 +21,48 @@
   "cards": [
     {
       "filename": "home.png",
-      "sha256": "1ac07b5e749944903ac9bb912224cc2fda455cc6a3b502336b581d2b9e2e923d",
       "route": "/",
       "title": "Understand code change risk before it ships. Runs locally.",
-      "titleSource": "src/app/page.tsx",
+      "titleSource": "src/app/page.tsx <h1>",
       "description": "Ledgerful runs on your machine to analyze repo changes, record signed provenance, plan verification, and export audit evidence without uploading source code by default.",
-      "descriptionSource": "src/lib/content/navigation.ts pageDescriptions.home"
+      "descriptionSource": "src/lib/content/navigation.ts pageDescriptions.home",
+      "sha256": "1ac07b5e749944903ac9bb912224cc2fda455cc6a3b502336b581d2b9e2e923d"
     },
     {
       "filename": "trust.png",
-      "sha256": "58916316ec6ebe916f36c967e38af956f6e26e2f7688c9f5384f204bf88dfe60",
       "route": "/trust",
       "title": "Trust and security — local-first data flow and SOC 2-style evidence",
-      "titleSource": "src/app/trust/page.tsx",
+      "titleSource": "src/app/trust/page.tsx metadata.title",
       "description": "Local-first data flow, telemetry, sync, SOC 2-style export, and future hosted boundaries.",
-      "descriptionSource": "src/lib/content/navigation.ts pageDescriptions.trust"
+      "descriptionSource": "src/lib/content/navigation.ts pageDescriptions.trust",
+      "sha256": "58916316ec6ebe916f36c967e38af956f6e26e2f7688c9f5384f204bf88dfe60"
     },
     {
       "filename": "pricing.png",
-      "sha256": "a7789c84a040c254420bd67273b7c7332be6fcb2368fda9a8ee0d721d6c243ce",
       "route": "/editions",
       "title": "Editions — licenses and feature states",
-      "titleSource": "src/app/editions/page.tsx",
+      "titleSource": "src/app/editions/page.tsx metadata.title",
       "description": "Ledgerful editions with explicit available, beta, and planned states.",
-      "descriptionSource": "src/lib/content/navigation.ts pageDescriptions.pricing"
+      "descriptionSource": "src/lib/content/navigation.ts pageDescriptions.pricing",
+      "sha256": "a7789c84a040c254420bd67273b7c7332be6fcb2368fda9a8ee0d721d6c243ce"
     },
     {
       "filename": "install.png",
-      "sha256": "add95141a88adb12111839f6168983fec8ae4391c41563bdebe7313fc0084df7",
       "route": "/install",
       "title": "Install the Ledgerful CLI",
-      "titleSource": "src/app/install/page.tsx",
+      "titleSource": "src/app/install/page.tsx metadata.title",
       "description": "Install the Ledgerful CLI with Homebrew, Scoop, winget, cargo binstall, a one-line release installer, or a Cargo source build. Verify the binary and run your first scan.",
-      "descriptionSource": "src/lib/content/navigation.ts pageDescriptions.install"
+      "descriptionSource": "src/lib/content/navigation.ts pageDescriptions.install",
+      "sha256": "add95141a88adb12111839f6168983fec8ae4391c41563bdebe7313fc0084df7"
     },
     {
       "filename": "architecture.png",
-      "sha256": "c27a73c2252ee0118696353fe6844d1b5b59bed7baaf8a1107129e8f2d49309e",
       "route": "/architecture",
       "title": "How Ledgerful works locally",
-      "titleSource": "src/app/architecture/page.tsx",
+      "titleSource": "src/app/architecture/page.tsx metadata.title",
       "description": "What Ledgerful reads, analyzes, and produces entirely on your machine, then the three Ledgerful surfaces: local engine and CLI, embedded loopback dashboard, public web, and the planned hosted control plane. Local-first data flow, opt-in telemetry.",
-      "descriptionSource": "src/lib/content/navigation.ts pageDescriptions.architecture"
+      "descriptionSource": "src/lib/content/navigation.ts pageDescriptions.architecture",
+      "sha256": "c27a73c2252ee0118696353fe6844d1b5b59bed7baaf8a1107129e8f2d49309e"
     }
   ]
 }

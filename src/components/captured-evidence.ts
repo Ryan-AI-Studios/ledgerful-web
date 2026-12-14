@@ -1,8 +1,10 @@
 import invoiceCapture from "../../public/evidence/invoice-capture.json";
+import invoiceCaptureProvenance from "../../public/evidence/invoice-capture-provenance.json";
 
 const { attempts, childTest, commands, comparison, edge, hostedRun, parentTest, release, terminal } = invoiceCapture;
 
 export const captureTag = release.tag;
+export const captureDashboardUrl = invoiceCaptureProvenance.dashboard.url;
 export const captureDate = new Intl.DateTimeFormat("en-US", {
   dateStyle: "long",
   timeZone: "UTC",

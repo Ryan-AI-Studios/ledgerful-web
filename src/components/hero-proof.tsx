@@ -1,7 +1,5 @@
 import { ArtifactPreview } from "./artifact-preview";
-import { captureDate, captureTag } from "./captured-evidence";
-
-const DASHBOARD_CAPTURE_URL = "http://127.0.0.1:52001/changes";
+import { captureDashboardUrl, captureDate, captureTag } from "./captured-evidence";
 
 export function HeroProof() {
   return (
@@ -28,7 +26,7 @@ export function HeroProof() {
             <span className="evidence-frame-caption">
               {captureTag} dashboard · Synthetic invoice fixture · {captureDate}
             </span>
-            <span className="evidence-frame-url">{DASHBOARD_CAPTURE_URL}</span>
+            <span className="evidence-frame-url">{captureDashboardUrl}</span>
           </figcaption>
         </figure>
       </div>

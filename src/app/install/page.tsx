@@ -12,6 +12,7 @@ import {
   INSTALL_COMMAND,
   QUARANTINE_BYPASS,
   SCOOP_COMMANDS,
+  SOURCE_TOOLCHAIN_URL,
   packageChannels,
   scriptChannels,
   type InstallChannel,
@@ -132,7 +133,14 @@ function ChannelCard({ channel }: { channel: InstallChannel }) {
       <p className="install-channel-summary">{channel.summary}</p>
       {channel.prereq ? (
         <p className="install-channel-prereq">
-          Prerequisite: {channel.prereq}
+          Prerequisite:{" "}
+          {channel.prereqHref ? (
+            <a className="inline-link" href={channel.prereqHref}>
+              {channel.prereq}
+            </a>
+          ) : (
+            channel.prereq
+          )}
         </p>
       ) : null}
       {commandBlock ? (
@@ -212,16 +220,26 @@ export default function InstallPage() {
           <span className="status-pill status-available">Available</span>
           <span className="status-pill status-runs-locally">Runs locally</span>
           <span className="install-hero-prereq">
-            Source install needs Rust 1.85+ via{" "}
+            To build from source, install the Rust version in{" "}
+            <a
+              href={SOURCE_TOOLCHAIN_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-link"
+            >
+              Ledgerful&apos;s toolchain file
+            </a>
+            {" "}with{" "}
             <a
               href="https://rustup.rs"
               target="_blank"
               rel="noopener noreferrer"
               className="inline-link"
             >
-              rustup.rs
+              rustup
             </a>
-            . Homebrew and cargo binstall install prebuilt release binaries.
+            . Start the install command with <code>cargo +VERSION</code>, using
+            that version in place of <code>VERSION</code>.
           </span>
         </div>
         <p className="install-hero-result">

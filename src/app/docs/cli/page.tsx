@@ -7,8 +7,9 @@ import { launchTruth, wingetCatalogNote } from "@/lib/content/launch-facts";
 import {
   BINSTALL_COMMAND,
   BREW_COMMAND,
-  INSTALL_COMMAND,
   SCOOP_COMMANDS,
+  SOURCE_INSTALL_TEMPLATE,
+  SOURCE_TOOLCHAIN_URL,
   WINGET_COMMAND,
 } from "@/lib/content/install";
 
@@ -43,18 +44,18 @@ export default function DocsCliPage() {
         </SectionHeading>
         <div className="disclosure-notice">
           <p>
-            <strong>Rust toolchain required for source install:</strong> You need{" "}
-            <code>rustc</code> and <code>cargo</code>. Install via{" "}
+            To build from source, install{" "}
             <a
               href="https://rustup.rs"
               target="_blank"
               rel="noopener noreferrer"
               className="inline-link"
             >
-              rustup.rs<span className="sr-only"> (opens in new tab)</span>
+              rustup<span className="sr-only"> (opens in new tab)</span>
             </a>{" "}
-            — follow the platform instructions for your OS (Linux, macOS, or
-            Windows). The stable toolchain is sufficient.
+            and follow the{" "}
+            <Link href="#cargo-source" className="inline-link">Cargo source-build steps</Link>
+            .
           </p>
           <p className="u-space-top-12">
             <strong>Release binaries:</strong> {release.note} The{" "}
@@ -139,7 +140,19 @@ export default function DocsCliPage() {
         <p className="doc-caption">
           {wingetCatalogNote}
         </p>
-        <h3 className="doc-subhead">Cargo (source)</h3>
+        <h3 className="doc-subhead" id="cargo-source">Cargo (source)</h3>
+        <p className="doc-caption">
+          Replace <code>VERSION</code> on both lines with the Rust version in{" "}
+          <a
+            href={SOURCE_TOOLCHAIN_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-link"
+          >
+            Ledgerful&apos;s toolchain file
+          </a>
+          .
+        </p>
         <div className="terminal-window">
           <div className="terminal-bar">
             <span />
@@ -147,13 +160,12 @@ export default function DocsCliPage() {
             <span />
           </div>
           <pre>
-            <code>{INSTALL_COMMAND}</code>
+            <code>{SOURCE_INSTALL_TEMPLATE}</code>
           </pre>
         </div>
         <p className="doc-caption">
-          Cargo builds and links the binary from source. The first build takes
-          several minutes. Subsequent installs reuse the build cache. The binary
-          is placed in <code>~/.cargo/bin/ledgerful</code> — make sure{" "}
+          The first build takes several minutes. With the default Cargo
+          configuration, the binary goes in <code>~/.cargo/bin</code>. Make sure{" "}
           <code>~/.cargo/bin</code> is on your <code>PATH</code>.
         </p>
       </section>

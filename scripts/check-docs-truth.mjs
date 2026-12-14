@@ -615,14 +615,17 @@ if (!pages["github-action"].includes("Ryan-AI-Studios/ledgerful-action@")) {
     );
   }
 
-  if (
-    !installHtml.includes(
-      "cargo install --git https://github.com/Ryan-AI-Studios/Ledgerful --bin ledgerful",
-    )
-  ) {
-    failures.push(
-      "Assert 23 FAIL [install]: canonical cargo source install command missing",
-    );
+  const sourceInstall = "cargo +VERSION install --git https://github.com/Ryan-AI-Studios/Ledgerful --bin ledgerful";
+  const toolchainFile = "https://github.com/Ryan-AI-Studios/Ledgerful/blob/main/rust-toolchain.toml";
+  for (const [route, html] of [["install", installHtml], ["docs/cli", pages["cli"]]]) {
+    if (
+      !html.includes(sourceInstall) ||
+      !html.includes("rustup toolchain install VERSION") ||
+      !html.includes(`href="${toolchainFile}"`) ||
+      /Rust 1\.85\+|stable toolchain is sufficient|cargo install --git https:\/\/github\.com\/Ryan-AI-Studios\/Ledgerful/.test(html)
+    ) {
+      failures.push(`Assert 23 FAIL [${route}]: source install must use Ledgerful's pinned Rust toolchain`);
+    }
   }
 
   // Scoop is live (public scoop-bucket seed merged 2026-07-20).

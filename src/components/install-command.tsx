@@ -34,6 +34,7 @@ export function InstallCommand({
   variant = "compact",
   linkLabel = "Install Ledgerful",
   showLink = true,
+  command = INSTALL_COMMAND,
 }: {
   variant?: "compact" | "expanded";
   linkLabel?: string;
@@ -41,6 +42,7 @@ export function InstallCommand({
    * install page's own hero) so the terminal block doesn't sit beside a
    * redundant link back to the page it's already on. */
   showLink?: boolean;
+  command?: string;
 }) {
   const [copied, setCopied] = useState(false);
   // Hydration guard: the copy button must not be clickable/focusable-as-
@@ -59,7 +61,7 @@ export function InstallCommand({
 
   async function handleCopy() {
     try {
-      await navigator.clipboard.writeText(INSTALL_COMMAND);
+      await navigator.clipboard.writeText(command);
       setCopied(true);
       window.setTimeout(() => setCopied(false), 2000);
     } catch {
@@ -85,7 +87,7 @@ export function InstallCommand({
             <span />
           </div>
           <pre>
-            <code>{INSTALL_COMMAND}</code>
+            <code>{command}</code>
           </pre>
           <div className="terminal-annotation">
             <span className="terminal-caption">install · cargo · source build</span>
@@ -123,7 +125,7 @@ export function InstallCommand({
         onClick={handleCopy}
         disabled={!mounted}
         aria-label={copyLabel}
-        title={INSTALL_COMMAND}
+        title={command}
       >
         {copied ? <Check size={16} aria-hidden="true" /> : <Copy size={16} aria-hidden="true" />}
         <span className="visually-hidden">{copied ? "Copied" : "Copy"}</span>

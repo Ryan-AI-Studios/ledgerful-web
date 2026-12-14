@@ -1109,7 +1109,7 @@ test("install page documents live package managers including winget (0051)", asy
     "cargo binstall --git https://github.com/Ryan-AI-Studios/Ledgerful",
   );
   expect(bodyText).toContain(
-    "cargo install --git https://github.com/Ryan-AI-Studios/Ledgerful --bin ledgerful",
+    "cargo +VERSION install --git https://github.com/Ryan-AI-Studios/Ledgerful --bin ledgerful",
   );
   expect(bodyText).toContain("scoop install ledgerful");
   expect(bodyText).toContain(
@@ -1168,7 +1168,7 @@ test("install page copy button ships server-rendered disabled — no dead UI whe
   await context.close();
 });
 
-test("install page copy button becomes enabled after hydration and copies the real install command", async ({
+test("install page copies the versioned source-build template in the hero and source card", async ({
   page,
   context,
 }) => {
@@ -1184,10 +1184,23 @@ test("install page copy button becomes enabled after hydration and copies the re
     page.locator(".install-command--expanded").getByRole("button", { name: "Install command copied" }),
   ).toBeVisible();
 
-  const clipboardText = await page.evaluate(() => navigator.clipboard.readText());
-  expect(clipboardText).toBe(
-    "cargo install --git https://github.com/Ryan-AI-Studios/Ledgerful --bin ledgerful",
+  const expected = "rustup toolchain install VERSION\ncargo +VERSION install --git https://github.com/Ryan-AI-Studios/Ledgerful --bin ledgerful";
+  const readClipboard = () => page.evaluate(() => navigator.clipboard.readText());
+  expect(await readClipboard()).toBe(expected);
+  const sourceCard = page.locator('[data-channel="cargo-source"]');
+  await expect(sourceCard.getByRole("link")).toHaveAttribute(
+    "href",
+    "https://github.com/Ryan-AI-Studios/Ledgerful/blob/main/rust-toolchain.toml",
   );
+  await expect(sourceCard.getByRole("link")).toHaveAttribute("target", "_blank");
+  await sourceCard.getByRole("button", { name: "Copy command for Cargo (source)" }).click();
+  await expect(sourceCard.getByRole("button", { name: "Copied for Cargo (source)" })).toBeVisible();
+  expect(await readClipboard()).toBe(expected);
+
+  await page.getByRole("link", { name: "Cargo source-install instructions" }).click();
+  await expect(page).toHaveURL(/\/docs\/cli#cargo-source$/);
+  await expect(page.locator("#cargo-source")).toBeVisible();
+  await expect(page.locator("pre code").filter({ hasText: "cargo +VERSION install" })).toHaveText(expected);
 });
 
 // ── WEB-0023 — architecture diagram: restacks vertically, legible at 320px (DoD-4) ──

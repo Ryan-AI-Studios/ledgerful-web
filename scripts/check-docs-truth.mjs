@@ -627,7 +627,11 @@ if (!pages["github-action"].includes("Ryan-AI-Studios/ledgerful-action@")) {
     }
   }
   for (const [route, html] of [["home", homepageHtml], ["install", installHtml], ["docs/cli", pages["cli"]], ["docs/policy-check", pages["policy-check"]]]) {
-    if (/Rust\s+1\.85\+|stable toolchain is sufficient|\bcargo\s+install\b[^<]*?--git\s+https:\/\/github\.com\/Ryan-AI-Studios\/Ledgerful\b/i.test(html)) {
+    const renderedCommands = collectElements(parseHtml(html), (node) => node.tagName === "code");
+    const hasUnpinnedCommand = renderedCommands.some((node) =>
+      /\bcargo\s+install\b[^\r\n]*?--git\s+https:\/\/github\.com\/Ryan-AI-Studios\/Ledgerful\b/i.test(getText(node))
+    );
+    if (hasUnpinnedCommand || /Rust\s+1\.85\+|stable toolchain is sufficient/i.test(html)) {
       failures.push(`Assert 23 FAIL [${route}]: found source install guidance without the pinned Rust toolchain`);
     }
   }

@@ -615,17 +615,28 @@ if (!pages["github-action"].includes("Ryan-AI-Studios/ledgerful-action@")) {
     );
   }
 
-  const sourceInstall = "cargo +VERSION install --git https://github.com/Ryan-AI-Studios/Ledgerful --bin ledgerful";
+  const sourceInstall = "cargo +VERSION install --git https://github.com/Ryan-AI-Studios/Ledgerful --bin ledgerful --locked";
   const toolchainFile = "https://github.com/Ryan-AI-Studios/Ledgerful/blob/main/rust-toolchain.toml";
   for (const [route, html] of [["install", installHtml], ["docs/cli", pages["cli"]]]) {
     if (
       !html.includes(sourceInstall) ||
       !html.includes("rustup toolchain install VERSION") ||
-      !html.includes(`href="${toolchainFile}"`) ||
-      /Rust 1\.85\+|stable toolchain is sufficient|cargo install --git https:\/\/github\.com\/Ryan-AI-Studios\/Ledgerful/.test(html)
+      !html.includes(`href="${toolchainFile}"`)
     ) {
       failures.push(`Assert 23 FAIL [${route}]: source install must use Ledgerful's pinned Rust toolchain`);
     }
+  }
+  for (const [route, html] of [["home", homepageHtml], ["install", installHtml], ["docs/cli", pages["cli"]], ["docs/policy-check", pages["policy-check"]]]) {
+    if (/Rust\s+1\.85\+|stable toolchain is sufficient|\bcargo\s+install\b[^<]*?--git\s+https:\/\/github\.com\/Ryan-AI-Studios\/Ledgerful\b/i.test(html)) {
+      failures.push(`Assert 23 FAIL [${route}]: found source install guidance without the pinned Rust toolchain`);
+    }
+  }
+  if (
+    !pages["policy-check"].includes(sourceInstall) ||
+    !pages["policy-check"].includes("rustup toolchain install VERSION") ||
+    !pages["policy-check"].includes('href="/docs/cli#cargo-source"')
+  ) {
+    failures.push("Assert 23 FAIL [docs/policy-check]: CI source install must use Ledgerful's pinned Rust toolchain");
   }
 
   // Scoop is live (public scoop-bucket seed merged 2026-07-20).

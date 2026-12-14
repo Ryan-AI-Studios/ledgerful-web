@@ -8,7 +8,8 @@ import {
   BINSTALL_COMMAND,
   BREW_COMMAND,
   SCOOP_COMMANDS,
-  SOURCE_INSTALL_TEMPLATE,
+  SOURCE_INSTALL_COMMAND,
+  SOURCE_TOOLCHAIN_SETUP,
   SOURCE_TOOLCHAIN_URL,
   WINGET_COMMAND,
 } from "@/lib/content/install";
@@ -149,7 +150,7 @@ export default function DocsCliPage() {
             rel="noopener noreferrer"
             className="inline-link"
           >
-            Ledgerful&apos;s toolchain file
+            Ledgerful&apos;s toolchain file<span className="sr-only"> (opens in new tab)</span>
           </a>
           .
         </p>
@@ -160,7 +161,7 @@ export default function DocsCliPage() {
             <span />
           </div>
           <pre>
-            <code>{SOURCE_INSTALL_TEMPLATE}</code>
+            <code>{SOURCE_TOOLCHAIN_SETUP}{"\n"}{SOURCE_INSTALL_COMMAND}</code>
           </pre>
         </div>
         <p className="doc-caption">

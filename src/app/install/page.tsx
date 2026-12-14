@@ -11,7 +11,7 @@ import {
   BREW_COMMAND,
   QUARANTINE_BYPASS,
   SCOOP_COMMANDS,
-  SOURCE_INSTALL_TEMPLATE,
+  SOURCE_TOOLCHAIN_SETUP,
   SOURCE_TOOLCHAIN_URL,
   packageChannels,
   scriptChannels,
@@ -136,7 +136,7 @@ function ChannelCard({ channel }: { channel: InstallChannel }) {
           Prerequisite:{" "}
           {channel.prereqHref ? (
             <a className="inline-link" href={channel.prereqHref} target="_blank" rel="noopener noreferrer">
-              {channel.prereq}
+              {channel.prereq}<span className="sr-only"> (opens in new tab)</span>
             </a>
           ) : (
             channel.prereq
@@ -226,20 +226,21 @@ export default function InstallPage() {
             >
               rustup
             </a>
-            . Replace <code>VERSION</code> on both lines with the Rust version in{" "}
+            . Run <code>{SOURCE_TOOLCHAIN_SETUP}</code> first. Replace{" "}
+            <code>VERSION</code> in each command with the Rust version in{" "}
             <a
               href={SOURCE_TOOLCHAIN_URL}
               target="_blank"
               rel="noopener noreferrer"
               className="inline-link"
             >
-              Ledgerful&apos;s toolchain file
+              Ledgerful&apos;s toolchain file<span className="sr-only"> (opens in new tab)</span>
             </a>
             .
           </span>
         </div>
         <div className="install-hero-command">
-          <InstallCommand variant="expanded" showLink={false} command={SOURCE_INSTALL_TEMPLATE} />
+          <InstallCommand />
         </div>
         <p className="install-hero-result">
           Expected result: a <code>ledgerful</code> binary on your PATH, ready to

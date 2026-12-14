@@ -57,13 +57,12 @@ export default function DocsPolicyCheckPage() {
         </SectionHeading>
         <div className="disclosure-notice">
           <p>
-            <strong>Source install (includes policy check):</strong>
+            For a source build that includes policy check, follow the{" "}
+            <Link href="/docs/cli#cargo-source" className="inline-link">
+              Cargo source-build steps
+            </Link>
+            .
           </p>
-          <pre className="web-wrapped-code-top-12">
-            <code>
-              {`cargo install --git https://github.com/Ryan-AI-Studios/Ledgerful --bin ledgerful --locked`}
-            </code>
-          </pre>
           <p className="u-space-top-12">
             Prebuilt {launchTruth.facts.release.tag} release binaries include{" "}
             <code>ledgerful policy check</code>. Older archives (for example
@@ -337,6 +336,13 @@ ledgerful policy check --pr origin/main...HEAD --format json`}
             </tbody>
           </table>
         </div>
+        <p className="doc-caption">
+          Replace <code>VERSION</code> in the example with the Rust version in{" "}
+          <Link href="/docs/cli#cargo-source" className="inline-link">
+            the source-build guide
+          </Link>
+          .
+        </p>
         <div className="terminal-window">
           <div className="terminal-bar">
             <span />

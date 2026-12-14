@@ -14,14 +14,12 @@
 
 import { wingetCatalogNote } from "./launch-facts";
 
-/** Canonical source-build install. Crates.io is not used for distribution. */
-export const INSTALL_COMMAND =
-  "cargo install --git https://github.com/Ryan-AI-Studios/Ledgerful --bin ledgerful";
-
 export const SOURCE_TOOLCHAIN_URL =
   "https://github.com/Ryan-AI-Studios/Ledgerful/blob/main/rust-toolchain.toml";
 
-export const SOURCE_INSTALL_TEMPLATE = `rustup toolchain install VERSION\n${INSTALL_COMMAND.replace(/^cargo /, "cargo +VERSION ")}`;
+export const SOURCE_TOOLCHAIN_SETUP = "rustup toolchain install VERSION";
+export const SOURCE_INSTALL_COMMAND =
+  "cargo +VERSION install --git https://github.com/Ryan-AI-Studios/Ledgerful --bin ledgerful --locked";
 
 /** cargo-binstall path (prebuilt when assets match; may compile as fallback). */
 export const BINSTALL_COMMAND =
@@ -130,9 +128,9 @@ export const packageChannels: readonly InstallChannel[] = [
     name: "Cargo (source)",
     scope: "any · full toolchain",
     status: "available",
-    commands: [SOURCE_INSTALL_TEMPLATE],
+    commands: [SOURCE_INSTALL_COMMAND],
     summary:
-      "Build from the public GitHub repository. Replace VERSION on both lines with the version in the toolchain file.",
+      `Run ${SOURCE_TOOLCHAIN_SETUP} first. Replace VERSION in each command with the version in the toolchain file.`,
     notes:
       "The first build takes several minutes.",
     prereq: "Rust version pinned in Ledgerful’s toolchain file",

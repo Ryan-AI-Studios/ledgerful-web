@@ -4455,7 +4455,8 @@ code {
   letter-spacing: 0.01em;
 }
 
-.evidence-frame-caption {
+.evidence-frame-caption,
+.evidence-frame-meta > .inline-link {
   color: var(--terminal-text);
 }
 

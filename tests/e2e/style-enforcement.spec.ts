@@ -110,18 +110,27 @@ test("0636 strict interactive theme keyboard and responsive images", async ({ pa
   await page.emulateMedia({ colorScheme: "dark" });
   await expect(root).toHaveAttribute("data-theme", "dark");
   await expect(root).toHaveCSS("color-scheme", "dark");
-  const pictures = page.locator("picture").filter({ has: page.locator('source[type="image/avif"]') });
+  const pictures = page.locator(".evidence-frame picture");
   expect(await pictures.count()).toBeGreaterThan(0);
   const picture = pictures.first();
-  await expect(picture.locator('source[type="image/webp"]')).toHaveCount(1);
+  const formats = await picture.locator("source").evaluateAll((sources) =>
+    sources.map((source) => source.getAttribute("type")),
+  );
+  expect(formats).toEqual(["image/avif", "image/webp"]);
   const image = picture.locator("img");
   await image.scrollIntoViewIfNeeded();
   await expect(image).toBeVisible();
-  await expect(image).toHaveAttribute("width", "2560");
-  await expect(image).toHaveAttribute("height", "1600");
+  await expect(image).toHaveAttribute("width", /^[1-9]\d*$/);
+  await expect(image).toHaveAttribute("height", /^[1-9]\d*$/);
+  const width = Number(await image.getAttribute("width"));
+  const height = Number(await image.getAttribute("height"));
   await expect(image).toHaveAttribute("loading", "lazy");
-  await expect(image).toHaveAttribute("alt", /Ledgerful local dashboard/);
-  await expect.poll(() => image.evaluate((element: HTMLImageElement) => element.naturalWidth)).toBeGreaterThan(0);
+  await expect(image).toHaveAttribute("decoding", "async");
+  await expect(image).toHaveAttribute("alt", /Ledgerful (?:local dashboard|Change Evidence)/);
+  await expect.poll(() => image.evaluate((element: HTMLImageElement) => ({
+    width: element.naturalWidth,
+    height: element.naturalHeight,
+  }))).toEqual({ width, height });
   const selected = await image.evaluate((element: HTMLImageElement) => element.currentSrc);
   expect(new URL(selected).origin).toBe(new URL(page.url()).origin);
   expect(new URL(selected).pathname).toMatch(/\.(avif|webp)$/);

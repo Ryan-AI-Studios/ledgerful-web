@@ -617,30 +617,31 @@ if (!pages["github-action"].includes("Ryan-AI-Studios/ledgerful-action@")) {
 
   const sourceInstall = "cargo +VERSION install --git https://github.com/Ryan-AI-Studios/Ledgerful --bin ledgerful --locked";
   const toolchainFile = "https://github.com/Ryan-AI-Studios/Ledgerful/blob/main/rust-toolchain.toml";
-  for (const [route, html] of [["install", installHtml], ["docs/cli", pages["cli"]]]) {
-    if (
-      !html.includes(sourceInstall) ||
-      !html.includes("rustup toolchain install VERSION") ||
-      !html.includes(`href="${toolchainFile}"`)
-    ) {
-      failures.push(`Assert 23 FAIL [${route}]: source install must use Ledgerful's pinned Rust toolchain`);
-    }
-  }
-  for (const [route, html] of [["home", homepageHtml], ["install", installHtml], ["docs/cli", pages["cli"]], ["docs/policy-check", pages["policy-check"]]]) {
-    const renderedCommands = collectElements(parseHtml(html), (node) => node.tagName === "code");
-    const hasUnpinnedCommand = renderedCommands.some((node) =>
-      /\bcargo\s+install\b[^\r\n]*?--git\s+https:\/\/github\.com\/Ryan-AI-Studios\/Ledgerful\b/i.test(getText(node))
+  const sourceInstallRoutes = [
+    ["home", homepageHtml],
+    ["install", installHtml, toolchainFile],
+    ["docs/cli", pages["cli"], toolchainFile],
+    ["docs/policy-check", pages["policy-check"], "/docs/cli#cargo-source"],
+    ["docs/releases", pages["releases"]],
+  ];
+  for (const [route, html, sourceLink] of sourceInstallRoutes) {
+    const document = parseHtml(html);
+    const renderedCommands = collectElements(document, (node) => node.tagName === "code")
+      .flatMap((node) => getText(node).split(/\r?\n/).map((line) => line.trim()));
+    const hasUnpinnedCommand = renderedCommands.some((line) =>
+      /\bcargo(?:\s+\+\S+)?\s+install\b.*?--git\s+https:\/\/github\.com\/Ryan-AI-Studios\/Ledgerful\b/i.test(line) &&
+      !line.includes(sourceInstall)
     );
     if (hasUnpinnedCommand || /Rust\s+1\.85\+|stable toolchain is sufficient/i.test(html)) {
       failures.push(`Assert 23 FAIL [${route}]: found source install guidance without the pinned Rust toolchain`);
     }
-  }
-  if (
-    !pages["policy-check"].includes(sourceInstall) ||
-    !pages["policy-check"].includes("rustup toolchain install VERSION") ||
-    !pages["policy-check"].includes('href="/docs/cli#cargo-source"')
-  ) {
-    failures.push("Assert 23 FAIL [docs/policy-check]: CI source install must use Ledgerful's pinned Rust toolchain");
+    if (sourceLink && (
+      !renderedCommands.includes(sourceInstall) ||
+      !renderedCommands.includes("rustup toolchain install VERSION") ||
+      !collectElements(document, (node) => node.tagName === "a" && getAttr(node, "href") === sourceLink).length
+    )) {
+      failures.push(`Assert 23 FAIL [${route}]: expected the rendered Cargo source steps and toolchain link`);
+    }
   }
 
   // Scoop is live (public scoop-bucket seed merged 2026-07-20).

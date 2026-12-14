@@ -29,7 +29,8 @@ MAX_TOTAL_BYTES = 4 << 30
 # Includes tar headers, extensions and padding, in addition to extracted data.
 MAX_DECODED_BYTES = MAX_TOTAL_BYTES + (256 << 20)
 MAX_READ_BYTES = 1 << 20
-MAX_TAIL_BYTES = 20 * tarfile.BLOCKSIZE
+# Two required end blocks can cross a 20-block record boundary.
+MAX_TAIL_BYTES = 21 * tarfile.BLOCKSIZE
 
 CODE = "archive-entry-rejected"
 OFFENDING = None

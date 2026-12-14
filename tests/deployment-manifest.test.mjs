@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { linkSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -12,6 +13,7 @@ import {
   canonicalInventory,
   collectInventory,
   inventoryDigest,
+  sha256File,
 } from "../scripts/lib/deployment-manifest.mjs";
 
 const NUL = "\u0000";
@@ -33,6 +35,16 @@ function basicFixture() {
 const A_SHA = "b6a98d9ce9a2d9149288fa3df42d377c3e42737afdcdaf714e33c0a100b51060";
 const B_SHA = "054edec1d0211f624fed0cbca9d4f9400b0e491c43742af2c5b0abebf0c990d8";
 const EXPECTED_DIGEST = "004d56f449c1cecb7d0df82fd8a70adf55638caa6aa828be4e32019169ed2c01";
+
+test("file digests cover multiple reads and ignore bytes outside the final chunk", (t) => {
+  const root = temp("deployment-manifest-file-digest-");
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const file = path.join(root, "content.bin");
+  for (const data of [Buffer.alloc(600_003, 0x5a), Buffer.from("short"), Buffer.alloc(0)]) {
+    writeFileSync(file, data);
+    assert.equal(sha256File(file), createHash("sha256").update(data).digest("hex"));
+  }
+});
 
 test("inventory is canonical, sorted by raw path bytes, and stable", () => {
   const root = basicFixture();

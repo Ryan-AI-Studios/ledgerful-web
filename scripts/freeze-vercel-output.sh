@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
 
 # Stage and freeze a Vercel output tree from the current project root.
+# The inline Python uses only the standard library and runs in isolation.
 case "${1-}" in
   stage)
 set -euo pipefail
 # Fresh staging every run: a stale file here would ship in the
 # archive and in Vercel's walk.
 rm -rf _mapped
-python3 - <<'PY'
+python3 -I -B -S - <<'PY'
 import json
 import os
 import shutil
@@ -454,7 +455,7 @@ set -euo pipefail
 # section 3.2 requires, so the archive must contain neither. Reject a
 # link that dangles, loops or points outside the output first, then
 # dereference while packing so aliases are materialized as files.
-python3 - <<'PY'
+python3 -I -B -S - <<'PY'
 import os
 import sys
 
@@ -606,7 +607,7 @@ test -d _mapped || { echo "no staged sources produced" >&2; exit 1; }
 test -f .csp/csp-script-hashes.json || { echo "no CSP manifest produced" >&2; exit 1; }
 # Vercel's packer applies the process umask when it repacks the tree,
 # so normalize the frozen modes to what it will upload.
-python3 - <<'PY'
+python3 -I -B -S - <<'PY'
 import os
 import stat
 

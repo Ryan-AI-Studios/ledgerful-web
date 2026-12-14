@@ -56,8 +56,8 @@ def require(condition, message):
         raise RuntimeError(message)
 
 
-def run(*argv, env, quiet=False):
-    subprocess.run(argv, env=env, stdin=subprocess.DEVNULL, check=True,
+def run(*argv, env, cwd=None, quiet=False):
+    subprocess.run(argv, env=env, cwd=cwd, stdin=subprocess.DEVNULL, check=True,
                    stdout=subprocess.DEVNULL if quiet else None)
 
 
@@ -93,6 +93,9 @@ def main():
         and re.fullmatch(r"[0-9a-f]{40}", source),
         "wrong protected Preview build context",
     )
+    site = Path.cwd()
+    freeze = Path(__file__).with_name("freeze-vercel-output.sh").resolve()
+    require(not freeze.is_relative_to(site), "freeze helper must be outside the candidate checkout")
     with TemporaryDirectory(prefix="ledgerful-reviewed-preview-") as home:
         env = {
             "PATH": os.environ["PATH"],
@@ -135,18 +138,18 @@ def main():
         require(json.loads(config)["version"] == 3, "unexpected prebuilt output schema")
         require(Path(".next/BUILD_ID").read_text(encoding="utf-8").strip() == source,
                 "Next build ID differs from the candidate commit")
-        freeze = str(Path(__file__).with_name("freeze-vercel-output.sh").resolve())
-        run("bash", freeze, "stage", env=env)
+        run("bash", freeze, "stage", env=env, cwd=site)
         run("npm", "run", "check:indexing", "--", "--target", "preview", env=env)
         run("npm", "run", "check:bundle-secrets", env=env)
-        run("bash", freeze, "check-links", env=env)
         run(*context, env=env)
         run("node", "scripts/check-csp-output.mjs", "--style-mode", "strict", env=env)
         run("node", "scripts/check-deployment-artifacts.mjs", "--sha", source,
             "--package", ".vercel/output", "--style-mode", "strict", env=env, quiet=True)
-        archive = Path("site.tgz")
+        archive = site / "site.tgz"
         require(not archive.exists() and not archive.is_symlink(), "archive output already exists")
-        run("bash", freeze, "archive", env=env)
+        # Keep the trusted link and budget check adjacent to packing.
+        run("bash", freeze, "check-links", env=env, cwd=site)
+        run("bash", freeze, "archive", env=env, cwd=site)
 
         receipt = {
             "workflow_commit": workflow_sha,

@@ -50,6 +50,7 @@ python3 -I -B -S scripts/extract-deployment-archive.py --reviewed-preview "$arch
 test -d "$frozen/_mapped"
 test -f "$frozen/.csp/csp-script-hashes.json"
 test -f "$frozen/.vercel/output/config.json"
+node scripts/lib/reviewed-preview-package.mjs "$frozen" "$PREVIEW_SOURCE_SHA"
 DEPLOY_DIR="$frozen" python3 -I -B -S scripts/verify-vercel-file-maps.py
 node scripts/check-csp-output.mjs --root "$frozen" --style-mode strict
 archive_sum=$(sha256sum -- "$archive")
@@ -64,10 +65,12 @@ import { readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { collectInventory, inventoryDigest, sha256File } from "./scripts/lib/deployment-manifest.mjs";
 import { requireReviewedPreviewWorkflow } from "./scripts/lib/reviewed-preview-source.mjs";
+import { requirePreviewReceiptIds } from "./scripts/lib/reviewed-preview-package.mjs";
 
 const [root, archive, archiveSha256, indexingPath, receiptPath] = process.argv.slice(2);
 const env = process.env;
 const workflow = requireReviewedPreviewWorkflow(env);
+const ids = requirePreviewReceiptIds(env);
 const inventory = collectInventory(root);
 const indexing = JSON.parse(readFileSync(indexingPath, "utf8"));
 if (inventory.length === 0 || indexing.verdict !== "pass"
@@ -81,17 +84,17 @@ const receipt = {
   repository: env.GITHUB_REPOSITORY,
   repositoryId: Number(env.GITHUB_REPOSITORY_ID),
   source: {
-    pull: Number(env.PREVIEW_PULL),
+    pull: ids.PREVIEW_PULL,
     sha: env.PREVIEW_SOURCE_SHA,
-    ref: env.PREVIEW_SOURCE_REF,
-    reviewStatusId: Number(env.PREVIEW_REVIEW_STATUS_ID),
+    ref: ids.ref,
+    reviewStatusId: ids.PREVIEW_REVIEW_STATUS_ID,
   },
   workflow,
   input: {
     artifactId: env.ARTIFACT_ID,
     artifactBytes: Number(env.ARTIFACT_BYTES),
     artifactSha256: env.ARTIFACT_SHA256,
-    jobId: Number(env.PRODUCER_JOB_ID),
+    jobId: ids.PRODUCER_JOB_ID,
   },
   archive: { name: "site.tgz", bytes: statSync(archive).size, sha256: archiveSha256 },
   inventory: { fileCount: inventory.length, sha256: inventoryDigest(inventory) },

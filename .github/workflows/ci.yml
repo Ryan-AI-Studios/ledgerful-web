@@ -43,6 +43,9 @@ jobs:
       - name: Test launch truth verdicts
         run: npm run test:launch-truth
 
+      - name: Test reviewed Preview producer sequencing
+        run: python3 -I -B -S scripts/test_build_reviewed_preview.py -v
+
       - name: Build
         run: npm run build
 

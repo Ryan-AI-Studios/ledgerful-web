@@ -1,39 +1,6 @@
-✓ Doctor: ready for publish env · 5 warning(s) · 1 optional
+Selected values from hosted invoice capture v0.2.24 · run 49194197351
+ledgerful doctor --json
 
-Ledgerful Doctor - Environment Health Check
-==================================================
-Environment:         Linux
-Active Shell:        Unknown
-LEDGERFUL_PLATFORM:  os=linux, arch=x86_64, family=unix, target_triple=x86_64-unknown-linux-gnu
-
-Tools:
-  git                Found (/usr/bin/git)
-  gemini CLI         NOT FOUND (optional CLI; not the Cloud Ask backend)
-
-Current Path:        /tmp/neutral-repo
-Path Type:           Native
-Work root:           /tmp/neutral-repo
-State dir:           /tmp/neutral-repo/.ledgerful
-
-Active Ask Backend:  Local (127.0.0.1)
-Native Graph:        Ready (CozoDB active, 1 nodes, 1 edges)
-
-Index Health:
-  • Gate mode: observe (matches ledger history)
-  • Search index: Empty (0 documents — run 'ledgerful index')
-  • [warn] [graph-empty] Graph state: Empty (never indexed)
-  • [warn] [impact-missing] Impact report: None (run 'ledgerful scan --impact')
-  • [warn] [search-empty] Search index: present but empty (0 documents); full-text search unusable until populated
-    ledgerful index
-    # first search also rebuilds when empty:
-    # ledgerful search "<query>"
-    ledgerful doctor --json
-
-── Optional Accelerators ──────────────────────
-Embedding Model:     unreachable (Local embedding model server at http://127.0.0.1:8083 is unreachable after 1 retries)
-Completion Model:    Not configured
-
-11 hygiene finding(s) collapsed (1 optional warning) — run doctor --full
-
-2 signing finding(s) deferred (observe) — run doctor --full
-GPU VRAM:            n/a (Windows-only monitoring)
+Blocking findings = 0
+Warnings = 4
+Informational findings = 6

@@ -1,0 +1,476 @@
+{
+  "schemaVersion": 1,
+  "kind": "generated-invoice-capture",
+  "release": {
+    "tag": "v0.2.24",
+    "commit": "f03a71ad8c9acae16a7b80fabb8cf9f0232c3f03",
+    "frontend": "102e3c94fe74313d7a3662fde60378cf86bf38b6",
+    "archive": "ledgerful-x86_64-unknown-linux-gnu.tar.gz",
+    "archiveSha256": "a4244b85a0d905b4d967a6ba0c32554417b4a4af0e06688fe14d7170cb952a7d",
+    "sidecarSha256": "53b58531f482f131e773c2ed8b67c40526e2ebdcfa2eb91b9011b89055aed618",
+    "executableSha256": "056638655ae226d1bac3a9dc6376f5388433917bf2c3bd7d422d8a3aa679d0be"
+  },
+  "fixture": {
+    "parent": {
+      "oid": "3635438c6fae45779a1bfd569b8f47c69d59028b",
+      "tree": "1bc0660327b41ba1e2a77c6f701c43d2396afefd",
+      "date": "2026-12-12T12:00:00Z",
+      "message": "Seed invoice fixture"
+    },
+    "child": {
+      "oid": "ca5c2672bb245f1a70a879073a435ce3d952b750",
+      "tree": "104600542866b170f13a8ac3dd1ecd8d96aec125",
+      "date": "2026-12-12T12:01:00Z",
+      "message": "Round half-cent invoice tax up"
+    },
+    "files": {
+      "child/src/invoice.rs": "52e30a89398924f43e17427e2ba22fc53a37fe352952327011ccd814cc821660",
+      "parent/.gitignore": "d1bd4f54c47474375aef3592e36c500cde27441a985ec6f152f03bc6f41d7cda",
+      "parent/Cargo.lock": "56aef10eed3a873723499d621410f8afb3b19ed41072869dd383b930d6bb5ade",
+      "parent/Cargo.toml": "c175470ea10a06b3f8032dd20021e811514b336c185d6e402e7ec7195c0c9654",
+      "parent/src/checkout.rs": "03532f51928acf9e7a8793ce3145dc7500b073ccf6b0fe654e2fd82038426740",
+      "parent/src/invoice.rs": "5b8c1f7a9e81e90262e69d9dbae934470c43b39e147fae6082eabfb0403e6496",
+      "parent/src/lib.rs": "8f6fcc5d5321c6778231f8a074c4d557d21ac2ccafa49c15521a948c9038ee6b",
+      "parent/tests/invoice_rounding.rs": "1b310e01c45faa8335f8ef4ef920ced38aba8ba0526c673de6587ca173d450b3"
+    }
+  },
+  "testInputs": {
+    "subtotalCents": 1005,
+    "taxBasisPoints": 1000,
+    "expectedTotalCents": 1106
+  },
+  "observedAt": "2026-12-14T01:49:43.705Z",
+  "platform": "linux-x64",
+  "verdict": "pass",
+  "checks": {
+    "published_source_fixture": "pass",
+    "official_release_executable": "pass",
+    "terminal_package_and_revision_capture": "pass",
+    "local_daemon_readiness": "pass",
+    "authenticated_exact_edge_and_evidence": "pass",
+    "authenticated_dashboard_capture": "pass",
+    "publishable_generated_projection": "pass"
+  },
+  "commands": {
+    "version": {
+      "command": "ledgerful",
+      "args": [
+        "--version"
+      ],
+      "exitCode": 0,
+      "head": "3635438c6fae45779a1bfd569b8f47c69d59028b",
+      "privateStreams": {
+        "stdout": "version.stdout",
+        "stderr": "version.stderr"
+      }
+    },
+    "init-project": {
+      "command": "ledgerful",
+      "args": [
+        "init",
+        "--force"
+      ],
+      "exitCode": 0,
+      "head": "3635438c6fae45779a1bfd569b8f47c69d59028b",
+      "privateStreams": {
+        "stdout": "init-project.stdout",
+        "stderr": "init-project.stderr"
+      }
+    },
+    "parent-index": {
+      "command": "ledgerful",
+      "args": [
+        "index",
+        "--full",
+        "--analyze-graph",
+        "--json"
+      ],
+      "exitCode": 0,
+      "head": "3635438c6fae45779a1bfd569b8f47c69d59028b",
+      "privateStreams": {
+        "stdout": "parent-index.stdout",
+        "stderr": "parent-index.stderr"
+      }
+    },
+    "baseline-create": {
+      "command": "ledgerful",
+      "args": [
+        "baseline",
+        "create",
+        "invoice-parent",
+        "--json"
+      ],
+      "exitCode": 0,
+      "head": "3635438c6fae45779a1bfd569b8f47c69d59028b",
+      "privateStreams": {
+        "stdout": "baseline-create.stdout",
+        "stderr": "baseline-create.stderr"
+      }
+    },
+    "baseline-attest": {
+      "command": "ledgerful",
+      "args": [
+        "change-evidence",
+        "attest-baseline",
+        "invoice-parent",
+        "--json"
+      ],
+      "exitCode": 0,
+      "head": "3635438c6fae45779a1bfd569b8f47c69d59028b",
+      "privateStreams": {
+        "stdout": "baseline-attest.stdout",
+        "stderr": "baseline-attest.stderr"
+      },
+      "reasonCodes": []
+    },
+    "parent-package": {
+      "command": "cargo",
+      "args": [
+        "test",
+        "--locked",
+        "--offline",
+        "--test",
+        "invoice_rounding"
+      ],
+      "exitCode": 101,
+      "head": "3635438c6fae45779a1bfd569b8f47c69d59028b",
+      "privateStreams": {
+        "stdout": "parent-package.stdout",
+        "stderr": "parent-package.stderr"
+      }
+    },
+    "child-index": {
+      "command": "ledgerful",
+      "args": [
+        "index",
+        "--full",
+        "--analyze-graph",
+        "--json"
+      ],
+      "exitCode": 0,
+      "head": "ca5c2672bb245f1a70a879073a435ce3d952b750",
+      "privateStreams": {
+        "stdout": "child-index.stdout",
+        "stderr": "child-index.stderr"
+      }
+    },
+    "child-index-check": {
+      "command": "ledgerful",
+      "args": [
+        "index",
+        "--check",
+        "--json"
+      ],
+      "exitCode": 0,
+      "head": "ca5c2672bb245f1a70a879073a435ce3d952b750",
+      "privateStreams": {
+        "stdout": "child-index-check.stdout",
+        "stderr": "child-index-check.stderr"
+      }
+    },
+    "doctor": {
+      "command": "ledgerful",
+      "args": [
+        "doctor",
+        "--json"
+      ],
+      "exitCode": 0,
+      "head": "ca5c2672bb245f1a70a879073a435ce3d952b750",
+      "privateStreams": {
+        "stdout": "doctor.stdout",
+        "stderr": "doctor.stderr"
+      }
+    },
+    "verify-health": {
+      "command": "ledgerful",
+      "args": [
+        "verify",
+        "--health",
+        "--json"
+      ],
+      "exitCode": 0,
+      "head": "ca5c2672bb245f1a70a879073a435ce3d952b750",
+      "privateStreams": {
+        "stdout": "verify-health.stdout",
+        "stderr": "verify-health.stderr"
+      },
+      "reasonCodes": []
+    },
+    "baseline-prepare": {
+      "command": "ledgerful",
+      "args": [
+        "change-evidence",
+        "prepare",
+        "invoice-parent",
+        "--json"
+      ],
+      "exitCode": 0,
+      "head": "ca5c2672bb245f1a70a879073a435ce3d952b750",
+      "privateStreams": {
+        "stdout": "baseline-prepare.stdout",
+        "stderr": "baseline-prepare.stderr"
+      },
+      "reasonCodes": []
+    },
+    "child-package": {
+      "command": "cargo",
+      "args": [
+        "test",
+        "--locked",
+        "--offline",
+        "--test",
+        "invoice_rounding"
+      ],
+      "exitCode": 0,
+      "head": "ca5c2672bb245f1a70a879073a435ce3d952b750",
+      "privateStreams": {
+        "stdout": "child-package.stdout",
+        "stderr": "child-package.stderr"
+      }
+    },
+    "verify-plan": {
+      "command": "ledgerful",
+      "args": [
+        "verify",
+        "--scope",
+        "full",
+        "--capture-change-evidence",
+        "--json",
+        "--dry-run",
+        "cargo test --locked --offline --test invoice_rounding"
+      ],
+      "exitCode": 0,
+      "head": "ca5c2672bb245f1a70a879073a435ce3d952b750",
+      "privateStreams": {
+        "stdout": "verify-plan.stdout",
+        "stderr": "verify-plan.stderr"
+      },
+      "reasonCodes": []
+    },
+    "verify-executed": {
+      "command": "ledgerful",
+      "args": [
+        "verify",
+        "--scope",
+        "full",
+        "--capture-change-evidence",
+        "--json",
+        "cargo test --locked --offline --test invoice_rounding"
+      ],
+      "exitCode": 0,
+      "head": "ca5c2672bb245f1a70a879073a435ce3d952b750",
+      "privateStreams": {
+        "stdout": "verify-executed.stdout",
+        "stderr": "verify-executed.stderr"
+      },
+      "reasonCodes": []
+    }
+  },
+  "privateRawStreams": {
+    "version.stdout": {
+      "size": 32,
+      "sha256": "e9004ff3ec3feac9ddcbce8dc6b3585ebf514a79e9527f3bf5a52c106bb517bb"
+    },
+    "version.stderr": {
+      "size": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "init-project.stdout": {
+      "size": 1211,
+      "sha256": "e75d2afd0c4920ed0898c722a85e29f394c50f2aa5cb1982c0df9407bfa1e114"
+    },
+    "init-project.stderr": {
+      "size": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "parent-index.stdout": {
+      "size": 1720,
+      "sha256": "da04eabe31af33b26129ecba7c7756f4773c69fde6702f39982cb51211f2899e"
+    },
+    "parent-index.stderr": {
+      "size": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "baseline-create.stdout": {
+      "size": 977,
+      "sha256": "6fcc725673727db15e8c0f535ac89bb74dd949b4552046521f1aff84b2a605d0"
+    },
+    "baseline-create.stderr": {
+      "size": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "baseline-attest.stdout": {
+      "size": 407,
+      "sha256": "a8e048c0426fc8e88503a158d08b9e2fc87e5c732d262f7e1f3b5d748e89c08a"
+    },
+    "baseline-attest.stderr": {
+      "size": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "parent-package.stdout": {
+      "size": 554,
+      "sha256": "c1dcc2f7f2e24193af2b3f5ff2876d2afdfcf6db35d6494b8afa0b3d844d6bf2"
+    },
+    "parent-package.stderr": {
+      "size": 334,
+      "sha256": "d6ff3d55c727143b5bc7ab5afac1f13d9e3fba70295180b81a7a6c6c620d6498"
+    },
+    "child-index.stdout": {
+      "size": 1720,
+      "sha256": "91351256ee8358353e0db7f37a9400587feb11a3684b84730caded3caa2c417d"
+    },
+    "child-index.stderr": {
+      "size": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "child-index-check.stdout": {
+      "size": 1614,
+      "sha256": "4c5374788c37d5fbf410be38191b14f8150b0f605e3a72aae1c03c807ac7f86e"
+    },
+    "child-index-check.stderr": {
+      "size": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "doctor.stdout": {
+      "size": 3905,
+      "sha256": "8e92a7c187a7d72b978481b1b5500929571b81b66d4a8f67c514d271ca831ecc"
+    },
+    "doctor.stderr": {
+      "size": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "verify-health.stdout": {
+      "size": 424,
+      "sha256": "888e024790f1111e1b773a36096ec8ecb116964a11f3b0af6d18ff23c67b588e"
+    },
+    "verify-health.stderr": {
+      "size": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "baseline-prepare.stdout": {
+      "size": 453,
+      "sha256": "4d6b01a7e098823686442b643bb01638810711ca806394cf3d95d9a7f6c604f0"
+    },
+    "baseline-prepare.stderr": {
+      "size": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "child-package.stdout": {
+      "size": 169,
+      "sha256": "182a077ed0560b5a7e5d5a01018b959a59d3cfe1e99cef472e97011491646f7d"
+    },
+    "child-package.stderr": {
+      "size": 274,
+      "sha256": "327dc600970a42f440d904fd31fb88109b16628e07f35b8ad6f8f7c6c250bfef"
+    },
+    "verify-plan.stdout": {
+      "size": 1780,
+      "sha256": "287a6d06a0992f895798c328130ef757ecbacdbbda2d41da7e5d221b48fbe2c2"
+    },
+    "verify-plan.stderr": {
+      "size": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "verify-executed.stdout": {
+      "size": 1715,
+      "sha256": "cebb4523b5c5b364dcafc33f5de0701d84d48fcfd7a79949e59e1834a60cdf69"
+    },
+    "verify-executed.stderr": {
+      "size": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "knowledge-graph.json": {
+      "size": 3160,
+      "sha256": "9af2a4d749d0dad53e60e9aa0de23c70fc47f11626c0780a645ae3d2841d8931"
+    },
+    "change-evidence.json": {
+      "size": 3646,
+      "sha256": "b8c221c022254da58d175ed5a5d8efabeb489a7ea70b2780e18623b3a5d97bba"
+    }
+  },
+  "proofRevision": "87f3ff43ac7deb7e7d4c35a4750efd7613ba32ee",
+  "hostedRun": {
+    "id": "49194197351",
+    "attempt": 1
+  },
+  "terminal": {
+    "version": "ledgerful 0.2.24 (f03a71ad8c9a)",
+    "doctor": {
+      "findings": {
+        "block": 0,
+        "warn": 4,
+        "info": 6
+      },
+      "total": 10
+    },
+    "verifyHealth": {
+      "ok": true,
+      "clean": false,
+      "unauditedCount": 0
+    }
+  },
+  "parentTest": {
+    "case": "invoice_half_cent_rounds_up_through_checkout",
+    "status": "failed",
+    "exitCode": 101,
+    "marker": "test invoice_half_cent_rounds_up_through_checkout ... FAILED",
+    "observedTotalCents": 1105,
+    "observation": "assertion-failure-values"
+  },
+  "childTest": {
+    "case": "invoice_half_cent_rounds_up_through_checkout",
+    "status": "passed",
+    "exitCode": 0,
+    "marker": "test invoice_half_cent_rounds_up_through_checkout ... ok",
+    "observedTotalCents": 1106,
+    "observation": "passing-fixed-assertion"
+  },
+  "attempts": {
+    "dryRun": {
+      "schemaVersion": 1,
+      "status": "recorded",
+      "attemptKind": "dry-run",
+      "attemptId": "d5f9acf6-1547-4bd0-829a-be7ca2a48bed",
+      "step": {
+        "command": "cargo test --locked --offline --test invoice_rounding",
+        "kind": "unknown",
+        "state": "planned"
+      }
+    },
+    "executed": {
+      "schemaVersion": 1,
+      "status": "recorded",
+      "attemptKind": "executed",
+      "attemptId": "7726ff3c-ae89-428d-b0a7-ee815dff48ff",
+      "step": {
+        "command": "cargo test --locked --offline --test invoice_rounding",
+        "kind": "unknown",
+        "state": "passed"
+      },
+      "runId": 1
+    }
+  },
+  "edge": {
+    "caller": "checkout_total_cents",
+    "callerPath": "src/checkout.rs",
+    "callee": "tax_cents",
+    "calleePath": "src/invoice.rs"
+  },
+  "comparison": {
+    "repoScope": "ed00b5c9-6001-4309-b4fc-394aa97c1ef4",
+    "head": "ca5c2672bb245f1a70a879073a435ce3d952b750",
+    "base": "3635438c6fae45779a1bfd569b8f47c69d59028b",
+    "baselineName": "invoice-parent",
+    "baselineDigest": "blake3:e976f0bc56e498e29a7df5b01ef5df0b9a26359aa21db754095904820404f565",
+    "changedFiles": [
+      "src/invoice.rs"
+    ],
+    "state": "comparable",
+    "unchangedResolvedRelationships": 1
+  },
+  "screenshot": {
+    "path": "dashboard.png",
+    "size": 253608,
+    "sha256": "cc21ee30872c50a89c36741e2becfb4f3b2da09485c69c6fe32e1ac8e2094278"
+  }
+}

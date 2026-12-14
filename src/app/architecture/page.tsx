@@ -5,7 +5,7 @@ import { PageShell } from "@/components/page-shell";
 import { SectionHeading } from "@/components/section-heading";
 import { StatusPill } from "@/components/status-pill";
 import { ArtifactPreview } from "@/components/artifact-preview";
-import { captureTag } from "@/components/captured-evidence";
+import { captureReceiptUrl, captureTag } from "@/components/captured-evidence";
 import { ArchitectureDiagram } from "@/components/architecture-diagram";
 import { pageDescriptions } from "@/lib/content/navigation";
 import { boundaryNote } from "@/lib/content/trust";
@@ -21,7 +21,7 @@ export const metadata: Metadata = {
         url: "/og/architecture.png",
         width: 1200,
         height: 630,
-        alt: "How Ledgerful works locally — what the local engine reads, analyzes, and produces, with a real local dashboard receipt showing Project Health and Recent Changes.",
+        alt: "How Ledgerful works locally. Ledgerful v0.2.24 Change Evidence for a synthetic invoice fixture. The Cargo test failed with 1,105 cents and passed with 1,106 cents.",
       },
     ],
   },
@@ -144,9 +144,9 @@ export default function ArchitecturePage() {
           className="section-heading--full"
           title="What goes in, what runs locally, what comes out."
         >
-          Before the surfaces and the diagram below, here is the actual
-          workflow — with real, redacted evidence beside each output, not a
-          mockup.
+          The workflow starts with your Git repository. The examples below
+          show verification from a synthetic invoice run and signed artifacts
+          from a dated export.
         </SectionHeading>
 
         <div className="surface-strip surface-strip--3">
@@ -185,17 +185,16 @@ export default function ArchitecturePage() {
             <p>
               The commit flow writes a signed provenance record to the
               ledger. The dashboard can package ledger history as a
-              SOC 2-style evidence export.
-              Below is real, redacted output from a dated {captureTag} capture of
-              each — the same artifacts shown on the homepage.
+              SOC 2-style evidence export. The signed record and manifest
+              below come from the July 2026 sample export.
             </p>
           </article>
         </div>
 
         <div className="produces-grid u-space-top-8">
           <article>
-            <p className="artifact-why">Suggested verification steps before merging.</p>
-            <h3>Verification plan</h3>
+            <p className="artifact-why">A plan and a recorded command exit for one revision.</p>
+            <h3>Verification and test results</h3>
             <ArtifactPreview id="verificationPlan" />
           </article>
           <article>
@@ -210,12 +209,13 @@ export default function ArchitecturePage() {
           </article>
         </div>
         <p className="doc-caption">
-          Follow the{" "}
+          The {captureTag} <a href={captureReceiptUrl} className="inline-link">capture receipt</a>{" "}
+          records the dry run and the manual command exit for the same revision.
+          A separate Cargo test confirms the rounding fix. Follow the{" "}
           <Link href="/docs/dashboard#change-evidence" className="inline-link">Change Evidence walkthrough</Link>{" "}
-          to compare a named baseline and view a plan and an executed attempt
-          for one exact revision. The{" "}
+          to inspect a revision, or use the{" "}
           <Link href="/docs/golden-path" className="inline-link">golden path</Link>{" "}
-          checks the signed export separately.
+          to check the signed export.
         </p>
       </section>
 

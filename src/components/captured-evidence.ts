@@ -1,116 +1,67 @@
-// Captured from real engine runs on Linux x86_64 (Docker Ubuntu 24.04).
-// Capture provenance: binary ledgerful 0.2.12 (dd0efdcecbeb), measured 2026-09-06.
-// Tag SHA: dd0efdcecbeb3bfae1fe40afcfd92762f83bc316 (published v0.2.12 archive — not PATH cargo tip).
-// captureTag is exhibit provenance for chrome strings — do not bind chrome to
-// launchFacts.release.tag (that would hide exhibit lag).
-// Doctor / version / verify-health: neutral-env Docker Ubuntu 24.04, /tmp/neutral-repo.
-// Verification plan: JS sample-repo dry-run stdout only (stderr redirected).
-// Source files: public/evidence/{version,doctor,verify-health}.txt
-// Generating commands:
-//   - version.txt       : ledgerful --version
-//   - doctor.txt        : ledgerful doctor
-//   - verify-health.txt : ledgerful verify --health
-// ANSI styling is stripped; program stdout is reproduced verbatim below.
+import invoiceCapture from "../../public/evidence/invoice-capture.json";
 
-/** Exhibit provenance for chrome. Not launchFacts.release.tag. */
-export const captureTag = "v0.2.12";
+const { attempts, childTest, commands, comparison, edge, hostedRun, parentTest, release, terminal } = invoiceCapture;
+
+export const captureTag = release.tag;
+export const captureDate = new Intl.DateTimeFormat("en-US", {
+  dateStyle: "long",
+  timeZone: "UTC",
+}).format(new Date(invoiceCapture.observedAt)) + " UTC";
+export const captureReceiptUrl = "/evidence/invoice-capture.json";
+export const captureRunUrl =
+  `https://github.com/Ryan-AI-Studios/ledgerful-verification/actions/runs/${hostedRun.id}`;
+
+export const invoiceChange = {
+  file: comparison.changedFiles[0],
+  callerPath: edge.callerPath,
+  calleePath: edge.calleePath,
+  unchangedRelationships: comparison.unchangedResolvedRelationships,
+};
+
+const cents = new Intl.NumberFormat("en-US");
 
 export const capturedEvidence = {
   version: {
     command: "ledgerful --version",
     description: "Binary version",
-    lines: [
-      "ledgerful 0.2.12 (dd0efdcecbeb)",
-    ],
+    lines: [terminal.version],
   },
   doctor: {
-    command: "ledgerful doctor",
-    description: "Environment health check",
+    command: "ledgerful doctor --json",
+    description: "Environment findings",
     lines: [
-      "\u2713 Doctor: ready for publish env \u00b7 5 warning(s) \u00b7 1 optional",
-      "",
-      "Ledgerful Doctor - Environment Health Check",
-      "==================================================",
-      "Environment:         Linux",
-      "Active Shell:        Unknown",
-      "LEDGERFUL_PLATFORM:  os=linux, arch=x86_64, family=unix, target_triple=x86_64-unknown-linux-gnu",
-      "",
-      "Tools:",
-      "  git                Found (/usr/bin/git)",
-      "  gemini CLI         NOT FOUND (optional CLI; not the Cloud Ask backend)",
-      "",
-      "Current Path:        /tmp/neutral-repo",
-      "Path Type:           Native",
-      "Work root:           /tmp/neutral-repo",
-      "State dir:           /tmp/neutral-repo/.ledgerful",
-      "",
-      "Active Ask Backend:  Local (127.0.0.1)",
-      "Native Graph:        Ready (CozoDB active, 1 nodes, 1 edges)",
-      "",
-      "Index Health:",
-      "  \u2022 Gate mode: observe (matches ledger history)",
-      "  \u2022 Search index: Empty (0 documents \u2014 run 'ledgerful index')",
-      "  \u2022 [warn] [graph-empty] Graph state: Empty (never indexed)",
-      "  \u2022 [warn] [impact-missing] Impact report: None (run 'ledgerful scan --impact')",
-      "  \u2022 [warn] [search-empty] Search index: present but empty (0 documents); full-text search unusable until populated",
-      "    ledgerful index",
-      "    # first search also rebuilds when empty:",
-      "    # ledgerful search \"<query>\"",
-      "    ledgerful doctor --json",
-      "",
-      "\u2500\u2500 Optional Accelerators \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500",
-      "Embedding Model:     unreachable (Local embedding model server at http://127.0.0.1:8083 is unreachable after 1 retries)",
-      "Completion Model:    Not configured",
-      "",
-      "11 hygiene finding(s) collapsed (1 optional warning) \u2014 run doctor --full",
-      "",
-      "2 signing finding(s) deferred (observe) \u2014 run doctor --full",
-      "GPU VRAM:            n/a (Windows-only monitoring)",
+      `Blocking findings = ${terminal.doctor.findings.block}`,
+      `Warnings = ${terminal.doctor.findings.warn}`,
+      `Informational findings = ${terminal.doctor.findings.info}`,
     ],
   },
   verifyHealth: {
-    command: "ledgerful verify --health",
-    description: "Verification dependency check",
+    command: "ledgerful verify --health --json",
+    description: "Verification health",
     lines: [
-      "Verification Health Check",
-      "Checking verification dependencies...",
-      "  Checking git...",
-      "  [OK] git is available.",
-      "  Checking ledger state...",
-      "  [NOTE] No impact report found. Run 'ledgerful scan --impact' after making changes.",
-      "  [OK] Runner: cargo test (nextest not available)",
-      "",
-      "All verification dependencies are available.",
+      `Health check OK = ${terminal.verifyHealth.ok}`,
+      `Ledger clean = ${terminal.verifyHealth.clean}`,
+      `Unaudited count = ${terminal.verifyHealth.unauditedCount}`,
     ],
   },
 } as const;
 
 export const panelOrder = ["version", "doctor", "verifyHealth"] as const;
 
-// Real sanitized artifact previews for `hero-proof.tsx` / `artifact-preview.tsx`.
-// Each block traces to one real, already-verified capture — never fabricated.
-//   - verificationPlan  : `ledgerful verify --dry-run` against a minimal JS
-//                         sample repo (Docker / neutral capture; stdout only).
-//                         Leading blank line / ANSI styling stripped. Caption
-//                         re-labeled for v0.2.12; command-shape body left as
-//                         previously measured.
-//   - provenanceRecord  : one real, Ed25519-signed ledger row from `ledger.csv`
-//                         inside the verified `public/evidence/sample-soc2/`
-//                         export. Signature independently verified — see that
-//                         directory's `index.md`.
-//   - evidenceExport    : the tamper-evidence hash manifest from the same
-//                         verified sample-soc2 export.
+// The signed record and manifest come from the July 2026 sample-soc2 export.
 export const artifactPreviews = {
   verificationPlan: {
-    sourceLabel: "ledgerful verify --dry-run",
-    caption: "Verification plan — sample-repo capture on v0.2.12",
+    sourceLabel: "Hosted receipt",
+    caption: "Verification and separate Cargo test results from the invoice fixture",
     lines: [
-      "Verification Steps:",
-      "  \u2022 git diff --cached --check (timeout: 400s)",
-      "  \u2022 git diff --check (timeout: 400s)",
-      "  \u2022 npm run build (timeout: 400s)",
+      `Ledgerful dry run · ${attempts.dryRun.step.state} · 0 commands run`,
+      `Ledgerful execution · manual step (${attempts.executed.step.kind}) · exit ${commands["verify-executed"].exitCode}`,
       "",
-      "Dry run mode: verification plan displayed above. No commands were executed.",
+      "Separate Cargo test",
+      attempts.executed.step.command,
+      childTest.case,
+      `Parent · ${cents.format(parentTest.observedTotalCents)} cents · ${parentTest.status} · exit ${parentTest.exitCode}`,
+      `Child  · ${cents.format(childTest.observedTotalCents)} cents · ${childTest.status} · exit ${childTest.exitCode}`,
     ],
   },
   provenanceRecord: {

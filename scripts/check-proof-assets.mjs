@@ -5,10 +5,10 @@
 // image dimensions, OG images, and the signed SOC2 sample. Browser checks
 // supplement these source and file checks with rendered behavior.
 //
-// Exit code: 0 only if every HARD check below passes. Soft warnings (see
-// section 7) are reported but do not fail the run.
+// Informational notes do not affect the exit code.
 
 import sharp from "sharp";
+import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
 import { readdir, readFile } from "node:fs/promises";
 import { spawnSync } from "node:child_process";
@@ -19,7 +19,6 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const root = path.join(__dirname, "..");
 
 const hardErrors = [];
-const warnings = [];
 const notes = [];
 
 function fail(msg) {
@@ -28,10 +27,6 @@ function fail(msg) {
 }
 function pass(msg) {
   console.log(`  [OK]   ${msg}`);
-}
-function warn(msg) {
-  warnings.push(msg);
-  console.warn(`  [WARN] ${msg}`);
 }
 function note(msg) {
   notes.push(msg);
@@ -48,27 +43,60 @@ async function dims(filePath) {
 // ---------------------------------------------------------------------------
 console.log("\n== 1. Image dimensions ==");
 
-const expectedCapture = "/product/dashboard-risk-summary";
-const expectedAlt = "Ledgerful local dashboard showing Project Health and Recent Changes for a scanned sample repository, with per-file risk state";
-const expectedDimensions = { width: 2560, height: 1600 };
-const pictureSources = [
-  ["src/app/page.tsx", `${expectedCapture}.webp`],
-  ["src/components/hero-proof.tsx", `${expectedCapture}.webp`],
+const expectedReceiptSha256 = "1b9a3a57a6273eac2b1e902c855de19ac13b711d5b9551861060b3f18bd0296a";
+const receiptPath = "evidence/invoice-capture.json";
+const receiptBytes = await readFile(path.join(root, "public", receiptPath));
+const receipt = JSON.parse(receiptBytes);
+
+function sha256(buffer) {
+  return createHash("sha256").update(buffer).digest("hex");
+}
+
+if (sha256(receiptBytes) !== expectedReceiptSha256) {
+  fail("Invoice receipt does not match the qualified hosted capture");
+} else {
+  pass("Invoice receipt matches the qualified hosted capture");
+}
+
+const pictures = [
+  {
+    source: "src/app/page.tsx",
+    asset: "dashboard-risk-summary-detail",
+    alt: "Ledgerful Change Evidence showing the modified invoice file and one unchanged resolved dependency",
+    width: 974,
+    height: 560,
+    hashes: {
+      avif: "0d68c132e822396b7a9905a6a8f582a1ddf493ad2a987a754d854e839b658122",
+      webp: "a554d49c47727c9d39e60355504ed45d5eea8693f4d04ab925370e22aeb8ec74",
+    },
+  },
+  {
+    source: "src/components/hero-proof.tsx",
+    asset: "dashboard-risk-summary",
+    alt: "Ledgerful Changes page with the selected invoice revision, its first-parent comparison, and separate dry-run and executed attempts",
+    width: 1440,
+    height: 2640,
+    hashes: {
+      avif: "c4f24de0141a4521dd8da3b8a27c51f547025a2f59f555034b5f9ce1d45897e5",
+      webp: "668ed21172cd306b6d65e931fd5285375f9baea1d2c2dc9d5bc9db54609c4f33",
+    },
+  },
 ];
 
-for (const [relativePath, fallback] of pictureSources) {
+for (const { source: relativePath, asset, alt, width, height } of pictures) {
+  const expectedCapture = `/product/${asset}`;
   const source = await readFile(path.join(root, relativePath), "utf8");
-  const pictures = [...source.matchAll(/<picture\b[^>]*>[\s\S]*?<\/picture>/g)]
+  const matches = [...source.matchAll(/<picture\b[^>]*>[\s\S]*?<\/picture>/g)]
     .map((match) => match[0])
     .filter((picture) => picture.includes(expectedCapture));
-  if (pictures.length !== 1) {
+  if (matches.length !== 1) {
     fail(`${relativePath}: expected exactly one dashboard-capture picture`);
     continue;
   }
-  const picture = pictures[0];
+  const [picture] = matches;
   const sourceTags = [...picture.matchAll(/<source\b[^>]*\/>/g)].map((match) => match[0]);
   const imageTags = [...picture.matchAll(/<img\b[^>]*\/>/g)].map((match) => match[0]);
-  const attr = (tag, name) => tag.match(new RegExp(`\\b${name}="([^"]*)"`))?.[1];
+  const attr = (tag, name) => tag.match(new RegExp(String.raw`\b${name}="([^"]*)"`))?.[1];
   const ordered = sourceTags.length === 2 &&
     attr(sourceTags[0], "srcSet") === `${expectedCapture}.avif` &&
     attr(sourceTags[0], "type") === "image/avif" &&
@@ -81,11 +109,12 @@ for (const [relativePath, fallback] of pictureSources) {
     fail(`${relativePath}: expected exactly one native image fallback`);
     continue;
   }
-  const image = imageTags[0];
-  if (attr(image, "src") !== fallback || attr(image, "alt") !== expectedAlt ||
+  const [image] = imageTags;
+  const hasDimension = (name, value) => new RegExp(String.raw`\b${name}=\{${value}\}`).test(image);
+  if (attr(image, "src") !== `${expectedCapture}.webp` || attr(image, "alt") !== alt ||
       attr(image, "loading") !== "lazy" || attr(image, "decoding") !== "async" ||
       attr(image, "className") !== "evidence-frame-media" ||
-      !/\bwidth=\{2560\}/.test(image) || !/\bheight=\{1600\}/.test(image) ||
+      !hasDimension("width", width) || !hasDimension("height", height) ||
       /\bstyle\s*=|\{\s*\.\.\./.test(picture)) {
     fail(`${relativePath}: image fallback source, alt, dimensions, loading, class or inline style contract changed`);
   } else {
@@ -93,50 +122,29 @@ for (const [relativePath, fallback] of pictureSources) {
   }
 }
 
-for (const ext of ["avif", "webp"]) {
-  const p = path.join(root, "public/product", `dashboard-risk-summary.${ext}`);
-  if (!existsSync(p)) {
-    fail(`Missing expected asset: ${path.relative(root, p)}`);
-    continue;
-  }
-  const { width, height } = await dims(p);
-  if (width === expectedDimensions.width && height === expectedDimensions.height) {
-    pass(`${path.basename(p)} is ${width}x${height}, matching the native image declarations`);
-  } else {
-    fail(`${path.basename(p)} is ${width}x${height}, expected ${expectedDimensions.width}x${expectedDimensions.height}`);
-  }
-}
-
-// The -detail crop is not referenced by any component yet (out of scope for
-// this track), so its expected dimensions are hardcoded from the capture
-// pipeline's known crop (see optimize-assets.mjs / *.provenance.json) rather
-// than cross-checked against a prop.
-const DETAIL_EXPECTED = { width: 1400, height: 416 };
-for (const ext of ["avif", "webp"]) {
-  const p = path.join(root, "public/product", `dashboard-risk-summary-detail.${ext}`);
-  if (!existsSync(p)) {
-    fail(`Missing expected asset: ${path.relative(root, p)}`);
-    continue;
-  }
-  const { width, height } = await dims(p);
-  if (width === DETAIL_EXPECTED.width && height === DETAIL_EXPECTED.height) {
-    pass(`${path.basename(p)} is ${width}x${height}`);
-  } else {
-    fail(
-      `${path.basename(p)} is ${width}x${height}, expected ${DETAIL_EXPECTED.width}x${DETAIL_EXPECTED.height}`,
-    );
+const KNOWN_PRODUCT_FILES = new Set();
+for (const { asset, width, height, hashes } of pictures) {
+  for (const [ext, expectedHash] of Object.entries(hashes)) {
+    const filename = `${asset}.${ext}`;
+    KNOWN_PRODUCT_FILES.add(filename);
+    const file = path.join(root, "public/product", filename);
+    if (!existsSync(file)) {
+      fail(`Missing expected asset: ${path.relative(root, file)}`);
+      continue;
+    }
+    if (sha256(await readFile(file)) !== expectedHash) {
+      fail(`${filename}: bytes differ from the qualified dashboard derivative`);
+      continue;
+    }
+    const actual = await dims(file);
+    if (actual.width !== width || actual.height !== height) {
+      fail(`${filename}: expected ${width}x${height}, got ${actual.width}x${actual.height}`);
+    } else {
+      pass(`${filename}: qualified derivative at ${width}x${height}`);
+    }
   }
 }
 
-// Flag any file in public/product/ that isn't one of the four known assets —
-// informational only, since a future track may add more, but worth a note so
-// a stray/unoptimized file doesn't go unnoticed.
-const KNOWN_PRODUCT_FILES = new Set([
-  "dashboard-risk-summary.avif",
-  "dashboard-risk-summary.webp",
-  "dashboard-risk-summary-detail.avif",
-  "dashboard-risk-summary-detail.webp",
-]);
 const productDir = path.join(root, "public/product");
 if (existsSync(productDir)) {
   const productFiles = await readdir(productDir);
@@ -247,115 +255,61 @@ if (existsSync(indexMdPath)) {
 }
 
 // ---------------------------------------------------------------------------
-// 7. Provenance redaction sanity check for public/product/* assets.
-//
-// The capture script (capture-dashboard.mjs) already refuses to save a
-// screenshot if its own DOM leak-scan finds an un-redactable leak — that is
-// the correct place for that check, before rasterizing, and is not
-// duplicated here. This check instead confirms the provenance mechanism
-// actually ran and actually recorded a `redactions` field for every shipped
-// asset — a cheap sanity check, not a re-implementation of the leak scan.
-//
-// These files live outside the ledgerful-web repo
-// (C:\dev\FrontendDev\output\ledgerful-assets\) and are not committed, so if
-// that directory is absent (e.g. in CI, or a fresh clone), this section is a
-// soft warning only. Every other section above checks files that ARE
-// committed to this repo and therefore hard-fails.
+// 7. CLI projections and social cards use the same qualified receipt.
 // ---------------------------------------------------------------------------
-console.log("\n== 7. Provenance redaction sanity check (soft outside this repo) ==");
+console.log("\n== 7. Invoice capture parity ==");
 
-const provenanceDir = "C:\\dev\\FrontendDev\\output\\ledgerful-assets";
-
-if (!existsSync(provenanceDir)) {
-  warn(
-    `Provenance directory not found at ${provenanceDir} — it lives outside the ledgerful-web repo and won't exist in every environment (e.g. CI, a fresh clone). Skipping the redaction sanity check as a soft warning, not a hard failure.`,
-  );
-} else if (existsSync(productDir)) {
-  const shippedAssets = (await readdir(productDir)).filter((f) => KNOWN_PRODUCT_FILES.has(f));
-  for (const asset of shippedAssets) {
-    const provPath = path.join(provenanceDir, `${asset}.provenance.json`);
-    if (!existsSync(provPath)) {
-      fail(`No provenance file found for shipped asset public/product/${asset} (expected ${provPath})`);
-      continue;
-    }
-
-    let prov;
-    try {
-      prov = JSON.parse(await readFile(provPath, "utf8"));
-    } catch (err) {
-      fail(`${asset}: could not parse ${provPath} as JSON — ${err.message}`);
-      continue;
-    }
-
-    // Optimized-derivative provenance files (this repo's shipped assets) point
-    // back at the raw-capture provenance file that actually recorded
-    // `redactions` (the leak-scan runs against the raw DOM capture, before
-    // rasterizing/cropping/re-encoding). Check directly first, then follow
-    // sourceRawProvenance if the field isn't on this file itself.
-    let redactions = prov.redactions;
-    let checkedPath = provPath;
-    if (!redactions && prov.sourceRawProvenance) {
-      const rawProvPath = path.join(provenanceDir, prov.sourceRawProvenance);
-      if (existsSync(rawProvPath)) {
-        try {
-          const rawProv = JSON.parse(await readFile(rawProvPath, "utf8"));
-          redactions = rawProv.redactions;
-          checkedPath = rawProvPath;
-        } catch (err) {
-          fail(`${asset}: could not parse ${rawProvPath} as JSON — ${err.message}`);
-          continue;
-        }
-      }
-    }
-
-    const populated = Array.isArray(redactions) && redactions.length > 0;
-    if (populated) {
-      pass(`${asset}: \`redactions\` populated in ${path.basename(checkedPath)} — ${JSON.stringify(redactions)}`);
-    } else {
-      fail(
-        `${asset}: no populated \`redactions\` field found (checked ${path.basename(provPath)}${prov.sourceRawProvenance ? ` -> ${prov.sourceRawProvenance}` : ""}) — the provenance/leak-scan mechanism may not have run for this asset`,
-      );
-    }
+const { terminal } = receipt;
+const findings = terminal.doctor.findings;
+const health = terminal.verifyHealth;
+const projections = {
+  version: [terminal.version],
+  doctor: [
+    `Blocking findings = ${findings.block}`,
+    `Warnings = ${findings.warn}`,
+    `Informational findings = ${findings.info}`,
+  ],
+  "verify-health": [
+    `Health check OK = ${health.ok}`,
+    `Ledger clean = ${health.clean}`,
+    `Unaudited count = ${health.unauditedCount}`,
+  ],
+};
+const projectionHeading = `Selected values from hosted invoice capture ${receipt.release.tag} · run ${receipt.hostedRun.id}`;
+for (const [name, lines] of Object.entries(projections)) {
+  const command = receipt.commands[name];
+  const expected = [projectionHeading, [command.command, ...command.args].join(" "), "", ...lines, ""].join("\n");
+  const file = path.join(root, "public/evidence", `${name}.txt`);
+  if (await readFile(file, "utf8") !== expected) {
+    fail(`${name}.txt: projection drifted from the hosted invoice receipt`);
+  } else {
+    pass(`${name}.txt: selected values match the hosted invoice receipt`);
   }
+}
 
-  // Every shipped public/og/*.png needs a `.provenance.json` companion too
-  // (generate-og-images.mjs's writeOgProvenance()) — DoD-6 applies to every
-  // generated asset, not just the DOM captures under public/product/. OG
-  // cards aren't DOM captures, so there's no `redactions` field to check
-  // here (nothing is redacted — every field is copied verbatim from a real
-  // source at generation time); instead this confirms the provenance file
-  // exists, parses, and actually cites a source for each rendered field.
-  if (existsSync(ogDir)) {
-    const shippedOgAssets = (await readdir(ogDir)).filter((f) => f.toLowerCase().endsWith(".png"));
-    for (const asset of shippedOgAssets) {
-      const provPath = path.join(provenanceDir, `${asset}.provenance.json`);
-      if (!existsSync(provPath)) {
-        fail(`No provenance file found for shipped asset public/og/${asset} (expected ${provPath})`);
-        continue;
-      }
-
-      let prov;
-      try {
-        prov = JSON.parse(await readFile(provPath, "utf8"));
-      } catch (err) {
-        fail(`${asset}: could not parse ${provPath} as JSON — ${err.message}`);
-        continue;
-      }
-
-      const requiredContentFields = ["title", "description", "command", "commandLabel"];
-      const missingCitations = requiredContentFields.filter(
-        (field) => !prov.content?.[field]?.source,
-      );
-      if (missingCitations.length > 0) {
-        fail(
-          `${asset}: provenance is missing a \`source\` citation for content field(s): ${missingCitations.join(", ")}`,
-        );
-      } else if (!prov.dashboardImage?.provenanceFile) {
-        fail(`${asset}: provenance is missing \`dashboardImage.provenanceFile\` (the evidence-panel source citation)`);
-      } else {
-        pass(`${asset}: provenance present with source citations for all content fields + dashboard image`);
-      }
-    }
+const provenance = JSON.parse(await readFile(path.join(root, "public/evidence/invoice-og.json"), "utf8"));
+const detailImage = pictures[0];
+if (provenance.receipt.path !== receiptPath ||
+    provenance.receipt.sha256 !== expectedReceiptSha256 ||
+    provenance.dashboard.path !== `product/${detailImage.asset}.avif` ||
+    provenance.dashboard.sha256 !== detailImage.hashes.avif ||
+    provenance.dashboard.sourceSha256 !== receipt.screenshot.sha256 ||
+    provenance.releaseTag !== receipt.release.tag) {
+  fail("Social cards cite a different invoice capture or dashboard crop");
+}
+const expectedCards = ["architecture.png", "home.png", "install.png", "pricing.png", "trust.png"];
+if (JSON.stringify(provenance.cards.map(({ filename }) => filename).sort()) !== JSON.stringify(expectedCards) ||
+    JSON.stringify((await readdir(ogDir)).filter((name) => name.endsWith(".png")).sort()) !== JSON.stringify(expectedCards)) {
+  fail("Social card PNGs and provenance must match the five route cards");
+}
+for (const filename of expectedCards) {
+  const card = provenance.cards.find((entry) => entry.filename === filename);
+  const bytes = await readFile(path.join(ogDir, filename));
+  if (!card?.titleSource || !card?.descriptionSource || !provenance.commandSource ||
+      sha256(bytes) !== card.sha256) {
+    fail(`${filename}: social card bytes or citations differ from generation provenance`);
+  } else {
+    pass(`${filename}: verified against invoice social card provenance`);
   }
 }
 
@@ -364,9 +318,9 @@ if (!existsSync(provenanceDir)) {
 // ---------------------------------------------------------------------------
 console.log("\n===================================================");
 if (hardErrors.length > 0) {
-  console.error(`FAILED: ${hardErrors.length} hard error(s), ${warnings.length} warning(s), ${notes.length} note(s).`);
+  console.error(`FAILED: ${hardErrors.length} hard error(s), ${notes.length} note(s).`);
   process.exit(1);
 } else {
-  console.log(`PASSED: 0 hard errors, ${warnings.length} warning(s), ${notes.length} note(s).`);
+  console.log(`PASSED: 0 hard errors, ${notes.length} note(s).`);
   process.exit(0);
 }

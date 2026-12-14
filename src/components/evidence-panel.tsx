@@ -1,17 +1,7 @@
-import { capturedEvidence, captureTag, panelOrder } from "./captured-evidence";
-
-/**
- * WEB-0022: relocated from the hero (where `HeroProof` now owns the
- * action -> receipt slot) into the "How it stays local" section. The
- * version/doctor/verify-health triptych is real captured CLI output that
- * demonstrates the local engine, local health check, and local verification
- * dependency check actually running on-machine — the same claim that
- * section makes in prose, so the real data belongs there rather than
- * becoming unused. See `capturedEvidence`/`panelOrder` in `captured-evidence.ts`.
- */
+import { capturedEvidence, captureDate, captureRunUrl, captureTag, panelOrder } from "./captured-evidence";
 export function EvidencePanel() {
   return (
-    <div className="evidence-panel" aria-label="Real local CLI output: version, environment health, and verification dependencies">
+    <div className="evidence-panel" aria-label="Selected CLI results for the invoice fixture">
       {panelOrder.map((id) => {
         const panel = capturedEvidence[id];
         return (
@@ -32,7 +22,7 @@ export function EvidencePanel() {
             </pre>
             <div className="terminal-annotation">
               <span className="terminal-caption">
-                {`${panel.description} — captured from ${captureTag}`}
+                {panel.description}
               </span>
               <span className="terminal-meta">{panel.command}</span>
             </div>
@@ -41,9 +31,9 @@ export function EvidencePanel() {
       })}
       <p className="evidence-caption">
         <span>
-          Real output from a <strong>{captureTag}</strong> Linux binary run.
-          Source files in <code>public/evidence/</code>. Program stdout is
-          reproduced verbatim.
+          Selected fields from the <strong>{captureTag}</strong> Linux capture
+          of the synthetic invoice fixture on {captureDate}.{" "}
+          <a href={captureRunUrl} className="inline-link">View the hosted capture</a>.
         </span>
       </p>
     </div>

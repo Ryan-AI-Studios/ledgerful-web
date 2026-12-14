@@ -16,7 +16,7 @@ import {
   scriptChannels,
   type InstallChannel,
 } from "@/lib/content/install";
-import { capturedEvidence, captureTag } from "@/components/captured-evidence";
+import { capturedEvidence, captureDate, captureReceiptUrl, captureTag } from "@/components/captured-evidence";
 import { launchTruth, wingetCatalogNote } from "@/lib/content/launch-facts";
 import { pageDescriptions } from "@/lib/content/navigation";
 
@@ -31,7 +31,7 @@ export const metadata: Metadata = {
         url: "/og/install.png",
         width: 1200,
         height: 630,
-        alt: "Install the Ledgerful CLI — the real source-build install command beside a real local dashboard receipt showing Project Health and Recent Changes.",
+        alt: "Install the Ledgerful CLI. Ledgerful v0.2.24 Change Evidence for a synthetic invoice fixture. The Cargo test failed with 1,105 cents and passed with 1,106 cents.",
       },
     ],
   },
@@ -60,11 +60,7 @@ function CodeBlock({ children, caption }: { children: string; caption?: string }
   );
 }
 
-// Real captured `ledgerful doctor` output (see captured-evidence.ts) — kept
-// as a representative environment-health sample. The install guide also
-// shows captured `--version` and `verify --health` output inline; this
-// component is reused so the page never invents literal command output.
-function DoctorOutputPreview() {
+function DoctorResultsPreview() {
   const panel = capturedEvidence.doctor;
   return (
     <div
@@ -83,7 +79,7 @@ function DoctorOutputPreview() {
       </pre>
       <div className="terminal-annotation">
         <span className="terminal-caption">
-          {`Representative output — captured from a real ${captureTag} run`}
+          Selected environment findings
         </span>
         <span className="terminal-meta">{panel.command}</span>
       </div>
@@ -432,16 +428,16 @@ export default function InstallPage() {
           </div>
           <div className="step-body">
             <p>
-              Print the version string and run a dependency health check. Both
-              commands exit non-zero on a broken install.
+              Print the version to confirm the CLI is on your path. The health
+              check reports the verification environment and ledger status.
             </p>
           </div>
         </div>
         <CodeBlock caption="verify · version string and dependency health">
           {`ledgerful --version
-ledgerful verify --health`}
+ledgerful verify --health --json`}
         </CodeBlock>
-        <ExpectedOutput caption={`Expected output — captured from a real ${captureTag} run`}>
+        <ExpectedOutput caption={`Selected results from ${captureTag} on Linux`}>
           <div className="expected-output-grid">
             <div className="expected-output-sample">
               <p className="expected-output-command">ledgerful --version</p>
@@ -450,17 +446,19 @@ ledgerful verify --health`}
               </pre>
             </div>
             <div className="expected-output-sample">
-              <p className="expected-output-command">ledgerful verify --health</p>
+              <p className="expected-output-command">{capturedEvidence.verifyHealth.command}</p>
               <pre>
                 <code>{capturedEvidence.verifyHealth.lines.join("\n")}</code>
               </pre>
             </div>
           </div>
           <p className="expected-output-extra">
-            A fuller environment report is available via{" "}
-            <code>ledgerful doctor</code>:
+            <code>ledgerful doctor --json</code> reports more about the
+            environment. These results are from the synthetic invoice fixture
+            on {captureDate}. Read the{" "}
+            <a href={captureReceiptUrl} className="inline-link">capture receipt</a>.
           </p>
-          <DoctorOutputPreview />
+          <DoctorResultsPreview />
         </ExpectedOutput>
 
         {/* Step 3: Scan a repo */}

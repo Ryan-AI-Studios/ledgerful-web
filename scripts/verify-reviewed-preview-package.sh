@@ -46,6 +46,16 @@ if [[ "$(git -C "$reviewed_source" rev-parse HEAD)" != "$PREVIEW_SOURCE_SHA" ]];
   echo "refusing: static source checkout differs from the reviewed SHA" >&2
   exit 1
 fi
+route_path=src/lib/content/routes.ts
+route_mode=$(git -C "$reviewed_source" ls-tree --format='%(objectmode)' "$PREVIEW_SOURCE_SHA" -- "$route_path")
+route_object="$PREVIEW_SOURCE_SHA:$route_path"
+route_size=$(git -C "$reviewed_source" cat-file -s "$route_object")
+if [[ ! "$route_mode" =~ ^100(644|755)$ || ! "$route_size" =~ ^[1-9][0-9]{0,5}$ || "$route_size" -gt 131072 ]]; then
+  echo "refusing: reviewed route registry must be a bounded regular Git file" >&2
+  exit 1
+fi
+route_registry="$work/reviewed-routes.ts"
+git -C "$reviewed_source" cat-file blob "$route_object" > "$route_registry"
 
 python3 -I -B -S scripts/extract-deployment-artifact.py --reviewed-preview "$zip" "$raw"
 sealed="$work/sealed"
@@ -56,8 +66,8 @@ python3 -I -B -S scripts/extract-deployment-archive.py --reviewed-preview "$arch
 test -d "$frozen/_mapped"
 test -f "$frozen/.csp/csp-script-hashes.json"
 test -f "$frozen/.vercel/output/config.json"
-node scripts/lib/reviewed-preview-package.mjs "$frozen" "$PREVIEW_SOURCE_SHA" "$reviewed_source/public"
-DEPLOY_DIR="$frozen" python3 -I -B -S scripts/verify-vercel-file-maps.py
+node scripts/lib/reviewed-preview-package.mjs "$frozen" "$PREVIEW_SOURCE_SHA" "$reviewed_source/public" "$route_registry"
+DEPLOY_DIR="$frozen" python3 -I -B -S scripts/verify-vercel-file-maps.py --reviewed-preview
 node scripts/check-csp-output.mjs --root "$frozen" --style-mode strict
 archive_sum=$(sha256sum -- "$archive")
 archive_sha256="${archive_sum%% *}"
@@ -97,7 +107,7 @@ const receipt = {
   },
   workflow,
   input: {
-    artifactId: env.ARTIFACT_ID,
+    artifactId: String(ids.ARTIFACT_ID),
     artifactBytes: Number(env.ARTIFACT_BYTES),
     artifactSha256: env.ARTIFACT_SHA256,
     jobId: ids.PRODUCER_JOB_ID,

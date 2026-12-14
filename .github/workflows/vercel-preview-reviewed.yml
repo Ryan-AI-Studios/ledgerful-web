@@ -118,12 +118,15 @@ jobs:
           PREVIEW_ARTIFACT_ID: ${{ needs.build.outputs.artifact_id }}
           GH_TOKEN: ${{ github.token }}
         run: node scripts/reviewed-preview-build.mjs verify-artifact
-      - name: Read static assets from the reviewed source
+      - name: Read static assets and route registry from the reviewed source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ needs.admit.outputs.source_sha }}
           path: .reviewed-preview-source
-          sparse-checkout: public
+          sparse-checkout: |
+            /public/
+            /src/lib/content/routes.ts
+          sparse-checkout-cone-mode: false
           persist-credentials: false
       - name: Verify the exact ZIP and the frozen contents
         id: seal

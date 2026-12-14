@@ -135,8 +135,10 @@ def extract(archive, root, *, reviewed_preview=False):
 
             key = "/".join(parts)
             if reviewed_preview:
+                if name != key:
+                    fail(f"noncanonical reviewed Preview member path {name!r}", name)
                 if key == CSP_ROOT or key.startswith(CSP_ROOT + "/"):
-                    if name != key or key not in (CSP_ROOT, CSP_MANIFEST):
+                    if key not in (CSP_ROOT, CSP_MANIFEST):
                         fail(f"unexpected reviewed Preview CSP member {name!r}", name)
                     if key == CSP_ROOT and (not member.isdir() or member.size != 0):
                         fail("reviewed Preview CSP root must be a plain directory", name)

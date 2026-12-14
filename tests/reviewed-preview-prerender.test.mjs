@@ -5,6 +5,9 @@ import os from 'node:os';
 import path from 'node:path';
 import { verifyOutputFunctions } from '../scripts/lib/reviewed-preview-package.mjs';
 
+const reviewedRoutes = { indexableRoutes: [], excludedRoutes: ["/architecture", "/api/waitlist", "/ledger/[txId]",
+  "/robots.txt", "/sitemap.xml", "/changelog/feed.xml", "/icon.svg", "/apple-icon"] };
+
 const requestHeaders = [
   'host', 'x-matched-path', 'x-prerender-revalidate', 'x-prerender-revalidate-if-generated',
   'x-next-revalidated-tags', 'x-next-revalidate-tag-token',
@@ -78,7 +81,7 @@ test('accepts observed classic body, paired HTML, RSC and segment shapes', async
     },
   });
   await add('architecture.segments/_index.segment.rsc', 'segment', 'text/x-component');
-  await verifyOutputFunctions(root);
+  await verifyOutputFunctions(root, reviewedRoutes);
 });
 
 test('refuses mismatched body fallback and orphan configs and fallback files', async (t) => {
@@ -87,22 +90,22 @@ test('refuses mismatched body fallback and orphan configs and fallback files', a
   await put('robots.txt.prerender-config.json', {
     ...config, fallback: { ...config.fallback, fsPath: 'different.body' },
   });
-  await assert.rejects(verifyOutputFunctions(root), /fallback/);
+  await assert.rejects(verifyOutputFunctions(root, reviewedRoutes), /fallback/);
   await put('robots.txt.prerender-config.json', config);
   await put('unpaired.prerender-fallback.body', 'inert');
-  await assert.rejects(verifyOutputFunctions(root), /Unpaired/);
+  await assert.rejects(verifyOutputFunctions(root, reviewedRoutes), /Unpaired/);
   await rm(path.join(root, 'unpaired.prerender-fallback.body'));
   await put('orphan.prerender-config.json', config);
-  await assert.rejects(verifyOutputFunctions(root), /fallback/);
+  await assert.rejects(verifyOutputFunctions(root, reviewedRoutes), /fallback/);
 });
 
 test('refuses RSC or segment records without their matching parent', async (t) => {
   const { root, add } = await fixture(t);
   await add('architecture.rsc', 'rsc', 'text/x-component');
-  await assert.rejects(verifyOutputFunctions(root), /Unpaired prerender RSC/);
+  await assert.rejects(verifyOutputFunctions(root, reviewedRoutes), /Unpaired prerender RSC/);
   await add('architecture', 'html');
   await add('other.segments/_index.segment.rsc', 'segment', 'text/x-component');
-  await assert.rejects(verifyOutputFunctions(root), /unpaired prerender segment/i);
+  await assert.rejects(verifyOutputFunctions(root, reviewedRoutes), /unpaired prerender segment/i);
 });
 
 test('refuses wrong body metadata, cache policy and function role', async (t) => {
@@ -117,14 +120,14 @@ test('refuses wrong body metadata, cache policy and function role', async (t) =>
   ];
   for (const changed of invalid) {
     await put('robots.txt.prerender-config.json', changed);
-    await assert.rejects(verifyOutputFunctions(root));
+    await assert.rejects(verifyOutputFunctions(root, reviewedRoutes));
   }
   await put('robots.txt.prerender-config.json', config);
   await put('robots.txt.func/.vc-config.json', {
     runtime: 'nodejs24.x', launcherType: 'Nodejs', handler: '___next_launcher.cjs',
     operationType: 'ISR', environment: {},
   });
-  await assert.rejects(verifyOutputFunctions(root), /runtime operation/);
+  await assert.rejects(verifyOutputFunctions(root, reviewedRoutes), /runtime operation/);
 });
 
 test('refuses non-HTML adapter layouts without provider evidence', async (t) => {
@@ -134,5 +137,5 @@ test('refuses non-HTML adapter layouts without provider evidence', async (t) => 
   await put('robots.txt.prerender-config.json', {
     ...rest, fallback: 'robots.txt.prerender-fallback.body', passQuery: true,
   });
-  await assert.rejects(verifyOutputFunctions(root), /runtime operation/);
+  await assert.rejects(verifyOutputFunctions(root, reviewedRoutes), /runtime operation/);
 });

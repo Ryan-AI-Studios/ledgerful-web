@@ -3,6 +3,10 @@ import os
 import stat
 import sys
 
+if sys.argv[1:] not in ([], ["--reviewed-preview"]):
+    raise SystemExit("usage: verify-vercel-file-maps.py [--reviewed-preview]")
+reviewed_preview = sys.argv[1:] == ["--reviewed-preview"]
+
 root = os.path.realpath(os.environ["DEPLOY_DIR"])
 output_root = os.path.join(root, ".vercel", "output")
 mapped_root = os.path.join(root, "_mapped")
@@ -19,6 +23,37 @@ elif not os.path.isfile(os.path.join(output_root, "config.json")):
     offenders.append(f"{output_root}: output config.json is missing")
 if os.path.exists(mapped_root) and not os.path.isdir(mapped_root):
     offenders.append(f"{mapped_root}: _mapped is not a directory")
+
+
+CREDENTIAL_NAMES = {".npmrc", ".netrc", ".git-credentials", "id_rsa", "id_ed25519"}
+CREDENTIAL_SUFFIXES = (".pem", ".key", ".p12", ".pfx", ".keystore")
+
+
+def unsafe_character(value):
+    return "\\" in value or any(ord(ch) < 0x20 or 0x7F <= ord(ch) <= 0x9F for ch in value)
+
+
+def reserved_component(part):
+    lower = part.lower()
+    return lower.startswith(".env") or lower in CREDENTIAL_NAMES or lower.endswith(CREDENTIAL_SUFFIXES)
+
+
+def reviewed_destination_ok(destination, source):
+    if unsafe_character(destination) or unsafe_character(source):
+        return False
+    if not any(reserved_component(part) for part in destination.split("/")):
+        return True
+    if destination != ".env.example" or source != "_mapped/.env.example":
+        return False
+    placeholder = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), ".env.example")
+    try:
+        with open(placeholder, "rb") as trusted, open(os.path.join(root, source), "rb") as staged:
+            expected = trusted.read(1 << 20)
+            if trusted.read(1) or not expected:
+                return False
+            return staged.read(len(expected) + 1) == expected
+    except OSError:
+        return False
 
 
 def reject_constant(value):
@@ -61,6 +96,9 @@ for dirpath, dirnames, filenames in os.walk(os.path.join(root, ".vercel", "outpu
             continue
         if any(ord(ch) < 0x20 or 0x7F <= ord(ch) <= 0x9F for ch in destination):
             offenders.append(f"{path}: control character in destination {destination!r}")
+            continue
+        if reviewed_preview and not reviewed_destination_ok(destination, source):
+            offenders.append(f"{path}: unsupported reviewed Preview map path: {destination!r}")
             continue
         destinations.setdefault(dirpath, set()).add(destination)
         destination_sources.setdefault(dirpath, {})[destination] = source

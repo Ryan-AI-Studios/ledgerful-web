@@ -3,6 +3,9 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { inspectDocument } from "./deployment-document.mjs";
 import { verifyReviewedPreviewConfig } from "./reviewed-preview-config.mjs";
+import { verifyReviewedPreviewLayout } from "./reviewed-preview-layout.mjs";
+import { verifyReviewedPreviewDocuments } from "./reviewed-preview-document-csp.mjs";
+import { parseReviewedPreviewRoutes } from "./reviewed-preview-route-registry.mjs";
 import { verifyReviewedPreviewStatic } from "./reviewed-preview-static.mjs";
 
 const requiredPages = ["/", "/architecture", "/ledger", "/docs/soc2-mapping", "/_global-error"];
@@ -39,7 +42,9 @@ const indexingBodies = new Set([
   "functions/robots.txt.prerender-fallback.body", "functions/sitemap.xml.prerender-fallback.body",
   "static/robots.txt", "static/sitemap.xml",
 ]);
-const concreteLedgerRoute = /^\/ledger\/[a-f0-9-]{36}$/;
+const concreteLedgerRoute = /^\/ledger\/[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
+const prerenderConfigSuffix = ".prerender-config.json";
+const runtimeMetadata = ".vc-config.json";
 const mappedPrefixes = new Set(["node_modules", ".next", "public", "src"]);
 const credentialNames = new Set([".npmrc", ".netrc", ".git-credentials", "id_rsa", "id_ed25519"]);
 const credentialSuffix = /\.(?:pem|key|p12|pfx|keystore)$/i;
@@ -174,29 +179,78 @@ async function verifyPrerenderConfig(configPath, route, filename, operationType,
     `${route}: Vercel prerender source differs from the frozen route layout`);
 }
 
-export async function verifyOutputFunctions(directory) {
+function unpairedOperation(stem, configs, functions, excluded) {
+  if (stem === "api/waitlist" ||
+      (stem === "api/waitlist.rsc" && functions.has("api/waitlist.func"))) {
+    return excluded.has("/api/waitlist") ? "API" : undefined;
+  }
+  if ((stem === "ledger/[txId]" && functions.has("ledger/[txId].rsc.func")) ||
+      (stem === "ledger/[txId].rsc" && functions.has("ledger/[txId].func"))) {
+    return excluded.has("/ledger/[txId]") ? "ISR" : undefined;
+  }
+  const body = stem.slice(0, -".rsc".length);
+  return stem.endsWith(".rsc") && bodyRoutes.has(body) && configs.has(body + prerenderConfigSuffix) ? "API" : undefined;
+}
+
+export async function verifyOutputFunctions(directory, { indexableRoutes, excludedRoutes }) {
   const pages = new Map();
   const functions = new Map();
   const configs = new Set();
   const fallbacks = new Set();
+  const foldedEntries = new Set();
+  const namespaceDirectories = new Set();
+  const occupiedNamespaces = new Set();
+  const excluded = new Set(excludedRoutes);
+  const declared = new Set([...indexableRoutes, ...excluded]);
   await visit(directory, async (entry, relative, filename) => {
+    const parts = relative.split("/");
+    const functionIndex = parts.findIndex((part) => part.toLowerCase().endsWith(".func"));
+    const lowered = entry.name.toLowerCase();
+    if (functionIndex >= 0 && functionIndex < parts.length - 1) {
+      const owner = parts.slice(0, functionIndex + 1).join("/");
+      requireEvidence(!lowered.endsWith(".func") && !lowered.includes(".prerender-"),
+        `Unexpected nested function or prerender metadata: ${relative}`);
+      if (lowered === runtimeMetadata) {
+        requireEvidence(entry.isFile() && entry.name === runtimeMetadata &&
+          path.posix.dirname(relative) === owner, `Unexpected runtime metadata: ${relative}`);
+      }
+      return;
+    }
+
+    const folded = relative.toLowerCase();
+    requireEvidence(!foldedEntries.has(folded), `Case-colliding frozen function paths: ${relative}`);
+    foldedEntries.add(folded);
+    requireEvidence(parts.every((part) => !/[\u0000-\u0020\u007f-\u009f\\%?#]/u.test(part)),
+      `Unsupported function path: ${relative}`);
+    if (entry.isDirectory() && functionIndex < 0) {
+      namespaceDirectories.add(relative);
+      return;
+    }
+
+    for (let parent = path.posix.dirname(relative); parent !== "."; parent = path.posix.dirname(parent)) {
+      occupiedNamespaces.add(parent);
+    }
     if (entry.isDirectory() && entry.name.endsWith(".func")) {
       functions.set(relative, filename);
-    }
-    if (entry.name === ".vc-config.json") {
-      const owner = path.posix.dirname(relative);
-      requireEvidence(entry.isFile() && functions.has(owner), `Unexpected runtime metadata: ${relative}`);
-    }
-    if (entry.isFile() && entry.name.endsWith(".prerender-config.json")) configs.add(relative);
-    if (entry.isFile() && entry.name.includes(".prerender-fallback.")) fallbacks.add(relative);
-    if (entry.isFile() && relative.endsWith(fallbackSuffix) &&
-        !relative.split("/").some((part) => part.endsWith(".func") || part.endsWith(".segments"))) {
-      const stem = relative.slice(0, -fallbackSuffix.length);
-      const route = stem === "index" ? "/" : `/${stem}`;
-      requireEvidence(!/[\\%?#\[\]\s]/u.test(route), `Unsupported prerender route: ${relative}`);
-      pages.set(route, { filename, stem });
+    } else if (entry.isFile() && relative.endsWith(prerenderConfigSuffix)) {
+      configs.add(relative);
+    } else if (entry.isFile() && relative.includes(".prerender-fallback.")) {
+      fallbacks.add(relative);
+      if (relative.endsWith(fallbackSuffix)) {
+        const stem = relative.slice(0, -fallbackSuffix.length);
+        const route = stem === "index" ? "/" : `/${stem}`;
+        const reviewedHtml = declared.has(route) && !route.startsWith("/api/") && !bodyRoutes.has(stem) &&
+          !route.includes("[");
+        requireEvidence(reviewedHtml || (excluded.has("/ledger/[txId]") && concreteLedgerRoute.test(route)),
+          `Unsupported prerender route: ${relative}`);
+        pages.set(route, { filename, stem });
+      }
+    } else {
+      throw new Error(`Unexpected frozen function namespace entry: ${relative}`);
     }
   });
+  requireEvidence([...namespaceDirectories].every((directory) => occupiedNamespaces.has(directory)),
+    "Empty or unsupported frozen function namespace");
   requireEvidence(functions.size > 0, "Frozen Preview has no Vercel functions");
   const runtimes = new Map();
   for (const [relative, filename] of functions) {
@@ -208,11 +262,16 @@ export async function verifyOutputFunctions(directory) {
     requireEvidence(config.environment === undefined ||
       (isObject(config.environment) && Object.keys(config.environment).length === 0),
     `Unexpected packaged function environment in ${relative}`);
+    const stem = relative.slice(0, -".func".length);
+    if (!configs.has(stem + prerenderConfigSuffix)) {
+      requireEvidence(config.operationType === unpairedOperation(stem, configs, functions, excluded),
+        `Unsupported unpaired Vercel function: ${relative}`);
+    }
     runtimes.set(relative, config.operationType);
   }
   const pageStems = new Set(Array.from(pages.values(), (page) => page.stem));
   for (const config of configs) {
-    const stem = config.slice(0, -".prerender-config.json".length);
+    const stem = config.slice(0, -prerenderConfigSuffix.length);
     const [parent, segment] = stem.split(".segments/");
     const role = segment ? "segment" : stem.endsWith(".rsc") ? "rsc" :
       bodyRoutes.has(stem) ? "body" : "html";
@@ -229,6 +288,9 @@ export async function verifyOutputFunctions(directory) {
     const fallback = `${stem}.prerender-fallback.${ext}`;
     requireEvidence(fallbacks.delete(fallback), `missing required concrete prerender pages or mismatched prerender fallback: ${stem}`);
     const route = stem === "index" ? "/" : `/${stem}`;
+    requireEvidence(role !== "body" || excluded.has(route), `Unregistered prerender body: ${stem}`);
+    requireEvidence(role !== "html" || pages.get(route)?.stem === stem,
+      `Prerendered HTML metadata is absent from the route roster: ${stem}`);
     const [contentType, cacheControl] = bodyRoutes.get(stem) ?? ["text/x-component"];
     await verifyPrerenderConfig(path.join(directory, config), route, path.join(directory, fallback),
       runtimes.get(`${stem}.func`), role, contentType, cacheControl);
@@ -237,6 +299,7 @@ export async function verifyOutputFunctions(directory) {
   for (const { stem } of pages.values()) {
     requireEvidence(configs.has(`${stem}.prerender-config.json`), `Missing prerender config: ${stem}`);
   }
+  requireEvidence(indexableRoutes.every((route) => pages.has(route)), "Frozen Preview is missing required concrete prerender pages from the reviewed registry");
   return pages;
 }
 
@@ -245,19 +308,25 @@ async function verifyBuildIdentity(output, pages, expectedSha) {
     [...pages.keys()].some((route) => concreteLedgerRoute.test(route)),
   "Frozen Preview is missing required concrete prerender pages");
   const documents = new Map();
+  const errorAliases = new Map();
   for (const [route, { filename }] of pages) {
     const raw = await readArtifact(filename);
-    requireEvidence(inspectDocument(decoder.decode(raw)).buildId === expectedSha,
+    const document = inspectDocument(decoder.decode(raw));
+    requireEvidence(document.buildId === expectedSha,
       `${route}: prerendered Next buildId differs from the reviewed source SHA`);
-    if (route === "/_not-found" || route === "/_global-error") documents.set(route, raw);
+    documents.set(route, document);
+    if (route === "/_not-found" || route === "/_global-error") errorAliases.set(route, raw);
   }
   for (const [status, route] of [[404, "/_not-found"], [500, "/_global-error"]]) {
     const raw = await readArtifact(path.join(output, "static", `${status}.html`));
-    requireEvidence(inspectDocument(decoder.decode(raw)).buildId === expectedSha,
+    const document = inspectDocument(decoder.decode(raw));
+    requireEvidence(document.buildId === expectedSha,
       `static/${status}.html: Next buildId differs from the reviewed source SHA`);
-    requireEvidence(!documents.has(route) || raw.equals(documents.get(route)),
+    requireEvidence(!errorAliases.has(route) || raw.equals(errorAliases.get(route)),
       `static/${status}.html differs from the prerendered fallback`);
+    documents.set(route, document);
   }
+  return documents;
 }
 
 async function verifyMapped(directory) {
@@ -314,28 +383,29 @@ export function requirePreviewReceiptIds(env) {
   return { ...ids, ref };
 }
 
-export async function verifyPreviewPackage(root, expectedSha, publicRoot) {
+export async function verifyPreviewPackage(root, expectedSha, publicRoot, registryPath) {
   requireEvidence(typeof root === "string" && /^[0-9a-f]{40}$/.test(expectedSha ?? ""),
     "Expected a frozen package directory and full reviewed source SHA");
-  const vercel = path.join(root, ".vercel");
-  const output = path.join(vercel, "output");
-  for (const directory of [root, vercel, output, path.join(output, "static"),
-    path.join(output, "static", "_next")]) {
-    requireEvidence((await lstat(directory)).isDirectory(), `Expected a real directory at ${directory}`);
-  }
+  requireEvidence(typeof registryPath === "string" && path.isAbsolute(registryPath),
+    "Expected an independent reviewed route registry path");
+  const approvedRoutes = parseReviewedPreviewRoutes(await readArtifact(registryPath, 128 * 1024));
+  const output = await verifyReviewedPreviewLayout(root);
+  const nextStatic = path.join(output, "static", "_next");
+  requireEvidence((await lstat(nextStatic)).isDirectory(), `Expected a real directory at ${nextStatic}`);
   const { config, cspManifest } = await verifyParserInputBudget(root, output);
   await verifyMapped(path.join(root, "_mapped"));
-  const pages = await verifyOutputFunctions(path.join(output, "functions"));
-  await verifyBuildIdentity(output, pages, expectedSha);
+  const pages = await verifyOutputFunctions(path.join(output, "functions"), approvedRoutes);
+  const documents = await verifyBuildIdentity(output, pages, expectedSha);
   const routes = [...pages.keys()];
   const publicRoutes = routes.filter((route) => route !== "/_not-found" && route !== "/_global-error");
-  verifyReviewedPreviewConfig(config, { expectedSha, publicRoutes, cspManifest });
-  await verifyReviewedPreviewStatic(path.join(output, "static"), publicRoot, routes, expectedSha);
+  const routing = verifyReviewedPreviewConfig(config, { expectedSha, publicRoutes, cspManifest });
+  const verifier = await verifyReviewedPreviewStatic(path.join(output, "static"), publicRoot, routes, expectedSha);
+  verifyReviewedPreviewDocuments(documents, verifier, routing, cspManifest);
   await verifyClientBundles(path.join(output, "static", "_next", "static"));
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  await verifyPreviewPackage(process.argv[2], process.argv[3], process.argv[4]).catch((error) => {
+  await verifyPreviewPackage(process.argv[2], process.argv[3], process.argv[4], process.argv[5]).catch((error) => {
     console.error(`Frozen Preview parity check failed: ${error.message}`);
     process.exitCode = 1;
   });

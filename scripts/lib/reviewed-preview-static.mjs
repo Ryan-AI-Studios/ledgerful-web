@@ -108,4 +108,5 @@ export async function verifyReviewedPreviewStatic(staticRoot, publicRoot, routes
   const globalError = await readDocument(path.join(staticRoot, "500.html"));
   requireStatic(globalError.stylesheets.filter((value) => value === "/error-500.css").length === 1,
     "Global error document must use the reviewed error stylesheet");
+  return document;
 }

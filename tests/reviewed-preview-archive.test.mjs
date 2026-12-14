@@ -113,7 +113,7 @@ for (const [kind, diagnostic] of [
   ['csp-manifest-link', /CSP manifest must be a bounded regular file/],
   ['csp-manifest-empty', /CSP manifest must be a bounded regular file/],
   ['csp-manifest-oversized', /CSP manifest must be a bounded regular file/],
-  ['csp-manifest-alias', /unexpected reviewed Preview CSP member/],
+  ['csp-manifest-alias', /noncanonical reviewed Preview member/],
   ['csp-extra', /unexpected reviewed Preview CSP member/],
   ['csp-extra-directory', /unexpected reviewed Preview CSP member/],
 ]) {

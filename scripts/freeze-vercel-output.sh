@@ -2,6 +2,49 @@
 
 # Stage and freeze a Vercel output tree from the current project root.
 # The inline Python uses only the standard library and runs in isolation.
+usage() {
+    printf "%s\n" "Usage: freeze-vercel-output.sh stage|check-links|archive [--reviewed-preview]" >&2
+    exit 2
+}
+
+reviewed_preview=0
+if [[ $# -eq 2 && "$2" == "--reviewed-preview" && ("$1" == "check-links" || "$1" == "archive") ]]; then
+    reviewed_preview=1
+elif [[ $# -ne 1 ]]; then
+    usage
+fi
+
+check_reviewed_csp() {
+    if [[ "$reviewed_preview" == 0 ]]; then
+        return
+    fi
+    python3 -I -B -S - <<'PY'
+import os
+import stat
+
+root = ".csp"
+name = "csp-script-hashes.json"
+def reparse(info):
+    return getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT
+
+
+try:
+    directory = os.lstat(root)
+    if not stat.S_ISDIR(directory.st_mode) or reparse(directory):
+        raise ValueError("expected a real .csp directory")
+    with os.scandir(root) as entries:
+        entry = next(entries, None)
+        if entry is None or entry.name != name or next(entries, None) is not None:
+            raise ValueError("expected only csp-script-hashes.json in .csp")
+    info = os.lstat(os.path.join(root, name))
+    if (not stat.S_ISREG(info.st_mode) or reparse(info) or info.st_nlink != 1
+            or not 0 < info.st_size <= (32 << 20)):
+        raise ValueError("expected a bounded, singly linked regular csp-script-hashes.json")
+except (OSError, ValueError) as error:
+    raise SystemExit(f"refusing reviewed Preview CSP contents: {error}") from None
+PY
+}
+
 case "${1-}" in
   stage)
 set -euo pipefail
@@ -455,7 +498,8 @@ set -euo pipefail
 # section 3.2 requires, so the archive must contain neither. Reject a
 # link that dangles, loops or points outside the output first, then
 # dereference while packing so aliases are materialized as files.
-python3 -I -B -S - <<'PY'
+check_reviewed_csp
+python3 -I -B -S - "$reviewed_preview" <<'PY'
 import os
 import sys
 
@@ -474,6 +518,8 @@ if os.path.islink("_mapped"):
     sys.exit(1)
 if os.path.isdir("_mapped"):
     roots.append(os.path.realpath("_mapped"))
+if sys.argv[1] == "1":
+    roots.append(os.path.realpath(".csp"))
 checkout = os.path.realpath(os.getcwd())
 if os.path.commonpath([checkout, root]) != checkout:
     print(f"refusing: {output} resolves outside the checkout", file=sys.stderr)
@@ -590,6 +636,7 @@ PY
     ;;
   archive)
 set -euo pipefail
+check_reviewed_csp
 export LC_ALL=C
 test -d .vercel/output || { echo "no prebuilt output produced" >&2; exit 1; }
 
@@ -627,7 +674,6 @@ tar --dereference --hard-dereference \
   -cf - .vercel/output _mapped .csp | gzip -n > site.tgz
     ;;
   *)
-    printf "%s\n" "Usage: freeze-vercel-output.sh stage|check-links|archive" >&2
-    exit 2
+    usage
     ;;
 esac

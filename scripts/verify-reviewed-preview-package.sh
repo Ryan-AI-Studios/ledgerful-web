@@ -41,6 +41,12 @@ if digest.hexdigest() != expected:
 ' "$ARTIFACT_BYTES" "$ARTIFACT_SHA256" "$zip"
 unset GH_TOKEN
 
+reviewed_source="${GITHUB_WORKSPACE:?}/.reviewed-preview-source"
+if [[ "$(git -C "$reviewed_source" rev-parse HEAD)" != "$PREVIEW_SOURCE_SHA" ]]; then
+  echo "refusing: static source checkout differs from the reviewed SHA" >&2
+  exit 1
+fi
+
 python3 -I -B -S scripts/extract-deployment-artifact.py --reviewed-preview "$zip" "$raw"
 sealed="$work/sealed"
 mkdir "$sealed"
@@ -50,7 +56,7 @@ python3 -I -B -S scripts/extract-deployment-archive.py --reviewed-preview "$arch
 test -d "$frozen/_mapped"
 test -f "$frozen/.csp/csp-script-hashes.json"
 test -f "$frozen/.vercel/output/config.json"
-node scripts/lib/reviewed-preview-package.mjs "$frozen" "$PREVIEW_SOURCE_SHA"
+node scripts/lib/reviewed-preview-package.mjs "$frozen" "$PREVIEW_SOURCE_SHA" "$reviewed_source/public"
 DEPLOY_DIR="$frozen" python3 -I -B -S scripts/verify-vercel-file-maps.py
 node scripts/check-csp-output.mjs --root "$frozen" --style-mode strict
 archive_sum=$(sha256sum -- "$archive")

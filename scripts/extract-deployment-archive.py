@@ -8,7 +8,8 @@ same `TarInfo` objects are validated and extracted. This is modelled on the
 deploy-side workflow's inline validator; it is not yet the same file.
 
 Usage: extract-deployment-archive.py [--reviewed-preview] <archive.tgz> <destination>
-The reviewed Preview input admits the frozen Vercel, mapping and CSP roots.
+The reviewed Preview input admits the frozen Vercel and mapping roots
+and exactly one CSP manifest inside its explicit directory.
 
 Exit: 0 extracted, 3 rejected by the member policy, 4 host/filesystem failure.
 Both failures print one JSON line on stderr:
@@ -25,6 +26,9 @@ from contextlib import ExitStack
 
 MAX_MEMBERS = 200_000
 MAX_FILE_BYTES = 1 << 30
+MAX_CSP_MANIFEST_BYTES = 32 << 20
+CSP_ROOT = ".csp"
+CSP_MANIFEST = CSP_ROOT + "/csp-script-hashes.json"
 MAX_TOTAL_BYTES = 4 << 30
 # Includes tar headers, extensions and padding, in addition to extracted data.
 MAX_DECODED_BYTES = MAX_TOTAL_BYTES + (256 << 20)
@@ -131,8 +135,17 @@ def extract(archive, root, *, reviewed_preview=False):
 
             key = "/".join(parts)
             if reviewed_preview:
-                allowed = (".vercel/output", "_mapped", ".csp")
-                if not any(key == base or key.startswith(base + "/") for base in allowed):
+                if key == CSP_ROOT or key.startswith(CSP_ROOT + "/"):
+                    if name != key or key not in (CSP_ROOT, CSP_MANIFEST):
+                        fail(f"unexpected reviewed Preview CSP member {name!r}", name)
+                    if key == CSP_ROOT and (not member.isdir() or member.size != 0):
+                        fail("reviewed Preview CSP root must be a plain directory", name)
+                    if key == CSP_MANIFEST and (
+                        member.type not in (tarfile.REGTYPE, tarfile.AREGTYPE)
+                        or not 0 < member.size <= MAX_CSP_MANIFEST_BYTES
+                    ):
+                        fail("reviewed Preview CSP manifest must be a bounded regular file", name)
+                elif not any(key == base or key.startswith(base + "/") for base in (".vercel/output", "_mapped")):
                     fail(f"member {name!r} is outside the frozen Preview roots", name)
             if member.issparse():
                 fail(f"sparse member {name!r}", name)
@@ -210,6 +223,8 @@ def extract(archive, root, *, reviewed_preview=False):
         # Iteration stops quietly at a damaged header, so re-read from where
         # the last member ended: a real end-of-archive block is all zeros.
         if reviewed_preview:
+            if not {CSP_ROOT, CSP_MANIFEST}.issubset(seen):
+                fail("reviewed Preview archive is missing its CSP directory or manifest")
             check_preview_tail(tf.fileobj, tf.offset)
         else:
             tf.fileobj.seek(tf.offset)

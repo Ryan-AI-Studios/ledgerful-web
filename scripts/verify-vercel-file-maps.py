@@ -3,9 +3,10 @@ import os
 import stat
 import sys
 
-root = os.environ["DEPLOY_DIR"]
+root = os.path.realpath(os.environ["DEPLOY_DIR"])
 output_root = os.path.join(root, ".vercel", "output")
 mapped_root = os.path.join(root, "_mapped")
+resolved_mapped_root = os.path.realpath(mapped_root)
 prefix = "_mapped/"
 offenders = []
 referenced = set()
@@ -67,10 +68,8 @@ for dirpath, dirnames, filenames in os.walk(os.path.join(root, ".vercel", "outpu
             offenders.append(f"{path}: map source is not canonical: {source!r}")
             continue
         referenced.add(source)
-        deploy_root = os.environ["DEPLOY_DIR"]
-        resolved = os.path.realpath(os.path.join(deploy_root, source))
-        mapped_root = os.path.realpath(os.path.join(deploy_root, "_mapped"))
-        if os.path.commonpath([mapped_root, resolved]) != mapped_root:
+        resolved = os.path.realpath(os.path.join(root, source))
+        if os.path.commonpath([resolved_mapped_root, resolved]) != resolved_mapped_root:
             offenders.append(f"{path}: map source escapes _mapped: {source!r}")
             continue
         if not os.path.isfile(resolved):
@@ -90,7 +89,7 @@ for function_dir, declared in destinations.items():
         existing = os.path.join(function_dir, destination)
         staged = os.path.realpath(
             os.path.join(
-                os.environ["DEPLOY_DIR"],
+                root,
                 destination_sources.get(function_dir, {}).get(destination, ""),
             )
         )

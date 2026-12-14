@@ -2,6 +2,8 @@ import { lstat, readFile, readdir } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { inspectDocument } from "./deployment-document.mjs";
+import { verifyReviewedPreviewConfig } from "./reviewed-preview-config.mjs";
+import { verifyReviewedPreviewStatic } from "./reviewed-preview-static.mjs";
 
 const requiredPages = ["/", "/architecture", "/ledger", "/docs/soc2-mapping", "/_global-error"];
 const fallbackSuffix = ".prerender-fallback.html";
@@ -23,6 +25,15 @@ const prerenderHeaders = new Set([
 const allowedPrerenderRequestHeaders = new Set([
   "host", "x-matched-path", "x-prerender-revalidate", "x-prerender-revalidate-if-generated",
   "x-next-revalidated-tags", "x-next-revalidate-tag-token",
+]);
+const flightVary = "rsc, next-router-state-tree, next-router-prefetch, next-router-segment-prefetch";
+const revalidateBody = "public, max-age=0, must-revalidate";
+const bodyRoutes = new Map([
+  ["robots.txt", ["text/plain", revalidateBody]],
+  ["sitemap.xml", ["application/xml", revalidateBody]],
+  ["changelog/feed.xml", ["application/atom+xml; charset=utf-8", "public, max-age=3600"]],
+  ["apple-icon", ["image/png", "public, max-age=86400"]],
+  ["icon.svg", ["image/svg+xml", revalidateBody]],
 ]);
 const indexingBodies = new Set([
   "functions/robots.txt.prerender-fallback.body", "functions/sitemap.xml.prerender-fallback.body",
@@ -101,9 +112,10 @@ async function verifyParserInputBudget(root, output) {
   });
   const config = await readJsonArtifact(path.join(output, "config.json"));
   requireEvidence(isObject(config) && config.version === 3, "Expected Vercel output config version 3");
+  return { config, cspManifest: await readJsonArtifact(path.join(csp, "csp-script-hashes.json")) };
 }
 
-async function verifyPrerenderConfig(configPath, route, filename, operationType) {
+async function verifyPrerenderConfig(configPath, route, filename, operationType, role, contentType, cacheControl) {
   const config = await readJsonArtifact(configPath);
   requireEvidence(isObject(config) && Object.keys(config).every((key) => prerenderKeys.has(key)),
     `${route}: unsupported Vercel prerender fields`);
@@ -112,11 +124,13 @@ async function verifyPrerenderConfig(configPath, route, filename, operationType)
   const fallbackMatches = classic
     ? config.type === "Prerender" && config.isDynamicRoute === false && config.passQuery === undefined &&
       config.fallback.type === "FileFsRef" && config.fallback.fsPath === basename &&
-      Number.isSafeInteger(config.fallback.mode) &&
-      Object.keys(config.fallback).every((key) => ["type", "fsPath", "mode"].includes(key))
+      config.fallback.mode === 0o100644 &&
+      Object.keys(config.fallback).every((key) => ["type", "fsPath", "mode", ...(role === "body" ? ["contentType"] : [])].includes(key)) &&
+      (role !== "body" || config.fallback.contentType === contentType)
     : config.fallback === basename && config.passQuery === true &&
       config.isDynamicRoute === undefined && config.type === undefined;
-  requireEvidence(fallbackMatches && operationType === (classic ? "ISR" : "PAGE"),
+  requireEvidence(fallbackMatches && (role === "html" || classic) &&
+    operationType === (role === "body" ? "API" : classic ? "ISR" : "PAGE"),
     `${route}: Vercel runtime operation or prerender fallback differs from the expected layout`);
 
   const { allowHeader, experimentalBypassFor: conditions } = config;
@@ -125,35 +139,46 @@ async function verifyPrerenderConfig(configPath, route, filename, operationType)
     allowHeader.every((header) => allowedPrerenderRequestHeaders.has(header)) &&
     typeof config.bypassToken === "string" && /^[a-f0-9]{32}$/.test(config.bypassToken) &&
     Number.isSafeInteger(config.group) && config.group > 0 &&
-    Array.isArray(conditions) && conditions.length === 2 &&
+    (role === "segment" ? conditions === undefined : Array.isArray(conditions) && conditions.length === 2 &&
     conditions[0]?.type === "header" && conditions[0].key === "next-action" &&
     Object.keys(conditions[0]).length === 2 &&
     conditions[1]?.type === "header" && conditions[1].key === "content-type" &&
-    conditions[1].value === "multipart/form-data;.*" && Object.keys(conditions[1]).length === 3 &&
+    conditions[1].value === "multipart/form-data;.*" && Object.keys(conditions[1]).length === 3) &&
     config.expiration === false && Array.isArray(config.allowQuery) && config.allowQuery.length === 0,
   `${route}: unsupported Vercel prerender request metadata`);
 
   const status = config.initialStatus ?? 200;
-  const expectedStatuses = route === "/_not-found" ? [404] : route === "/_global-error" ? [500]
+  const expectedStatuses = role !== "html" ? [200] : route === "/_not-found" ? [404] : route === "/_global-error" ? [500]
     : route === "/docs/soc2-mapping" ? [200, 404] : [200];
+  const headers = config.initialHeaders;
   requireEvidence(config.initialStatus !== null && expectedStatuses.includes(status) &&
     (config.htmlSize === undefined || config.htmlSize === await boundedFileSize(filename)) &&
-    isObject(config.initialHeaders) && Object.entries(config.initialHeaders).every(([name, value]) =>
-      prerenderHeaders.has(name) && typeof value === "string") &&
-    (config.initialHeaders["content-type"] === undefined ||
-      config.initialHeaders["content-type"] === "text/html; charset=utf-8"),
+    isObject(headers) && Object.entries(headers).every(([name, value]) =>
+      (prerenderHeaders.has(name) || (role === "body" && name === "cache-control") ||
+       (role === "segment" && name === "x-nextjs-postponed")) && typeof value === "string" &&
+      !/[\u0000-\u001f\u007f-\u009f]/u.test(value)) &&
+    (headers.vary === undefined || headers.vary === flightVary) &&
+    (headers["x-nextjs-prerender"] === undefined || headers["x-nextjs-prerender"] === "1") &&
+    (headers["x-nextjs-stale-time"] === undefined || /^\d{1,6}$/.test(headers["x-nextjs-stale-time"])) &&
+    (role !== "segment" || headers["x-nextjs-postponed"] === "2") &&
+    (role !== "body" || headers["cache-control"] === cacheControl) &&
+    (role === "html" ? (headers["content-type"] === undefined || headers["content-type"] === "text/html; charset=utf-8") :
+      headers["content-type"] === contentType),
   `${route}: unsupported Vercel prerender status, size or response headers`);
 
   // Unlike the build-workspace validator this cannot compare to Next's
   // prerender manifest. Check only the known concrete route family and layout.
   const source = concreteLedgerRoute.test(route) ? "/ledger/[txId]" : route;
-  requireEvidence(config.sourcePath === source || (classic && config.sourcePath === undefined),
+  requireEvidence(role === "html" ? (config.sourcePath === source || (classic && config.sourcePath === undefined)) :
+    config.sourcePath === undefined,
     `${route}: Vercel prerender source differs from the frozen route layout`);
 }
 
-async function verifyOutputFunctions(directory) {
+export async function verifyOutputFunctions(directory) {
   const pages = new Map();
   const functions = new Map();
+  const configs = new Set();
+  const fallbacks = new Set();
   await visit(directory, async (entry, relative, filename) => {
     if (entry.isDirectory() && entry.name.endsWith(".func")) {
       functions.set(relative, filename);
@@ -162,6 +187,8 @@ async function verifyOutputFunctions(directory) {
       const owner = path.posix.dirname(relative);
       requireEvidence(entry.isFile() && functions.has(owner), `Unexpected runtime metadata: ${relative}`);
     }
+    if (entry.isFile() && entry.name.endsWith(".prerender-config.json")) configs.add(relative);
+    if (entry.isFile() && entry.name.includes(".prerender-fallback.")) fallbacks.add(relative);
     if (entry.isFile() && relative.endsWith(fallbackSuffix) &&
         !relative.split("/").some((part) => part.endsWith(".func") || part.endsWith(".segments"))) {
       const stem = relative.slice(0, -fallbackSuffix.length);
@@ -183,9 +210,32 @@ async function verifyOutputFunctions(directory) {
     `Unexpected packaged function environment in ${relative}`);
     runtimes.set(relative, config.operationType);
   }
-  for (const [route, { stem, filename }] of pages) {
-    await verifyPrerenderConfig(path.join(directory, `${stem}.prerender-config.json`),
-      route, filename, runtimes.get(`${stem}.func`));
+  const pageStems = new Set(Array.from(pages.values(), (page) => page.stem));
+  for (const config of configs) {
+    const stem = config.slice(0, -".prerender-config.json".length);
+    const [parent, segment] = stem.split(".segments/");
+    const role = segment ? "segment" : stem.endsWith(".rsc") ? "rsc" :
+      bodyRoutes.has(stem) ? "body" : "html";
+    if (role === "segment") {
+      const pageSegment = parent === "index" ? "__PAGE__" : concreteLedgerRoute.test(`/${parent}`)
+        ? "ledger/$d$txId/__PAGE__" : `${parent}/__PAGE__`;
+      requireEvidence(pageStems.has(parent) && configs.has(`${parent}.rsc.prerender-config.json`) &&
+        [`${pageSegment}.segment.rsc`, "_index.segment.rsc", "_tree.segment.rsc"].includes(segment) &&
+        stem === `${parent}.segments/${segment}`, `Unsupported or unpaired prerender segment: ${stem}`);
+    } else if (role === "rsc") {
+      requireEvidence(pageStems.has(stem.slice(0, -".rsc".length)), `Unpaired prerender RSC: ${stem}`);
+    }
+    const ext = role === "html" ? "html" : role === "body" ? "body" : "rsc";
+    const fallback = `${stem}.prerender-fallback.${ext}`;
+    requireEvidence(fallbacks.delete(fallback), `missing required concrete prerender pages or mismatched prerender fallback: ${stem}`);
+    const route = stem === "index" ? "/" : `/${stem}`;
+    const [contentType, cacheControl] = bodyRoutes.get(stem) ?? ["text/x-component"];
+    await verifyPrerenderConfig(path.join(directory, config), route, path.join(directory, fallback),
+      runtimes.get(`${stem}.func`), role, contentType, cacheControl);
+  }
+  requireEvidence(fallbacks.size === 0, "Unpaired or unsupported prerender fallback");
+  for (const { stem } of pages.values()) {
+    requireEvidence(configs.has(`${stem}.prerender-config.json`), `Missing prerender config: ${stem}`);
   }
   return pages;
 }
@@ -264,7 +314,7 @@ export function requirePreviewReceiptIds(env) {
   return { ...ids, ref };
 }
 
-export async function verifyPreviewPackage(root, expectedSha) {
+export async function verifyPreviewPackage(root, expectedSha, publicRoot) {
   requireEvidence(typeof root === "string" && /^[0-9a-f]{40}$/.test(expectedSha ?? ""),
     "Expected a frozen package directory and full reviewed source SHA");
   const vercel = path.join(root, ".vercel");
@@ -273,15 +323,19 @@ export async function verifyPreviewPackage(root, expectedSha) {
     path.join(output, "static", "_next")]) {
     requireEvidence((await lstat(directory)).isDirectory(), `Expected a real directory at ${directory}`);
   }
-  await verifyParserInputBudget(root, output);
+  const { config, cspManifest } = await verifyParserInputBudget(root, output);
   await verifyMapped(path.join(root, "_mapped"));
   const pages = await verifyOutputFunctions(path.join(output, "functions"));
   await verifyBuildIdentity(output, pages, expectedSha);
+  const routes = [...pages.keys()];
+  const publicRoutes = routes.filter((route) => route !== "/_not-found" && route !== "/_global-error");
+  verifyReviewedPreviewConfig(config, { expectedSha, publicRoutes, cspManifest });
+  await verifyReviewedPreviewStatic(path.join(output, "static"), publicRoot, routes, expectedSha);
   await verifyClientBundles(path.join(output, "static", "_next", "static"));
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  await verifyPreviewPackage(process.argv[2], process.argv[3]).catch((error) => {
+  await verifyPreviewPackage(process.argv[2], process.argv[3], process.argv[4]).catch((error) => {
     console.error(`Frozen Preview parity check failed: ${error.message}`);
     process.exitCode = 1;
   });

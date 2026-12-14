@@ -9,9 +9,10 @@ from pathlib import Path
 import re
 import subprocess
 from tempfile import TemporaryDirectory
-from threading import Thread
+from threading import Lock, Thread
 
 REPOSITORY = "Ryan-AI-Studios/ledgerful-web"
+REPOSITORY_ID = "1280786427"
 REF = "refs/heads/main"
 WORKFLOW = ".github/workflows/vercel-preview-reviewed.yml"
 CLI_VERSION = "58.1.0"
@@ -36,7 +37,8 @@ PROJECT = {
 class RejectAPI(BaseHTTPRequestHandler):
     def reject(self):
         category = "account" if self.command == "GET" and self.path == "/v2/user" else "other"
-        self.server.requests[category] += 1
+        with self.server.request_lock:
+            self.server.requests[category] += 1
         body = b'{"error":{"code":"forbidden","message":"Build proof API sink"}}'
         self.send_response(403)
         self.send_header("Content-Type", "application/json")
@@ -65,6 +67,7 @@ def build(env):
     # The CLI's project API resolver points at this rejecting loopback endpoint.
     with ThreadingHTTPServer(("127.0.0.1", 0), RejectAPI) as server:
         server.requests = Counter()
+        server.request_lock = Lock()
         thread = Thread(target=server.serve_forever, daemon=True)
         thread.start()
         try:
@@ -73,9 +76,12 @@ def build(env):
         finally:
             server.shutdown()
             thread.join()
-        require(server.requests["account"] > 0, "startup account check did not reach the API sink")
-        require(server.requests["other"] == 0, "CLI attempted an additional project API call")
-        return server.requests["account"]
+        with server.request_lock:
+            account_probes = server.requests["account"]
+            other_requests = server.requests["other"]
+        require(account_probes > 0, "startup account check did not reach the API sink")
+        require(other_requests == 0, "CLI attempted an additional project API call")
+        return account_probes
 
 
 def main():
@@ -84,6 +90,7 @@ def main():
     require(
         os.environ.get("GITHUB_ACTIONS") == "true"
         and os.environ.get("GITHUB_REPOSITORY") == REPOSITORY
+        and os.environ.get("GITHUB_REPOSITORY_ID") == REPOSITORY_ID
         and os.environ.get("GITHUB_REF") == REF
         and os.environ.get("GITHUB_REF_PROTECTED") == "true"
         and os.environ.get("GITHUB_EVENT_NAME") == "workflow_dispatch"
@@ -148,8 +155,8 @@ def main():
         archive = site / "site.tgz"
         require(not archive.exists() and not archive.is_symlink(), "archive output already exists")
         # Keep the trusted link and budget check adjacent to packing.
-        run("bash", freeze, "check-links", env=env, cwd=site)
-        run("bash", freeze, "archive", env=env, cwd=site)
+        run("bash", freeze, "check-links", "--reviewed-preview", env=env, cwd=site)
+        run("bash", freeze, "archive", "--reviewed-preview", env=env, cwd=site)
 
         receipt = {
             "workflow_commit": workflow_sha,

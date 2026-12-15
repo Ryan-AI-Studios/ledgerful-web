@@ -45,8 +45,8 @@
     "test:policy": "node --test tests/indexing-policy.test.mjs tests/indexing-artifact.test.mjs tests/normalize-pulled-indexing-env.test.mjs tests/workflow-inline-scripts.test.mjs tests/positioning-terms.test.mjs tests/csp-output.test.mjs tests/vercel-check-env.test.mjs tests/deployment-smoke.test.mjs tests/deployment-artifacts.test.mjs tests/deployment-manifest.test.mjs tests/deployment-package.test.mjs tests/bypass-scope.test.mjs tests/smoke-outcome.test.mjs tests/public-ledger-verifier.test.mjs tests/golden-path-parity.test.mjs tests/dashboard-auth-copy.test.mjs tests/source-install-copy.test.mjs \"tests/reviewed-preview-*.test.mjs\""
   },
   "dependencies": {
-    "lucide-react": "1.87.0",
-    "next": "16.5.0",
+    "lucide-react": "1.90.0",
+    "next": "16.5.1",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },

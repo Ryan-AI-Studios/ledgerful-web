@@ -10,11 +10,13 @@ const fallbackHeaders = {
   "strict-transport-security": "max-age=300",
 };
 
-// Recorded Output API policy for the locked Next 16.5.0 site and Preview
+// Output API policy recorded on Next 16.5.0. The framework pin below was
+// moved to 16.5.1 with the dependency; the reviewed Preview run on that
+// version is what qualifies it. The same policy is expected from the Preview
 // builder. A change to framework, scheduler, image or routing policy needs
 // qualification on the protected validator. Build IDs, concrete pages and
 // their CSP hashes come from the separately checked candidate artifacts.
-const framework = { slug: "nextjs", version: "16.5.0" };
+const framework = { slug: "nextjs", version: "16.5.1" };
 export { framework as reviewedPreviewFramework };
 const images = {
   domains: [],

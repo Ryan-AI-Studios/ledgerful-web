@@ -36,7 +36,7 @@ const routeFixture = [
 ];
 const frozenFixture = {
   version: 3,
-  framework: {"slug":"nextjs","version":"16.5.0"},
+  framework: {"slug":"nextjs","version":"16.5.1"},
   crons: [],
   images: {
     "domains": [],

@@ -4,6 +4,7 @@ import { PageShell } from "@/components/page-shell";
 import { SectionHeading } from "@/components/section-heading";
 import { StatusPill } from "@/components/status-pill";
 import { ArtifactPreview } from "@/components/artifact-preview";
+import { captureReceiptUrl, captureRunUrl, captureTag } from "@/components/captured-evidence";
 import {
   buildCommercialLicenseMailto,
   commercialPricing,
@@ -196,11 +197,19 @@ export default function DocsGoldenPathPage() {
       {/* ── Real evidence asset (0021) ───────────────────────── */}
       <section className="content-band" id="evidence-preview">
         <SectionHeading title="What the retained evidence looks like">
-          Real, redacted export-manifest shape from the verified sample (never
-          fabricated). Your DEMO zip is generated live by{" "}
+          Real, redacted export-manifest shape from the July 2026 sample-soc2
+          export (never fabricated, and not from the December 2026 hosted
+          capture). Your DEMO zip is generated live by{" "}
           <code>ledgerful demo --keep</code>.
         </SectionHeading>
         <ArtifactPreview id="evidenceExport" />
+        <p className="doc-caption">
+          This July 2026 sample-soc2 preview is separate from the {captureTag}{" "}
+          hosted capture of the sample invoice-service repo. See the{" "}
+          <a href={captureReceiptUrl} className="inline-link">capture receipt</a>{" "}
+          and the{" "}
+          <a href={captureRunUrl} className="inline-link">hosted capture run</a>.
+        </p>
       </section>
 
       {/* ── Not in this stopwatch ────────────────────────────── */}

@@ -1,0 +1,228 @@
+{
+  "schemaVersion": 2,
+  "kind": "hosted-invoice-capture-v2-provenance",
+  "release": {
+    "tag": "v0.2.24"
+  },
+  "observedAt": "2026-12-15T17:40:46.191Z",
+  "platform": "linux-x64",
+  "hostedRun": {
+    "repository": "Ryan-AI-Studios/ledgerful-verification",
+    "runId": "49605284885",
+    "attempt": 1,
+    "url": "https://github.com/Ryan-AI-Studios/ledgerful-verification/actions/runs/49605284885",
+    "branch": "proof/0664-invoice-capture-v2",
+    "commit": "b38b24ad25fecc88d6203e5223119aaae9b1040f",
+    "proofRevision": "b38b24ad25fecc88d6203e5223119aaae9b1040f",
+    "artifactFile": "artifact-16909848484.zip",
+    "artifactSha256": "f6a5c9ff4e82644fa89f244db295e889ee2cedac39d147778d3109b64619f1de"
+  },
+  "receipt": {
+    "path": "evidence/invoice-capture.json",
+    "artifactFile": "receipt.json",
+    "sha256": "9d1a48273f42ce77e92f3b11b169bb428c8645d23760f85896ffc23f965f8421",
+    "size": 48416
+  },
+  "dashboardBaseUrl": "http://127.0.0.1:52001",
+  "files": [
+    {
+      "path": "evidence/invoice-capture.json",
+      "artifactFile": "receipt.json",
+      "sha256": "9d1a48273f42ce77e92f3b11b169bb428c8645d23760f85896ffc23f965f8421",
+      "size": 48416
+    },
+    {
+      "path": "evidence/scan-impact.txt",
+      "artifactFile": "scan-impact.txt",
+      "sha256": "8ca580582522a19a8c58e593bfa165703063c752b78fe0090572f572bd75d7dc",
+      "size": 4444
+    },
+    {
+      "path": "evidence/verify-executed.json",
+      "artifactFile": "verify-executed.json",
+      "sha256": "b848c60476ca22c308c5128e4c677a33c1f613a232b1d85fe2850c6fe12bb204",
+      "size": 2634
+    },
+    {
+      "path": "evidence/verify-health.json",
+      "artifactFile": "verify-health.json",
+      "sha256": "8629fc13ff6c4126ca399060c3993cf98fd3b69f96b16163f0ac5185313c173e",
+      "size": 422
+    },
+    {
+      "path": "evidence/doctor.txt",
+      "artifactFile": "doctor.txt",
+      "sha256": "3ed1716e7dedbb162e70fe1114e8f622662c0132b940408a1536d73027e8cdf6",
+      "size": 1304
+    },
+    {
+      "path": "evidence/version.txt",
+      "artifactFile": "version.txt",
+      "sha256": "e9004ff3ec3feac9ddcbce8dc6b3585ebf514a79e9527f3bf5a52c106bb517bb",
+      "size": 32
+    },
+    {
+      "path": "evidence/dashboard-hotspots.png",
+      "artifactFile": "dashboard-hotspots.png",
+      "sha256": "c9e91b34ed8013e0a74c00efa554680ea291c69b61e26377751b3bff9a6fb78a",
+      "size": 107668
+    },
+    {
+      "path": "evidence/dashboard-changes.png",
+      "artifactFile": "dashboard-changes.png",
+      "sha256": "df35810c77df47f32c4acd2a8f93b37f81f59487445977f63ff6e0782ba2ef75",
+      "size": 100269
+    },
+    {
+      "path": "evidence/dashboard-dependency.png",
+      "artifactFile": "dashboard-dependency.png",
+      "sha256": "e2de63afcf426315550825a14770ef90b3a8719509d3907aa5868a6867db50f2",
+      "size": 39436
+    }
+  ],
+  "screenshots": {
+    "hotspots": {
+      "file": "dashboard-hotspots.png",
+      "path": "evidence/dashboard-hotspots.png",
+      "artifactFile": "dashboard-hotspots.png",
+      "sha256": "c9e91b34ed8013e0a74c00efa554680ea291c69b61e26377751b3bff9a6fb78a",
+      "size": 107668,
+      "width": 1440,
+      "height": 900
+    },
+    "changes": {
+      "file": "dashboard-changes.png",
+      "path": "evidence/dashboard-changes.png",
+      "artifactFile": "dashboard-changes.png",
+      "sha256": "df35810c77df47f32c4acd2a8f93b37f81f59487445977f63ff6e0782ba2ef75",
+      "size": 100269,
+      "width": 1440,
+      "height": 900
+    },
+    "dependency": {
+      "file": "dashboard-dependency.png",
+      "path": "evidence/dashboard-dependency.png",
+      "artifactFile": "dashboard-dependency.png",
+      "sha256": "e2de63afcf426315550825a14770ef90b3a8719509d3907aa5868a6867db50f2",
+      "size": 39436,
+      "width": 940,
+      "height": 407
+    }
+  },
+  "derivatives": [
+    {
+      "asset": "dashboard-change-evidence",
+      "format": "avif",
+      "path": "product/dashboard-change-evidence.avif",
+      "source": "evidence/dashboard-changes.png",
+      "sourceArtifactFile": "dashboard-changes.png",
+      "sourceSha256": "df35810c77df47f32c4acd2a8f93b37f81f59487445977f63ff6e0782ba2ef75",
+      "width": 1440,
+      "height": 900,
+      "sha256": "5f659cdc5bc14e8109a0104074db9209025e541db7a0a20e70b18cbefafb8938",
+      "size": 38631,
+      "encoder": {
+        "format": "avif",
+        "quality": 55,
+        "effort": 6
+      },
+      "tool": "sharp",
+      "pipeline": "raw screenshot -> .png() buffer -> encode (optimize-assets.mjs settings)"
+    },
+    {
+      "asset": "dashboard-change-evidence",
+      "format": "webp",
+      "path": "product/dashboard-change-evidence.webp",
+      "source": "evidence/dashboard-changes.png",
+      "sourceArtifactFile": "dashboard-changes.png",
+      "sourceSha256": "df35810c77df47f32c4acd2a8f93b37f81f59487445977f63ff6e0782ba2ef75",
+      "width": 1440,
+      "height": 900,
+      "sha256": "706ec41257db3fc114b702d5b89f385f8f3dcd43f27c60a7b7f8fd5e52791eb1",
+      "size": 35840,
+      "encoder": {
+        "format": "webp",
+        "quality": 72,
+        "effort": 6
+      },
+      "tool": "sharp",
+      "pipeline": "raw screenshot -> .png() buffer -> encode (optimize-assets.mjs settings)"
+    },
+    {
+      "asset": "dashboard-dependency-changes",
+      "format": "avif",
+      "path": "product/dashboard-dependency-changes.avif",
+      "source": "evidence/dashboard-dependency.png",
+      "sourceArtifactFile": "dashboard-dependency.png",
+      "sourceSha256": "e2de63afcf426315550825a14770ef90b3a8719509d3907aa5868a6867db50f2",
+      "width": 940,
+      "height": 407,
+      "sha256": "f744a015d0ca4654e7f0a08d3c1bb2c1f0cc05db51526ba614701526f31fe067",
+      "size": 22340,
+      "encoder": {
+        "format": "avif",
+        "quality": 55,
+        "effort": 6
+      },
+      "tool": "sharp",
+      "pipeline": "raw screenshot -> .png() buffer -> encode (optimize-assets.mjs settings)"
+    },
+    {
+      "asset": "dashboard-dependency-changes",
+      "format": "webp",
+      "path": "product/dashboard-dependency-changes.webp",
+      "source": "evidence/dashboard-dependency.png",
+      "sourceArtifactFile": "dashboard-dependency.png",
+      "sourceSha256": "e2de63afcf426315550825a14770ef90b3a8719509d3907aa5868a6867db50f2",
+      "width": 940,
+      "height": 407,
+      "sha256": "d163c4afa54620f66d535a99072d60bc6a274015cdd872f489e36683ca1aeb1a",
+      "size": 18422,
+      "encoder": {
+        "format": "webp",
+        "quality": 72,
+        "effort": 6
+      },
+      "tool": "sharp",
+      "pipeline": "raw screenshot -> .png() buffer -> encode (optimize-assets.mjs settings)"
+    },
+    {
+      "asset": "dashboard-hotspots",
+      "format": "avif",
+      "path": "product/dashboard-hotspots.avif",
+      "source": "evidence/dashboard-hotspots.png",
+      "sourceArtifactFile": "dashboard-hotspots.png",
+      "sourceSha256": "c9e91b34ed8013e0a74c00efa554680ea291c69b61e26377751b3bff9a6fb78a",
+      "width": 1440,
+      "height": 900,
+      "sha256": "4a2cadd0a0862e53416abc7a0cb2599c2af203aec991da0b2c8c2dad7fea9d7c",
+      "size": 38574,
+      "encoder": {
+        "format": "avif",
+        "quality": 55,
+        "effort": 6
+      },
+      "tool": "sharp",
+      "pipeline": "raw screenshot -> .png() buffer -> encode (optimize-assets.mjs settings)"
+    },
+    {
+      "asset": "dashboard-hotspots",
+      "format": "webp",
+      "path": "product/dashboard-hotspots.webp",
+      "source": "evidence/dashboard-hotspots.png",
+      "sourceArtifactFile": "dashboard-hotspots.png",
+      "sourceSha256": "c9e91b34ed8013e0a74c00efa554680ea291c69b61e26377751b3bff9a6fb78a",
+      "width": 1440,
+      "height": 900,
+      "sha256": "1e9f46855e0a457e51613e3048c57bb5db786179781717e75224f9d7fa42cb94",
+      "size": 35064,
+      "encoder": {
+        "format": "webp",
+        "quality": 72,
+        "effort": 6
+      },
+      "tool": "sharp",
+      "pipeline": "raw screenshot -> .png() buffer -> encode (optimize-assets.mjs settings)"
+    }
+  ]
+}

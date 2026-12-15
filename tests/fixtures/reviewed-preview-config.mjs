@@ -1,5 +1,6 @@
 // Reduced shape recorded from a retained package produced by the pinned
-// builder. Keep three ordinary CSP rows and substitute synthetic CSP and SHA.
+// builder on Next 16.5.0; the 16.5.1 build was compared and differs only in
+// framework.version (see scripts/lib/reviewed-preview-config.mjs). Keep three ordinary CSP rows and substitute synthetic CSP and SHA.
 const routeFixture = [
   {"src":"^(?:/((?:[^/]+?)(?:/(?:[^/]+?))*))/$","headers":{"Location":"/$1"},"status":308,"continue":true},
   {"src":"/_next/__private/trace","dest":"/404","status":404,"continue":true},

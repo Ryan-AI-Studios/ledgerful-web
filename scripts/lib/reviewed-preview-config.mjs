@@ -10,9 +10,11 @@ const fallbackHeaders = {
   "strict-transport-security": "max-age=300",
 };
 
-// Output API policy recorded on Next 16.5.0. The framework pin below was
-// moved to 16.5.1 with the dependency; the reviewed Preview run on that
-// version is what qualifies it. The same policy is expected from the Preview
+// Output API policy first recorded on Next 16.5.0 and re-qualified for
+// 16.5.1 before the pin moved: no-deploy `vercel build` runs of this change
+// (run 49533416865) and of main on 16.5.0 (run 49533976972) produced the same
+// images, overrides, crons and 629 routes once per-build hashes and commit
+// IDs are masked; only framework.version differed. Recorded for the Preview
 // builder. A change to framework, scheduler, image or routing policy needs
 // qualification on the protected validator. Build IDs, concrete pages and
 // their CSP hashes come from the separately checked candidate artifacts.

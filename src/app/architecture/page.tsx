@@ -5,7 +5,7 @@ import { PageShell } from "@/components/page-shell";
 import { SectionHeading } from "@/components/section-heading";
 import { StatusPill } from "@/components/status-pill";
 import { ArtifactPreview } from "@/components/artifact-preview";
-import { captureReceiptUrl, captureTag } from "@/components/captured-evidence";
+import { captureReceiptUrl, captureRunUrl, captureTag } from "@/components/captured-evidence";
 import { ArchitectureDiagram } from "@/components/architecture-diagram";
 import { pageDescriptions } from "@/lib/content/navigation";
 import { boundaryNote } from "@/lib/content/trust";
@@ -21,7 +21,7 @@ export const metadata: Metadata = {
         url: "/og/architecture.png",
         width: 1200,
         height: 630,
-        alt: "How Ledgerful works locally. Ledgerful v0.2.24 Change Evidence for a synthetic invoice fixture. The Cargo test failed with 1,105 cents and passed with 1,106 cents.",
+        alt: "How Ledgerful works locally. Ledgerful v0.2.24 with a Hotspots dashboard risk table and a Ledgerful scan command for a synthetic invoice-service example.",
       },
     ],
   },
@@ -145,8 +145,8 @@ export default function ArchitecturePage() {
           title="What goes in, what runs locally, what comes out."
         >
           The workflow starts with your Git repository. The examples below
-          show verification from a synthetic invoice run and signed artifacts
-          from a dated export.
+          show change impact and verification from a synthetic invoice-service
+          example and signed artifacts from a dated July 2026 export.
         </SectionHeading>
 
         <div className="surface-strip surface-strip--3">
@@ -193,25 +193,34 @@ export default function ArchitecturePage() {
 
         <div className="produces-grid u-space-top-8">
           <article>
-            <p className="artifact-why">A plan and a recorded command exit for one revision.</p>
-            <h3>Verification and test results</h3>
+            <p className="artifact-why">Change impact for one commit under review.</p>
+            <h3>Change impact scan</h3>
+            <ArtifactPreview id="scanImpact" />
+          </article>
+          <article>
+            <p className="artifact-why">
+              Four commands planned by Ledgerful&apos;s verification policy, all recorded as passed.
+            </p>
+            <h3>Verification results</h3>
             <ArtifactPreview id="verificationPlan" />
           </article>
           <article>
-            <p className="artifact-why">A signed receipt you can verify offline.</p>
+            <p className="artifact-why">A signed receipt you can verify offline (July 2026 sample).</p>
             <h3>Signed provenance record</h3>
             <ArtifactPreview id="provenanceRecord" />
           </article>
           <article>
-            <p className="artifact-why">Hand to an auditor; no dashboard required.</p>
+            <p className="artifact-why">Hand to an auditor; no dashboard required (July 2026 sample).</p>
             <h3>Evidence export manifest</h3>
             <ArtifactPreview id="evidenceExport" />
           </article>
         </div>
         <p className="doc-caption">
           The {captureTag} <a href={captureReceiptUrl} className="inline-link">capture receipt</a>{" "}
-          records the dry run and the manual command exit for the same revision.
-          A separate Cargo test confirms the rounding fix. Follow the{" "}
+          and the <a href={captureRunUrl} className="inline-link">hosted capture run</a>{" "}
+          record the change impact scan and the verification commands for the same revision of
+          the synthetic invoice-service example. The signed provenance record and evidence export
+          manifest are from the July 2026 sample-soc2 export, not this capture. Follow the{" "}
           <Link href="/docs/dashboard#change-evidence" className="inline-link">Change Evidence walkthrough</Link>{" "}
           to inspect a revision, or use the{" "}
           <Link href="/docs/golden-path" className="inline-link">golden path</Link>{" "}

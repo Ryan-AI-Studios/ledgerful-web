@@ -2,14 +2,17 @@
 /**
  * Render five static social cards in standalone Chromium.
  * Run npm run generate:og from an installed checkout. Each 1200x630 card
- * uses route metadata and the crop of the hosted synthetic invoice capture.
- * public/evidence/invoice-og.json records the source and output digests.
+ * uses route metadata, a crop of the genuine dashboard-hotspots screenshot,
+ * and one real Ledgerful scan command plus derived result line read from the
+ * hosted capture files at generation time.
+ * public/evidence/invoice-og.json records the source crop, digests, and copy.
  */
 
 import { chromium } from "@playwright/test";
+import sharp from "sharp";
 import { readInvoiceCardContent } from "./lib/invoice-proof-cards.mjs";
-import { readFile, mkdir, writeFile } from "node:fs/promises";
-import { createHash } from "node:crypto";
+import { RAW_FILE_DIGESTS, sha256 } from "./lib/capture-evidence.mjs";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -18,15 +21,14 @@ const __dirname = path.dirname(__filename);
 const REPO_ROOT = path.resolve(__dirname, "..");
 
 const OUTPUT_DIR = path.join(REPO_ROOT, "public", "og");
-const DASHBOARD_IMAGE_REL = "product/dashboard-risk-summary-detail.avif";
-const DASHBOARD_IMAGE_PATH = path.join(REPO_ROOT, "public", DASHBOARD_IMAGE_REL);
+const HOTSPOTS_SOURCE_REL = "evidence/dashboard-hotspots.png";
+const HOTSPOTS_SOURCE_PATH = path.join(REPO_ROOT, "public", HOTSPOTS_SOURCE_REL);
 const RECEIPT_REL = "evidence/invoice-capture.json";
-const PROVENANCE_PATH = path.join(REPO_ROOT, "public", "evidence/invoice-og.json");
+const PROVENANCE_PATH = path.join(REPO_ROOT, "public", "evidence", "invoice-og.json");
 const SIZE = { width: 1200, height: 630 };
-
-function sha256(buffer) {
-  return createHash("sha256").update(buffer).digest("hex");
-}
+// Crop the Hotspots table with its risk badges from the genuine 1440x900
+// viewport screenshot (heading, description, table header, and top rows).
+const HOTSPOTS_CROP = { left: 284, top: 60, width: 1040, height: 840 };
 
 // Real dark-theme tokens, copied verbatim from `src/app/globals.css`
 // `:root` (dark is the server-rendered, no-JavaScript default per
@@ -190,7 +192,7 @@ function buildHtml({ title, routePath, description, command, commandLabel, dashb
     flex: 1;
     min-height: 0;
     background-image: url("${dashboardDataUri}");
-    background-size: calc(100% - 40px) auto;
+    background-size: calc(100% - 32px) auto;
     background-position: center;
     background-repeat: no-repeat;
   }
@@ -240,21 +242,39 @@ function buildHtml({ title, routePath, description, command, commandLabel, dashb
 
 async function main() {
   await mkdir(OUTPUT_DIR, { recursive: true });
-  const [receiptBytes, dashboardBuffer] = await Promise.all([
+  const [receiptBytes, hotspotsBytes] = await Promise.all([
     readFile(path.join(REPO_ROOT, "public", RECEIPT_REL)),
-    readFile(DASHBOARD_IMAGE_PATH),
+    readFile(HOTSPOTS_SOURCE_PATH),
   ]);
+  if (sha256(hotspotsBytes) !== RAW_FILE_DIGESTS["dashboard-hotspots.png"]) {
+    throw new Error("dashboard-hotspots.png does not match the recorded v2 screenshot digest");
+  }
   const receipt = JSON.parse(receiptBytes);
-  const dashboardDataUri = `data:image/avif;base64,${dashboardBuffer.toString("base64")}`;
+  const meta = await sharp(hotspotsBytes).metadata();
+  if (HOTSPOTS_CROP.left < 0 || HOTSPOTS_CROP.top < 0 ||
+      HOTSPOTS_CROP.left + HOTSPOTS_CROP.width > meta.width ||
+      HOTSPOTS_CROP.top + HOTSPOTS_CROP.height > meta.height) {
+    throw new Error("Hotspots crop is outside the screenshot bounds");
+  }
+  const cropBuffer = await sharp(hotspotsBytes)
+    .extract(HOTSPOTS_CROP)
+    .png()
+    .toBuffer();
+  const dashboardDataUri = `data:image/png;base64,${cropBuffer.toString("base64")}`;
   const { cards, ...copy } = await readInvoiceCardContent(REPO_ROOT, receipt);
   const provenance = {
-    schemaVersion: 1,
+    schemaVersion: 2,
     size: SIZE,
     receipt: { path: RECEIPT_REL, sha256: sha256(receiptBytes) },
     dashboard: {
-      path: DASHBOARD_IMAGE_REL,
-      sha256: sha256(dashboardBuffer),
-      sourceSha256: receipt.screenshot.sha256,
+      sourcePath: HOTSPOTS_SOURCE_REL,
+      sourceSha256: sha256(hotspotsBytes),
+      sourceWidth: meta.width,
+      sourceHeight: meta.height,
+      crop: HOTSPOTS_CROP,
+      previewWidth: HOTSPOTS_CROP.width,
+      previewHeight: HOTSPOTS_CROP.height,
+      previewSha256: sha256(cropBuffer),
     },
     ...copy,
     cards: [],

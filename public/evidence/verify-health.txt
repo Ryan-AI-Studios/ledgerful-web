@@ -1,6 +1,0 @@
-Selected values from hosted invoice capture v0.2.24 · run 49194197351
-ledgerful verify --health --json
-
-Health check OK = true
-Ledger clean = false
-Unaudited count = 0

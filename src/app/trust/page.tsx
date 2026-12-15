@@ -23,7 +23,7 @@ export const metadata: Metadata = {
         url: "/og/trust.png",
         width: 1200,
         height: 630,
-        alt: "Trust and security — local-first data flow and SOC 2-style evidence, with Ledgerful v0.2.24 Change Evidence and Cargo test outcomes from a synthetic invoice fixture.",
+        alt: "Trust and security — local-first data flow and SOC 2-style evidence, with Ledgerful v0.2.24 Hotspots dashboard risk table for a synthetic invoice-service example.",
       },
     ],
   },

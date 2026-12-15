@@ -1,7 +1,15 @@
-import { capturedEvidence, captureDate, captureRunUrl, captureTag, panelOrder } from "./captured-evidence";
+import {
+  capturedEvidence,
+  captureDate,
+  captureReceiptUrl,
+  captureRunUrl,
+  captureTag,
+  panelOrder,
+} from "./captured-evidence";
+
 export function EvidencePanel() {
   return (
-    <div className="evidence-panel" aria-label="Selected CLI results for the invoice fixture">
+    <div className="evidence-panel" aria-label="Selected CLI results for the synthetic invoice-service example">
       {panelOrder.map((id) => {
         const panel = capturedEvidence[id];
         return (
@@ -32,8 +40,10 @@ export function EvidencePanel() {
       <p className="evidence-caption">
         <span>
           Selected fields from the <strong>{captureTag}</strong> Linux capture
-          of the synthetic invoice fixture on {captureDate}.{" "}
-          <a href={captureRunUrl} className="inline-link">View the hosted capture</a>.
+          of the synthetic invoice-service example on {captureDate}.{" "}
+          <a href={captureReceiptUrl} className="inline-link">Capture receipt</a>
+          {" · "}
+          <a href={captureRunUrl} className="inline-link">View the hosted capture run</a>.
         </span>
       </p>
     </div>

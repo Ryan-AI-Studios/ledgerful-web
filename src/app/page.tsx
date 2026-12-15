@@ -4,12 +4,13 @@ import Link from "next/link";
 import { ArtifactPreview } from "@/components/artifact-preview";
 import { AudienceRoutes } from "@/components/audience-routes";
 import { EvidencePanel } from "@/components/evidence-panel";
+import { HeroProof } from "@/components/hero-proof";
 import { LegendHashRedirect } from "@/components/legend-hash-redirect";
 import { PageShell } from "@/components/page-shell";
 import { ProofStrip } from "@/components/proof-strip";
 import { SectionHeading } from "@/components/section-heading";
 import { WaitlistForm } from "@/components/waitlist-form";
-import { captureDashboardUrl, captureDate, captureReceiptUrl, captureTag, invoiceChange } from "@/components/captured-evidence";
+import { captureDashboardUrl, captureDate, captureReceiptUrl, captureRunUrl, captureTag, invoiceChange } from "@/components/captured-evidence";
 import { launchTruth } from "@/lib/content/launch-facts";
 import { pageDescriptions, siteUrl } from "@/lib/content/navigation";
 import { pillars, askCaveat } from "@/lib/content/pillars";
@@ -35,22 +36,50 @@ function ChangeEvidencePreview() {
   return (
     <figure className="evidence-frame">
       <picture>
-        <source srcSet="/product/dashboard-risk-summary-detail.avif" type="image/avif" />
-        <source srcSet="/product/dashboard-risk-summary-detail.webp" type="image/webp" />
+        <source srcSet="/product/dashboard-change-evidence.avif" type="image/avif" />
+        <source srcSet="/product/dashboard-change-evidence.webp" type="image/webp" />
         <img
           loading="lazy"
           decoding="async"
           className="evidence-frame-media"
-          src="/product/dashboard-risk-summary-detail.webp"
-          alt="Ledgerful Change Evidence showing the modified invoice file and one unchanged resolved dependency"
-          width={974}
-          height={560}
+          src="/product/dashboard-change-evidence.webp"
+          alt="Ledgerful Change Evidence showing the selected revision and first-parent baseline for the synthetic invoice-service example"
+          width={1440}
+          height={900}
         />
       </picture>
       <figcaption className="evidence-frame-meta">
-        <span className="evidence-frame-caption">Synthetic invoice fixture · {captureDate}</span>
+        <span className="evidence-frame-caption">
+          Local dashboard · synthetic invoice-service example · {captureDate}
+        </span>
         <span className="evidence-frame-url">{captureDashboardUrl}</span>
-        <a href="/product/dashboard-risk-summary.webp" className="inline-link">View full capture</a>
+        <a href="/evidence/dashboard-changes.png" className="inline-link">View raw screenshot</a>
+      </figcaption>
+    </figure>
+  );
+}
+
+function DependencyChangesPreview() {
+  return (
+    <figure className="evidence-frame">
+      <picture>
+        <source srcSet="/product/dashboard-dependency-changes.avif" type="image/avif" />
+        <source srcSet="/product/dashboard-dependency-changes.webp" type="image/webp" />
+        <img
+          loading="lazy"
+          decoding="async"
+          className="evidence-frame-media"
+          src="/product/dashboard-dependency-changes.webp"
+          alt="Ledgerful Change Evidence dependency changes showing the added call from src/invoice.ts to src/discount.ts for the synthetic invoice-service example"
+          width={940}
+          height={407}
+        />
+      </picture>
+      <figcaption className="evidence-frame-meta">
+        <span className="evidence-frame-caption">
+          Dependency changes · synthetic invoice-service example · {captureDate}
+        </span>
+        <a href="/evidence/dashboard-dependency.png" className="inline-link">View raw screenshot</a>
       </figcaption>
     </figure>
   );
@@ -85,6 +114,9 @@ export default function Home() {
               </span>
             </div>
           </div>
+        </section>
+        <section aria-label="Change impact scan and local dashboard">
+          <HeroProof />
         </section>
       </div>
 
@@ -173,17 +205,26 @@ export default function Home() {
             <ArtifactPreview id="verificationPlan" />
           </article>
           <article>
+            <h3>Dependency changes</h3>
+            <DependencyChangesPreview />
+          </article>
+          <article>
             <h3>Evidence export · July 2026 sample</h3>
             <ArtifactPreview id="evidenceExport" />
           </article>
         </div>
         <p className="doc-caption">
-          In the {captureTag} invoice example, only <code>{invoiceChange.file}</code> changed.
-          Change Evidence counted {invoiceChange.unchangedRelationships} unchanged
-          resolved relationship. The indexed call runs from{" "}
-          <code>{invoiceChange.callerPath}</code> to <code>{invoiceChange.calleePath}</code>.
-          See the <a href={captureReceiptUrl} className="inline-link">capture receipt</a>{" "}
-          or follow the{" "}
+          In the {captureTag} hosted capture of the synthetic invoice-service
+          example, the change modified <code>{invoiceChange.changedFiles.join(", ")}</code>.
+          Change Evidence recorded one added resolved call from{" "}
+          <code>{invoiceChange.addedEdge?.from ?? invoiceChange.callerPath}</code> to{" "}
+          <code>{invoiceChange.addedEdge?.to ?? invoiceChange.calleePath}</code> and{" "}
+          {invoiceChange.unchangedRelationships} unchanged resolved relationships.
+          The capture also planned and ran four verification commands; the{" "}
+          <a href={captureReceiptUrl} className="inline-link">capture receipt</a> and the{" "}
+          <a href={captureRunUrl} className="inline-link">hosted capture run</a> record the
+          same revision. The signed provenance record and export manifest shown above are
+          from the July 2026 sample-soc2 export, not this capture. Follow the{" "}
           <Link href="/docs/dashboard#change-evidence" className="inline-link">
             Change Evidence walkthrough
           </Link>.

@@ -17,7 +17,7 @@ import {
   scriptChannels,
   type InstallChannel,
 } from "@/lib/content/install";
-import { capturedEvidence, captureDate, captureReceiptUrl, captureTag } from "@/components/captured-evidence";
+import { capturedEvidence, captureDate, captureReceiptUrl, captureRunUrl, captureTag } from "@/components/captured-evidence";
 import { launchTruth, wingetCatalogNote } from "@/lib/content/launch-facts";
 import { pageDescriptions } from "@/lib/content/navigation";
 
@@ -32,7 +32,7 @@ export const metadata: Metadata = {
         url: "/og/install.png",
         width: 1200,
         height: 630,
-        alt: "Install the Ledgerful CLI. Ledgerful v0.2.24 Change Evidence for a synthetic invoice fixture. The Cargo test failed with 1,105 cents and passed with 1,106 cents.",
+        alt: "Install the Ledgerful CLI. Ledgerful v0.2.24 with a Hotspots dashboard risk table and a Ledgerful scan command for a synthetic invoice-service example.",
       },
     ],
   },
@@ -80,7 +80,7 @@ function DoctorResultsPreview() {
       </pre>
       <div className="terminal-annotation">
         <span className="terminal-caption">
-          Selected environment findings
+          Selected health summary and Index Health block
         </span>
         <span className="terminal-meta">{panel.command}</span>
       </div>
@@ -455,10 +455,10 @@ export default function InstallPage() {
           {`ledgerful --version
 ledgerful verify --health --json`}
         </CodeBlock>
-        <ExpectedOutput caption={`Selected results from ${captureTag} on Linux`}>
+        <ExpectedOutput caption={`Selected results from ${captureTag} on Linux · synthetic invoice-service example`}>
           <div className="expected-output-grid">
             <div className="expected-output-sample">
-              <p className="expected-output-command">ledgerful --version</p>
+              <p className="expected-output-command">{capturedEvidence.version.command}</p>
               <pre>
                 <code>{capturedEvidence.version.lines.join("\n")}</code>
               </pre>
@@ -471,10 +471,12 @@ ledgerful verify --health --json`}
             </div>
           </div>
           <p className="expected-output-extra">
-            <code>ledgerful doctor --json</code> reports more about the
-            environment. These results are from the synthetic invoice fixture
-            on {captureDate}. Read the{" "}
-            <a href={captureReceiptUrl} className="inline-link">capture receipt</a>.
+            <code>ledgerful doctor</code> reports the environment and index
+            health. These results are from the synthetic invoice-service
+            example captured on {captureDate}. Read the{" "}
+            <a href={captureReceiptUrl} className="inline-link">capture receipt</a>{" "}
+            or open the{" "}
+            <a href={captureRunUrl} className="inline-link">hosted capture run</a>.
           </p>
           <DoctorResultsPreview />
         </ExpectedOutput>

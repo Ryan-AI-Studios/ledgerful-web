@@ -10,7 +10,7 @@ export const homeOgImage = {
   url: "/og/home.png",
   width: 1200,
   height: 630,
-  alt: "Ledgerful analyzes code changes locally. Ledgerful v0.2.24 Change Evidence and Cargo test outcomes from a synthetic invoice fixture.",
+  alt: "Ledgerful analyzes code changes locally. Ledgerful v0.2.24 Hotspots dashboard risk table for a synthetic invoice-service example.",
 };
 
 export const mainNavigation = [
@@ -39,7 +39,7 @@ export const publicNavigation = [...mainNavigation, ...footerNavigation];
 export const pageDescriptions = {
   home: "Ledgerful runs on your machine to analyze repo changes, record signed provenance, plan verification, and export audit evidence without uploading source code by default.",
   install:
-    "Install the Ledgerful CLI with Homebrew, Scoop, winget, cargo binstall, a one-line release installer, or a Cargo source build. Verify the binary and run your first scan.",
+    "Install the Ledgerful CLI with Homebrew, Scoop, winget, prebuilt binaries, or a source build. Verify the binary and run your first scan.",
   architecture:
     "What Ledgerful reads, analyzes, and produces entirely on your machine, then the three Ledgerful surfaces: local engine and CLI, embedded loopback dashboard, public web, and the planned hosted control plane. Local-first data flow, opt-in telemetry.",
   docs: "Install, verify, and operate Ledgerful without confusing local tooling with hosted features.",

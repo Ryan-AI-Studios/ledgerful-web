@@ -1,5 +1,9 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
+import {
+  deriveScanImpactSummary,
+  receiptCommand,
+} from "./capture-evidence.mjs";
 
 const routes = [
   ["home", "/", "home"],
@@ -32,13 +36,27 @@ export async function readInvoiceCardContent(root, receipt) {
       descriptionSource: `${navigationPath} pageDescriptions.${descriptionKey}`,
     };
   }));
-  const { command, args } = receipt.commands["child-package"];
-  return {
-    command: [command, ...args].join(" "),
-    commandLabel: `Invoice fixture · ${receipt.parentTest.observedTotalCents}¢ ${receipt.parentTest.status} · ${receipt.childTest.observedTotalCents}¢ ${receipt.childTest.status}`,
-    commandSource: "commands.child-package, parentTest and childTest in the capture receipt",
-    evidenceCaption: "Synthetic invoice · Change Evidence",
+
+  const scanImpactText = await readFile(path.join(root, "public/evidence/scan-impact.txt"), "utf8");
+  const summary = deriveScanImpactSummary(scanImpactText);
+  const command = receiptCommand(receipt, "scan-impact");
+  const content = {
+    command,
+    commandLabel: summary.label,
+    commandSource: "commands.scan-impact in invoice-capture.json and scan-impact.txt",
+    evidenceCaption: "Synthetic invoice-service example",
     releaseTag: receipt.release.tag,
     cards,
   };
+  const textual = [
+    content.command,
+    content.commandLabel,
+    content.commandSource,
+    content.evidenceCaption,
+    ...cards.flatMap((card) => [card.title, card.description]),
+  ];
+  if (textual.some((value) => /cargo/i.test(value))) {
+    throw new Error("Social card copy must not mention cargo");
+  }
+  return content;
 }

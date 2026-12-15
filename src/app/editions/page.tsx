@@ -41,7 +41,7 @@ export const metadata: Metadata = {
         url: "/og/pricing.png",
         width: 1200,
         height: 630,
-        alt: "Editions — licenses and feature states, with Ledgerful v0.2.24 Change Evidence and Cargo test outcomes from a synthetic invoice fixture.",
+        alt: "Editions — licenses and feature states, with Ledgerful v0.2.24 Hotspots dashboard risk table for a synthetic invoice-service example.",
       },
     ],
   },

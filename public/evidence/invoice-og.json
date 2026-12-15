@@ -1,22 +1,32 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "size": {
     "width": 1200,
     "height": 630
   },
   "receipt": {
     "path": "evidence/invoice-capture.json",
-    "sha256": "1b9a3a57a6273eac2b1e902c855de19ac13b711d5b9551861060b3f18bd0296a"
+    "sha256": "9d1a48273f42ce77e92f3b11b169bb428c8645d23760f85896ffc23f965f8421"
   },
   "dashboard": {
-    "path": "product/dashboard-risk-summary-detail.avif",
-    "sha256": "0d68c132e822396b7a9905a6a8f582a1ddf493ad2a987a754d854e839b658122",
-    "sourceSha256": "cc21ee30872c50a89c36741e2becfb4f3b2da09485c69c6fe32e1ac8e2094278"
+    "sourcePath": "evidence/dashboard-hotspots.png",
+    "sourceSha256": "c9e91b34ed8013e0a74c00efa554680ea291c69b61e26377751b3bff9a6fb78a",
+    "sourceWidth": 1440,
+    "sourceHeight": 900,
+    "crop": {
+      "left": 284,
+      "top": 60,
+      "width": 1040,
+      "height": 840
+    },
+    "previewWidth": 1040,
+    "previewHeight": 840,
+    "previewSha256": "b1b1844c7bc6f29551e9358f819e3e19172a60698e0d13af23f408e776f6082b"
   },
-  "command": "cargo test --locked --offline --test invoice_rounding",
-  "commandLabel": "Invoice fixture · 1105¢ failed · 1106¢ passed",
-  "commandSource": "commands.child-package, parentTest and childTest in the capture receipt",
-  "evidenceCaption": "Synthetic invoice · Change Evidence",
+  "command": "ledgerful scan --impact --base-ref HEAD^",
+  "commandLabel": "OVERALL RISK HIGH · 2 callers to check · 2 co-change pairs",
+  "commandSource": "commands.scan-impact in invoice-capture.json and scan-impact.txt",
+  "evidenceCaption": "Synthetic invoice-service example",
   "releaseTag": "v0.2.24",
   "cards": [
     {
@@ -26,7 +36,7 @@
       "titleSource": "src/app/page.tsx <h1>",
       "description": "Ledgerful runs on your machine to analyze repo changes, record signed provenance, plan verification, and export audit evidence without uploading source code by default.",
       "descriptionSource": "src/lib/content/navigation.ts pageDescriptions.home",
-      "sha256": "1ac07b5e749944903ac9bb912224cc2fda455cc6a3b502336b581d2b9e2e923d"
+      "sha256": "2e7a2208a0607b79cbfe123c750c0a09964c0e8be04e3abcf91d93695ae4428f"
     },
     {
       "filename": "trust.png",
@@ -35,7 +45,7 @@
       "titleSource": "src/app/trust/page.tsx metadata.title",
       "description": "Local-first data flow, telemetry, sync, SOC 2-style export, and future hosted boundaries.",
       "descriptionSource": "src/lib/content/navigation.ts pageDescriptions.trust",
-      "sha256": "58916316ec6ebe916f36c967e38af956f6e26e2f7688c9f5384f204bf88dfe60"
+      "sha256": "8f9386c89fc7c1046cb8ffd3eedc5992be032aa3674b49998ebebb20c894fae0"
     },
     {
       "filename": "pricing.png",
@@ -44,16 +54,16 @@
       "titleSource": "src/app/editions/page.tsx metadata.title",
       "description": "Ledgerful editions with explicit available, beta, and planned states.",
       "descriptionSource": "src/lib/content/navigation.ts pageDescriptions.pricing",
-      "sha256": "a7789c84a040c254420bd67273b7c7332be6fcb2368fda9a8ee0d721d6c243ce"
+      "sha256": "96a8efce83deced66c36578025d2b32a70dcde57f2ebda3031516b987ba826f6"
     },
     {
       "filename": "install.png",
       "route": "/install",
       "title": "Install the Ledgerful CLI",
       "titleSource": "src/app/install/page.tsx metadata.title",
-      "description": "Install the Ledgerful CLI with Homebrew, Scoop, winget, cargo binstall, a one-line release installer, or a Cargo source build. Verify the binary and run your first scan.",
+      "description": "Install the Ledgerful CLI with Homebrew, Scoop, winget, prebuilt binaries, or a source build. Verify the binary and run your first scan.",
       "descriptionSource": "src/lib/content/navigation.ts pageDescriptions.install",
-      "sha256": "add95141a88adb12111839f6168983fec8ae4391c41563bdebe7313fc0084df7"
+      "sha256": "8f8b771067eaf74c2c6a2cd00de0d7fa8091e04d63ba235e4f6becfd58915557"
     },
     {
       "filename": "architecture.png",
@@ -62,7 +72,7 @@
       "titleSource": "src/app/architecture/page.tsx metadata.title",
       "description": "What Ledgerful reads, analyzes, and produces entirely on your machine, then the three Ledgerful surfaces: local engine and CLI, embedded loopback dashboard, public web, and the planned hosted control plane. Local-first data flow, opt-in telemetry.",
       "descriptionSource": "src/lib/content/navigation.ts pageDescriptions.architecture",
-      "sha256": "c27a73c2252ee0118696353fe6844d1b5b59bed7baaf8a1107129e8f2d49309e"
+      "sha256": "157a57cc130859f8fd8007bde200741c5a2d8c54ae7b36bcc0aa2fdaa8673d10"
     }
   ]
 }

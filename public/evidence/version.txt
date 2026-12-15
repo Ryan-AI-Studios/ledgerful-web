@@ -1,4 +1,1 @@
-Selected values from hosted invoice capture v0.2.24 · run 49194197351
-ledgerful --version
-
 ledgerful 0.2.24 (f03a71ad8c9a)

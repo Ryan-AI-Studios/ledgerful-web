@@ -23,6 +23,38 @@ const positiveId = (value) => typeof value === 'string' && /^[1-9][0-9]*$/.test(
   && Number.isSafeInteger(Number(value)) && String(Number(value)) === value;
 const hex = (value, length) => typeof value === 'string' && value.length === length
   && /^[0-9a-f]+$/.test(value);
+const tokenPattern = /^[\x21-\x7e]{1,4096}$/;
+const validToken = (value) => typeof value === 'string' && tokenPattern.test(value);
+
+const reviewedPreviewStages = new Set([
+  'inputs', 'consumer', 'source', 'artifact', 'transfer',
+  'attestation', 'package', 'identity-changed', 'output',
+]);
+const reviewedPreviewStageByFailure = new WeakMap();
+
+export function reviewedPreviewFailureStage(failure) {
+  if (failure !== null && (typeof failure === 'object' || typeof failure === 'function')) {
+    return reviewedPreviewStageByFailure.get(failure) ?? 'unknown';
+  }
+  return 'unknown';
+}
+
+export function tagReviewedPreviewFailure(failure, stage) {
+  if (!reviewedPreviewStages.has(stage)) throw Error('Unknown reviewed Preview failure stage');
+  if (failure !== null && (typeof failure === 'object' || typeof failure === 'function') &&
+      !reviewedPreviewStageByFailure.has(failure)) {
+    reviewedPreviewStageByFailure.set(failure, stage);
+  }
+  return failure;
+}
+
+export async function atReviewedPreviewStage(stage, action) {
+  try {
+    return await action();
+  } catch (failure) {
+    throw tagReviewedPreviewFailure(failure, stage);
+  }
+}
 
 function requireProtectedConsumer(caller) {
   if (caller?.PREVIEW_ADMISSION_MODE !== 'reviewed' || caller.GITHUB_EVENT_NAME !== 'workflow_dispatch' ||
@@ -115,56 +147,71 @@ export async function admitReviewedPreviewForDeploy({
 }, { fetchImpl = fetch, run = spawn, verify = verifyRetainedSealedPreview } = {}) {
   if (caller?.VERCEL_TOKEN || caller?.VERCEL_AUTOMATION_BYPASS_SECRET
       || process.env.VERCEL_TOKEN || process.env.VERCEL_AUTOMATION_BYPASS_SECRET) {
-    throw Error('Reviewed Preview admission requires a job step without Vercel credentials');
+    throw tagReviewedPreviewFailure(
+      Error('Reviewed Preview admission requires a job step without Vercel credentials'), 'inputs');
   }
-  requireProtectedConsumer(caller);
+  try {
+    requireProtectedConsumer(caller);
+  } catch (failure) {
+    throw tagReviewedPreviewFailure(failure, 'consumer');
+  }
   if (![runId, attempt, pull, sealedArtifactId, rawArtifactId].every(positiveId) ||
       (onVerifiedPackage !== undefined && typeof onVerifiedPackage !== 'function') ||
       rawArtifactId === sealedArtifactId || !hex(workflowSha, 40) || !hex(sourceSha, 40) ||
-      !hex(extractorSha256, 64) || typeof token !== 'string' || !/^[A-Za-z0-9_]+$/.test(token) ||
+      !hex(extractorSha256, 64) || !validToken(token) ||
       ![gh, git, python, trustedCheckout, privateParent].every((path) => typeof path === 'string' && isAbsolute(path))) {
-    throw Error('Invalid reviewed Preview admission inputs');
+    throw tagReviewedPreviewFailure(Error('Invalid reviewed Preview admission inputs'), 'inputs');
   }
-  const workParent = await lstat(privateParent);
-  if (!workParent.isDirectory() || workParent.isSymbolicLink()) throw Error('Expected a private workspace parent');
+  await atReviewedPreviewStage('inputs', async () => {
+    const parent = await lstat(privateParent);
+    if (!parent.isDirectory() || parent.isSymbolicLink()) throw Error('Expected a private workspace parent');
+  });
   const workflow = Object.freeze({ path: reviewedPreviewWorkflowPath, ref: main, sha: workflowSha, runId, attempt });
-  const readSource = () => resolveReviewedPreviewSource({ pull, sha: sourceSha, token, fetchImpl });
+  const readSource = () => atReviewedPreviewStage('source', () =>
+    resolveReviewedPreviewSource({ pull, sha: sourceSha, token, fetchImpl }));
   const source = Object.freeze(await readSource());
-  const readSealed = () => admitSealedPreview({ workflow, source, artifactId: sealedArtifactId, token, fetchImpl });
-  const readRaw = () => resolveReviewedPreviewArtifact({ workflow, source, artifactId: rawArtifactId, token, fetchImpl });
+  const readSealed = () => atReviewedPreviewStage('artifact', () =>
+    admitSealedPreview({ workflow, source, artifactId: sealedArtifactId, token, fetchImpl }));
+  const readRaw = () => atReviewedPreviewStage('artifact', () =>
+    resolveReviewedPreviewArtifact({ workflow, source, artifactId: rawArtifactId, token, fetchImpl }));
   const [coordinates, raw] = await Promise.all([readSealed(), readRaw()]);
   const expected = { workflow, source, input: {
     artifactId: raw.id, artifactBytes: raw.bytes, artifactSha256: raw.sha256, jobId: raw.producerJobId,
   } };
 
-  const privateDirectory = await mkdtemp(join(privateParent, 'admit-reviewed-preview-'));
+  const privateDirectory = await atReviewedPreviewStage('transfer', () =>
+    mkdtemp(join(privateParent, 'admit-reviewed-preview-')));
   try {
     const configDir = join(privateDirectory, 'gh-config');
-    await mkdir(configDir, { mode: 0o700 });
+    await atReviewedPreviewStage('transfer', () => mkdir(configDir, { mode: 0o700 }));
     const command = { gh, cwd: trustedCheckout, env: ghEnvironment(token, configDir), run };
     const zipPath = join(privateDirectory, 'sealed.zip');
-    await retainZip(command, coordinates, zipPath);
+    await atReviewedPreviewStage('transfer', () => retainZip(command, coordinates, zipPath));
     const { id, bytes, sha256 } = coordinates;
     const sealedArtifact = Object.freeze({ id, bytes, sha256 });
     const confirmCurrentIdentity = async () => {
       // Revocation or a retry during byte verification invalidates admission.
       const [currentSource, currentRaw, currentSealed] = await Promise.all([readSource(), readRaw(), readSealed()]);
       if (!isDeepStrictEqual(currentSource, source) || !isDeepStrictEqual(currentRaw, raw) ||
-          !isDeepStrictEqual(currentSealed, coordinates)) throw Error('Reviewed Preview identity changed during admission');
+          !isDeepStrictEqual(currentSealed, coordinates)) {
+        throw tagReviewedPreviewFailure(Error('Reviewed Preview identity changed during admission'), 'identity-changed');
+      }
     };
-    const result = await verify({
+    const result = await atReviewedPreviewStage('package', () => verify({
       zipPath, privateDirectory, trustedCheckout, reviewedSourceCheckout: join(trustedCheckout, '.reviewed-preview-source'),
       git, python, extractorSha256, coordinates, expected,
-      verifyAttestation: ({ receiptPath }) => verifyReceipt(command, workflow, receiptPath),
+      verifyAttestation: ({ receiptPath }) => atReviewedPreviewStage('attestation', () =>
+        verifyReceipt(command, workflow, receiptPath)),
       onVerifiedPackage: onVerifiedPackage && (async (verified, privatePaths) => {
         await confirmCurrentIdentity();
-        await onVerifiedPackage({ verified, sealedArtifact }, privatePaths);
+        await atReviewedPreviewStage('package', () =>
+          onVerifiedPackage({ verified, sealedArtifact }, privatePaths));
       }),
-    });
+    }));
     if (!onVerifiedPackage) await confirmCurrentIdentity();
     return { verified: result, sealedArtifact };
   } finally {
-    await rm(privateDirectory, { recursive: true, force: true });
+    await atReviewedPreviewStage('package', () => rm(privateDirectory, { recursive: true, force: true }));
   }
 }
 
@@ -188,8 +235,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
   try {
     const result = await admitReviewedPreviewFromStepEnvironment(process.env);
     console.log(JSON.stringify(result));
-  } catch {
-    console.error('Reviewed Preview package admission failed');
+  } catch (failure) {
+    console.error(`Reviewed Preview package admission failed at ${reviewedPreviewFailureStage(failure)}`);
     process.exitCode = 1;
   }
 }

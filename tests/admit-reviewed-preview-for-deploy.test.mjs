@@ -1,12 +1,19 @@
+import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { EventEmitter } from 'node:events';
 import { mkdtemp, readFile, readdir, rm } from 'node:fs/promises';
 import os from 'node:os';
 import { join } from 'node:path';
 import { Readable } from 'node:stream';
+import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { admitReviewedPreviewForDeploy } from '../scripts/admit-reviewed-preview-for-deploy.mjs';
+import {
+  admitReviewedPreviewForDeploy, reviewedPreviewFailureStage,
+} from '../scripts/admit-reviewed-preview-for-deploy.mjs';
+import {
+  formatReviewedPreviewJobStepFailure, runReviewedPreviewJobStep,
+} from '../scripts/reviewed-preview-job-step.mjs';
 import { repository, repositoryApi } from '../scripts/lib/deployment-target.mjs';
 import { reviewedPreviewRepositoryId as repoId, reviewedPreviewWorkflowPath as sealerPath } from
   '../scripts/lib/reviewed-preview-source.mjs';
@@ -19,10 +26,15 @@ const consumerSha = 'c'.repeat(40);
 const rawDigest = 'd'.repeat(64);
 const main = 'refs/heads/main';
 const token = 'token_fixture_secret';
+// Fabricated and assembled at run time so no literal resembles a real credential.
+const fabricatedPrefix = ['g', 'h', 's'].join('') + '_';
+const currentToken = fabricatedPrefix + ['123456', ['fixture-header', 'fixture_payload', 'fixture-signature'].join('.')].join('_');
+const legacyToken = fabricatedPrefix + 'x'.repeat(36);
 
 async function fixture(t, changes = {}) {
   const directory = await mkdtemp(join(os.tmpdir(), 'preview-admission-test-'));
   t.after(() => rm(directory, { recursive: true, force: true }));
+  const activeToken = Object.hasOwn(changes, 'token') ? changes.token : token;
   const caller = {
     GITHUB_REPOSITORY: repository, GITHUB_REPOSITORY_ID: String(repoId), GITHUB_EVENT_NAME: 'workflow_dispatch',
     GITHUB_REF: main, GITHUB_REF_PROTECTED: 'true', GITHUB_SHA: consumerSha, GITHUB_WORKFLOW_SHA: consumerSha,
@@ -31,7 +43,7 @@ async function fixture(t, changes = {}) {
   const params = {
     caller, runId: '123', attempt: '1', pull: '10', workflowSha, sourceSha, sealedArtifactId: '201',
     rawArtifactId: '200', gh: process.execPath, git: process.execPath, python: process.execPath, trustedCheckout: directory,
-    privateParent: directory, extractorSha256: 'f'.repeat(64), token,
+    privateParent: directory, extractorSha256: 'f'.repeat(64), token: activeToken,
   };
 
   const repo = { id: repoId, full_name: repository, fork: false };
@@ -58,7 +70,7 @@ async function fixture(t, changes = {}) {
   const calls = [];
   let reviews = 0, latestReads = 0;
   const fetchImpl = async (url, options) => {
-    assert.equal(options.headers.Authorization, 'Bearer ' + token);
+    assert.equal(options.headers.Authorization === 'Bearer ' + activeToken, true);
     assert.equal(options.redirect, 'error');
     assert.ok(url.startsWith(repositoryApi + '/'));
     const route = url.slice(repositoryApi.length + 1);
@@ -87,6 +99,7 @@ async function fixture(t, changes = {}) {
     const child = new EventEmitter();
     child.stdout = Readable.from([output]);
     child.stdout.on('end', () => child.emit('close', download ? changes.zipExit ?? 0 : changes.attestationExit ?? 0));
+    child.stdout.on('error', () => {});
     child.kill = () => {
       child.stdout.destroy();
       queueMicrotask(() => child.emit('close', 1));
@@ -121,7 +134,7 @@ test('composes authentic coordinates, streamed GitHub download, and pinned CLI a
     '--cert-oidc-issuer', 'https://token.actions.githubusercontent.com', '--signer-digest', workflowSha,
     '--source-ref', main, '--source-digest', workflowSha, '--deny-self-hosted-runners', '--format=json']);
   for (const command of f.commands) {
-    assert.equal(command.options.env.GH_TOKEN, token);
+    assert.equal(command.options.env.GH_TOKEN === token, true);
     assert.deepEqual(command.options.stdio, ['ignore', 'pipe', 'ignore']);
     assert.ok(command.args.every((value) => !value.includes(token)));
   }
@@ -189,4 +202,216 @@ test('offers temporary custody only after post-verification review and attempt c
     ...revoked.params, onVerifiedPackage: () => { uses += 1; },
   }, revoked.deps), /identity changed/);
   assert.equal(uses, 1);
+});
+
+const handoffResult = {
+  verified: {
+    workflow: { path: sealerPath, ref: main, sha: workflowSha, runId: '123', attempt: '1' },
+    source: { pull: 10, sha: sourceSha, ref: 'refs/heads/fixture', reviewStatusId: 44 },
+    archive: { name: 'site.tgz', bytes: 100, sha256: rawDigest },
+  },
+  sealedArtifact: { id: '201', sha256: zipDigest, bytes: archiveBytes.length },
+};
+
+function stepEnvironment(f, overrides = {}) {
+  return {
+    ...f.params.caller,
+    PREVIEW_SEALER_RUN_ID: f.params.runId,
+    PREVIEW_SEALER_ATTEMPT: f.params.attempt,
+    PREVIEW_SEALER_WORKFLOW_SHA: f.params.workflowSha,
+    PREVIEW_PULL: f.params.pull,
+    PREVIEW_SOURCE_SHA: f.params.sourceSha,
+    PREVIEW_SEALED_ARTIFACT_ID: f.params.sealedArtifactId,
+    PREVIEW_RAW_ARTIFACT_ID: f.params.rawArtifactId,
+    PREVIEW_GH_PATH: process.execPath,
+    PREVIEW_GIT_PATH: process.execPath,
+    PREVIEW_PYTHON_PATH: process.execPath,
+    PREVIEW_TRUSTED_CHECKOUT: f.directory,
+    RUNNER_TEMP: f.directory,
+    PREVIEW_ZIP_EXTRACTOR_SHA256: f.params.extractorSha256,
+    GITHUB_OUTPUT: join(f.directory, 'github-output'),
+    GITHUB_ENV: join(f.directory, 'github-env'),
+    GH_TOKEN: f.params.token,
+    ...overrides,
+  };
+}
+
+function childEnvironment(overrides) {
+  const environment = {};
+  for (const name of ['PATH', 'SystemRoot', 'WINDIR', 'TEMP', 'TMP', 'TMPDIR']) {
+    if (process.env[name] !== undefined) environment[name] = process.env[name];
+  }
+  return { ...environment, ...overrides };
+}
+
+test('current installation token shape passes validation and reaches the first network call', async (t) => {
+  const f = await fixture(t, { token: currentToken });
+  const result = await admitReviewedPreviewForDeploy(f.params, f.deps);
+  assert.equal(f.calls.includes('pulls/10'), true);
+  assert.equal(f.commands.length, 2);
+  assert.equal(f.commands.every((command) => command.options.env.GH_TOKEN === currentToken), true);
+  assert.equal(JSON.stringify(result).includes(currentToken), false);
+});
+
+test('legacy 40-character token still passes and reaches provider reads', async (t) => {
+  assert.equal(legacyToken.length, 40);
+  const f = await fixture(t, { token: legacyToken });
+  const result = await admitReviewedPreviewForDeploy(f.params, f.deps);
+  assert.equal(f.calls.includes('pulls/10'), true);
+  assert.equal(f.commands.every((command) => command.options.env.GH_TOKEN === legacyToken), true);
+  assert.equal(JSON.stringify(result).includes(legacyToken), false);
+});
+
+test('unsafe token values are refused as inputs before provider reads without token leakage', async (t) => {
+  const f = await fixture(t);
+  const candidates = [
+    ['space', 'ghs_123456_bad token'],
+    ['tab', 'ghs_123456_bad\ttoken'],
+    ['carriage return', 'ghs_123456_bad\rtoken'],
+    ['line feed', 'ghs_123456_bad\ntoken'],
+    ['NUL', 'ghs_123456_bad\0token'],
+    ['non-ASCII', 'ghs_123456_bad\u00e9token'],
+    ['empty', ''],
+    ['number', 12345],
+    ['object', { value: 'synthetic' }],
+    ['over length bound', 'ghs_123456_' + 'A'.repeat(4096)],
+  ];
+  for (const [label, value] of candidates) {
+    await assert.rejects(admitReviewedPreviewForDeploy({ ...f.params, token: value }, f.deps), (error) => {
+      assert.equal(reviewedPreviewFailureStage(error), 'inputs');
+      assert.equal(error.message, 'Invalid reviewed Preview admission inputs');
+      if (typeof value === 'string' && value.length > 0) {
+        assert.equal(error.message.includes(value), false);
+      }
+      return true;
+    }, label);
+  }
+  assert.deepEqual(f.calls, []);
+  assert.deepEqual(f.commands, []);
+  assert.deepEqual(await readdir(f.directory), []);
+});
+
+test('injected failures report stages from the closed vocabulary without token leakage', async (t) => {
+  const consumer = await fixture(t, { token: currentToken });
+  await assert.rejects(admitReviewedPreviewForDeploy({
+    ...consumer.params, caller: { ...consumer.params.caller, GITHUB_REF_PROTECTED: 'false' },
+  }, consumer.deps), (error) => {
+    assert.equal(reviewedPreviewFailureStage(error), 'consumer');
+    assert.equal(error.message.includes(currentToken), false);
+    return true;
+  });
+  assert.deepEqual(consumer.calls, []);
+
+  const source = await fixture(t, { token: currentToken });
+  await assert.rejects(admitReviewedPreviewForDeploy(source.params, {
+    ...source.deps,
+    fetchImpl: async () => new Response('provider detail ' + currentToken, { status: 500 }),
+  }), (error) => {
+    assert.equal(reviewedPreviewFailureStage(error), 'source');
+    assert.equal(error.message.includes(currentToken), false);
+    return true;
+  });
+
+  const artifact = await fixture(t, { token: currentToken, expired: true });
+  await assert.rejects(admitReviewedPreviewForDeploy(artifact.params, artifact.deps), (error) => {
+    assert.equal(reviewedPreviewFailureStage(error), 'artifact');
+    assert.equal(error.message.includes(currentToken), false);
+    return true;
+  });
+
+  const transfer = await fixture(t, { token: currentToken, zipExit: 1 });
+  await assert.rejects(admitReviewedPreviewForDeploy(transfer.params, transfer.deps), (error) => {
+    assert.equal(reviewedPreviewFailureStage(error), 'transfer');
+    assert.equal(error.message.includes(currentToken), false);
+    return true;
+  });
+
+  const attestation = await fixture(t, { token: currentToken, attestationExit: 1 });
+  await assert.rejects(admitReviewedPreviewForDeploy(attestation.params, attestation.deps), (error) => {
+    assert.equal(reviewedPreviewFailureStage(error), 'attestation');
+    assert.equal(error.message.includes(currentToken), false);
+    return true;
+  });
+
+  const packageStage = await fixture(t, { token: currentToken });
+  await assert.rejects(admitReviewedPreviewForDeploy(packageStage.params, {
+    ...packageStage.deps,
+    verify: async () => { throw new Error('synthetic package verifier failure'); },
+  }), (error) => {
+    assert.equal(reviewedPreviewFailureStage(error), 'package');
+    assert.equal(error.message.includes(currentToken), false);
+    return true;
+  });
+
+  const changed = await fixture(t, { token: currentToken, reviewChanged: true });
+  await assert.rejects(admitReviewedPreviewForDeploy({
+    ...changed.params, onVerifiedPackage: () => { assert.fail('identity-changed package reached retention'); },
+  }, changed.deps), (error) => {
+    assert.equal(reviewedPreviewFailureStage(error), 'identity-changed');
+    assert.equal(/identity changed/.test(error.message), true);
+    assert.equal(error.message.includes(currentToken), false);
+    return true;
+  });
+
+  await assert.rejects(runReviewedPreviewJobStep('prepare', {}), (error) => {
+    assert.equal(reviewedPreviewFailureStage(error), 'inputs');
+    return true;
+  });
+
+  const output = await fixture(t, { token: currentToken });
+  await assert.rejects(runReviewedPreviewJobStep('preflight', {
+    GITHUB_OUTPUT: 'not-absolute',
+  }, async () => handoffResult), (error) => {
+    assert.equal(reviewedPreviewFailureStage(error), 'output');
+    assert.equal(error.message.includes(currentToken), false);
+    return true;
+  });
+
+  const unknown = new Error('synthetic unexpected detail ' + currentToken);
+  assert.equal(reviewedPreviewFailureStage(unknown), 'unknown');
+  assert.equal(formatReviewedPreviewJobStepFailure(unknown), 'Reviewed Preview job step failed at unknown');
+  assert.equal(formatReviewedPreviewJobStepFailure(unknown).includes(currentToken), false);
+  await assert.rejects(runReviewedPreviewJobStep('preflight', {
+    GITHUB_OUTPUT: join(output.directory, 'github-output'),
+  }, async () => { throw unknown; }), (error) => {
+    assert.equal(reviewedPreviewFailureStage(error), 'unknown');
+    assert.equal(formatReviewedPreviewJobStepFailure(error), 'Reviewed Preview job step failed at unknown');
+    return true;
+  });
+});
+
+test('job step and admission entrypoints print only stages and never token values', async (t) => {
+  const f = await fixture(t, { token: currentToken });
+  const badToken = fabricatedPrefix + ['123456', 'bad value'].join('_');
+  const jobStepScript = fileURLToPath(new URL('../scripts/reviewed-preview-job-step.mjs', import.meta.url));
+  const admissionScript = fileURLToPath(new URL('../scripts/admit-reviewed-preview-for-deploy.mjs', import.meta.url));
+
+  const rejected = spawnSync(process.execPath, [jobStepScript, 'preflight'], {
+    env: childEnvironment(stepEnvironment(f, { GH_TOKEN: badToken })),
+    encoding: 'utf8', timeout: 15_000, windowsHide: true,
+  });
+  assert.equal(rejected.status, 1);
+  assert.equal(rejected.stdout, '');
+  assert.equal(rejected.stderr, 'Reviewed Preview job step failed at inputs\n');
+  assert.equal(rejected.stderr.includes(badToken), false);
+  assert.equal(rejected.stderr.includes(currentToken), false);
+
+  const consumer = spawnSync(process.execPath, [jobStepScript, 'preflight'], {
+    env: childEnvironment(stepEnvironment(f, { GITHUB_REF_PROTECTED: 'false' })),
+    encoding: 'utf8', timeout: 15_000, windowsHide: true,
+  });
+  assert.equal(consumer.status, 1);
+  assert.equal(consumer.stdout, '');
+  assert.equal(consumer.stderr, 'Reviewed Preview job step failed at consumer\n');
+  assert.equal(consumer.stderr.includes(currentToken), false);
+
+  const direct = spawnSync(process.execPath, [admissionScript], {
+    env: childEnvironment(stepEnvironment(f, { GH_TOKEN: badToken })),
+    encoding: 'utf8', timeout: 15_000, windowsHide: true,
+  });
+  assert.equal(direct.status, 1);
+  assert.equal(direct.stdout, '');
+  assert.equal(direct.stderr, 'Reviewed Preview package admission failed at inputs\n');
+  assert.equal(direct.stderr.includes(badToken), false);
+  assert.equal(direct.stderr.includes(currentToken), false);
 });

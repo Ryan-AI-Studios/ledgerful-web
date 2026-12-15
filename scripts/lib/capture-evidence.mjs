@@ -99,9 +99,51 @@ export function deriveCaptureLines({ versionText, doctorText, scanImpactText }) 
   const scan = textLines(scanImpactText);
   const scanStart = scan.indexOf("Change Impact Analysis");
   if (scanStart < 0) throw new Error("scan-impact.txt: missing Change Impact Analysis");
-  let scanEnd = scan.length - 1;
-  while (scanEnd >= scanStart && scan[scanEnd] === "") scanEnd -= 1;
-  const scanImpactLines = scan.slice(scanStart, scanEnd + 1);
+  const riskBoxEnd = scan.findIndex((line, index) => index > scanStart && line.startsWith("╰"));
+  if (riskBoxEnd < 0 ||
+      !scan.slice(scanStart, riskBoxEnd + 1).some((line) => line.includes("OVERALL RISK"))) {
+    throw new Error("scan-impact.txt: missing OVERALL RISK box");
+  }
+  const blastHeader = "Structural blast radius (call graph — not deploy high-blast resources)";
+  const blastIndex = scan.indexOf(blastHeader);
+  if (blastIndex < 0) throw new Error("scan-impact.txt: missing structural blast radius block");
+  const mustTouchIndex = scan.indexOf("  Must-touch files:");
+  if (mustTouchIndex < 0) throw new Error("scan-impact.txt: missing Must-touch files");
+  const temporalIndex = scan.indexOf("Temporal Couplings (>70% co-change)");
+  if (temporalIndex < 0) throw new Error("scan-impact.txt: missing Temporal Couplings table");
+  const couplingTableEnd = scan.findIndex((line, index) => index > temporalIndex && line.startsWith("╰"));
+  if (couplingTableEnd < 0) throw new Error("scan-impact.txt: unterminated Temporal Couplings table");
+  const flowsHeader = "Affected HTTP flows (registered routes — not CRG call-chain traces)";
+  const flowsIndex = scan.indexOf(flowsHeader);
+  if (flowsIndex < 0) throw new Error("scan-impact.txt: missing Affected HTTP flows block");
+  const successIndex = scan.findIndex(
+    (line, index) => index > flowsIndex && line.startsWith("SUCCESS Wrote impact report"),
+  );
+  if (successIndex < 0) throw new Error("scan-impact.txt: missing final SUCCESS line");
+  if (!(
+    scanStart < riskBoxEnd &&
+    riskBoxEnd < blastIndex &&
+    blastIndex < mustTouchIndex &&
+    mustTouchIndex < temporalIndex &&
+    temporalIndex < couplingTableEnd &&
+    couplingTableEnd < flowsIndex &&
+    flowsIndex < successIndex
+  )) {
+    throw new Error("scan-impact.txt: exhibit sections are out of the expected order");
+  }
+  // Curated hero excerpt: risk box, blast-radius header, must-touch/callers
+  // and couplings table, affected HTTP flow, and final success line. Every
+  // omitted span (debug noise, duplicate hotspot table, test gaps) is marked
+  // with an ellipsis line so the displayed text stays a verbatim excerpt.
+  const scanImpactLines = [
+    ...scan.slice(scanStart, riskBoxEnd + 1),
+    "…",
+    scan[blastIndex],
+    "…",
+    ...scan.slice(mustTouchIndex, couplingTableEnd + 1),
+    "…",
+    ...scan.slice(flowsIndex, successIndex + 1),
+  ];
 
   return {
     version: versionLines,
@@ -134,6 +176,8 @@ export function receiptCommand(receipt, key) {
 export function deriveVerificationHealthLines(verifyHealth) {
   const ledger = verifyHealth.ledger;
   return [
+    "{",
+    "…",
     `  "ok": ${verifyHealth.ok},`,
     "…",
     '  "ledger": {',
@@ -142,6 +186,8 @@ export function deriveVerificationHealthLines(verifyHealth) {
     `    "stalePending": ${ledger.stalePending},`,
     `    "noImpactReport": ${ledger.noImpactReport}`,
     "  },",
+    "…",
+    "}",
   ];
 }
 
@@ -216,6 +262,63 @@ export function verifyVerbatimExcerpt(displayedLines, rawText, label) {
 export function assertVerbatimExcerpt(displayedLines, rawText, label) {
   const errors = verifyVerbatimExcerpt(displayedLines, rawText, label);
   if (errors.length > 0) throw new Error(errors.join("\n"));
+}
+
+export const SCAN_IMPACT_REQUIRED_LINES = Object.freeze([
+  "Change Impact Analysis",
+  "│ OVERALL RISK ┆ HIGH │",
+  "Structural blast radius (call graph — not deploy high-blast resources)",
+  "  Must-touch files:",
+  "    - src/report.ts",
+  "    - src/server.ts",
+  "  Top callers (hop · status · evidence):",
+  "    - hop1 monthlyReport@src/report.ts → invoiceTotal  [RESOLVED call_expr:invoiceTotal()]",
+  "    - hop1 createInvoice@src/server.ts → invoiceTotal  [RESOLVED call_expr:invoiceTotal()]",
+  "Temporal Couplings (>70% co-change)",
+  "│ 87%      ┆ src/invoice.ts        ┆ src/tax.ts │",
+  "│ 79%      ┆ tests/invoice.test.ts ┆ src/tax.ts │",
+  "Affected HTTP flows (registered routes — not CRG call-chain traces)",
+  "  - POST /invoices  [express]  (createInvoice)",
+  "SUCCESS Wrote impact report to .ledgerful/reports/latest-impact.json",
+]);
+
+export const SCAN_IMPACT_OMITTED_PATTERNS = Object.freeze([
+  /pathMode=/,
+  /temporal coupling\(s\) excluded/,
+  /Codebase Hotspots/,
+  /Depth applied:/,
+  /Confidence: scipBound=/,
+  /Test gaps:/,
+]);
+
+/**
+ * Enforce the curated scanImpact excerpt selection: verbatim lines, all
+ * required buyer-facing sections, no omitted debug/noise sections, and an
+ * omission marker for each of the three elided spans.
+ */
+export function verifyScanImpactSelection(displayedLines) {
+  const errors = [];
+  for (const line of SCAN_IMPACT_REQUIRED_LINES) {
+    if (!displayedLines.includes(line)) {
+      errors.push(`scanImpact selection missing required line: ${JSON.stringify(line)}`);
+    }
+  }
+  for (const line of displayedLines) {
+    for (const pattern of SCAN_IMPACT_OMITTED_PATTERNS) {
+      if (pattern.test(line)) {
+        errors.push(`scanImpact selection must omit noise line: ${JSON.stringify(line)}`);
+      }
+    }
+  }
+  const markers = displayedLines.filter((line) => line === "…").length;
+  if (markers !== 3) {
+    errors.push(`scanImpact selection must contain exactly 3 omission markers, found ${markers}`);
+  }
+  if (displayedLines[0] !== "Change Impact Analysis" ||
+      displayedLines.at(-1) !== "SUCCESS Wrote impact report to .ledgerful/reports/latest-impact.json") {
+    errors.push("scanImpact selection must start at Change Impact Analysis and end at the SUCCESS line");
+  }
+  return errors;
 }
 
 export async function loadCapturedEvidence(root) {

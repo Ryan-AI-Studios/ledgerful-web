@@ -26,7 +26,7 @@
   "command": "ledgerful scan --impact --base-ref HEAD^",
   "commandLabel": "OVERALL RISK HIGH · 2 callers to check · 2 co-change pairs",
   "commandSource": "commands.scan-impact in invoice-capture.json and scan-impact.txt",
-  "evidenceCaption": "Synthetic invoice-service example",
+  "evidenceCaption": "Sample invoice-service repo",
   "releaseTag": "v0.2.24",
   "cards": [
     {
@@ -36,7 +36,10 @@
       "titleSource": "src/app/page.tsx <h1>",
       "description": "Ledgerful runs on your machine to analyze repo changes, record signed provenance, plan verification, and export audit evidence without uploading source code by default.",
       "descriptionSource": "src/lib/content/navigation.ts pageDescriptions.home",
-      "sha256": "2e7a2208a0607b79cbfe123c750c0a09964c0e8be04e3abcf91d93695ae4428f"
+      "command": "ledgerful scan --impact --base-ref HEAD^",
+      "commandLabel": "OVERALL RISK HIGH · 2 callers to check · 2 co-change pairs",
+      "commandSource": "commands.scan-impact in invoice-capture.json and scan-impact.txt",
+      "sha256": "25db076df4018213529444327fe029221ddd8112faf4d64b4b3d92370d978164"
     },
     {
       "filename": "trust.png",
@@ -45,7 +48,10 @@
       "titleSource": "src/app/trust/page.tsx metadata.title",
       "description": "Local-first data flow, telemetry, sync, SOC 2-style export, and future hosted boundaries.",
       "descriptionSource": "src/lib/content/navigation.ts pageDescriptions.trust",
-      "sha256": "8f9386c89fc7c1046cb8ffd3eedc5992be032aa3674b49998ebebb20c894fae0"
+      "command": "ledgerful scan --impact --base-ref HEAD^",
+      "commandLabel": "OVERALL RISK HIGH · 2 callers to check · 2 co-change pairs",
+      "commandSource": "commands.scan-impact in invoice-capture.json and scan-impact.txt",
+      "sha256": "91ce3a820399ceac392fbc3ad72d139d8644491873e7fd74f86765a270c9e3ed"
     },
     {
       "filename": "pricing.png",
@@ -54,7 +60,10 @@
       "titleSource": "src/app/editions/page.tsx metadata.title",
       "description": "Ledgerful editions with explicit available, beta, and planned states.",
       "descriptionSource": "src/lib/content/navigation.ts pageDescriptions.pricing",
-      "sha256": "96a8efce83deced66c36578025d2b32a70dcde57f2ebda3031516b987ba826f6"
+      "command": "ledgerful scan --impact --base-ref HEAD^",
+      "commandLabel": "OVERALL RISK HIGH · 2 callers to check · 2 co-change pairs",
+      "commandSource": "commands.scan-impact in invoice-capture.json and scan-impact.txt",
+      "sha256": "9401a15f58ab8039c3ebabfe2cb1b9ad791fd0b18e0ce72db92432c09dd0bd93"
     },
     {
       "filename": "install.png",
@@ -63,7 +72,10 @@
       "titleSource": "src/app/install/page.tsx metadata.title",
       "description": "Install the Ledgerful CLI with Homebrew, Scoop, winget, prebuilt binaries, or a source build. Verify the binary and run your first scan.",
       "descriptionSource": "src/lib/content/navigation.ts pageDescriptions.install",
-      "sha256": "8f8b771067eaf74c2c6a2cd00de0d7fa8091e04d63ba235e4f6becfd58915557"
+      "command": "ledgerful doctor",
+      "commandLabel": "✓ Doctor: ready for publish env · 1 optional",
+      "commandSource": "commands.doctor in invoice-capture.json and first line of doctor.txt",
+      "sha256": "d1928391046938bb47a7dc8cce1f37cf362d72619927537382215cd557db10d4"
     },
     {
       "filename": "architecture.png",
@@ -72,7 +84,10 @@
       "titleSource": "src/app/architecture/page.tsx metadata.title",
       "description": "What Ledgerful reads, analyzes, and produces entirely on your machine, then the three Ledgerful surfaces: local engine and CLI, embedded loopback dashboard, public web, and the planned hosted control plane. Local-first data flow, opt-in telemetry.",
       "descriptionSource": "src/lib/content/navigation.ts pageDescriptions.architecture",
-      "sha256": "157a57cc130859f8fd8007bde200741c5a2d8c54ae7b36bcc0aa2fdaa8673d10"
+      "command": "ledgerful scan --impact --base-ref HEAD^",
+      "commandLabel": "OVERALL RISK HIGH · 2 callers to check · 2 co-change pairs",
+      "commandSource": "commands.scan-impact in invoice-capture.json and scan-impact.txt",
+      "sha256": "70f008d6a5974f0df422b27db0f52a36b84695e4e8dc07921a9ad42b574bec48"
     }
   ]
 }

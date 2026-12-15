@@ -205,7 +205,7 @@ export default function DocsGoldenPathPage() {
         <ArtifactPreview id="evidenceExport" />
         <p className="doc-caption">
           This July 2026 sample-soc2 preview is separate from the {captureTag}{" "}
-          hosted capture of the synthetic invoice-service example. See the{" "}
+          hosted capture of the sample invoice-service repo. See the{" "}
           <a href={captureReceiptUrl} className="inline-link">capture receipt</a>{" "}
           and the{" "}
           <a href={captureRunUrl} className="inline-link">hosted capture run</a>.

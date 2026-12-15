@@ -34,6 +34,7 @@ import {
   readCaptureLinesSources,
   receiptCommand,
   sha256,
+  verifyScanImpactSelection,
   verifyVerbatimExcerpt,
 } from "./lib/capture-evidence.mjs";
 import { buildCaptureLines } from "./generate-capture-lines.mjs";
@@ -98,6 +99,7 @@ const FORBIDDEN_PATTERNS = [
   // 0664 hosted capture v2: legacy exhibit content must not reappear.
   { pattern: /dashboard-risk-summary/gi, label: "legacy dashboard asset name (dashboard-risk-summary)" },
   { pattern: /Synthetic invoice fixture/gi, label: "legacy fixture wording (Synthetic invoice fixture)" },
+  { pattern: /synthetic invoice-service example/gi, label: "legacy wording (synthetic invoice-service example)" },
   { pattern: /invoice-fixture/gi, label: "legacy fixture wording (invoice-fixture)" },
   { pattern: /Separate Cargo test/gi, label: "legacy exhibit heading (Separate Cargo test)" },
   { pattern: /1,105/g, label: "legacy test value (1,105)" },
@@ -321,6 +323,16 @@ if (v2Checked) {
     if (JSON.stringify(evidence.capturedEvidence.verifyHealth.lines) !==
         JSON.stringify(deriveVerificationHealthLines(verifyHealth))) {
       violations.push("verify-health display drifted from verify-health.json");
+    }
+    for (const error of verifyScanImpactSelection(evidence.artifactPreviews.scanImpact.lines)) {
+      violations.push(error);
+    }
+    if (JSON.stringify(evidence.artifactPreviews.scanImpact.lines) !==
+        JSON.stringify(checkedInLines.scanImpact)) {
+      violations.push("scan-impact display drifted from capture-lines.json");
+    }
+    for (const error of verifyScanImpactSelection(checkedInLines.scanImpact)) {
+      violations.push(error);
     }
     if (JSON.stringify(evidence.artifactPreviews.verificationPlan.lines) !==
         JSON.stringify(deriveVerificationPanelLines(verifyExecuted))) {

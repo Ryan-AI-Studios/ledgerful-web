@@ -43,14 +43,14 @@ function ChangeEvidencePreview() {
           decoding="async"
           className="evidence-frame-media"
           src="/product/dashboard-change-evidence.webp"
-          alt="Ledgerful Change Evidence showing the selected revision and first-parent baseline for the synthetic invoice-service example"
+          alt="Ledgerful Change Evidence showing the selected revision and first-parent baseline for the sample invoice-service repo"
           width={1440}
           height={900}
         />
       </picture>
       <figcaption className="evidence-frame-meta">
         <span className="evidence-frame-caption">
-          Local dashboard · synthetic invoice-service example · {captureDate}
+          Local dashboard · sample invoice-service repo · {captureDate}
         </span>
         <span className="evidence-frame-url">{captureDashboardUrl}</span>
         <a href="/evidence/dashboard-changes.png" className="inline-link">View raw screenshot</a>
@@ -70,14 +70,14 @@ function DependencyChangesPreview() {
           decoding="async"
           className="evidence-frame-media"
           src="/product/dashboard-dependency-changes.webp"
-          alt="Ledgerful Change Evidence dependency changes showing the added call from src/invoice.ts to src/discount.ts for the synthetic invoice-service example"
+          alt="Ledgerful Change Evidence dependency changes showing the added call from src/invoice.ts to src/discount.ts for the sample invoice-service repo"
           width={940}
           height={407}
         />
       </picture>
       <figcaption className="evidence-frame-meta">
         <span className="evidence-frame-caption">
-          Dependency changes · synthetic invoice-service example · {captureDate}
+          Dependency changes — added call from src/invoice.ts to src/discount.ts · sample invoice-service repo · {captureDate}
         </span>
         <a href="/evidence/dashboard-dependency.png" className="inline-link">View raw screenshot</a>
       </figcaption>
@@ -214,8 +214,8 @@ export default function Home() {
           </article>
         </div>
         <p className="doc-caption">
-          In the {captureTag} hosted capture of the synthetic invoice-service
-          example, the change modified <code>{invoiceChange.changedFiles.join(", ")}</code>.
+          In the {captureTag} hosted capture of the sample invoice-service
+          repo, the change modified <code>{invoiceChange.changedFiles.join(", ")}</code>.
           Change Evidence recorded one added resolved call from{" "}
           <code>{invoiceChange.addedEdge?.from ?? invoiceChange.callerPath}</code> to{" "}
           <code>{invoiceChange.addedEdge?.to ?? invoiceChange.calleePath}</code> and{" "}

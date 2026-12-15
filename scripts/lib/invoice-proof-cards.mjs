@@ -3,6 +3,7 @@ import path from "node:path";
 import {
   deriveScanImpactSummary,
   receiptCommand,
+  textLines,
 } from "./capture-evidence.mjs";
 
 const routes = [
@@ -38,22 +39,47 @@ export async function readInvoiceCardContent(root, receipt) {
   }));
 
   const scanImpactText = await readFile(path.join(root, "public/evidence/scan-impact.txt"), "utf8");
+  const doctorText = await readFile(path.join(root, "public/evidence/doctor.txt"), "utf8");
   const summary = deriveScanImpactSummary(scanImpactText);
+  const doctorFirstLine = textLines(doctorText)[0];
+  if (!doctorFirstLine) throw new Error("doctor.txt: missing first line for the install card");
   const command = receiptCommand(receipt, "scan-impact");
+  const commandSource = "commands.scan-impact in invoice-capture.json and scan-impact.txt";
+  const cardList = cards.map((card) =>
+    card.route === "/install"
+      ? {
+          ...card,
+          command: receiptCommand(receipt, "doctor"),
+          commandLabel: doctorFirstLine,
+          commandSource: "commands.doctor in invoice-capture.json and first line of doctor.txt",
+        }
+      : {
+          ...card,
+          command,
+          commandLabel: summary.label,
+          commandSource,
+        },
+  );
   const content = {
     command,
     commandLabel: summary.label,
-    commandSource: "commands.scan-impact in invoice-capture.json and scan-impact.txt",
-    evidenceCaption: "Synthetic invoice-service example",
+    commandSource,
+    evidenceCaption: "Sample invoice-service repo",
     releaseTag: receipt.release.tag,
-    cards,
+    cards: cardList,
   };
   const textual = [
     content.command,
     content.commandLabel,
     content.commandSource,
     content.evidenceCaption,
-    ...cards.flatMap((card) => [card.title, card.description]),
+    ...cardList.flatMap((card) => [
+      card.title,
+      card.description,
+      card.command ?? "",
+      card.commandLabel ?? "",
+      card.commandSource ?? "",
+    ]),
   ];
   if (textual.some((value) => /cargo/i.test(value))) {
     throw new Error("Social card copy must not mention cargo");

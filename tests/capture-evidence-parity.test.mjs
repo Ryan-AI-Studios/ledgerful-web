@@ -18,6 +18,7 @@ import {
   receiptCommand,
   sha256,
   textLines,
+  verifyScanImpactSelection,
   verifyVerbatimExcerpt,
 } from "../scripts/lib/capture-evidence.mjs";
 import { buildCaptureLines } from "../scripts/generate-capture-lines.mjs";
@@ -92,6 +93,22 @@ test("capture-lines.json agrees with the raw text files and rejects wrong expect
   assert.deepEqual(verifyVerbatimExcerpt(checkedIn.version, sources.versionText, "version"), []);
   assert.deepEqual(verifyVerbatimExcerpt(checkedIn.doctor, sources.doctorText, "doctor"), []);
   assert.deepEqual(verifyVerbatimExcerpt(checkedIn.scanImpact, sources.scanImpactText, "scanImpact"), []);
+  assert.deepEqual(verifyScanImpactSelection(checkedIn.scanImpact), []);
+  assert.equal(checkedIn.scanImpact.length, 28);
+  assert.equal(checkedIn.scanImpact.filter((line) => line === "…").length, 3);
+  for (const omitted of [
+    "pathMode=",
+    "temporal coupling(s) excluded",
+    "Codebase Hotspots",
+    "Depth applied:",
+    "Confidence: scipBound=",
+    "Test gaps:",
+  ]) {
+    assert.ok(
+      !checkedIn.scanImpact.some((line) => line.includes(omitted)),
+      `scanImpact must omit ${omitted}`,
+    );
+  }
 
   // Deliberately wrong displayed line must fail.
   const wrongLine = [...checkedIn.version, "ledgerful 0.2.24 (ffffffffffff)"];
@@ -102,6 +119,13 @@ test("capture-lines.json agrees with the raw text files and rejects wrong expect
   // Deliberately removing the omission marker between non-contiguous blocks must fail.
   const unmarkedOmission = checkedIn.doctor.filter((line) => line !== "…");
   assert.ok(verifyVerbatimExcerpt(unmarkedOmission, sources.doctorText, "unmarked").length > 0);
+  // A wrong scanImpact expectation (unmarked omission or reintroduced debug line) must fail.
+  assert.ok(verifyVerbatimExcerpt(checkedIn.scanImpact.filter((line) => line !== "…"), sources.scanImpactText, "unmarked scanImpact").length > 0);
+  const expandedScan = [...checkedIn.scanImpact];
+  expandedScan.splice(5, 0, "  pathMode=code  demotedTemporal=4  analysisMode=base_ref");
+  assert.ok(verifyScanImpactSelection(expandedScan).some((error) => /must omit/.test(error)));
+  const missingAnchor = checkedIn.scanImpact.filter((line) => line !== "│ 79%      ┆ tests/invoice.test.ts ┆ src/tax.ts │");
+  assert.ok(verifyScanImpactSelection(missingAnchor).some((error) => /missing required line/.test(error)));
 });
 
 test("captured-evidence component displays verbatim v2 lines derived from raw files", async () => {
@@ -154,6 +178,20 @@ test("captured-evidence component displays verbatim v2 lines derived from raw fi
     verifyVerbatimExcerpt(evidence.capturedEvidence.verifyHealth.lines, verifyHealthText, "verifyHealth"),
     [],
   );
+  assert.equal(evidence.capturedEvidence.verifyHealth.lines[0], "{");
+  assert.equal(evidence.capturedEvidence.verifyHealth.lines.at(-1), "}");
+  assert.equal(evidence.capturedEvidence.verifyHealth.lines.filter((line) => line === "…").length, 3);
+  // Deliberately wrong verify-health expectations must fail.
+  const missingHealthMarker = evidence.capturedEvidence.verifyHealth.lines.filter((line) => line !== "…");
+  assert.ok(verifyVerbatimExcerpt(missingHealthMarker, verifyHealthText, "unmarked health").length > 0);
+  const wrongHealthField = evidence.capturedEvidence.verifyHealth.lines.map((line) =>
+    line === '    "clean": true,' ? '    "clean": false,' : line,
+  );
+  assert.ok(verifyVerbatimExcerpt(wrongHealthField, verifyHealthText, "wrong health field").length > 0);
+  assert.notDeepEqual(
+    deriveVerificationHealthLines({ ...verifyHealth, ledger: { ...verifyHealth.ledger, clean: false } }),
+    evidence.capturedEvidence.verifyHealth.lines,
+  );
   assert.equal(evidence.capturedEvidence.verifyHealth.command, "ledgerful verify --health --json");
   assert.doesNotMatch(
     evidence.capturedEvidence.verifyHealth.lines.join("\n"),
@@ -205,6 +243,18 @@ test("social card provenance uses the hotspot crop and captured scan values, wit
 
   const { cards, ...copy } = await readInvoiceCardContent(root, receipt);
   assert.doesNotMatch(JSON.stringify({ ...copy, cards }), /cargo/i);
+  assert.doesNotMatch(JSON.stringify({ ...copy, cards }), /synthetic invoice-service example/i);
+  assert.equal(copy.evidenceCaption, "Sample invoice-service repo");
+  const doctorLines = textLines(await readFile(pub("evidence", "doctor.txt"), "utf8"));
+  const installCard = cards.find((card) => card.filename === "install.png");
+  assert.ok(installCard, "install card");
+  assert.equal(installCard.command, receiptCommand(receipt, "doctor"));
+  assert.equal(installCard.commandLabel, doctorLines[0]);
+  assert.equal(installCard.commandLabel, "✓ Doctor: ready for publish env · 1 optional");
+  const homeCard = cards.find((card) => card.filename === "home.png");
+  assert.equal(homeCard.command, receiptCommand(receipt, "scan-impact"));
+  assert.notEqual(installCard.command, homeCard.command);
+  assert.notEqual(installCard.commandLabel, homeCard.commandLabel);
   for (const card of cards) {
     const bytes = await readFile(pub("og", card.filename));
     const recorded = provenance.cards.find((entry) => entry.filename === card.filename);

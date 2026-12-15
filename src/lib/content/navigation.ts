@@ -10,7 +10,7 @@ export const homeOgImage = {
   url: "/og/home.png",
   width: 1200,
   height: 630,
-  alt: "Ledgerful analyzes code changes locally. Ledgerful v0.2.24 Hotspots dashboard risk table for a synthetic invoice-service example.",
+  alt: "Ledgerful analyzes code changes locally. Ledgerful v0.2.24 Hotspots dashboard risk table for a sample invoice-service repo.",
 };
 
 export const mainNavigation = [

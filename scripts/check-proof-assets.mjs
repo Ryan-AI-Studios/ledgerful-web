@@ -23,6 +23,8 @@ import {
   readCaptureLinesSources,
   receiptCommand,
   sha256,
+  textLines,
+  verifyScanImpactSelection,
   verifyVerbatimExcerpt,
 } from "./lib/capture-evidence.mjs";
 import { buildCaptureLines } from "./generate-capture-lines.mjs";
@@ -144,21 +146,21 @@ const pictures = [
   {
     source: "src/app/page.tsx",
     asset: "dashboard-change-evidence",
-    alt: "Ledgerful Change Evidence showing the selected revision and first-parent baseline for the synthetic invoice-service example",
+    alt: "Ledgerful Change Evidence showing the selected revision and first-parent baseline for the sample invoice-service repo",
     width: 1440,
     height: 900,
   },
   {
     source: "src/app/page.tsx",
     asset: "dashboard-dependency-changes",
-    alt: "Ledgerful Change Evidence dependency changes showing the added call from src/invoice.ts to src/discount.ts for the synthetic invoice-service example",
+    alt: "Ledgerful Change Evidence dependency changes showing the added call from src/invoice.ts to src/discount.ts for the sample invoice-service repo",
     width: 940,
     height: 407,
   },
   {
     source: "src/components/hero-proof.tsx",
     asset: "dashboard-hotspots",
-    alt: "Ledgerful local dashboard Hotspots page with file risk badges for the synthetic invoice-service example",
+    alt: "Ledgerful local dashboard Hotspots page with file risk badges for the sample invoice-service repo",
     width: 1440,
     height: 900,
   },
@@ -375,7 +377,8 @@ if (JSON.stringify(captureLines) !== JSON.stringify(expectedCaptureLines)) {
 linesErrors.push(...verifyVerbatimExcerpt(captureLines.version, sourceTexts.versionText, "capture-lines.version"));
 linesErrors.push(...verifyVerbatimExcerpt(captureLines.doctor, sourceTexts.doctorText, "capture-lines.doctor"));
 linesErrors.push(...verifyVerbatimExcerpt(captureLines.scanImpact, sourceTexts.scanImpactText, "capture-lines.scanImpact"));
-failIf(linesErrors, "capture-lines.json matches the raw text files and every line is a verbatim excerpt");
+linesErrors.push(...verifyScanImpactSelection(captureLines.scanImpact));
+failIf(linesErrors, "capture-lines.json matches the raw text files, every line is a verbatim excerpt, and scanImpact uses the curated selection");
 
 const verifyExecuted = JSON.parse(
   await readFile(path.join(root, "public/evidence/verify-executed.json"), "utf8"),
@@ -423,6 +426,7 @@ if (evidenceModule) {
   exhibitErrors.push(...verifyVerbatimExcerpt(capturedEvidence.version.lines, sourceTexts.versionText, "capturedEvidence.version"));
   exhibitErrors.push(...verifyVerbatimExcerpt(capturedEvidence.doctor.lines, sourceTexts.doctorText, "capturedEvidence.doctor"));
   exhibitErrors.push(...verifyVerbatimExcerpt(artifactPreviews.scanImpact.lines, sourceTexts.scanImpactText, "artifactPreviews.scanImpact"));
+  exhibitErrors.push(...verifyScanImpactSelection(artifactPreviews.scanImpact.lines));
 
   if (JSON.stringify(capturedEvidence.version.lines) !== JSON.stringify(captureLines.version)) {
     exhibitErrors.push("version panel lines differ from capture-lines.json");
@@ -439,6 +443,11 @@ if (evidenceModule) {
     exhibitErrors.push("verify --health --json panel lines do not derive from verify-health.json");
   }
   exhibitErrors.push(...verifyVerbatimExcerpt(capturedEvidence.verifyHealth.lines, verifyHealthText, "capturedEvidence.verifyHealth"));
+  if (capturedEvidence.verifyHealth.lines[0] !== "{" ||
+      capturedEvidence.verifyHealth.lines.at(-1) !== "}" ||
+      capturedEvidence.verifyHealth.lines.filter((line) => line === "…").length !== 3) {
+    exhibitErrors.push("verify health panel must wrap the selected fields in verbatim { } lines with … omission markers");
+  }
   if (verifyHealth.ok !== true || verifyHealth.ledger?.clean !== true || verifyHealth.ledger?.stalePending !== false || verifyHealth.ledger?.noImpactReport !== false) {
     exhibitErrors.push("verify-health.json no longer shows the clean v2 verification health shape");
   }
@@ -541,6 +550,17 @@ if (ogProvenance.command !== receiptCommand(receipt, "scan-impact") ||
     ogProvenance.commandLabel !== scanSummary.label ||
     ogProvenance.releaseTag !== captureProvenance.release.tag) {
   ogErrors.push("Social card command/result/footer values are not derived from the v2 capture files");
+}
+const installCard = cards.find((card) => card.filename === "install.png");
+const doctorLines = textLines(sourceTexts.doctorText);
+if (ogProvenance.evidenceCaption !== "Sample invoice-service repo") {
+  ogErrors.push("Social card footer caption must be the sample invoice-service repo wording");
+}
+if (!installCard ||
+    installCard.command !== receiptCommand(receipt, "doctor") ||
+    installCard.commandLabel !== doctorLines[0] ||
+    installCard.commandLabel !== "✓ Doctor: ready for publish env · 1 optional") {
+  ogErrors.push("Install social card must show ledgerful doctor with the verbatim first line of doctor.txt");
 }
 const ogCopyBlob = JSON.stringify({ ...expectedCopy, cards });
 if (/cargo/i.test(ogCopyBlob)) {

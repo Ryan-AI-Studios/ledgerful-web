@@ -52,6 +52,8 @@ export const capturedEvidence = {
     command: receiptCommand("verify-health"),
     description: "Verification health",
     lines: [
+      "{",
+      "…",
       `  "ok": ${verifyHealth.ok},`,
       "…",
       '  "ledger": {',
@@ -60,6 +62,8 @@ export const capturedEvidence = {
       `    "stalePending": ${verifyHealth.ledger.stalePending},`,
       `    "noImpactReport": ${verifyHealth.ledger.noImpactReport}`,
       "  },",
+      "…",
+      "}",
     ],
   },
 } as const;

@@ -3,7 +3,7 @@ import { captureDashboardUrl, captureDate, captureTag } from "./captured-evidenc
 
 export function HeroProof() {
   return (
-    <div className="hero-proof" aria-label="Synthetic invoice-service example change impact scan and dashboard receipt">
+    <div className="hero-proof" aria-label="Sample invoice-service repo change impact scan and dashboard receipt">
       <div className="hero-proof-action">
         <ArtifactPreview id="scanImpact" />
       </div>
@@ -17,14 +17,14 @@ export function HeroProof() {
               decoding="async"
               className="evidence-frame-media"
               src="/product/dashboard-hotspots.webp"
-              alt="Ledgerful local dashboard Hotspots page with file risk badges for the synthetic invoice-service example"
+              alt="Ledgerful local dashboard Hotspots page with file risk badges for the sample invoice-service repo"
               width={1440}
               height={900}
             />
           </picture>
           <figcaption className="evidence-frame-meta">
             <span className="evidence-frame-caption">
-              {captureTag} dashboard · synthetic invoice-service example · {captureDate}
+              {captureTag} dashboard · sample invoice-service repo · {captureDate}
             </span>
             <span className="evidence-frame-url">{captureDashboardUrl}</span>
           </figcaption>

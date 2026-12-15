@@ -3,8 +3,9 @@
  * Render five static social cards in standalone Chromium.
  * Run npm run generate:og from an installed checkout. Each 1200x630 card
  * uses route metadata, a crop of the genuine dashboard-hotspots screenshot,
- * and one real Ledgerful scan command plus derived result line read from the
- * hosted capture files at generation time.
+ * and one real Ledgerful command plus a verbatim result line read from the
+ * hosted capture files at generation time (the install card shows the doctor
+ * command and the first line of doctor.txt).
  * public/evidence/invoice-og.json records the source crop, digests, and copy.
  */
 

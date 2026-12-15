@@ -32,7 +32,7 @@ export const metadata: Metadata = {
         url: "/og/install.png",
         width: 1200,
         height: 630,
-        alt: "Install the Ledgerful CLI. Ledgerful v0.2.24 with a Hotspots dashboard risk table and a Ledgerful scan command for a synthetic invoice-service example.",
+        alt: "Install the Ledgerful CLI. Ledgerful v0.2.24 with a Hotspots dashboard risk table and a Ledgerful scan command for a sample invoice-service repo.",
       },
     ],
   },
@@ -455,7 +455,7 @@ export default function InstallPage() {
           {`ledgerful --version
 ledgerful verify --health --json`}
         </CodeBlock>
-        <ExpectedOutput caption={`Selected results from ${captureTag} on Linux · synthetic invoice-service example`}>
+        <ExpectedOutput caption={`Sample output from ${captureTag} on Linux · sample invoice-service repo`}>
           <div className="expected-output-grid">
             <div className="expected-output-sample">
               <p className="expected-output-command">{capturedEvidence.version.command}</p>
@@ -472,8 +472,8 @@ ledgerful verify --health --json`}
           </div>
           <p className="expected-output-extra">
             <code>ledgerful doctor</code> reports the environment and index
-            health. These results are from the synthetic invoice-service
-            example captured on {captureDate}. Read the{" "}
+            health. These results are from the sample invoice-service
+            repo captured on {captureDate}. Read the{" "}
             <a href={captureReceiptUrl} className="inline-link">capture receipt</a>{" "}
             or open the{" "}
             <a href={captureRunUrl} className="inline-link">hosted capture run</a>.

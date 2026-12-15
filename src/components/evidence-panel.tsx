@@ -9,7 +9,7 @@ import {
 
 export function EvidencePanel() {
   return (
-    <div className="evidence-panel" aria-label="Selected CLI results for the synthetic invoice-service example">
+    <div className="evidence-panel" aria-label="Sample CLI output from the sample invoice-service repo">
       {panelOrder.map((id) => {
         const panel = capturedEvidence[id];
         return (
@@ -39,8 +39,7 @@ export function EvidencePanel() {
       })}
       <p className="evidence-caption">
         <span>
-          Selected fields from the <strong>{captureTag}</strong> Linux capture
-          of the synthetic invoice-service example on {captureDate}.{" "}
+          Sample output from <strong>{captureTag}</strong> on Linux · sample invoice-service repo · {captureDate}.{" "}
           <a href={captureReceiptUrl} className="inline-link">Capture receipt</a>
           {" · "}
           <a href={captureRunUrl} className="inline-link">View the hosted capture run</a>.

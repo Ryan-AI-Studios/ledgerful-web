@@ -21,7 +21,7 @@ export const metadata: Metadata = {
         url: "/og/architecture.png",
         width: 1200,
         height: 630,
-        alt: "How Ledgerful works locally. Ledgerful v0.2.24 with a Hotspots dashboard risk table and a Ledgerful scan command for a synthetic invoice-service example.",
+        alt: "How Ledgerful works locally. Ledgerful v0.2.24 with a Hotspots dashboard risk table and a Ledgerful scan command for a sample invoice-service repo.",
       },
     ],
   },
@@ -145,8 +145,8 @@ export default function ArchitecturePage() {
           title="What goes in, what runs locally, what comes out."
         >
           The workflow starts with your Git repository. The examples below
-          show change impact and verification from a synthetic invoice-service
-          example and signed artifacts from a dated July 2026 export.
+          show change impact and verification from a sample invoice-service
+          repo and signed artifacts from a dated July 2026 export.
         </SectionHeading>
 
         <div className="surface-strip surface-strip--3">
@@ -219,7 +219,7 @@ export default function ArchitecturePage() {
           The {captureTag} <a href={captureReceiptUrl} className="inline-link">capture receipt</a>{" "}
           and the <a href={captureRunUrl} className="inline-link">hosted capture run</a>{" "}
           record the change impact scan and the verification commands for the same revision of
-          the synthetic invoice-service example. The signed provenance record and evidence export
+          the sample invoice-service repo. The signed provenance record and evidence export
           manifest are from the July 2026 sample-soc2 export, not this capture. Follow the{" "}
           <Link href="/docs/dashboard#change-evidence" className="inline-link">Change Evidence walkthrough</Link>{" "}
           to inspect a revision, or use the{" "}

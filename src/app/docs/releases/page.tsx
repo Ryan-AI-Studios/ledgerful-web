@@ -43,13 +43,12 @@ export default function DocsReleasesPage() {
           </p>
           <p className="u-space-top-12">
             <strong>Install from a known release:</strong> Download and verify
-            the tagged prebuilt archive below. If an archive install fails,
-            the one-line installers can fall back to the current{" "}
-            <code>main</code> branch. For a deliberate source build, see the{" "}
-            <Link href="/docs/cli" className="inline-link">
-              CLI install page
-            </Link>{" "}
-            for instructions using <code>cargo install --git</code>.
+            the tagged prebuilt archive below. If you need to compile Ledgerful,
+            follow the{" "}
+            <Link href="/docs/cli#cargo-source" className="inline-link">
+              Cargo source-build steps
+            </Link>
+            .
           </p>
           <p className="u-space-top-12">
             <strong>OS code signing status:</strong> Windows Authenticode and

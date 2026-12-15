@@ -4552,8 +4552,7 @@ code {
   align-items: flex-start;
 }
 
-/* Install CTA (install-command.tsx): compact icon-copy pairing in the hero,
-   full terminal block in the closing CTA. */
+/* Source command on the install guide. */
 .install-command {
   display: flex;
   flex-wrap: wrap;
@@ -4565,10 +4564,6 @@ code {
   flex-direction: column;
   align-items: flex-start;
   gap: 16px;
-}
-
-.install-command--expanded .button-primary {
-  width: auto;
 }
 
 .install-command-copy {
@@ -4609,20 +4604,6 @@ code {
 .install-command--expanded .install-command-copy:disabled:hover {
   background: transparent;
   color: oklch(0.78 0.01 216);
-}
-
-.install-command-copy--icon {
-  width: 44px;
-  padding: 0;
-  flex-shrink: 0;
-}
-
-/* Keep the compact Install link at its natural width beside the icon copy
-   button even where the shared 640px rule below forces .button-primary to
-   100% width for other, single-button hero patterns on other pages. */
-.install-command--compact .button-primary {
-  width: auto;
-  flex: 1 1 auto;
 }
 
 .install-command--expanded .install-command-copy {

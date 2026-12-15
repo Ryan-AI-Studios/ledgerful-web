@@ -1,9 +1,39 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 
-import { verifyReviewedPreviewConfig } from "../scripts/lib/reviewed-preview-config.mjs";
+import { reviewedPreviewFramework, verifyReviewedPreviewConfig } from "../scripts/lib/reviewed-preview-config.mjs";
 
 import { previewConfigFixture } from "./fixtures/reviewed-preview-config.mjs";
+
+const REQUALIFY = "A next bump needs the reviewed Preview output re-qualified on the protected validator.";
+const EXACT = "package.json dependencies.next must be an exact version with no range prefix (such as ^, ~, >=, or a wildcard).";
+
+function readRepoJson(name) {
+  return JSON.parse(readFileSync(new URL(`../${name}`, import.meta.url), "utf8"));
+}
+
+function fixtureFrameworkVersion() {
+  return previewConfigFixture("a".repeat(40), ["/"]).framework.version;
+}
+
+function assertNextVersionParity({ packageJson, packageLock, validatorVersion, fixtureVersion }) {
+  const declared = packageJson?.dependencies?.next;
+  assert.equal(typeof declared, "string", `package.json dependencies.next is missing. ${EXACT} ${REQUALIFY}`);
+  assert.match(declared, /^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/,
+    `package.json dependencies.next is ${JSON.stringify(declared)}. ${EXACT} ${REQUALIFY}`);
+  const lockRoot = packageLock?.packages?.[""]?.dependencies?.next;
+  const lockInstalled = packageLock?.packages?.["node_modules/next"]?.version;
+  const mismatches = [
+    ["the reviewed Preview validator", validatorVersion],
+    ["the reviewed Preview config fixture", fixtureVersion],
+    ['package-lock.json packages[""].dependencies.next', lockRoot],
+    ['package-lock.json packages["node_modules/next"].version', lockInstalled],
+  ].filter(([, value]) => value !== declared);
+  assert.deepEqual(mismatches, [], `next version parity mismatch: package.json dependencies.next is ${declared}, but ` +
+    `${mismatches.map(([label, value]) => `${label} is ${JSON.stringify(value)}`).join(", ")}. ${REQUALIFY}`);
+  return declared;
+}
 
 function fixture() {
   return {
@@ -82,5 +112,37 @@ test("rejects changed image, override, framework and schedule metadata", () => {
     const { config, inputs } = fixture();
     change(config);
     assert.throws(() => verifyReviewedPreviewConfig(config, inputs), diagnostic);
+  }
+});
+
+test("pins package.json and package-lock next to the reviewed Preview framework version", () => {
+  const version = assertNextVersionParity({
+    packageJson: readRepoJson("package.json"),
+    packageLock: readRepoJson("package-lock.json"),
+    validatorVersion: reviewedPreviewFramework.version,
+    fixtureVersion: fixtureFrameworkVersion(),
+  });
+  assert.equal(version, reviewedPreviewFramework.version);
+});
+
+test("rejects a next bump, range prefix or lockfile divergence with re-qualification guidance", () => {
+  const base = () => ({
+    packageJson: readRepoJson("package.json"),
+    packageLock: readRepoJson("package-lock.json"),
+    validatorVersion: reviewedPreviewFramework.version,
+    fixtureVersion: fixtureFrameworkVersion(),
+  });
+  const cases = [
+    [(v) => { v.packageJson.dependencies.next = "16.6.0"; }, /re-qualified on the protected validator/],
+    [(v) => { v.packageJson.dependencies.next = "^16.5.0"; }, /exact version.*re-qualified on the protected validator/],
+    [(v) => { v.validatorVersion = "16.6.0"; }, /reviewed Preview validator.*re-qualified on the protected validator/],
+    [(v) => { v.fixtureVersion = "16.6.0"; }, /reviewed Preview config fixture.*re-qualified on the protected validator/],
+    [(v) => { v.packageLock.packages[""].dependencies.next = "16.4.0"; }, /package-lock\.json.*re-qualified on the protected validator/],
+    [(v) => { v.packageLock.packages["node_modules/next"].version = "16.4.0"; }, /package-lock\.json.*re-qualified on the protected validator/],
+  ];
+  for (const [mutate, diagnostic] of cases) {
+    const values = base();
+    mutate(values);
+    assert.throws(() => assertNextVersionParity(values), diagnostic);
   }
 });

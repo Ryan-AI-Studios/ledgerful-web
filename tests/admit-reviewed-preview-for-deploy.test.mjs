@@ -1,7 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { EventEmitter } from 'node:events';
-import { mkdtemp, readFile, readdir, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import { join } from 'node:path';
 import { Readable } from 'node:stream';
@@ -18,6 +18,7 @@ import {
 import { repository, repositoryApi } from '../scripts/lib/deployment-target.mjs';
 import { reviewedPreviewRepositoryId as repoId, reviewedPreviewWorkflowPath as sealerPath } from
   '../scripts/lib/reviewed-preview-source.mjs';
+import { encodeReviewedPreviewDeployHandoff } from '../scripts/reviewed-preview-deploy-handoff.mjs';
 
 const archiveBytes = Buffer.from('artifact payload');
 const zipDigest = createHash('sha256').update(archiveBytes).digest('hex');
@@ -264,11 +265,16 @@ test('legacy 40-character token still passes and reaches provider reads', async 
   assert.equal(JSON.stringify(result).includes(legacyToken), false);
 });
 
-test('Bearer b64token grammar accepts padded and 4096-character tokens and reaches provider reads', async (t) => {
+test('Bearer b64token grammar accepts padded, URI-symbol and 4096-character tokens and reaches provider reads', async (t) => {
   const paddedToken = fabricatedPrefix + 'fixture==';
   const maximalToken = fabricatedPrefix + 'A'.repeat(4096 - fabricatedPrefix.length);
   assert.equal(maximalToken.length, 4096);
-  for (const [label, value] of [['padded', paddedToken], ['4096 characters', maximalToken]]) {
+  const uriSymbolTokens = [
+    ['tilde', fabricatedPrefix + 'fixture~tail'],
+    ['plus', fabricatedPrefix + 'fixture+tail'],
+    ['slash', fabricatedPrefix + 'fixture/tail'],
+  ];
+  for (const [label, value] of [['padded', paddedToken], ['4096 characters', maximalToken], ...uriSymbolTokens]) {
     const f = await fixture(t, { token: value });
     const result = await admitReviewedPreviewForDeploy(f.params, f.deps);
     assert.equal(f.calls.includes('pulls/10'), true, label);
@@ -357,23 +363,111 @@ test('bad token reports stage token while other input failures report inputs bef
 });
 
 test('cleanup failure preserves an earlier failure and its stage, and reports package when alone', async (t) => {
-  const original = await fixture(t, { token: currentToken, expired: true });
-  await assert.rejects(admitReviewedPreviewForDeploy(original.params, {
-    ...original.deps,
-    remove: async () => { throw new Error('synthetic cleanup failure'); },
-  }), (error) => {
-    assert.equal(reviewedPreviewFailureStage(error), 'artifact');
-    assert.equal(error.message, 'Artifact coordinates do not match this workflow run');
-    assert.equal(error.message.includes('cleanup'), false);
-    return true;
-  });
+  for (const { label, changes, stage, message } of [
+    { label: 'transfer', changes: { zipExit: 1 }, stage: 'transfer',
+      message: 'GitHub sealed ZIP transfer failed' },
+    { label: 'attestation', changes: { attestationExit: 1 }, stage: 'attestation',
+      message: 'GitHub Preview attestation verification failed' },
+    { label: 'identity-changed', changes: { reviewChanged: true }, stage: 'identity-changed',
+      message: 'Reviewed Preview identity changed during admission' },
+  ]) {
+    const f = await fixture(t, { token: currentToken, ...changes });
+    let removeCalls = 0;
+    await assert.rejects(admitReviewedPreviewForDeploy(f.params, {
+      ...f.deps,
+      remove: async () => {
+        removeCalls += 1;
+        throw new Error('synthetic cleanup failure');
+      },
+    }), (error) => {
+      assert.equal(reviewedPreviewFailureStage(error), stage, label);
+      assert.equal(error.message, message, label);
+      assert.equal(error.message.includes('cleanup'), false, label);
+      return true;
+    });
+    assert.equal(removeCalls, 1, label);
+    assert.equal((await readdir(f.directory))
+      .filter((name) => name.startsWith('admit-reviewed-preview-')).length, 1, label);
+  }
   const cleanupOnly = await fixture(t, { token: currentToken });
+  let cleanupOnlyCalls = 0;
   await assert.rejects(admitReviewedPreviewForDeploy(cleanupOnly.params, {
     ...cleanupOnly.deps,
-    remove: async () => { throw new Error('synthetic cleanup failure'); },
+    remove: async () => {
+      cleanupOnlyCalls += 1;
+      throw new Error('synthetic cleanup failure');
+    },
   }), (error) => {
     assert.equal(reviewedPreviewFailureStage(error), 'package');
     assert.equal(error.message, 'synthetic cleanup failure');
+    return true;
+  });
+  assert.equal(cleanupOnlyCalls, 1);
+});
+
+test('stage helper rejects unknown stage names before running the action', async () => {
+  let calls = 0;
+  await assert.rejects(atReviewedPreviewStage('mistyped', async () => {
+    calls += 1;
+    return 'synthetic result';
+  }), /Unknown reviewed Preview failure stage/);
+  assert.equal(calls, 0);
+  const result = await atReviewedPreviewStage('inputs', async () => {
+    calls += 1;
+    return 'synthetic result';
+  });
+  assert.equal(result, 'synthetic result');
+  assert.equal(calls, 1);
+});
+
+test('prepare job step reports inputs, package, and output failures with injected admit', async (t) => {
+  let admitCalled = false;
+  await assert.rejects(runReviewedPreviewJobStep('prepare', {}, async () => {
+    admitCalled = true;
+  }), (error) => {
+    assert.equal(reviewedPreviewFailureStage(error), 'inputs');
+    assert.equal(error.message, 'Expected a protected Preview handoff');
+    return true;
+  });
+  assert.equal(admitCalled, false);
+
+  await assert.rejects(runReviewedPreviewJobStep('prepare', {
+    PREVIEW_PREFLIGHT_HANDOFF: 'synthetic-handoff',
+  }, async () => {}), (error) => {
+    assert.equal(reviewedPreviewFailureStage(error), 'package');
+    assert.equal(error.message, 'Protected Preview package was not retained');
+    return true;
+  });
+
+  const root = await mkdtemp(join(os.tmpdir(), 'preview-job-step-test-'));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const checkout = join(root, 'checkout');
+  const runnerTemp = join(root, 'runner-temp');
+  const frozen = join(root, 'frozen');
+  await mkdir(checkout);
+  await mkdir(runnerTemp);
+  await mkdir(frozen);
+  const heldArchive = join(root, 'held-site.tgz');
+  const payload = Buffer.alloc(100, 7);
+  await writeFile(heldArchive, payload);
+  const heldDigest = createHash('sha256').update(payload).digest('hex');
+  const retainedInput = {
+    verified: { ...handoffResult.verified, archive: { name: 'site.tgz', bytes: payload.length, sha256: heldDigest } },
+    sealedArtifact: handoffResult.sealedArtifact,
+  };
+  const handoff = encodeReviewedPreviewDeployHandoff(retainedInput);
+  const output = join(root, 'github-output');
+  await assert.rejects(runReviewedPreviewJobStep('prepare', {
+    PREVIEW_PREFLIGHT_HANDOFF: handoff,
+    PREVIEW_TRUSTED_CHECKOUT: checkout,
+    RUNNER_TEMP: runnerTemp,
+    GITHUB_ENV: 'not-absolute',
+    GITHUB_OUTPUT: output,
+  }, async (env, onVerified) => {
+    await onVerified(retainedInput, { archive: heldArchive, frozen });
+  }), (error) => {
+    assert.equal(reviewedPreviewFailureStage(error), 'output');
+    assert.equal(error.message, 'Expected a runner command file');
     return true;
   });
 });

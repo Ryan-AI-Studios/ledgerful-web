@@ -53,6 +53,7 @@ export function tagReviewedPreviewFailure(failure, stage) {
 }
 
 export async function atReviewedPreviewStage(stage, action) {
+  if (!reviewedPreviewStages.has(stage)) throw Error('Unknown reviewed Preview failure stage');
   try {
     return await action();
   } catch (failure) {

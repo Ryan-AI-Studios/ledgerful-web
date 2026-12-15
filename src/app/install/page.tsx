@@ -9,9 +9,10 @@ import { StatusPill } from "@/components/status-pill";
 import {
   BINSTALL_COMMAND,
   BREW_COMMAND,
-  INSTALL_COMMAND,
   QUARANTINE_BYPASS,
   SCOOP_COMMANDS,
+  SOURCE_TOOLCHAIN_SETUP,
+  SOURCE_TOOLCHAIN_URL,
   packageChannels,
   scriptChannels,
   type InstallChannel,
@@ -132,7 +133,14 @@ function ChannelCard({ channel }: { channel: InstallChannel }) {
       <p className="install-channel-summary">{channel.summary}</p>
       {channel.prereq ? (
         <p className="install-channel-prereq">
-          Prerequisite: {channel.prereq}
+          Prerequisite:{" "}
+          {channel.prereqHref ? (
+            <a className="inline-link" href={channel.prereqHref} target="_blank" rel="noopener noreferrer">
+              {channel.prereq}<span className="sr-only"> (opens in new tab)</span>
+            </a>
+          ) : (
+            channel.prereq
+          )}
         </p>
       ) : null}
       {commandBlock ? (
@@ -205,24 +213,34 @@ export default function InstallPage() {
           {launchTruth.facts.release.tag} · macOS, Linux, Windows · package managers and prebuilt binaries
           · no hosted account required.
         </p>
-        <div className="install-hero-command">
-          <InstallCommand variant="expanded" showLink={false} />
-        </div>
         <div className="install-hero-meta">
           <span className="status-pill status-available">Available</span>
           <span className="status-pill status-runs-locally">Runs locally</span>
           <span className="install-hero-prereq">
-            Source install needs Rust 1.85+ via{" "}
+            To build from source, use{" "}
             <a
               href="https://rustup.rs"
               target="_blank"
               rel="noopener noreferrer"
               className="inline-link"
             >
-              rustup.rs
+              rustup<span className="sr-only"> (opens in new tab)</span>
             </a>
-            . Homebrew and cargo binstall install prebuilt release binaries.
+            . Run <code>{SOURCE_TOOLCHAIN_SETUP}</code> first. Replace{" "}
+            <code>VERSION</code> in each command with the Rust version in{" "}
+            <a
+              href={SOURCE_TOOLCHAIN_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-link"
+            >
+              Ledgerful&apos;s toolchain file<span className="sr-only"> (opens in new tab)</span>
+            </a>
+            .
           </span>
+        </div>
+        <div className="install-hero-command">
+          <InstallCommand />
         </div>
         <p className="install-hero-result">
           Expected result: a <code>ledgerful</code> binary on your PATH, ready to
@@ -284,7 +302,7 @@ export default function InstallPage() {
             </Link>{" "}
             for a manual SHA-256 check. A missing archive or failed verification
             stops the direct install. To build from source, follow the{" "}
-            <Link href="/docs/cli" className="inline-link">
+            <Link href="/docs/cli#cargo-source" className="inline-link">
               Cargo source-install instructions
             </Link>
             .
@@ -397,9 +415,12 @@ export default function InstallPage() {
           <div className="step-body">
             <p>
               Prefer a package manager or prebuilt path when you want a release
-              binary without a full workspace compile. Use the source cargo
-              install when you need a custom feature build. Crates.io is not used
-              for distribution.
+              binary without a full workspace compile. For a source build, use
+              the{" "}
+              <Link href="/docs/cli#cargo-source" className="inline-link">
+                Cargo instructions for the pinned Rust toolchain
+              </Link>
+              .
             </p>
           </div>
         </div>
@@ -411,9 +432,6 @@ export default function InstallPage() {
         </CodeBlock>
         <CodeBlock caption="install · cargo binstall · any platform with cargo-binstall">
           {BINSTALL_COMMAND}
-        </CodeBlock>
-        <CodeBlock caption="install · cargo · source build · ~3–6 min on first run">
-          {INSTALL_COMMAND}
         </CodeBlock>
         <ExpectedOutput caption="Expected result">
           <p>

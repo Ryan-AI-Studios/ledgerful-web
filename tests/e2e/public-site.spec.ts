@@ -1176,6 +1176,8 @@ test("install page copies only the locked source command in the hero and source 
 
   const expected = "cargo +VERSION install --git https://github.com/Ryan-AI-Studios/Ledgerful --bin ledgerful --locked";
   const readClipboard = () => page.evaluate(() => navigator.clipboard.readText());
+  const writeClipboard = (text: string) =>
+    page.evaluate((value) => navigator.clipboard.writeText(value), text);
   expect(await readClipboard()).toBe(expected);
   const sourceCard = page.locator('[data-channel="cargo-source"]');
   await expect(sourceCard.getByRole("link")).toHaveAttribute(
@@ -1184,6 +1186,9 @@ test("install page copies only the locked source command in the hero and source 
   );
   await expect(sourceCard.getByRole("link")).toHaveAttribute("target", "_blank");
   await expect(sourceCard.getByRole("link")).toHaveAttribute("rel", "noopener noreferrer");
+  const sentinel = "ledgerful-clipboard-sentinel";
+  await writeClipboard(sentinel);
+  expect(await readClipboard()).toBe(sentinel);
   await sourceCard.getByRole("button", { name: "Copy command for Cargo (source)" }).click();
   await expect(sourceCard.getByRole("button", { name: "Copied for Cargo (source)" })).toBeVisible();
   expect(await readClipboard()).toBe(expected);

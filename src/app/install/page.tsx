@@ -224,7 +224,7 @@ export default function InstallPage() {
               rel="noopener noreferrer"
               className="inline-link"
             >
-              rustup
+              rustup<span className="sr-only"> (opens in new tab)</span>
             </a>
             . Run <code>{SOURCE_TOOLCHAIN_SETUP}</code> first. Replace{" "}
             <code>VERSION</code> in each command with the Rust version in{" "}

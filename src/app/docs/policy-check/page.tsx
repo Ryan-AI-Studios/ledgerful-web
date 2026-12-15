@@ -337,7 +337,7 @@ ledgerful policy check --pr origin/main...HEAD --format json`}
           </table>
         </div>
         <p className="doc-caption">
-          Replace <code>VERSION</code> in the example with the Rust version in{" "}
+          Replace <code>VERSION</code> in the example with the Rust version referenced in{" "}
           <Link href="/docs/cli#cargo-source" className="inline-link">
             the source-build guide
           </Link>

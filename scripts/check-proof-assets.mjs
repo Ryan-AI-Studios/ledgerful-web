@@ -35,7 +35,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const root = path.join(__dirname, "..");
+const root = process.argv[2] ? path.resolve(process.argv[2]) : path.join(__dirname, "..");
 
 const hardErrors = [];
 const notes = [];
@@ -128,7 +128,11 @@ for (const [publicPath, artifactFile, receiptEntry] of expectedRawFiles) {
   if (digest !== RAW_FILE_DIGESTS[basename]) {
     provenanceErrors.push(`${publicPath}: copied raw file digest differs from pinned v2 artifact`);
   }
-  if (receiptEntry && (receiptEntry.sha256 !== digest || receiptEntry.size !== bytes.length)) {
+  if (artifactFile === "receipt.json") {
+    if (receipt.rawFiles?.[artifactFile] !== undefined) {
+      provenanceErrors.push(`${publicPath}: receipt must not list itself in receipt.rawFiles`);
+    }
+  } else if (!receiptEntry || receiptEntry.sha256 !== digest || receiptEntry.size !== bytes.length) {
     provenanceErrors.push(`${publicPath}: copied raw file does not match receipt entry ${artifactFile}`);
   }
   const recorded = captureProvenance.files?.find((entry) => entry.path === publicPath);
@@ -451,11 +455,6 @@ if (evidenceModule) {
   if (verifyHealth.ok !== true || verifyHealth.ledger?.clean !== true || verifyHealth.ledger?.stalePending !== false || verifyHealth.ledger?.noImpactReport !== false) {
     exhibitErrors.push("verify-health.json no longer shows the clean v2 verification health shape");
   }
-  if (JSON.stringify(capturedEvidence.verifyHealth.lines).includes("Warnings = 4") ||
-      JSON.stringify(capturedEvidence.verifyHealth.lines).includes("Ledger clean = false")) {
-    exhibitErrors.push("verify health panel still displays old capture values");
-  }
-
   const scanCaption = `${artifactPreviews.scanImpact.caption} ${artifactPreviews.scanImpact.sourceLabel}`;
   if (artifactPreviews.scanImpact.sourceLabel !== receiptCommand(receipt, "scan-impact")) {
     exhibitErrors.push("scan impact source label is not the exact receipt command");

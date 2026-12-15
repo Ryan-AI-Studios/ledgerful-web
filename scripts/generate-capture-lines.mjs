@@ -21,7 +21,7 @@ export const ROOT = path.resolve(__dirname, "..");
 export async function buildCaptureLines(root = ROOT) {
   const sources = await readCaptureLinesSources(root);
   const lines = deriveCaptureLines(sources);
-  return {
+  const payload = {
     schemaVersion: 2,
     kind: "hosted-invoice-capture-v2-lines",
     generatedBy: "scripts/generate-capture-lines.mjs",
@@ -43,17 +43,18 @@ export async function buildCaptureLines(root = ROOT) {
     doctor: lines.doctor,
     scanImpact: lines.scanImpact,
   };
+  for (const [name, meta] of Object.entries(payload.sourceFiles)) {
+    const expected = RAW_FILE_DIGESTS[name];
+    if (!expected || meta.sha256 !== expected) {
+      throw new Error(`${name}: raw source digest ${meta.sha256} does not match pinned ${expected}`);
+    }
+  }
+  return payload;
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const root = process.argv[2] ? path.resolve(process.argv[2]) : ROOT;
   const payload = await buildCaptureLines(root);
-  for (const [name, meta] of Object.entries(payload.sourceFiles)) {
-    const expected = RAW_FILE_DIGESTS[name];
-    if (expected && meta.sha256 !== expected) {
-      throw new Error(`${name}: raw source digest ${meta.sha256} does not match pinned ${expected}`);
-    }
-  }
   const out = path.join(root, "public/evidence/capture-lines.json");
   await writeFile(out, JSON.stringify(payload, null, 2) + "\n", "utf8");
   console.log(`[generate-capture-lines] wrote ${path.relative(root, out)}`);

@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { spawnSync } from "node:child_process";
+import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
@@ -26,6 +28,27 @@ import { readInvoiceCardContent } from "../scripts/lib/invoice-proof-cards.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const pub = (...parts) => path.join(root, "public", ...parts);
+const proofAssetsScript = fileURLToPath(
+  new URL("../scripts/check-proof-assets.mjs", import.meta.url),
+);
+const captureHygieneScript = fileURLToPath(
+  new URL("../scripts/check-capture-hygiene.mjs", import.meta.url),
+);
+
+async function copyGateRepo() {
+  const dir = await mkdtemp(path.join(tmpdir(), "ledgerful-gate-negative-"));
+  await cp(path.join(root, "src"), path.join(dir, "src"), { recursive: true });
+  await cp(path.join(root, "public"), path.join(dir, "public"), { recursive: true });
+  await cp(path.join(root, "scripts"), path.join(dir, "scripts"), { recursive: true });
+  return dir;
+}
+
+function runCaptureGates(dir) {
+  const options = { cwd: dir, encoding: "utf8", maxBuffer: 10 * 1024 * 1024 };
+  const hygiene = spawnSync(process.execPath, [captureHygieneScript], options);
+  const proofAssets = spawnSync(process.execPath, [proofAssetsScript, dir], options);
+  return { hygiene, proofAssets };
+}
 
 test("v2 raw capture files are byte-identical to the pinned hosted artifact", async () => {
   for (const [name, expected] of Object.entries(RAW_FILE_DIGESTS)) {
@@ -274,4 +297,183 @@ test("July 2026 sample archive remains byte-identical and labelled separately", 
     sha256(zip),
     "b682e0570f322dcd91ea3ee0db6487cceeeb8d7152d986852291bb9b70da3edc",
   );
+});
+
+test("verifyVerbatimExcerpt rejects empty, marker-only and malformed excerpts while accepting valid ones", async () => {
+  const sources = await readCaptureLinesSources(root);
+  const checkedIn = JSON.parse(
+    await readFile(pub("evidence", "capture-lines.json"), "utf8"),
+  );
+  const verifyHealthText = await readFile(pub("evidence", "verify-health.json"), "utf8");
+  const evidence = await loadCapturedEvidence(root);
+
+  // Valid excerpts in use.
+  assert.deepEqual(verifyVerbatimExcerpt(checkedIn.version, sources.versionText, "version"), []);
+  assert.deepEqual(verifyVerbatimExcerpt(checkedIn.doctor, sources.doctorText, "doctor"), []);
+  assert.deepEqual(
+    verifyVerbatimExcerpt(checkedIn.scanImpact, sources.scanImpactText, "scanImpact"),
+    [],
+  );
+  assert.deepEqual(
+    verifyVerbatimExcerpt(
+      evidence.capturedEvidence.verifyHealth.lines,
+      verifyHealthText,
+      "verifyHealth",
+    ),
+    [],
+  );
+
+  // Empty array fails.
+  assert.deepEqual(
+    verifyVerbatimExcerpt([], sources.doctorText, "empty"),
+    ["empty: displayed excerpt is empty"],
+  );
+  assert.throws(
+    () => assertVerbatimExcerpt([], sources.doctorText, "empty"),
+    /displayed excerpt is empty/,
+  );
+
+  // Ellipsis-only arrays fail.
+  for (const lines of [["…"], ["…", "…"]]) {
+    const errors = verifyVerbatimExcerpt(lines, sources.doctorText, "ellipsis-only");
+    assert.equal(errors.length, 1);
+    assert.match(errors[0], /only omission markers/);
+  }
+
+  // Leading and trailing markers fail.
+  const leading = verifyVerbatimExcerpt(
+    ["…", ...checkedIn.doctor],
+    sources.doctorText,
+    "leading",
+  );
+  assert.equal(leading.length, 1);
+  assert.match(leading[0], /must not start with a "…" omission marker/);
+  const trailing = verifyVerbatimExcerpt(
+    [...checkedIn.doctor, "…"],
+    sources.doctorText,
+    "trailing",
+  );
+  assert.equal(trailing.length, 1);
+  assert.match(trailing[0], /must not end with a "…" omission marker/);
+
+  // Consecutive markers fail.
+  const consecutive = verifyVerbatimExcerpt(
+    [...checkedIn.doctor.slice(0, 2), "…", "…", ...checkedIn.doctor.slice(3)],
+    sources.doctorText,
+    "consecutive",
+  );
+  assert.ok(consecutive.some((error) => /consecutive "…" omission markers/.test(error)));
+
+  // A superfluous marker between contiguous blocks fails with the right message.
+  const superfluous = verifyVerbatimExcerpt(
+    ["  Must-touch files:", "…", "    - src/report.ts"],
+    sources.scanImpactText,
+    "superfluous",
+  );
+  assert.equal(superfluous.length, 1);
+  assert.match(superfluous[0], /superfluous "…" omission marker between contiguous blocks/);
+  assert.doesNotMatch(superfluous[0], /non-contiguous/);
+
+  // A missing marker between non-contiguous displayed rows still fails.
+  const unmarked = verifyVerbatimExcerpt(
+    ["  Must-touch files:", "  Top callers (hop · status · evidence):"],
+    sources.scanImpactText,
+    "unmarked",
+  );
+  assert.ok(unmarked.some((error) => /does not appear verbatim/.test(error)));
+});
+
+test("loadCapturedEvidence preserves dollar replacement patterns from imported JSON", async () => {
+  const dir = await mkdtemp(path.join(tmpdir(), "ledgerful-captured-evidence-"));
+  try {
+    await mkdir(path.join(dir, "src", "components"), { recursive: true });
+    await mkdir(path.join(dir, "data"), { recursive: true });
+    const tricky = { value: "$& $' $` $$ $1" };
+    await writeFile(path.join(dir, "data", "tricky.json"), JSON.stringify(tricky));
+    await writeFile(
+      path.join(dir, "src", "components", "captured-evidence.ts"),
+      'import tricky from "../../data/tricky.json";\n' +
+        'export const matched = "const tricky = ";\n' +
+        "export const value = tricky.value;\n" +
+        "export const matchedIsUntouched = matched;\n",
+    );
+    const loaded = await loadCapturedEvidence(dir);
+    assert.equal(loaded.value, tricky.value);
+    assert.equal(loaded.matchedIsUntouched, "const tricky = ");
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("real capture gates reject tampered, missing and emptied v2 evidence", async () => {
+  const scenarios = [
+    {
+      name: "tampered derivative",
+      mutate: async (dir) => {
+        const file = path.join(dir, "public", "product", "dashboard-hotspots.webp");
+        const bytes = await readFile(file);
+        bytes[bytes.length - 1] ^= 0xff;
+        await writeFile(file, bytes);
+      },
+    },
+    {
+      name: "tampered raw file",
+      mutate: async (dir) => {
+        const file = path.join(dir, "public", "evidence", "scan-impact.txt");
+        await writeFile(file, (await readFile(file, "utf8")) + "\ntampered\n");
+      },
+    },
+    {
+      name: "missing provenance file",
+      mutate: async (dir) => {
+        await rm(path.join(dir, "public", "evidence", "invoice-capture-provenance.json"));
+      },
+    },
+    {
+      name: "emptied provenance",
+      mutate: async (dir) => {
+        await writeFile(
+          path.join(dir, "public", "evidence", "invoice-capture-provenance.json"),
+          "{}\n",
+        );
+      },
+    },
+  ];
+
+  const baselineDir = await copyGateRepo();
+  try {
+    const baseline = runCaptureGates(baselineDir);
+    assert.equal(
+      baseline.hygiene.status,
+      0,
+      `check-capture-hygiene baseline failed:\n${baseline.hygiene.stdout}${baseline.hygiene.stderr}`,
+    );
+    assert.equal(
+      baseline.proofAssets.status,
+      0,
+      `check-proof-assets baseline failed:\n${baseline.proofAssets.stdout}${baseline.proofAssets.stderr}`,
+    );
+  } finally {
+    await rm(baselineDir, { recursive: true, force: true });
+  }
+
+  for (const { name, mutate } of scenarios) {
+    const dir = await copyGateRepo();
+    try {
+      await mutate(dir);
+      const { hygiene, proofAssets } = runCaptureGates(dir);
+      assert.notEqual(
+        hygiene.status,
+        0,
+        `${name}: check-capture-hygiene should fail\n${hygiene.stdout}${hygiene.stderr}`,
+      );
+      assert.notEqual(
+        proofAssets.status,
+        0,
+        `${name}: check-proof-assets should fail\n${proofAssets.stdout}${proofAssets.stderr}`,
+      );
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  }
 });

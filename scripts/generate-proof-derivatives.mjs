@@ -50,7 +50,11 @@ export async function generateProofDerivatives(root = ROOT) {
       throw new Error(`${entry.path}: ${digest} != pinned ${expected}`);
     }
     const receiptEntry = receipt.rawFiles?.[entry.artifactFile];
-    if (receiptEntry && (receiptEntry.sha256 !== digest || receiptEntry.size !== bytes.length)) {
+    if (entry.artifactFile === "receipt.json") {
+      if (receiptEntry !== undefined) {
+        throw new Error(`${entry.path}: receipt.json must not be self-referenced in receipt.rawFiles`);
+      }
+    } else if (!receiptEntry || receiptEntry.sha256 !== digest || receiptEntry.size !== bytes.length) {
       throw new Error(`${entry.path}: does not match receipt.rawFiles.${entry.artifactFile}`);
     }
     files.push({

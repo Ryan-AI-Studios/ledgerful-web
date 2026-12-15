@@ -209,6 +209,25 @@ export function deriveVerificationPanelLines(verifyExecuted) {
  * appear in file order, and skipped raw lines require a "…" marker.
  */
 export function verifyVerbatimExcerpt(displayedLines, rawText, label) {
+  if (!Array.isArray(displayedLines) || displayedLines.length === 0) {
+    return [`${label}: displayed excerpt is empty`];
+  }
+  if (displayedLines.every((line) => line === "…")) {
+    return [`${label}: displayed excerpt contains only omission markers`];
+  }
+  const markerErrors = [];
+  for (let index = 0; index < displayedLines.length; index += 1) {
+    if (displayedLines[index] !== "…") continue;
+    if (index === 0) {
+      markerErrors.push(`${label}: displayed excerpt must not start with a "…" omission marker`);
+    } else if (index === displayedLines.length - 1) {
+      markerErrors.push(`${label}: displayed excerpt must not end with a "…" omission marker`);
+    } else if (displayedLines[index - 1] === "…") {
+      markerErrors.push(`${label}: displayed excerpt must not contain consecutive "…" omission markers`);
+    }
+  }
+  if (markerErrors.length > 0) return markerErrors;
+
   const rawLines = textLines(rawText);
   const errors = [];
   let searchFrom = 0;
@@ -216,10 +235,8 @@ export function verifyVerbatimExcerpt(displayedLines, rawText, label) {
   const blocks = [];
   for (const line of displayedLines) {
     if (line === "…") {
-      if (block.length > 0) {
-        blocks.push(block);
-        block = [];
-      }
+      blocks.push(block);
+      block = [];
       continue;
     }
     block.push(line);
@@ -228,7 +245,6 @@ export function verifyVerbatimExcerpt(displayedLines, rawText, label) {
 
   let previousEnd = -1;
   for (const [blockIndex, lines] of blocks.entries()) {
-    if (lines.length === 0) continue;
     let foundAt = -1;
     for (let start = searchFrom; start + lines.length <= rawLines.length; start += 1) {
       let matches = true;
@@ -251,7 +267,7 @@ export function verifyVerbatimExcerpt(displayedLines, rawText, label) {
       continue;
     }
     if (previousEnd >= 0 && foundAt === previousEnd + 1) {
-      errors.push(`${label}: non-contiguous blocks require a "…" omission marker`);
+      errors.push(`${label}: superfluous "…" omission marker between contiguous blocks`);
     }
     previousEnd = foundAt + lines.length - 1;
     searchFrom = previousEnd + 1;
@@ -337,7 +353,7 @@ export async function loadCapturedEvidence(root) {
   for (const [statement, name, relativePath] of jsonImports) {
     const jsonPath = path.resolve(path.dirname(modulePath), relativePath);
     const json = JSON.parse(await readFile(jsonPath, "utf8"));
-    rewritten = rewritten.replace(statement, `const ${name} = ${JSON.stringify(json)};`);
+    rewritten = rewritten.replace(statement, () => `const ${name} = ${JSON.stringify(json)};`);
   }
   if (/\bfrom\s+"[^"]+\.json"/.test(rewritten)) {
     throw new Error("captured-evidence.ts: unrewritten JSON import");

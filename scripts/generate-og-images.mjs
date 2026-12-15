@@ -247,6 +247,9 @@ async function main() {
     readFile(path.join(REPO_ROOT, "public", RECEIPT_REL)),
     readFile(HOTSPOTS_SOURCE_PATH),
   ]);
+  if (sha256(receiptBytes) !== RAW_FILE_DIGESTS["invoice-capture.json"]) {
+    throw new Error("invoice-capture.json does not match the recorded v2 receipt digest");
+  }
   if (sha256(hotspotsBytes) !== RAW_FILE_DIGESTS["dashboard-hotspots.png"]) {
     throw new Error("dashboard-hotspots.png does not match the recorded v2 screenshot digest");
   }

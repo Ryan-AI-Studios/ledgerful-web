@@ -26,8 +26,10 @@
 // comes from how you capture, not from editing.
 
 import { readFile, readdir } from "node:fs/promises";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import {
+  PRODUCT_DERIVATIVE_DIGESTS,
+  RAW_FILE_DIGESTS,
   deriveVerificationHealthLines,
   deriveVerificationPanelLines,
   loadCapturedEvidence,
@@ -137,7 +139,6 @@ const SCAN_DIRS = [
 
 const EXCLUDE_FILES = new Set([
   join(root, "scripts", "check-capture-hygiene.mjs"),
-  join(root, "scripts", "check-proof-assets.mjs"),
 ]);
 
 const SCAN_EXTENSIONS = new Set([".ts", ".tsx", ".js", ".mjs", ".txt", ".md", ".json"]);
@@ -217,7 +218,8 @@ async function scanFile(filePath) {
   let content;
   try {
     content = await readFile(filePath, "utf8");
-  } catch {
+  } catch (error) {
+    violations.push(`${filePath}: could not be read for capture hygiene (${error.message})`);
     return;
   }
   scanned++;
@@ -248,7 +250,8 @@ async function scanDir(dir) {
   let entries;
   try {
     entries = await readdir(dir, { withFileTypes: true });
-  } catch {
+  } catch (error) {
+    violations.push(`${dir}: could not be read for capture hygiene (${error.message})`);
     return;
   }
   for (const entry of entries) {
@@ -268,31 +271,135 @@ for (const dir of SCAN_DIRS) {
   await scanDir(dir);
 }
 
-// Hosted capture v2 parity: raw files must match provenance, generated lines
-// must match raw text, and displayed lines must stay verbatim. Skip when the
-// v2 capture files are absent (e.g. the isolated launch-truth temp fixture).
+// Hosted capture v2 parity: raw files and derivatives must match the pinned
+// digest constants and provenance, generated lines must match raw text, and
+// displayed lines must stay verbatim. Only a root with neither the provenance
+// file nor src/components/captured-evidence.ts (e.g. the isolated launch-truth
+// temp fixture) may skip this block; any other provenance error is a failure.
 const provenancePath = join(root, "public", "evidence", "invoice-capture-provenance.json");
+const capturedEvidencePath = join(root, "src", "components", "captured-evidence.ts");
+let provenanceText = null;
 let v2Checked = false;
 try {
-  await readFile(provenancePath);
-  v2Checked = true;
-} catch {
-  v2Checked = false;
-}
-if (v2Checked) {
-  try {
-    const publicDir = join(root, "public");
-    const provenance = JSON.parse(await readFile(provenancePath, "utf8"));
-    for (const entry of provenance.files ?? []) {
-      const bytes = await readFile(join(publicDir, entry.path));
-      if (sha256(bytes) !== entry.sha256 || bytes.length !== entry.size) {
-        violations.push(`public/${entry.path}: raw capture copy differs from provenance digest`);
+  provenanceText = await readFile(provenancePath, "utf8");
+} catch (error) {
+  if (error?.code !== "ENOENT") {
+    violations.push(
+      `public/evidence/invoice-capture-provenance.json could not be read (${error.message})`,
+    );
+  } else {
+    let componentPresent = true;
+    try {
+      await readFile(capturedEvidencePath, "utf8");
+    } catch (componentError) {
+      if (componentError?.code === "ENOENT") {
+        componentPresent = false;
+      } else {
+        violations.push(
+          `src/components/captured-evidence.ts could not be read (${componentError.message})`,
+        );
       }
     }
-    for (const entry of provenance.derivatives ?? []) {
-      const bytes = await readFile(join(publicDir, entry.path));
-      if (sha256(bytes) !== entry.sha256 || bytes.length !== entry.size) {
-        violations.push(`public/${entry.path}: derivative differs from provenance digest`);
+    if (componentPresent) {
+      violations.push(
+        "public/evidence/invoice-capture-provenance.json is missing while src/components/captured-evidence.ts is present",
+      );
+    }
+  }
+}
+if (provenanceText !== null) {
+  v2Checked = true;
+  try {
+    const publicDir = join(root, "public");
+    const provenance = JSON.parse(provenanceText);
+    const pinnedRawPaths = Object.keys(RAW_FILE_DIGESTS).map((name) => `evidence/${name}`);
+    const pinnedDerivativePaths = Object.keys(PRODUCT_DERIVATIVE_DIGESTS).map(
+      (name) => `product/${name}`,
+    );
+    if (!Array.isArray(provenance.files) || provenance.files.length === 0) {
+      violations.push("provenance.files must be a non-empty list of copied raw capture files");
+    } else {
+      if (provenance.files.length !== pinnedRawPaths.length) {
+        violations.push(
+          `provenance.files must record exactly ${pinnedRawPaths.length} raw capture files, found ${provenance.files.length}`,
+        );
+      }
+      const seen = new Set();
+      for (const entry of provenance.files) {
+        const entryPath = entry?.path;
+        if (typeof entryPath !== "string" || !pinnedRawPaths.includes(entryPath)) {
+          violations.push(
+            `provenance.files lists unexpected raw capture path ${JSON.stringify(entryPath)}`,
+          );
+          continue;
+        }
+        if (seen.has(entryPath)) {
+          violations.push(`provenance.files lists duplicate raw capture path ${entryPath}`);
+          continue;
+        }
+        seen.add(entryPath);
+        const pinned = RAW_FILE_DIGESTS[basename(entryPath)];
+        let bytes;
+        try {
+          bytes = await readFile(join(publicDir, entryPath));
+        } catch (error) {
+          violations.push(`public/${entryPath}: raw capture copy could not be read (${error.message})`);
+          continue;
+        }
+        const digest = sha256(bytes);
+        if (entry.sha256 !== pinned || digest !== pinned || bytes.length !== entry.size) {
+          violations.push(
+            `public/${entryPath}: raw capture copy differs from its pinned v2 digest or provenance entry`,
+          );
+        }
+      }
+      for (const expectedPath of pinnedRawPaths) {
+        if (!seen.has(expectedPath)) {
+          violations.push(`provenance.files is missing required raw capture ${expectedPath}`);
+        }
+      }
+    }
+    if (!Array.isArray(provenance.derivatives) || provenance.derivatives.length === 0) {
+      violations.push("provenance.derivatives must be a non-empty list of product derivatives");
+    } else {
+      if (provenance.derivatives.length !== pinnedDerivativePaths.length) {
+        violations.push(
+          `provenance.derivatives must record exactly ${pinnedDerivativePaths.length} product derivatives, found ${provenance.derivatives.length}`,
+        );
+      }
+      const seen = new Set();
+      for (const entry of provenance.derivatives) {
+        const entryPath = entry?.path;
+        if (typeof entryPath !== "string" || !pinnedDerivativePaths.includes(entryPath)) {
+          violations.push(
+            `provenance.derivatives lists unexpected derivative path ${JSON.stringify(entryPath)}`,
+          );
+          continue;
+        }
+        if (seen.has(entryPath)) {
+          violations.push(`provenance.derivatives lists duplicate derivative path ${entryPath}`);
+          continue;
+        }
+        seen.add(entryPath);
+        const pinned = PRODUCT_DERIVATIVE_DIGESTS[basename(entryPath)];
+        let bytes;
+        try {
+          bytes = await readFile(join(publicDir, entryPath));
+        } catch (error) {
+          violations.push(`public/${entryPath}: derivative could not be read (${error.message})`);
+          continue;
+        }
+        const digest = sha256(bytes);
+        if (entry.sha256 !== pinned || digest !== pinned || bytes.length !== entry.size) {
+          violations.push(
+            `public/${entryPath}: derivative differs from its pinned v2 digest or provenance entry`,
+          );
+        }
+      }
+      for (const expectedPath of pinnedDerivativePaths) {
+        if (!seen.has(expectedPath)) {
+          violations.push(`provenance.derivatives is missing required derivative ${expectedPath}`);
+        }
       }
     }
     const expectedLines = await buildCaptureLines(root);
@@ -319,6 +426,14 @@ if (v2Checked) {
       ...verifyVerbatimExcerpt(evidence.capturedEvidence.verifyHealth.lines, verifyHealthBytes.toString("utf8"), "verifyHealth"),
     ]) {
       violations.push(error);
+    }
+    if (JSON.stringify(evidence.capturedEvidence.version.lines) !==
+        JSON.stringify(checkedInLines.version)) {
+      violations.push("version display drifted from capture-lines.json");
+    }
+    if (JSON.stringify(evidence.capturedEvidence.doctor.lines) !==
+        JSON.stringify(checkedInLines.doctor)) {
+      violations.push("doctor display drifted from capture-lines.json");
     }
     if (JSON.stringify(evidence.capturedEvidence.verifyHealth.lines) !==
         JSON.stringify(deriveVerificationHealthLines(verifyHealth))) {

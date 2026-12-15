@@ -15,6 +15,7 @@ const fallbackHeaders = {
 // qualification on the protected validator. Build IDs, concrete pages and
 // their CSP hashes come from the separately checked candidate artifacts.
 const framework = { slug: "nextjs", version: "16.5.0" };
+export { framework as reviewedPreviewFramework };
 const images = {
   domains: [],
   sizes: [640, 750, 828, 1080, 1200, 1920, 2048, 3840, 32, 48, 64, 96, 128, 256, 384],

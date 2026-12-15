@@ -23,11 +23,15 @@ const positiveId = (value) => typeof value === 'string' && /^[1-9][0-9]*$/.test(
   && Number.isSafeInteger(Number(value)) && String(Number(value)) === value;
 const hex = (value, length) => typeof value === 'string' && value.length === length
   && /^[0-9a-f]+$/.test(value);
-const tokenPattern = /^[\x21-\x7e]{1,4096}$/;
-const validToken = (value) => typeof value === 'string' && tokenPattern.test(value);
+// The hosted token's exact shape cannot be observed. It is used only as an
+// HTTP Bearer credential and as a spawned-process environment value without a
+// shell, so RFC 6750 section 2.1's Bearer b64token grammar is the right bound.
+const tokenPattern = /^[A-Za-z0-9._~+/-]+=*$/;
+const validToken = (value) => typeof value === 'string' && value.length >= 1 && value.length <= 4096
+  && tokenPattern.test(value);
 
 const reviewedPreviewStages = new Set([
-  'inputs', 'consumer', 'source', 'artifact', 'transfer',
+  'inputs', 'token', 'consumer', 'source', 'artifact', 'transfer',
   'attestation', 'package', 'identity-changed', 'output',
 ]);
 const reviewedPreviewStageByFailure = new WeakMap();
@@ -144,7 +148,7 @@ function verifyReceipt(command, workflow, receiptPath) {
 export async function admitReviewedPreviewForDeploy({
   caller, runId, attempt, workflowSha, pull, sourceSha, sealedArtifactId, rawArtifactId,
   gh, git, python, trustedCheckout, privateParent, extractorSha256, token, onVerifiedPackage,
-}, { fetchImpl = fetch, run = spawn, verify = verifyRetainedSealedPreview } = {}) {
+}, { fetchImpl = fetch, run = spawn, verify = verifyRetainedSealedPreview, remove = rm } = {}) {
   if (caller?.VERCEL_TOKEN || caller?.VERCEL_AUTOMATION_BYPASS_SECRET
       || process.env.VERCEL_TOKEN || process.env.VERCEL_AUTOMATION_BYPASS_SECRET) {
     throw tagReviewedPreviewFailure(
@@ -155,10 +159,13 @@ export async function admitReviewedPreviewForDeploy({
   } catch (failure) {
     throw tagReviewedPreviewFailure(failure, 'consumer');
   }
+  if (!validToken(token)) {
+    throw tagReviewedPreviewFailure(Error('Invalid reviewed Preview admission inputs'), 'token');
+  }
   if (![runId, attempt, pull, sealedArtifactId, rawArtifactId].every(positiveId) ||
       (onVerifiedPackage !== undefined && typeof onVerifiedPackage !== 'function') ||
       rawArtifactId === sealedArtifactId || !hex(workflowSha, 40) || !hex(sourceSha, 40) ||
-      !hex(extractorSha256, 64) || !validToken(token) ||
+      !hex(extractorSha256, 64) ||
       ![gh, git, python, trustedCheckout, privateParent].every((path) => typeof path === 'string' && isAbsolute(path))) {
     throw tagReviewedPreviewFailure(Error('Invalid reviewed Preview admission inputs'), 'inputs');
   }
@@ -181,6 +188,7 @@ export async function admitReviewedPreviewForDeploy({
 
   const privateDirectory = await atReviewedPreviewStage('transfer', () =>
     mkdtemp(join(privateParent, 'admit-reviewed-preview-')));
+  let bodyFailed = false;
   try {
     const configDir = join(privateDirectory, 'gh-config');
     await atReviewedPreviewStage('transfer', () => mkdir(configDir, { mode: 0o700 }));
@@ -210,8 +218,15 @@ export async function admitReviewedPreviewForDeploy({
     }));
     if (!onVerifiedPackage) await confirmCurrentIdentity();
     return { verified: result, sealedArtifact };
+  } catch (failure) {
+    bodyFailed = true;
+    throw failure;
   } finally {
-    await atReviewedPreviewStage('package', () => rm(privateDirectory, { recursive: true, force: true }));
+    try {
+      await atReviewedPreviewStage('package', () => remove(privateDirectory, { recursive: true, force: true }));
+    } catch (cleanupFailure) {
+      if (!bodyFailed) throw cleanupFailure;
+    }
   }
 }
 

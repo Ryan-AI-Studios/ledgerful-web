@@ -9,7 +9,8 @@ import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-  admitReviewedPreviewForDeploy, reviewedPreviewFailureStage,
+  admitReviewedPreviewForDeploy, atReviewedPreviewStage, reviewedPreviewFailureStage,
+  tagReviewedPreviewFailure,
 } from '../scripts/admit-reviewed-preview-for-deploy.mjs';
 import {
   formatReviewedPreviewJobStepFailure, runReviewedPreviewJobStep,
@@ -30,6 +31,7 @@ const token = 'token_fixture_secret';
 const fabricatedPrefix = ['g', 'h', 's'].join('') + '_';
 const currentToken = fabricatedPrefix + ['123456', ['fixture-header', 'fixture_payload', 'fixture-signature'].join('.')].join('_');
 const legacyToken = fabricatedPrefix + 'x'.repeat(36);
+const invalidFabricatedToken = (character) => fabricatedPrefix + 'fixture' + character + 'tail';
 
 async function fixture(t, changes = {}) {
   const directory = await mkdtemp(join(os.tmpdir(), 'preview-admission-test-'));
@@ -262,23 +264,64 @@ test('legacy 40-character token still passes and reaches provider reads', async 
   assert.equal(JSON.stringify(result).includes(legacyToken), false);
 });
 
-test('unsafe token values are refused as inputs before provider reads without token leakage', async (t) => {
+test('Bearer b64token grammar accepts padded and 4096-character tokens and reaches provider reads', async (t) => {
+  const paddedToken = fabricatedPrefix + 'fixture==';
+  const maximalToken = fabricatedPrefix + 'A'.repeat(4096 - fabricatedPrefix.length);
+  assert.equal(maximalToken.length, 4096);
+  for (const [label, value] of [['padded', paddedToken], ['4096 characters', maximalToken]]) {
+    const f = await fixture(t, { token: value });
+    const result = await admitReviewedPreviewForDeploy(f.params, f.deps);
+    assert.equal(f.calls.includes('pulls/10'), true, label);
+    assert.equal(f.commands.every((command) => command.options.env.GH_TOKEN === value), true, label);
+    assert.equal(JSON.stringify(result).includes(value), false, label);
+  }
+});
+
+test('token-shape refusals report stage token before provider reads without token leakage', async (t) => {
   const f = await fixture(t);
+  const overLength = fabricatedPrefix + 'A'.repeat(4097 - fabricatedPrefix.length);
+  assert.equal(overLength.length, 4097);
   const candidates = [
-    ['space', 'ghs_123456_bad token'],
-    ['tab', 'ghs_123456_bad\ttoken'],
-    ['carriage return', 'ghs_123456_bad\rtoken'],
-    ['line feed', 'ghs_123456_bad\ntoken'],
-    ['NUL', 'ghs_123456_bad\0token'],
-    ['non-ASCII', 'ghs_123456_bad\u00e9token'],
+    ['space', invalidFabricatedToken(' ')],
+    ['tab', invalidFabricatedToken('\t')],
+    ['carriage return', invalidFabricatedToken('\r')],
+    ['line feed', invalidFabricatedToken('\n')],
+    ['NUL', invalidFabricatedToken('\0')],
+    ['non-ASCII', invalidFabricatedToken('\u00e9')],
+    ['dollar', invalidFabricatedToken('$')],
+    ['backtick', invalidFabricatedToken('`')],
+    ['semicolon', invalidFabricatedToken(';')],
+    ['ampersand', invalidFabricatedToken('&')],
+    ['pipe', invalidFabricatedToken('|')],
+    ['colon', invalidFabricatedToken(':')],
+    ['double quote', invalidFabricatedToken('"')],
+    ['single quote', invalidFabricatedToken("'")],
+    ['backslash', invalidFabricatedToken('\\')],
+    ['percent', invalidFabricatedToken('%')],
+    ['hash', invalidFabricatedToken('#')],
+    ['question mark', invalidFabricatedToken('?')],
+    ['less than', invalidFabricatedToken('<')],
+    ['greater than', invalidFabricatedToken('>')],
+    ['comma', invalidFabricatedToken(',')],
+    ['open paren', invalidFabricatedToken('(')],
+    ['close paren', invalidFabricatedToken(')')],
+    ['open brace', invalidFabricatedToken('{')],
+    ['close brace', invalidFabricatedToken('}')],
+    ['at sign', invalidFabricatedToken('@')],
+    ['exclamation', invalidFabricatedToken('!')],
+    ['asterisk', invalidFabricatedToken('*')],
+    ['equals in middle', fabricatedPrefix + 'fixture=tail'],
+    ['bare equals', '=='],
     ['empty', ''],
     ['number', 12345],
     ['object', { value: 'synthetic' }],
-    ['over length bound', 'ghs_123456_' + 'A'.repeat(4096)],
+    ['null', null],
+    ['undefined', undefined],
+    ['over length bound', overLength],
   ];
   for (const [label, value] of candidates) {
     await assert.rejects(admitReviewedPreviewForDeploy({ ...f.params, token: value }, f.deps), (error) => {
-      assert.equal(reviewedPreviewFailureStage(error), 'inputs');
+      assert.equal(reviewedPreviewFailureStage(error), 'token');
       assert.equal(error.message, 'Invalid reviewed Preview admission inputs');
       if (typeof value === 'string' && value.length > 0) {
         assert.equal(error.message.includes(value), false);
@@ -288,6 +331,113 @@ test('unsafe token values are refused as inputs before provider reads without to
   }
   assert.deepEqual(f.calls, []);
   assert.deepEqual(f.commands, []);
+  assert.deepEqual(await readdir(f.directory), []);
+});
+
+test('bad token reports stage token while other input failures report inputs before provider reads', async (t) => {
+  const f = await fixture(t);
+  const badToken = invalidFabricatedToken(' ');
+  await assert.rejects(admitReviewedPreviewForDeploy({ ...f.params, token: badToken }, f.deps), (error) => {
+    assert.equal(reviewedPreviewFailureStage(error), 'token');
+    assert.equal(error.message, 'Invalid reviewed Preview admission inputs');
+    assert.equal(error.message.includes(badToken), false);
+    return true;
+  });
+  assert.deepEqual(f.calls, []);
+  assert.deepEqual(f.commands, []);
+
+  await assert.rejects(admitReviewedPreviewForDeploy({ ...f.params, rawArtifactId: '0200' }, f.deps), (error) => {
+    assert.equal(reviewedPreviewFailureStage(error), 'inputs');
+    assert.equal(error.message, 'Invalid reviewed Preview admission inputs');
+    return true;
+  });
+  assert.deepEqual(f.calls, []);
+  assert.deepEqual(f.commands, []);
+  assert.deepEqual(await readdir(f.directory), []);
+});
+
+test('cleanup failure preserves an earlier failure and its stage, and reports package when alone', async (t) => {
+  const original = await fixture(t, { token: currentToken, expired: true });
+  await assert.rejects(admitReviewedPreviewForDeploy(original.params, {
+    ...original.deps,
+    remove: async () => { throw new Error('synthetic cleanup failure'); },
+  }), (error) => {
+    assert.equal(reviewedPreviewFailureStage(error), 'artifact');
+    assert.equal(error.message, 'Artifact coordinates do not match this workflow run');
+    assert.equal(error.message.includes('cleanup'), false);
+    return true;
+  });
+  const cleanupOnly = await fixture(t, { token: currentToken });
+  await assert.rejects(admitReviewedPreviewForDeploy(cleanupOnly.params, {
+    ...cleanupOnly.deps,
+    remove: async () => { throw new Error('synthetic cleanup failure'); },
+  }), (error) => {
+    assert.equal(reviewedPreviewFailureStage(error), 'package');
+    assert.equal(error.message, 'synthetic cleanup failure');
+    return true;
+  });
+});
+
+test('tagging edge cases preserve first stages and handle primitives and frozen errors', async () => {
+  const tagged = new Error('synthetic already tagged failure');
+  assert.equal(tagReviewedPreviewFailure(tagged, 'inputs'), tagged);
+  assert.equal(tagReviewedPreviewFailure(tagged, 'package'), tagged);
+  assert.equal(reviewedPreviewFailureStage(tagged), 'inputs');
+
+  for (const [label, primitive] of [
+    ['string', 'synthetic primitive failure'], ['number', 0], ['null', null],
+    ['undefined', undefined], ['symbol', Symbol('synthetic')],
+  ]) {
+    assert.equal(tagReviewedPreviewFailure(primitive, 'inputs'), primitive, label);
+    assert.equal(reviewedPreviewFailureStage(primitive), 'unknown', label);
+  }
+  let caughtPrimitive;
+  try {
+    await atReviewedPreviewStage('inputs', () => { throw 'synthetic primitive failure'; });
+  } catch (failure) {
+    caughtPrimitive = failure;
+  }
+  assert.equal(caughtPrimitive, 'synthetic primitive failure');
+  assert.equal(reviewedPreviewFailureStage(caughtPrimitive), 'unknown');
+
+  const frozen = Object.freeze(new Error('synthetic frozen failure'));
+  assert.equal(tagReviewedPreviewFailure(frozen, 'token'), frozen);
+  assert.equal(reviewedPreviewFailureStage(frozen), 'token');
+  assert.equal(tagReviewedPreviewFailure(frozen, 'package'), frozen);
+  assert.equal(reviewedPreviewFailureStage(frozen), 'token');
+  let caughtFrozen;
+  try {
+    await atReviewedPreviewStage('package', () => { throw frozen; });
+  } catch (failure) {
+    caughtFrozen = failure;
+  }
+  assert.equal(caughtFrozen, frozen);
+  assert.equal(reviewedPreviewFailureStage(caughtFrozen), 'token');
+});
+
+test('both rejected Promise.all artifact reads report a stage from the closed set', async (t) => {
+  const f = await fixture(t, { token: currentToken });
+  const artifactReads = [];
+  const failingArtifacts = async (url, options) => {
+    if (url.endsWith('/actions/artifacts/201') || url.endsWith('/actions/artifacts/200')) {
+      artifactReads.push(url);
+      return new Response('provider detail ' + currentToken, { status: 500 });
+    }
+    return f.deps.fetchImpl(url, options);
+  };
+  await assert.rejects(admitReviewedPreviewForDeploy(f.params, {
+    ...f.deps, fetchImpl: failingArtifacts,
+  }), (error) => {
+    const stage = reviewedPreviewFailureStage(error);
+    assert.equal(stage, 'artifact');
+    assert.equal(['inputs', 'token', 'consumer', 'source', 'artifact', 'transfer',
+      'attestation', 'package', 'identity-changed', 'output'].includes(stage), true);
+    assert.equal(error.message.includes(currentToken), false);
+    return true;
+  });
+  assert.equal(artifactReads.length, 2);
+  assert.equal(artifactReads.some((url) => url.endsWith('/actions/artifacts/200')), true);
+  assert.equal(artifactReads.some((url) => url.endsWith('/actions/artifacts/201')), true);
   assert.deepEqual(await readdir(f.directory), []);
 });
 
@@ -392,7 +542,7 @@ test('job step and admission entrypoints print only stages and never token value
   });
   assert.equal(rejected.status, 1);
   assert.equal(rejected.stdout, '');
-  assert.equal(rejected.stderr, 'Reviewed Preview job step failed at inputs\n');
+  assert.equal(rejected.stderr, 'Reviewed Preview job step failed at token\n');
   assert.equal(rejected.stderr.includes(badToken), false);
   assert.equal(rejected.stderr.includes(currentToken), false);
 
@@ -411,7 +561,7 @@ test('job step and admission entrypoints print only stages and never token value
   });
   assert.equal(direct.status, 1);
   assert.equal(direct.stdout, '');
-  assert.equal(direct.stderr, 'Reviewed Preview package admission failed at inputs\n');
+  assert.equal(direct.stderr, 'Reviewed Preview package admission failed at token\n');
   assert.equal(direct.stderr.includes(badToken), false);
   assert.equal(direct.stderr.includes(currentToken), false);
 });

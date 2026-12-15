@@ -15,6 +15,8 @@ import {
   PRODUCT_DERIVATIVES,
   PRODUCT_DERIVATIVE_DIGESTS,
   RAW_FILE_DIGESTS,
+  collectDisplayedExhibitLines,
+  deriveScanImpactReceiptLines,
   deriveScanImpactSummary,
   deriveVerificationHealthLines,
   deriveVerificationPanelLines,
@@ -24,6 +26,8 @@ import {
   receiptCommand,
   sha256,
   textLines,
+  verifyDerivedScanImpactSummary,
+  verifyNoBoxDrawing,
   verifyScanImpactSelection,
   verifyVerbatimExcerpt,
 } from "./lib/capture-evidence.mjs";
@@ -382,7 +386,10 @@ linesErrors.push(...verifyVerbatimExcerpt(captureLines.version, sourceTexts.vers
 linesErrors.push(...verifyVerbatimExcerpt(captureLines.doctor, sourceTexts.doctorText, "capture-lines.doctor"));
 linesErrors.push(...verifyVerbatimExcerpt(captureLines.scanImpact, sourceTexts.scanImpactText, "capture-lines.scanImpact"));
 linesErrors.push(...verifyScanImpactSelection(captureLines.scanImpact));
-failIf(linesErrors, "capture-lines.json matches the raw text files, every line is a verbatim excerpt, and scanImpact uses the curated selection");
+linesErrors.push(...verifyNoBoxDrawing(captureLines.version, "capture-lines.version"));
+linesErrors.push(...verifyNoBoxDrawing(captureLines.doctor, "capture-lines.doctor"));
+linesErrors.push(...verifyNoBoxDrawing(captureLines.scanImpact, "capture-lines.scanImpact"));
+failIf(linesErrors, "capture-lines.json matches the raw text files, every line is a verbatim excerpt, scanImpact uses the curated plain-text selection, and no displayed line contains box-drawing characters");
 
 const verifyExecuted = JSON.parse(
   await readFile(path.join(root, "public/evidence/verify-executed.json"), "utf8"),
@@ -429,8 +436,19 @@ if (evidenceModule) {
 
   exhibitErrors.push(...verifyVerbatimExcerpt(capturedEvidence.version.lines, sourceTexts.versionText, "capturedEvidence.version"));
   exhibitErrors.push(...verifyVerbatimExcerpt(capturedEvidence.doctor.lines, sourceTexts.doctorText, "capturedEvidence.doctor"));
-  exhibitErrors.push(...verifyVerbatimExcerpt(artifactPreviews.scanImpact.lines, sourceTexts.scanImpactText, "artifactPreviews.scanImpact"));
-  exhibitErrors.push(...verifyScanImpactSelection(artifactPreviews.scanImpact.lines));
+  const scanImpactSummary = artifactPreviews.scanImpact.summary;
+  const scanImpactExcerpt = artifactPreviews.scanImpact.excerpt;
+  exhibitErrors.push(...verifyVerbatimExcerpt(scanImpactExcerpt.lines, sourceTexts.scanImpactText, "artifactPreviews.scanImpact.excerpt"));
+  exhibitErrors.push(...verifyScanImpactSelection(scanImpactExcerpt.lines));
+  if (scanImpactSummary.label !== "Summary values from the capture receipt" ||
+      scanImpactExcerpt.label !== "Excerpt of the command output") {
+    exhibitErrors.push("scan impact panel must label the derived and verbatim blocks distinctly");
+  }
+  if (JSON.stringify(scanImpactSummary.lines) !==
+      JSON.stringify(deriveScanImpactReceiptLines(receipt.scanImpact))) {
+    exhibitErrors.push("scan impact summary lines do not derive from invoice-capture.json scanImpact");
+  }
+  exhibitErrors.push(...verifyDerivedScanImpactSummary(scanImpactSummary.lines, receipt.scanImpact, sourceTexts.scanImpactText));
 
   if (JSON.stringify(capturedEvidence.version.lines) !== JSON.stringify(captureLines.version)) {
     exhibitErrors.push("version panel lines differ from capture-lines.json");
@@ -438,8 +456,11 @@ if (evidenceModule) {
   if (JSON.stringify(capturedEvidence.doctor.lines) !== JSON.stringify(captureLines.doctor)) {
     exhibitErrors.push("doctor panel lines differ from capture-lines.json");
   }
-  if (JSON.stringify(artifactPreviews.scanImpact.lines) !== JSON.stringify(captureLines.scanImpact)) {
-    exhibitErrors.push("scan impact panel lines differ from capture-lines.json");
+  if (JSON.stringify(scanImpactExcerpt.lines) !== JSON.stringify(captureLines.scanImpact)) {
+    exhibitErrors.push("scan impact excerpt lines differ from capture-lines.json");
+  }
+  for (const { label, lines } of collectDisplayedExhibitLines(capturedEvidence, artifactPreviews)) {
+    exhibitErrors.push(...verifyNoBoxDrawing(lines, label));
   }
 
   const expectedHealthLines = deriveVerificationHealthLines(verifyHealth);

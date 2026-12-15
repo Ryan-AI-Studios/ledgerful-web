@@ -3446,6 +3446,47 @@ code {
   color: oklch(0.62 0.012 216);
 }
 
+/* Impact panel: receipt-derived summary values, kept visually and
+   semantically distinct from the verbatim command-output excerpt. */
+.terminal-section-label {
+  margin: 0;
+  padding: 12px clamp(20px, 4vw, 34px) 0;
+  font-family: var(--font-jetbrains-mono), ui-monospace, monospace;
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: oklch(0.78 0.08 205);
+}
+
+.terminal-derived {
+  display: grid;
+  gap: 10px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--terminal-border);
+  background: color-mix(in oklch, var(--terminal-bg) 82%, oklch(0.72 0.105 205) 18%);
+}
+
+.terminal-derived-list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0 clamp(20px, 4vw, 34px);
+  list-style: none;
+}
+
+.terminal-derived-list code {
+  color: var(--terminal-text);
+}
+
+.terminal-excerpt {
+  display: grid;
+}
+
+.terminal-excerpt pre {
+  padding-top: 14px;
+}
+
 /* Install page — package-manager channels (0051) + OS tabs (0059) */
 .install-hero-lead {
   color: var(--ink-muted);

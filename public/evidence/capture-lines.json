@@ -30,11 +30,6 @@
     "  • Impact report: Current (Clean tree)"
   ],
   "scanImpact": [
-    "Change Impact Analysis",
-    "╭──────────────┬──────╮",
-    "│ OVERALL RISK ┆ HIGH │",
-    "╰──────────────┴──────╯",
-    "…",
     "Structural blast radius (call graph — not deploy high-blast resources)",
     "…",
     "  Must-touch files:",
@@ -43,20 +38,9 @@
     "  Top callers (hop · status · evidence):",
     "    - hop1 monthlyReport@src/report.ts → invoiceTotal  [RESOLVED call_expr:invoiceTotal()]",
     "    - hop1 createInvoice@src/server.ts → invoiceTotal  [RESOLVED call_expr:invoiceTotal()]",
-    "",
-    "Temporal Couplings (>70% co-change)",
-    "╭──────────┬───────────────────────┬────────────╮",
-    "│ Strength ┆ File A                ┆ File B     │",
-    "╞══════════╪═══════════════════════╪════════════╡",
-    "│ 87%      ┆ src/invoice.ts        ┆ src/tax.ts │",
-    "├╌╌╌╌╌╌╌╌╌╌┼╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌┼╌╌╌╌╌╌╌╌╌╌╌╌┤",
-    "│ 79%      ┆ tests/invoice.test.ts ┆ src/tax.ts │",
-    "╰──────────┴───────────────────────┴────────────╯",
     "…",
     "Affected HTTP flows (registered routes — not CRG call-chain traces)",
     "  Status: available  flowCount=1",
-    "  - POST /invoices  [express]  (createInvoice)",
-    "",
-    "SUCCESS Wrote impact report to .ledgerful/reports/latest-impact.json"
+    "  - POST /invoices  [express]  (createInvoice)"
   ]
 }

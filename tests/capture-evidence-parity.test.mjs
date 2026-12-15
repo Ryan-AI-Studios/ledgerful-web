@@ -12,14 +12,19 @@ import {
   PRODUCT_DERIVATIVE_DIGESTS,
   RAW_FILE_DIGESTS,
   assertVerbatimExcerpt,
+  collectDisplayedExhibitLines,
+  deriveScanImpactReceiptLines,
   deriveScanImpactSummary,
   deriveVerificationHealthLines,
   deriveVerificationPanelLines,
   loadCapturedEvidence,
+  parseScanImpactRawSummary,
   readCaptureLinesSources,
   receiptCommand,
   sha256,
   textLines,
+  verifyDerivedScanImpactSummary,
+  verifyNoBoxDrawing,
   verifyScanImpactSelection,
   verifyVerbatimExcerpt,
 } from "../scripts/lib/capture-evidence.mjs";
@@ -117,8 +122,11 @@ test("capture-lines.json agrees with the raw text files and rejects wrong expect
   assert.deepEqual(verifyVerbatimExcerpt(checkedIn.doctor, sources.doctorText, "doctor"), []);
   assert.deepEqual(verifyVerbatimExcerpt(checkedIn.scanImpact, sources.scanImpactText, "scanImpact"), []);
   assert.deepEqual(verifyScanImpactSelection(checkedIn.scanImpact), []);
-  assert.equal(checkedIn.scanImpact.length, 28);
-  assert.equal(checkedIn.scanImpact.filter((line) => line === "…").length, 3);
+  assert.equal(checkedIn.scanImpact.length, 12);
+  assert.equal(checkedIn.scanImpact.filter((line) => line === "…").length, 2);
+  assert.deepEqual(verifyNoBoxDrawing(checkedIn.version, "version"), []);
+  assert.deepEqual(verifyNoBoxDrawing(checkedIn.doctor, "doctor"), []);
+  assert.deepEqual(verifyNoBoxDrawing(checkedIn.scanImpact, "scanImpact"), []);
   for (const omitted of [
     "pathMode=",
     "temporal coupling(s) excluded",
@@ -126,6 +134,10 @@ test("capture-lines.json agrees with the raw text files and rejects wrong expect
     "Depth applied:",
     "Confidence: scipBound=",
     "Test gaps:",
+    "OVERALL RISK",
+    "Temporal Couplings",
+    "Change Impact Analysis",
+    "SUCCESS Wrote impact report",
   ]) {
     assert.ok(
       !checkedIn.scanImpact.some((line) => line.includes(omitted)),
@@ -147,8 +159,108 @@ test("capture-lines.json agrees with the raw text files and rejects wrong expect
   const expandedScan = [...checkedIn.scanImpact];
   expandedScan.splice(5, 0, "  pathMode=code  demotedTemporal=4  analysisMode=base_ref");
   assert.ok(verifyScanImpactSelection(expandedScan).some((error) => /must omit/.test(error)));
-  const missingAnchor = checkedIn.scanImpact.filter((line) => line !== "│ 79%      ┆ tests/invoice.test.ts ┆ src/tax.ts │");
+  const missingAnchor = checkedIn.scanImpact.filter((line) => line !== "  - POST /invoices  [express]  (createInvoice)");
   assert.ok(verifyScanImpactSelection(missingAnchor).some((error) => /missing required line/.test(error)));
+});
+
+test("no displayed exhibit line contains box-drawing characters, with negative checks", async () => {
+  const checkedIn = JSON.parse(
+    await readFile(pub("evidence", "capture-lines.json"), "utf8"),
+  );
+  const evidence = await loadCapturedEvidence(root);
+  for (const { label, lines } of collectDisplayedExhibitLines(
+    evidence.capturedEvidence,
+    evidence.artifactPreviews,
+  )) {
+    assert.deepEqual(verifyNoBoxDrawing(lines, label), [], label);
+  }
+  assert.deepEqual(verifyNoBoxDrawing(checkedIn.version, "capture-lines.version"), []);
+  assert.deepEqual(verifyNoBoxDrawing(checkedIn.doctor, "capture-lines.doctor"), []);
+  assert.deepEqual(verifyNoBoxDrawing(checkedIn.scanImpact, "capture-lines.scanImpact"), []);
+
+  // Deliberately wrong displayed lines containing box-drawing characters must fail.
+  const boxy = verifyNoBoxDrawing(["│ OVERALL RISK ┆ HIGH │"], "negative");
+  assert.equal(boxy.length, 1);
+  assert.match(boxy[0], /box-drawing character \(U\+2500-U\+257F\)/);
+  for (const glyph of ["╭", "╮", "╰", "╯", "┆", "╌", "╞", "╪", "╡", "┼", "│", "─"]) {
+    assert.ok(
+      verifyNoBoxDrawing([`summary ${glyph} line`], "negative-glyph").length > 0,
+      glyph,
+    );
+  }
+  assert.ok(
+    verifyScanImpactSelection([...checkedIn.scanImpact, "╭──────────────┬──────╮"]).some((error) =>
+      /box-drawing/.test(error),
+    ),
+  );
+});
+
+test("receipt-derived scan impact summary equals receipt fields and agrees with raw output", async () => {
+  const receipt = JSON.parse(await readFile(pub("evidence", "invoice-capture.json"), "utf8"));
+  const sources = await readCaptureLinesSources(root);
+  const evidence = await loadCapturedEvidence(root);
+  const summary = evidence.artifactPreviews.scanImpact.summary;
+  const excerpt = evidence.artifactPreviews.scanImpact.excerpt;
+
+  assert.equal(summary.label, "Summary values from the capture receipt");
+  assert.equal(excerpt.label, "Excerpt of the command output");
+  assert.deepEqual(summary.lines, [
+    "Overall risk: HIGH",
+    "Co-change: 87% src/invoice.ts with src/tax.ts",
+    "Co-change: 79% tests/invoice.test.ts with src/tax.ts",
+  ]);
+  assert.deepEqual(summary.lines, deriveScanImpactReceiptLines(receipt.scanImpact));
+  assert.deepEqual(
+    verifyDerivedScanImpactSummary(summary.lines, receipt.scanImpact, sources.scanImpactText),
+    [],
+  );
+  assert.deepEqual(parseScanImpactRawSummary(sources.scanImpactText), {
+    overallRisk: "HIGH",
+    couplings: [
+      { strength: "87%", fileA: "src/invoice.ts", fileB: "src/tax.ts" },
+      { strength: "79%", fileA: "tests/invoice.test.ts", fileB: "src/tax.ts" },
+    ],
+  });
+
+  // A wrong displayed summary line must fail.
+  const wrongLine = summary.lines.map((line) =>
+    line === "Overall risk: HIGH" ? "Overall risk: LOW" : line,
+  );
+  assert.ok(
+    verifyDerivedScanImpactSummary(wrongLine, receipt.scanImpact, sources.scanImpactText).some((error) =>
+      /do not equal the receipt-derived values/.test(error),
+    ),
+  );
+  // A receipt field that drifts from the raw command output must fail.
+  assert.ok(
+    verifyDerivedScanImpactSummary(
+      summary.lines,
+      { ...receipt.scanImpact, overallRisk: "LOW" },
+      sources.scanImpactText,
+    ).some((error) => /disagrees with raw scan-impact\.txt/.test(error)),
+  );
+  assert.ok(
+    verifyDerivedScanImpactSummary(
+      summary.lines.map((line) => line.replace("87%", "88%")),
+      { ...receipt.scanImpact, couplings: [{ ...receipt.scanImpact.couplings[0], strength: "88%" }, receipt.scanImpact.couplings[1]] },
+      sources.scanImpactText,
+    ).some((error) => /coupling values disagree with the raw/.test(error)),
+  );
+  // A raw output change that the derived block does not follow must fail.
+  assert.ok(
+    verifyDerivedScanImpactSummary(
+      summary.lines,
+      receipt.scanImpact,
+      sources.scanImpactText.replace("OVERALL RISK ┆ HIGH", "OVERALL RISK ┆ LOW"),
+    ).some((error) => /disagrees with raw scan-impact\.txt/.test(error)),
+  );
+  assert.ok(
+    verifyDerivedScanImpactSummary(
+      summary.lines,
+      receipt.scanImpact,
+      sources.scanImpactText.replace("│ 87%      ┆ src/invoice.ts        ┆ src/tax.ts │", "│ 88%      ┆ src/invoice.ts        ┆ src/tax.ts │"),
+    ).some((error) => /coupling values disagree with the raw/.test(error)),
+  );
 });
 
 test("captured-evidence component displays verbatim v2 lines derived from raw files", async () => {
@@ -180,7 +292,7 @@ test("captured-evidence component displays verbatim v2 lines derived from raw fi
 
   assert.deepEqual(evidence.capturedEvidence.version.lines, checkedIn.version);
   assert.deepEqual(evidence.capturedEvidence.doctor.lines, checkedIn.doctor);
-  assert.deepEqual(evidence.artifactPreviews.scanImpact.lines, checkedIn.scanImpact);
+  assert.deepEqual(evidence.artifactPreviews.scanImpact.excerpt.lines, checkedIn.scanImpact);
   assert.deepEqual(
     verifyVerbatimExcerpt(evidence.capturedEvidence.version.lines, sources.versionText, "version"),
     [],
@@ -190,9 +302,23 @@ test("captured-evidence component displays verbatim v2 lines derived from raw fi
     [],
   );
   assert.deepEqual(
-    verifyVerbatimExcerpt(evidence.artifactPreviews.scanImpact.lines, sources.scanImpactText, "scanImpact"),
+    verifyVerbatimExcerpt(evidence.artifactPreviews.scanImpact.excerpt.lines, sources.scanImpactText, "scanImpact"),
     [],
   );
+  assert.deepEqual(
+    evidence.artifactPreviews.scanImpact.summary.lines,
+    deriveScanImpactReceiptLines(receipt.scanImpact),
+  );
+  assert.deepEqual(
+    verifyDerivedScanImpactSummary(
+      evidence.artifactPreviews.scanImpact.summary.lines,
+      receipt.scanImpact,
+      sources.scanImpactText,
+    ),
+    [],
+  );
+  assert.equal(evidence.artifactPreviews.scanImpact.summary.label, "Summary values from the capture receipt");
+  assert.equal(evidence.artifactPreviews.scanImpact.excerpt.label, "Excerpt of the command output");
   assert.equal(evidence.artifactPreviews.scanImpact.sourceLabel, receiptCommand(receipt, "scan-impact"));
   assert.match(evidence.artifactPreviews.scanImpact.caption, /one commit under review/);
 
@@ -438,6 +564,19 @@ test("real capture gates reject tampered, missing and emptied v2 evidence", asyn
         );
       },
     },
+    {
+      name: "box-drawing character in displayed exhibit",
+      expectedError: /box-drawing/,
+      mutate: async (dir) => {
+        const file = path.join(dir, "src", "components", "captured-evidence.ts");
+        const source = await readFile(file, "utf8");
+        assert.ok(source.includes(`'  "entryCount": 7',`), "expected evidenceExport line source");
+        await writeFile(
+          file,
+          source.replace(`'  "entryCount": 7',`, `'  "entryCount": 7 │',`),
+        );
+      },
+    },
   ];
 
   const baselineDir = await copyGateRepo();
@@ -457,7 +596,7 @@ test("real capture gates reject tampered, missing and emptied v2 evidence", asyn
     await rm(baselineDir, { recursive: true, force: true });
   }
 
-  for (const { name, mutate } of scenarios) {
+  for (const { name, mutate, expectedError } of scenarios) {
     const dir = await copyGateRepo();
     try {
       await mutate(dir);
@@ -472,6 +611,18 @@ test("real capture gates reject tampered, missing and emptied v2 evidence", asyn
         0,
         `${name}: check-proof-assets should fail\n${proofAssets.stdout}${proofAssets.stderr}`,
       );
+      if (expectedError) {
+        assert.match(
+          `${hygiene.stdout}${hygiene.stderr}`,
+          expectedError,
+          `${name}: check-capture-hygiene should report the expected failure`,
+        );
+        assert.match(
+          `${proofAssets.stdout}${proofAssets.stderr}`,
+          expectedError,
+          `${name}: check-proof-assets should report the expected failure`,
+        );
+      }
     } finally {
       await rm(dir, { recursive: true, force: true });
     }

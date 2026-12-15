@@ -23,11 +23,40 @@ export function ArtifactPreview({
         <span />
         <span />
       </div>
-      <pre>
-        {panel.lines.map((line, i) => (
-          <code key={`${id}-${i}`}>{line}</code>
-        ))}
-      </pre>
+      {"summary" in panel ? (
+        <>
+          <section
+            className="terminal-derived"
+            aria-label={panel.summary.label}
+          >
+            <p className="terminal-section-label">{panel.summary.label}</p>
+            <ul className="terminal-derived-list">
+              {panel.summary.lines.map((line, i) => (
+                <li key={`${id}-summary-${i}`}>
+                  <code>{line}</code>
+                </li>
+              ))}
+            </ul>
+          </section>
+          <section
+            className="terminal-excerpt"
+            aria-label={panel.excerpt.label}
+          >
+            <p className="terminal-section-label">{panel.excerpt.label}</p>
+            <pre>
+              {panel.excerpt.lines.map((line, i) => (
+                <code key={`${id}-excerpt-${i}`}>{line}</code>
+              ))}
+            </pre>
+          </section>
+        </>
+      ) : (
+        <pre>
+          {panel.lines.map((line, i) => (
+            <code key={`${id}-${i}`}>{line}</code>
+          ))}
+        </pre>
+      )}
       <div className="terminal-annotation">
         <span className="terminal-caption">{panel.caption}</span>
         <span className="terminal-meta">{panel.sourceLabel}</span>

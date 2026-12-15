@@ -4,7 +4,7 @@ import captureLines from "../../public/evidence/capture-lines.json";
 import verifyExecuted from "../../public/evidence/verify-executed.json";
 import verifyHealth from "../../public/evidence/verify-health.json";
 
-const { comparison, commands, edge } = invoiceCapture;
+const { comparison, commands, edge, scanImpact } = invoiceCapture;
 
 function receiptCommand(key: keyof typeof commands): string {
   const entry = commands[key];
@@ -75,11 +75,28 @@ const verifyExecutedCommand = receiptCommand("verify-executed");
 const assurance = verifyExecuted.executionAssurance;
 
 // The signed record and manifest come from the July 2026 sample-soc2 export.
+// Derived from the receipt's structured scanImpact object at build time;
+// checked against the raw scan-impact.txt output by the proof-asset gates.
+const scanImpactSummaryLines = [
+  `Overall risk: ${scanImpact.overallRisk}`,
+  ...scanImpact.couplings.map(
+    (coupling) =>
+      `Co-change: ${coupling.strength} ${coupling.fileA} with ${coupling.fileB}`,
+  ),
+];
+
 export const artifactPreviews = {
   scanImpact: {
     sourceLabel: scanImpactCommand,
     caption: "Change impact scan — one commit under review",
-    lines: [...captureLines.scanImpact],
+    summary: {
+      label: "Summary values from the capture receipt",
+      lines: [...scanImpactSummaryLines],
+    },
+    excerpt: {
+      label: "Excerpt of the command output",
+      lines: [...captureLines.scanImpact],
+    },
   },
   verificationPlan: {
     sourceLabel: verifyExecutedCommand,

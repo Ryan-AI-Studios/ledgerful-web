@@ -109,6 +109,12 @@ export function deriveCaptureLines({ versionText, doctorText, scanImpactText }) 
   if (blastIndex < 0) throw new Error("scan-impact.txt: missing structural blast radius block");
   const mustTouchIndex = scan.indexOf("  Must-touch files:");
   if (mustTouchIndex < 0) throw new Error("scan-impact.txt: missing Must-touch files");
+  const topCallersIndex = scan.indexOf("  Top callers (hop · status · evidence):");
+  if (topCallersIndex < 0) throw new Error("scan-impact.txt: missing Top callers block");
+  let callersEnd = topCallersIndex;
+  while (callersEnd + 1 < scan.length && scan[callersEnd + 1].startsWith("    - hop")) {
+    callersEnd += 1;
+  }
   const temporalIndex = scan.indexOf("Temporal Couplings (>70% co-change)");
   if (temporalIndex < 0) throw new Error("scan-impact.txt: missing Temporal Couplings table");
   const couplingTableEnd = scan.findIndex((line, index) => index > temporalIndex && line.startsWith("╰"));
@@ -116,34 +122,46 @@ export function deriveCaptureLines({ versionText, doctorText, scanImpactText }) 
   const flowsHeader = "Affected HTTP flows (registered routes — not CRG call-chain traces)";
   const flowsIndex = scan.indexOf(flowsHeader);
   if (flowsIndex < 0) throw new Error("scan-impact.txt: missing Affected HTTP flows block");
+  let flowsEnd = flowsIndex;
+  while (flowsEnd + 1 < scan.length && scan[flowsEnd + 1] !== "" &&
+         !scan[flowsEnd + 1].startsWith("SUCCESS Wrote impact report")) {
+    flowsEnd += 1;
+  }
   const successIndex = scan.findIndex(
-    (line, index) => index > flowsIndex && line.startsWith("SUCCESS Wrote impact report"),
+    (line, index) => index > flowsEnd && line.startsWith("SUCCESS Wrote impact report"),
   );
   if (successIndex < 0) throw new Error("scan-impact.txt: missing final SUCCESS line");
   if (!(
     scanStart < riskBoxEnd &&
     riskBoxEnd < blastIndex &&
     blastIndex < mustTouchIndex &&
-    mustTouchIndex < temporalIndex &&
+    mustTouchIndex < topCallersIndex &&
+    topCallersIndex <= callersEnd &&
+    callersEnd < temporalIndex &&
     temporalIndex < couplingTableEnd &&
     couplingTableEnd < flowsIndex &&
-    flowsIndex < successIndex
+    flowsIndex < flowsEnd &&
+    flowsEnd < successIndex
   )) {
     throw new Error("scan-impact.txt: exhibit sections are out of the expected order");
   }
-  // Curated hero excerpt: risk box, blast-radius header, must-touch/callers
-  // and couplings table, affected HTTP flow, and final success line. Every
-  // omitted span (debug noise, duplicate hotspot table, test gaps) is marked
-  // with an ellipsis line so the displayed text stays a verbatim excerpt.
+  // Curated plain-text hero excerpt: structural blast-radius header,
+  // must-touch/callers block, and affected HTTP flows block. Box-drawing
+  // tables are not displayed (the web font lacks several table glyphs);
+  // the receipt-derived summary panel carries their values instead. Every
+  // omitted span is marked with an ellipsis line so the displayed text stays
+  // a verbatim excerpt.
   const scanImpactLines = [
-    ...scan.slice(scanStart, riskBoxEnd + 1),
-    "…",
     scan[blastIndex],
     "…",
-    ...scan.slice(mustTouchIndex, couplingTableEnd + 1),
+    ...scan.slice(mustTouchIndex, callersEnd + 1),
     "…",
-    ...scan.slice(flowsIndex, successIndex + 1),
+    ...scan.slice(flowsIndex, flowsEnd + 1),
   ];
+  const boxErrors = verifyNoBoxDrawing(scanImpactLines, "scan-impact excerpt");
+  if (boxErrors.length > 0) {
+    throw new Error(`scan-impact.txt: derived excerpt contains box-drawing characters: ${boxErrors.join("; ")}`);
+  }
 
   return {
     version: versionLines,
@@ -280,9 +298,45 @@ export function assertVerbatimExcerpt(displayedLines, rawText, label) {
   if (errors.length > 0) throw new Error(errors.join("\n"));
 }
 
+export const BOX_DRAWING_RANGE = /[\u2500-\u257f]/;
+
+/** Find displayed exhibit lines containing Unicode box-drawing characters. */
+export function verifyNoBoxDrawing(displayedLines, label) {
+  if (!Array.isArray(displayedLines)) {
+    return [`${label}: displayed lines must be an array`];
+  }
+  const errors = [];
+  for (const line of displayedLines) {
+    if (typeof line === "string" && BOX_DRAWING_RANGE.test(line)) {
+      errors.push(`${label}: displayed line contains a box-drawing character (U+2500-U+257F): ${JSON.stringify(line)}`);
+    }
+  }
+  return errors;
+}
+
+/** Collect every displayed exhibit line from the captured-evidence exports. */
+export function collectDisplayedExhibitLines(capturedEvidence, artifactPreviews) {
+  const exhibits = [];
+  for (const [id, panel] of Object.entries(capturedEvidence ?? {})) {
+    if (Array.isArray(panel?.lines)) {
+      exhibits.push({ label: `capturedEvidence.${id}`, lines: panel.lines });
+    }
+  }
+  for (const [id, panel] of Object.entries(artifactPreviews ?? {})) {
+    if (Array.isArray(panel?.lines)) {
+      exhibits.push({ label: `artifactPreviews.${id}`, lines: panel.lines });
+    }
+    if (Array.isArray(panel?.summary?.lines)) {
+      exhibits.push({ label: `artifactPreviews.${id}.summary`, lines: panel.summary.lines });
+    }
+    if (Array.isArray(panel?.excerpt?.lines)) {
+      exhibits.push({ label: `artifactPreviews.${id}.excerpt`, lines: panel.excerpt.lines });
+    }
+  }
+  return exhibits;
+}
+
 export const SCAN_IMPACT_REQUIRED_LINES = Object.freeze([
-  "Change Impact Analysis",
-  "│ OVERALL RISK ┆ HIGH │",
   "Structural blast radius (call graph — not deploy high-blast resources)",
   "  Must-touch files:",
   "    - src/report.ts",
@@ -290,12 +344,9 @@ export const SCAN_IMPACT_REQUIRED_LINES = Object.freeze([
   "  Top callers (hop · status · evidence):",
   "    - hop1 monthlyReport@src/report.ts → invoiceTotal  [RESOLVED call_expr:invoiceTotal()]",
   "    - hop1 createInvoice@src/server.ts → invoiceTotal  [RESOLVED call_expr:invoiceTotal()]",
-  "Temporal Couplings (>70% co-change)",
-  "│ 87%      ┆ src/invoice.ts        ┆ src/tax.ts │",
-  "│ 79%      ┆ tests/invoice.test.ts ┆ src/tax.ts │",
   "Affected HTTP flows (registered routes — not CRG call-chain traces)",
+  "  Status: available  flowCount=1",
   "  - POST /invoices  [express]  (createInvoice)",
-  "SUCCESS Wrote impact report to .ledgerful/reports/latest-impact.json",
 ]);
 
 export const SCAN_IMPACT_OMITTED_PATTERNS = Object.freeze([
@@ -305,12 +356,20 @@ export const SCAN_IMPACT_OMITTED_PATTERNS = Object.freeze([
   /Depth applied:/,
   /Confidence: scipBound=/,
   /Test gaps:/,
+  /^Branch:/,
+  /^HEAD:/,
+  /^State:/,
+  /^Ledgerful Git Scan Summary/,
+  /^Change Impact Analysis/,
+  /^OVERALL RISK/,
+  /^Temporal Couplings/,
+  /^SUCCESS Wrote impact report/,
 ]);
 
 /**
- * Enforce the curated scanImpact excerpt selection: verbatim lines, all
- * required buyer-facing sections, no omitted debug/noise sections, and an
- * omission marker for each of the three elided spans.
+ * Enforce the curated scanImpact verbatim excerpt selection: plain-text
+ * blast-radius and flow blocks, no box-drawing tables or omitted debug/noise
+ * sections, and an omission marker for each of the two elided spans.
  */
 export function verifyScanImpactSelection(displayedLines) {
   const errors = [];
@@ -326,13 +385,102 @@ export function verifyScanImpactSelection(displayedLines) {
       }
     }
   }
+  errors.push(...verifyNoBoxDrawing(displayedLines, "scanImpact selection"));
   const markers = displayedLines.filter((line) => line === "…").length;
-  if (markers !== 3) {
-    errors.push(`scanImpact selection must contain exactly 3 omission markers, found ${markers}`);
+  if (markers !== 2) {
+    errors.push(`scanImpact selection must contain exactly 2 omission markers, found ${markers}`);
   }
-  if (displayedLines[0] !== "Change Impact Analysis" ||
-      displayedLines.at(-1) !== "SUCCESS Wrote impact report to .ledgerful/reports/latest-impact.json") {
-    errors.push("scanImpact selection must start at Change Impact Analysis and end at the SUCCESS line");
+  if (displayedLines[0] !== "Structural blast radius (call graph — not deploy high-blast resources)" ||
+      displayedLines.at(-1) !== "  - POST /invoices  [express]  (createInvoice)") {
+    errors.push("scanImpact selection must start at the structural blast radius header and end at the POST /invoices flow line");
+  }
+  return errors;
+}
+
+function boxRowCells(line) {
+  if (!line.startsWith("│") || !line.endsWith("│")) return null;
+  return line.slice(1, -1).split("┆").map((cell) => cell.trim());
+}
+
+/**
+ * Parse the OVERALL RISK row and Temporal Couplings rows from the raw
+ * scan-impact.txt output so receipt-derived summary values can be checked
+ * against the command's real output.
+ */
+export function parseScanImpactRawSummary(scanImpactText) {
+  const lines = textLines(scanImpactText);
+  const riskLine = lines.find((line) => {
+    const cells = boxRowCells(line);
+    return cells?.length === 2 && cells[0] === "OVERALL RISK";
+  });
+  if (!riskLine) throw new Error("scan-impact.txt: missing OVERALL RISK row");
+  const riskCells = boxRowCells(riskLine);
+  const overallRisk = riskCells[1];
+  if (!overallRisk) throw new Error("scan-impact.txt: empty OVERALL RISK value");
+  const temporalIndex = lines.indexOf("Temporal Couplings (>70% co-change)");
+  if (temporalIndex < 0) throw new Error("scan-impact.txt: missing Temporal Couplings table");
+  const couplings = [];
+  for (let index = temporalIndex + 1; index < lines.length && lines[index] !== ""; index += 1) {
+    const cells = boxRowCells(lines[index]);
+    if (cells?.length === 3 && /^\d+%$/.test(cells[0]) && cells[1] && cells[2]) {
+      couplings.push({ strength: cells[0], fileA: cells[1], fileB: cells[2] });
+    }
+  }
+  if (couplings.length === 0) {
+    throw new Error("scan-impact.txt: missing Temporal Couplings rows");
+  }
+  return { overallRisk, couplings };
+}
+
+/** Build the derived impact-panel summary lines from the receipt's scanImpact object. */
+export function deriveScanImpactReceiptLines(scanImpact) {
+  if (!scanImpact || typeof scanImpact.overallRisk !== "string" ||
+      !Array.isArray(scanImpact.couplings) || scanImpact.couplings.length === 0) {
+    throw new Error("invoice-capture.json: missing structured scanImpact overallRisk/couplings");
+  }
+  const lines = [`Overall risk: ${scanImpact.overallRisk}`];
+  for (const coupling of scanImpact.couplings) {
+    if (typeof coupling?.strength !== "string" ||
+        typeof coupling?.fileA !== "string" ||
+        typeof coupling?.fileB !== "string") {
+      throw new Error("invoice-capture.json: incomplete scanImpact coupling entry");
+    }
+    lines.push(`Co-change: ${coupling.strength} ${coupling.fileA} with ${coupling.fileB}`);
+  }
+  return lines;
+}
+
+/**
+ * Enforce that the derived impact summary equals the receipt fields and that
+ * the receipt fields agree with the raw scan-impact.txt output.
+ */
+export function verifyDerivedScanImpactSummary(displayedLines, scanImpactReceipt, scanImpactText) {
+  const errors = [];
+  let expectedLines;
+  try {
+    expectedLines = deriveScanImpactReceiptLines(scanImpactReceipt);
+  } catch (error) {
+    return [`scan impact summary: ${error.message}`];
+  }
+  let raw;
+  try {
+    raw = parseScanImpactRawSummary(scanImpactText);
+  } catch (error) {
+    return [`scan impact summary: ${error.message}`];
+  }
+  if (scanImpactReceipt.overallRisk !== raw.overallRisk) {
+    errors.push(
+      `scan impact summary overallRisk ${JSON.stringify(scanImpactReceipt.overallRisk)} disagrees with raw scan-impact.txt ${JSON.stringify(raw.overallRisk)}`,
+    );
+  }
+  const receiptCouplings = scanImpactReceipt.couplings.map(({ strength, fileA, fileB }) => ({ strength, fileA, fileB }));
+  if (JSON.stringify(receiptCouplings) !== JSON.stringify(raw.couplings)) {
+    errors.push("scan impact summary coupling values disagree with the raw scan-impact.txt coupling rows");
+  }
+  if (JSON.stringify(displayedLines) !== JSON.stringify(expectedLines)) {
+    errors.push(
+      `scan impact summary lines do not equal the receipt-derived values (expected ${JSON.stringify(expectedLines)}, got ${JSON.stringify(displayedLines)})`,
+    );
   }
   return errors;
 }

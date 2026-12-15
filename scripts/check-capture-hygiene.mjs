@@ -30,12 +30,16 @@ import { basename, join } from "node:path";
 import {
   PRODUCT_DERIVATIVE_DIGESTS,
   RAW_FILE_DIGESTS,
+  collectDisplayedExhibitLines,
+  deriveScanImpactReceiptLines,
   deriveVerificationHealthLines,
   deriveVerificationPanelLines,
   loadCapturedEvidence,
   readCaptureLinesSources,
   receiptCommand,
   sha256,
+  verifyDerivedScanImpactSummary,
+  verifyNoBoxDrawing,
   verifyScanImpactSelection,
   verifyVerbatimExcerpt,
 } from "./lib/capture-evidence.mjs";
@@ -419,11 +423,14 @@ if (provenanceText !== null) {
     const verifyHealth = JSON.parse(verifyHealthBytes.toString("utf8"));
     const sources = await readCaptureLinesSources(root);
     const evidence = await loadCapturedEvidence(root);
+    const scanImpactSummary = evidence.artifactPreviews.scanImpact.summary;
+    const scanImpactExcerpt = evidence.artifactPreviews.scanImpact.excerpt;
     for (const error of [
       ...verifyVerbatimExcerpt(evidence.capturedEvidence.version.lines, sources.versionText, "version"),
       ...verifyVerbatimExcerpt(evidence.capturedEvidence.doctor.lines, sources.doctorText, "doctor"),
-      ...verifyVerbatimExcerpt(evidence.artifactPreviews.scanImpact.lines, sources.scanImpactText, "scanImpact"),
+      ...verifyVerbatimExcerpt(scanImpactExcerpt.lines, sources.scanImpactText, "scanImpact.excerpt"),
       ...verifyVerbatimExcerpt(evidence.capturedEvidence.verifyHealth.lines, verifyHealthBytes.toString("utf8"), "verifyHealth"),
+      ...verifyDerivedScanImpactSummary(scanImpactSummary.lines, receipt.scanImpact, sources.scanImpactText),
     ]) {
       violations.push(error);
     }
@@ -439,14 +446,37 @@ if (provenanceText !== null) {
         JSON.stringify(deriveVerificationHealthLines(verifyHealth))) {
       violations.push("verify-health display drifted from verify-health.json");
     }
-    for (const error of verifyScanImpactSelection(evidence.artifactPreviews.scanImpact.lines)) {
+    for (const error of verifyScanImpactSelection(scanImpactExcerpt.lines)) {
       violations.push(error);
     }
-    if (JSON.stringify(evidence.artifactPreviews.scanImpact.lines) !==
+    if (JSON.stringify(scanImpactExcerpt.lines) !==
         JSON.stringify(checkedInLines.scanImpact)) {
-      violations.push("scan-impact display drifted from capture-lines.json");
+      violations.push("scan-impact excerpt display drifted from capture-lines.json");
     }
     for (const error of verifyScanImpactSelection(checkedInLines.scanImpact)) {
+      violations.push(error);
+    }
+    if (scanImpactSummary.label !== "Summary values from the capture receipt" ||
+        scanImpactExcerpt.label !== "Excerpt of the command output") {
+      violations.push("scan-impact panel must label the derived and verbatim blocks distinctly");
+    }
+    if (JSON.stringify(scanImpactSummary.lines) !==
+        JSON.stringify(deriveScanImpactReceiptLines(receipt.scanImpact))) {
+      violations.push("scan-impact summary display drifted from invoice-capture.json scanImpact");
+    }
+    for (const { label, lines } of collectDisplayedExhibitLines(
+      evidence.capturedEvidence,
+      evidence.artifactPreviews,
+    )) {
+      for (const error of verifyNoBoxDrawing(lines, label)) {
+        violations.push(error);
+      }
+    }
+    for (const error of [
+      ...verifyNoBoxDrawing(checkedInLines.version, "capture-lines.version"),
+      ...verifyNoBoxDrawing(checkedInLines.doctor, "capture-lines.doctor"),
+      ...verifyNoBoxDrawing(checkedInLines.scanImpact, "capture-lines.scanImpact"),
+    ]) {
       violations.push(error);
     }
     if (JSON.stringify(evidence.artifactPreviews.verificationPlan.lines) !==

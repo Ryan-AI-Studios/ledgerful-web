@@ -4,7 +4,6 @@ import Link from "next/link";
 import { ArtifactPreview } from "@/components/artifact-preview";
 import { AudienceRoutes } from "@/components/audience-routes";
 import { EvidencePanel } from "@/components/evidence-panel";
-import { InstallCommand } from "@/components/install-command";
 import { LegendHashRedirect } from "@/components/legend-hash-redirect";
 import { PageShell } from "@/components/page-shell";
 import { ProofStrip } from "@/components/proof-strip";
@@ -74,7 +73,7 @@ export default function Home() {
             uploading source code by default.
           </p>
           <div className="hero-actions hero-actions--primary hero-actions--with-release">
-            <InstallCommand />
+            <Link className="button-primary" href="/install">Install Ledgerful</Link>
             <Link className="button-secondary" href="/architecture">
               See how it works
             </Link>

@@ -355,7 +355,14 @@ test("refuses a self-consistent sitemap on a foreign origin", async () => {
 test("the deploy extractor allows every root the build packs", async () => {
   const build = await readFile(new URL("../.github/workflows/vercel-prebuilt.yml", import.meta.url), "utf8");
   const deploy = await readFile(new URL("../.github/workflows/deploy-prebuilt.yml", import.meta.url), "utf8");
-  const tar = build.match(/-cf - ([^\n|]+)\| gzip/);
+  const preview = await readFile(new URL("../.github/workflows/vercel-preview-reviewed.yml", import.meta.url), "utf8");
+  const previewBuilder = await readFile(new URL("../scripts/build-reviewed-preview.py", import.meta.url), "utf8");
+  const freezer = await readFile(new URL("../scripts/freeze-vercel-output.sh", import.meta.url), "utf8");
+  assert.match(build, /bash scripts\/freeze-vercel-output\.sh archive/);
+  assert.match(preview, /python3 -I -B -S \.\.\/control\/scripts\/build-reviewed-preview\.py/);
+  assert.match(previewBuilder, /with_name\("freeze-vercel-output\.sh"\)/);
+  assert.match(previewBuilder, /run\("bash", freeze, "archive"/);
+  const tar = freezer.match(/-cf - ([^\n|]+)\| gzip/);
   assert.ok(tar, "the freeze step no longer packs a tar this test can read");
   const roots = tar[1].trim().split(/\s+/).sort();
   assert.deepEqual(roots, [".csp", ".vercel/output", "_mapped"]);

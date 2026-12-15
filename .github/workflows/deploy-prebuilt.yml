@@ -27,6 +27,29 @@ on:
         description: Run id of the "Vercel prebuilt artifact" workflow run that produced the artifact
         required: true
         type: string
+      package_source:
+        description: Artifact workflow to use
+        type: choice
+        options: [prebuilt, reviewed-preview]
+        default: prebuilt
+      sealer_attempt:
+        description: Exact reviewed Preview build attempt
+        type: string
+      sealer_workflow_sha:
+        description: Exact protected workflow commit for the reviewed Preview build
+        type: string
+      source_pull:
+        description: Exact open reviewed Preview pull request
+        type: string
+      source_sha:
+        description: Exact reviewed Preview pull request head SHA
+        type: string
+      sealed_artifact_id:
+        description: Artifact ID of the reviewed Preview seal
+        type: string
+      raw_artifact_id:
+        description: Artifact ID of the original reviewed Preview package
+        type: string
       target:
         description: Vercel environment to deploy to
         type: choice
@@ -43,8 +66,84 @@ on:
 permissions: {}
 
 jobs:
+  preview_preflight:
+    name: Verify reviewed Preview without Vercel credentials
+    if: inputs.package_source == 'reviewed-preview'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
+      statuses: read
+      attestations: read
+    outputs:
+      handoff: ${{ steps.admit.outputs.handoff }}
+    steps:
+      - name: Require protected main and Preview target
+        env:
+          TARGET: ${{ inputs.target }}
+          REVIEWED_SOURCE_SHA: ${{ inputs.source_sha }}
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REPOSITORY" = Ryan-AI-Studios/ledgerful-web
+          test "$GITHUB_REF" = refs/heads/main
+          test "$GITHUB_REF_PROTECTED" = true
+          test "$TARGET" = preview
+          [[ "$REVIEWED_SOURCE_SHA" =~ ^[0-9a-f]{40}$ ]]
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.workflow_sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Read public assets from the reviewed source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.source_sha }}
+          path: .reviewed-preview-source
+          sparse-checkout: |
+            /public/
+            /src/lib/content/routes.ts
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+          lfs: false
+          submodules: false
+      - name: Admit the sealed Preview package
+        id: admit
+        env:
+          TARGET: ${{ inputs.target }}
+          PREVIEW_ADMISSION_MODE: reviewed
+          PREVIEW_SEALER_RUN_ID: ${{ inputs.build_run_id }}
+          PREVIEW_SEALER_ATTEMPT: ${{ inputs.sealer_attempt }}
+          PREVIEW_SEALER_WORKFLOW_SHA: ${{ inputs.sealer_workflow_sha }}
+          PREVIEW_PULL: ${{ inputs.source_pull }}
+          PREVIEW_SOURCE_SHA: ${{ inputs.source_sha }}
+          PREVIEW_SEALED_ARTIFACT_ID: ${{ inputs.sealed_artifact_id }}
+          PREVIEW_RAW_ARTIFACT_ID: ${{ inputs.raw_artifact_id }}
+          PREVIEW_TRUSTED_CHECKOUT: ${{ github.workspace }}
+          PREVIEW_ZIP_EXTRACTOR_SHA256: caf369eb4c921f44a39834cc31d04dd9f4a0597727f22aa81a8fc3eb00bf1c9d
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$TARGET" = preview
+          export PREVIEW_GH_PATH="$(command -v gh)"
+          export PREVIEW_PYTHON_PATH="$(command -v python3)"
+          export PREVIEW_GIT_PATH="$(command -v git)"
+          node scripts/reviewed-preview-job-step.mjs preflight
+
   deploy:
     name: Deploy the frozen artifact and write its manifest
+    needs: preview_preflight
+    if: >-
+      always() && !cancelled() &&
+      ((inputs.package_source == 'prebuilt' && needs.preview_preflight.result == 'skipped') ||
+       (inputs.package_source == 'reviewed-preview' && needs.preview_preflight.result == 'success' &&
+        inputs.target == 'preview' && github.repository == 'Ryan-AI-Studios/ledgerful-web' &&
+        github.ref == 'refs/heads/main' && github.ref_protected))
     runs-on: ubuntu-latest
     timeout-minutes: 30
     environment: vercel-web # protected: holds VERCEL_TOKEN
@@ -52,6 +151,8 @@ jobs:
       contents: read
       actions: read
       attestations: write
+      pull-requests: read
+      statuses: read
       id-token: write
     env:
       VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID }}
@@ -68,8 +169,18 @@ jobs:
       - name: Refuse an unauthorised or unconfirmed deploy
         env:
           CONFIRM: ${{ inputs.confirm }}
+          PACKAGE_SOURCE: ${{ inputs.package_source }}
+          REVIEWED_SOURCE_SHA: ${{ inputs.source_sha }}
+          EXPLICIT_PREVIEW_INPUTS: ${{ inputs.sealer_attempt }} ${{ inputs.sealer_workflow_sha }} ${{ inputs.source_pull }} ${{ inputs.source_sha }} ${{ inputs.sealed_artifact_id }} ${{ inputs.raw_artifact_id }}
         run: |
           set -euo pipefail
+          if [ "$PACKAGE_SOURCE" = "prebuilt" ] && grep -q '[^[:space:]]' <<< "$EXPLICIT_PREVIEW_INPUTS"; then
+            echo "refusing: reviewed inputs require reviewed-preview package source" >&2
+            exit 1
+          fi
+          if [ "$PACKAGE_SOURCE" = "reviewed-preview" ]; then
+            [[ "$REVIEWED_SOURCE_SHA" =~ ^[0-9a-f]{40}$ ]]
+          fi
           case "$TARGET" in
             preview|production) ;;
             *) echo "refusing: unknown target $TARGET" >&2; exit 1 ;;
@@ -96,6 +207,7 @@ jobs:
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ github.workflow_sha }}
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -112,6 +224,7 @@ jobs:
         run: node --test tests/deployment-manifest.test.mjs
 
       - name: Identify the build run this artifact must come from
+        if: inputs.package_source == 'prebuilt'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -162,6 +275,7 @@ jobs:
           echo "build artifact=$BUILD_ARTIFACT"
 
       - name: Fetch exactly that artifact
+        if: inputs.package_source == 'prebuilt'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -182,6 +296,7 @@ jobs:
           }
 
       - name: Verify the artifact matches its recorded identity
+        if: inputs.package_source == 'prebuilt'
         run: |
           set -euo pipefail
           archive_sha=$(sha256sum "$ARCHIVE" | cut -d' ' -f1)
@@ -255,12 +370,14 @@ jobs:
           echo "archive sha256=$ARCHIVE_SHA256 source=$SOURCE_SHA ref=$SOURCE_REF"
 
       - name: Prepare a fresh extraction directory outside the workspace
+        if: inputs.package_source == 'prebuilt'
         run: |
           set -euo pipefail
           deploy_dir=$(mktemp -d "$RUNNER_TEMP/deploy-XXXXXX")
           echo "DEPLOY_DIR=$deploy_dir" >> "$GITHUB_ENV"
 
       - name: Validate and extract the archive with one parser
+        if: inputs.package_source == 'prebuilt'
         run: |
           set -euo pipefail
           python3 - "$ARCHIVE" "$DEPLOY_DIR" <<'PY'
@@ -393,155 +510,17 @@ jobs:
           PY
 
       - name: Refuse an artifact whose maps point outside the frozen tree
+        if: inputs.package_source == 'prebuilt'
         # A pre-#97 artifact carries `filePathMap` entries pointing at project
         # files, which Vercel resolves from the project root and which the
         # archive does not cover. A self-contained artifact rewrites every
         # source to `_mapped/...` beside `.vercel/output`; anything else is refused.
         run: |
           set -euo pipefail
-          python3 - <<'PY'
-          import json
-          import os
-          import stat
-          import sys
-
-          root = os.environ["DEPLOY_DIR"]
-          output_root = os.path.join(root, ".vercel", "output")
-          mapped_root = os.path.join(root, "_mapped")
-          prefix = "_mapped/"
-          offenders = []
-          referenced = set()
-          destinations = {}
-          destination_sources = {}
-
-          if not os.path.isdir(output_root):
-              offenders.append(f"{output_root}: output tree is missing")
-          elif not os.path.isfile(os.path.join(output_root, "config.json")):
-              offenders.append(f"{output_root}: output config.json is missing")
-          if os.path.exists(mapped_root) and not os.path.isdir(mapped_root):
-              offenders.append(f"{mapped_root}: _mapped is not a directory")
-
-
-          def reject_constant(value):
-              raise ValueError(f"non-JSON constant {value}")
-
-
-          for dirpath, dirnames, filenames in os.walk(os.path.join(root, ".vercel", "output")):
-              if ".vc-config.json" in dirnames:
-                  offenders.append(f"{dirpath}/.vc-config.json is a directory")
-              if ".vc-config.json" not in filenames:
-                  continue
-              path = os.path.join(dirpath, ".vc-config.json")
-              info = os.lstat(path)
-              if not stat.S_ISREG(info.st_mode):
-                  offenders.append(f"{path}: config is not a regular file")
-                  continue
-              try:
-                  with open(path, encoding="utf-8") as handle:
-                      parsed = json.loads(handle.read(), parse_constant=reject_constant)
-              except ValueError as error:
-                  offenders.append(f"{path}: {error}")
-                  continue
-              if not isinstance(parsed, dict):
-                  offenders.append(f"{path}: config is not a JSON object")
-                  continue
-              mapping = parsed.get("filePathMap")
-              if mapping is None:
-                  continue
-              if not isinstance(mapping, dict):
-                  offenders.append(f"{path}: filePathMap is not a JSON object")
-                  continue
-              for destination, source in mapping.items():
-                  if not isinstance(source, str) or not source.startswith(prefix):
-                      offenders.append(f"{path}: map source outside the frozen tree: {source!r}")
-                      continue
-                  if os.path.isabs(destination) or any(
-                      part in ("", ".", "..") for part in destination.split("/")
-                  ):
-                      offenders.append(f"{path}: unsafe map destination: {destination!r}")
-                      continue
-                  if any(ord(ch) < 0x20 or 0x7F <= ord(ch) <= 0x9F for ch in destination):
-                      offenders.append(f"{path}: control character in destination {destination!r}")
-                      continue
-                  destinations.setdefault(dirpath, set()).add(destination)
-                  destination_sources.setdefault(dirpath, {})[destination] = source
-                  if any(part in ("", ".", "..") for part in source.split("/")):
-                      offenders.append(f"{path}: map source is not canonical: {source!r}")
-                      continue
-                  referenced.add(source)
-                  deploy_root = os.environ["DEPLOY_DIR"]
-                  resolved = os.path.realpath(os.path.join(deploy_root, source))
-                  mapped_root = os.path.realpath(os.path.join(deploy_root, "_mapped"))
-                  if os.path.commonpath([mapped_root, resolved]) != mapped_root:
-                      offenders.append(f"{path}: map source escapes _mapped: {source!r}")
-                      continue
-                  if not os.path.isfile(resolved):
-                      offenders.append(f"{path}: staged source missing: {source!r}")
-
-          def ancestors(path):
-              parts = path.split("/")
-              return ["/".join(parts[: index]) for index in range(1, len(parts))]
-
-
-          for function_dir, declared in destinations.items():
-              for destination in declared:
-                  if os.path.isdir(os.path.join(function_dir, destination)):
-                      offenders.append(
-                          f"{function_dir}: destination {destination!r} is an existing directory"
-                      )
-                  existing = os.path.join(function_dir, destination)
-                  staged = os.path.realpath(
-                      os.path.join(
-                          os.environ["DEPLOY_DIR"],
-                          destination_sources.get(function_dir, {}).get(destination, ""),
-                      )
-                  )
-                  if os.path.isfile(existing) and os.path.isfile(staged):
-                      if os.path.getsize(existing) != os.path.getsize(staged):
-                          offenders.append(
-                              f"{function_dir}: destination {destination!r} already has different bytes"
-                          )
-                      else:
-                          with open(existing, "rb") as have, open(staged, "rb") as want:
-                              while True:
-                                  left = have.read(1 << 20)
-                                  right = want.read(1 << 20)
-                                  if left != right:
-                                      offenders.append(
-                                          f"{function_dir}: destination {destination!r} already has different bytes"
-                                      )
-                                      break
-                                  if not left:
-                                      break
-                  for ancestor in ancestors(destination):
-                      if ancestor in declared:
-                          offenders.append(
-                              f"{function_dir}: destination {ancestor!r} is a parent of {destination!r}"
-                          )
-                          break
-                      present = os.path.join(function_dir, ancestor)
-                      if os.path.exists(present) and not os.path.isdir(present):
-                          offenders.append(
-                              f"{function_dir}: destination {destination!r} sits under a file"
-                          )
-                          break
-
-          if os.path.isdir(mapped_root):
-              for dirpath, dirnames, filenames in os.walk(mapped_root):
-                  for name in filenames:
-                      staged = os.path.relpath(os.path.join(dirpath, name), root).replace(os.sep, "/")
-                      if staged not in referenced:
-                          offenders.append(f"{staged}: staged file is not referenced by a map")
-
-          if offenders:
-              print("refusing: the artifact still needs files outside itself", file=sys.stderr)
-              for offender in offenders[:20]:
-                  print(f"  {offender}", file=sys.stderr)
-              sys.exit(1)
-          print("artifact is self-contained: every map source is staged inside it")
-          PY
+          python3 -I -B -S scripts/verify-vercel-file-maps.py
 
       - name: Compare the extracted tree with the build inventory
+        if: inputs.package_source == 'prebuilt'
         # The build records every frozen file's hash; the deploy must receive
         # exactly that tree, not a subset that happens to match the archive
         # checksum.
@@ -568,6 +547,7 @@ jobs:
           echo "extracted tree matches the build inventory ($(wc -l < build-raw/inventory.tsv) files)"
 
       - name: Re-run the CSP and indexing gates on the extracted artifact
+        if: inputs.package_source == 'prebuilt'
         # The record is evidence, not proof: re-run both gates against the bytes
         # that are about to be uploaded, and require the fresh digests to equal
         # the ones the build recorded for this archive.
@@ -610,6 +590,7 @@ jobs:
           ' "$RUNNER_TEMP/deploy-indexing.json"
 
       - name: Inventory the extracted tree before deploying
+        if: inputs.package_source == 'prebuilt'
         run: |
           set -euo pipefail
           # `collectInventory` refuses symlinks, hardlinks and unsafe names, so
@@ -629,6 +610,43 @@ jobs:
         run: |
           npm install --global --no-audit --no-fund --ignore-scripts "vercel@${VERCEL_CLI_VERSION}"
           vercel --version
+
+      - name: Read public assets from the reviewed source
+        if: inputs.package_source == 'reviewed-preview'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.source_sha }}
+          path: .reviewed-preview-source
+          sparse-checkout: |
+            /public/
+            /src/lib/content/routes.ts
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+          lfs: false
+          submodules: false
+      - name: Rebind the reviewed package to the preflight job
+        if: inputs.package_source == 'reviewed-preview'
+        env:
+          TARGET: ${{ inputs.target }}
+          PREVIEW_ADMISSION_MODE: reviewed
+          PREVIEW_SEALER_RUN_ID: ${{ inputs.build_run_id }}
+          PREVIEW_SEALER_ATTEMPT: ${{ inputs.sealer_attempt }}
+          PREVIEW_SEALER_WORKFLOW_SHA: ${{ inputs.sealer_workflow_sha }}
+          PREVIEW_PULL: ${{ inputs.source_pull }}
+          PREVIEW_SOURCE_SHA: ${{ inputs.source_sha }}
+          PREVIEW_SEALED_ARTIFACT_ID: ${{ inputs.sealed_artifact_id }}
+          PREVIEW_RAW_ARTIFACT_ID: ${{ inputs.raw_artifact_id }}
+          PREVIEW_TRUSTED_CHECKOUT: ${{ github.workspace }}
+          PREVIEW_ZIP_EXTRACTOR_SHA256: caf369eb4c921f44a39834cc31d04dd9f4a0597727f22aa81a8fc3eb00bf1c9d
+          GH_TOKEN: ${{ github.token }}
+          PREVIEW_PREFLIGHT_HANDOFF: ${{ needs.preview_preflight.outputs.handoff }}
+        run: |
+          set -euo pipefail
+          test "$TARGET" = preview
+          export PREVIEW_GH_PATH="$(command -v gh)"
+          export PREVIEW_PYTHON_PATH="$(command -v python3)"
+          export PREVIEW_GIT_PATH="$(command -v git)"
+          node scripts/reviewed-preview-job-step.mjs prepare
 
       - name: Deploy the frozen artifact
         env:

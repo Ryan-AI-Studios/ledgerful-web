@@ -7,7 +7,9 @@ name-precedence differential (PAX `path`, GNU long names, sparse files), so the
 same `TarInfo` objects are validated and extracted. This is modelled on the
 deploy-side workflow's inline validator; it is not yet the same file.
 
-Usage: extract-deployment-archive.py <archive.tgz> <destination>
+Usage: extract-deployment-archive.py [--reviewed-preview] <archive.tgz> <destination>
+The reviewed Preview input admits the frozen Vercel and mapping roots
+and exactly one CSP manifest inside its explicit directory.
 
 Exit: 0 extracted, 3 rejected by the member policy, 4 host/filesystem failure.
 Both failures print one JSON line on stderr:
@@ -16,13 +18,23 @@ Both failures print one JSON line on stderr:
 """
 
 import json
+import gzip
 import os
 import sys
 import tarfile
+from contextlib import ExitStack
 
 MAX_MEMBERS = 200_000
 MAX_FILE_BYTES = 1 << 30
+MAX_CSP_MANIFEST_BYTES = 32 << 20
+CSP_ROOT = ".csp"
+CSP_MANIFEST = CSP_ROOT + "/csp-script-hashes.json"
 MAX_TOTAL_BYTES = 4 << 30
+# Includes tar headers, extensions and padding, in addition to extracted data.
+MAX_DECODED_BYTES = MAX_TOTAL_BYTES + (256 << 20)
+MAX_READ_BYTES = 1 << 20
+# Two required end blocks can cross a 20-block record boundary.
+MAX_TAIL_BYTES = 21 * tarfile.BLOCKSIZE
 
 CODE = "archive-entry-rejected"
 OFFENDING = None
@@ -42,7 +54,50 @@ def host_failure(message):
     sys.exit(4)
 
 
-def extract(archive, root):
+class BoundedDecodedReader:
+    """Seekable gzip view with limits that also apply to tar metadata reads."""
+
+    def __init__(self, source):
+        self.source = source
+
+    def tell(self):
+        return self.source.tell()
+
+    def read(self, size=-1):
+        position = self.tell()
+        if size < 0 or size > MAX_READ_BYTES or position + size > MAX_DECODED_BYTES:
+            raise ValueError("decoded archive read exceeds budget")
+        return self.source.read(size)
+
+    def seek(self, offset, whence=0):
+        position = self.tell()
+        if whence == 0:
+            target = offset
+        elif whence == 1:
+            target = position + offset
+        else:
+            raise ValueError("decoded archive end-relative seek is forbidden")
+        if target < 0 or target > MAX_DECODED_BYTES or target - position > MAX_READ_BYTES:
+            raise ValueError("decoded archive seek exceeds budget")
+        return self.source.seek(target)
+
+
+def check_preview_tail(stream, offset):
+    stream.seek(offset)
+    count = 0
+    while True:
+        # One extra byte detects excess padding without allocating the tail.
+        chunk = stream.read(min(4096, MAX_TAIL_BYTES + 1 - count))
+        if not chunk:
+            break
+        count += len(chunk)
+        if count > MAX_TAIL_BYTES or any(chunk):
+            host_failure("archive has invalid end-of-archive padding")
+    if count < 2 * tarfile.BLOCKSIZE or count % tarfile.BLOCKSIZE:
+        host_failure("archive has no end-of-archive marker after its last member")
+
+
+def extract(archive, root, *, reviewed_preview=False):
     root = os.path.abspath(root)
     os.makedirs(root, exist_ok=True)
     seen = set()
@@ -52,7 +107,13 @@ def extract(archive, root):
     total = 0
     directory_modes = []
 
-    with tarfile.open(archive, "r:gz") as tf:
+    with ExitStack() as stack:
+        if reviewed_preview:
+            decoded = stack.enter_context(gzip.open(archive, "rb"))
+            stream = BoundedDecodedReader(decoded)
+            tf = stack.enter_context(tarfile.open(fileobj=stream, mode="r:"))
+        else:
+            tf = stack.enter_context(tarfile.open(archive, "r:gz"))
         for member in tf:
             name = member.name
             if not name:
@@ -73,6 +134,21 @@ def extract(archive, root):
                 fail(f"member {name!r} contains a drive or stream separator", name)
 
             key = "/".join(parts)
+            if reviewed_preview:
+                if name != key:
+                    fail(f"noncanonical reviewed Preview member path {name!r}", name)
+                if key == CSP_ROOT or key.startswith(CSP_ROOT + "/"):
+                    if key not in (CSP_ROOT, CSP_MANIFEST):
+                        fail(f"unexpected reviewed Preview CSP member {name!r}", name)
+                    if key == CSP_ROOT and (not member.isdir() or member.size != 0):
+                        fail("reviewed Preview CSP root must be a plain directory", name)
+                    if key == CSP_MANIFEST and (
+                        member.type not in (tarfile.REGTYPE, tarfile.AREGTYPE)
+                        or not 0 < member.size <= MAX_CSP_MANIFEST_BYTES
+                    ):
+                        fail("reviewed Preview CSP manifest must be a bounded regular file", name)
+                elif not any(key == base or key.startswith(base + "/") for base in (".vercel/output", "_mapped")):
+                    fail(f"member {name!r} is outside the frozen Preview roots", name)
             if member.issparse():
                 fail(f"sparse member {name!r}", name)
             if any(key.lower().startswith("gnu.sparse.") for key in member.pax_headers):
@@ -148,12 +224,17 @@ def extract(archive, root):
 
         # Iteration stops quietly at a damaged header, so re-read from where
         # the last member ended: a real end-of-archive block is all zeros.
-        tf.fileobj.seek(tf.offset)
-        block = tf.fileobj.read(tarfile.BLOCKSIZE)
-        remainder = tf.fileobj.read()
-        if (block != b"\0" * tarfile.BLOCKSIZE or len(remainder) < tarfile.BLOCKSIZE
-                or remainder.strip(b"\0")):
-            host_failure("archive has no end-of-archive marker after its last member")
+        if reviewed_preview:
+            if not {CSP_ROOT, CSP_MANIFEST}.issubset(seen):
+                fail("reviewed Preview archive is missing its CSP directory or manifest")
+            check_preview_tail(tf.fileobj, tf.offset)
+        else:
+            tf.fileobj.seek(tf.offset)
+            block = tf.fileobj.read(tarfile.BLOCKSIZE)
+            remainder = tf.fileobj.read()
+            if (block != b"\0" * tarfile.BLOCKSIZE or len(remainder) < tarfile.BLOCKSIZE
+                    or remainder.strip(b"\0")):
+                host_failure("archive has no end-of-archive marker after its last member")
 
     for target, mode in sorted(directory_modes,
                                key=lambda item: item[0].count(os.sep), reverse=True):
@@ -162,13 +243,15 @@ def extract(archive, root):
 
 
 def main():
-    if len(sys.argv) != 3:
-        host_failure("usage: extract-deployment-archive.py <archive.tgz> <destination>")
-    archive, root = sys.argv[1], sys.argv[2]
+    args = sys.argv[1:]
+    reviewed_preview = len(args) == 3 and args[0] == "--reviewed-preview"
+    if not reviewed_preview and len(args) != 2:
+        host_failure("usage: extract-deployment-archive.py [--reviewed-preview] <archive.tgz> <destination>")
+    archive, root = args[-2:]
     if not os.path.isfile(archive):
         host_failure(f"archive is not a readable file: {archive}")
     try:
-        files, members, total = extract(archive, root)
+        files, members, total = extract(archive, root, reviewed_preview=reviewed_preview)
     except (tarfile.TarError, EOFError) as error:
         # A damaged archive is an evidence failure, not a verdict about one entry.
         host_failure(f"archive could not be parsed: {error}")

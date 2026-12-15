@@ -16,7 +16,7 @@
 // that cannot be verified must not be published.
 
 import { createHash } from "node:crypto";
-import { lstatSync, readdirSync, readFileSync, realpathSync } from "node:fs";
+import { closeSync, lstatSync, openSync, readSync, readdirSync, realpathSync } from "node:fs";
 import path from "node:path";
 
 const SHA256_HEX = /^[0-9a-f]{64}$/;
@@ -25,6 +25,7 @@ const DEPLOYMENT_ID = /^dpl_[A-Za-z0-9]+$/;
 const WORKFLOW_REF = /^[^/\s]+\/[^/\s]+\/\.github\/workflows\/[^/\s]+\.ya?ml@.+$/;
 const UNSAFE_NAME = /[\u0000-\u001f\u007f\\]/;
 const TARGETS = new Set(["preview", "production"]);
+const hashBuffer = Buffer.alloc(256 * 1024);
 
 export class ManifestError extends Error {
   constructor(message, { code, offendingPath } = {}) {
@@ -35,7 +36,18 @@ export class ManifestError extends Error {
 }
 
 export function sha256File(file) {
-  return createHash("sha256").update(readFileSync(file)).digest("hex");
+  const digest = createHash("sha256");
+  const descriptor = openSync(file, "r");
+  try {
+    let bytesRead;
+    do {
+      bytesRead = readSync(descriptor, hashBuffer, 0, hashBuffer.length, null);
+      if (bytesRead > 0) digest.update(hashBuffer.subarray(0, bytesRead));
+    } while (bytesRead > 0);
+  } finally {
+    closeSync(descriptor);
+  }
+  return digest.digest("hex");
 }
 
 function toPosix(relative) {

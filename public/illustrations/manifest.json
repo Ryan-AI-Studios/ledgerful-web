@@ -1,0 +1,48 @@
+{
+  "schemaVersion": 1,
+  "kind": "generated-illustration",
+  "evidence": false,
+  "derivedOn": "2026-12-17",
+  "assets": [
+    {
+      "name": "change-reach",
+      "width": 1400,
+      "height": 700,
+      "source": {
+        "sha256": "55c3ff2d257b17f461ea77064eab7637d1fae27a25213285d1ab01f6677fd260",
+        "size": 150065,
+        "width": 3840,
+        "height": 2160,
+        "crop": {
+          "left": 0,
+          "top": 120,
+          "width": 3840,
+          "height": 1920
+        },
+        "resize": "lanczos3"
+      },
+      "files": [
+        {
+          "path": "illustrations/change-reach.avif",
+          "format": "avif",
+          "sha256": "f8b4ef205b88c0f7eea4a694148b95dd7f14bd65a9308d58a649281a8f37e6a5",
+          "size": 7118,
+          "encoder": {
+            "quality": 55,
+            "effort": 6
+          }
+        },
+        {
+          "path": "illustrations/change-reach.webp",
+          "format": "webp",
+          "sha256": "95703cdc31f6dbdf18442f9ffd4d81d093b09feb90a3f48e2d5f43ee7c746cb5",
+          "size": 9236,
+          "encoder": {
+            "quality": 72,
+            "effort": 6
+          }
+        }
+      ]
+    }
+  ]
+}

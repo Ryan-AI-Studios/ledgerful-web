@@ -1,0 +1,186 @@
+#!/usr/bin/env node
+// Produce the generated illustration derivatives from a retained master image:
+// crop the reviewed region, resize it to the pinned size through a PNG buffer,
+// encode AVIF and WebP with the pinned settings (no metadata), and write the
+// manifest that records the source hash, crop, resize kernel and both file
+// digests. The illustration stays under public/illustrations; it is never
+// evidence and this script touches nothing else.
+
+import { createHash } from "node:crypto";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import sharp from "sharp";
+import {
+  ILLUSTRATION_DIR,
+  ILLUSTRATION_MANIFEST,
+  ILLUSTRATIONS,
+} from "./lib/illustration-assets.mjs";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const ROOT = path.resolve(__dirname, "..");
+
+function sha256(bytes) {
+  return createHash("sha256").update(bytes).digest("hex");
+}
+
+function todayUtc() {
+  return new Date().toISOString().slice(0, 10);
+}
+
+export async function deriveIllustration({
+  masterBytes,
+  crop,
+  illustration = ILLUSTRATIONS[0],
+  derivedOn = todayUtc(),
+}) {
+  if (!masterBytes || masterBytes.length === 0) {
+    throw new Error("master image bytes are required");
+  }
+  if (typeof derivedOn !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(derivedOn)) {
+    throw new Error(`--derived-on must be a YYYY-MM-DD date, got ${derivedOn}`);
+  }
+  const master = await sharp(masterBytes, { failOn: "error" }).metadata();
+  if (!master.width || !master.height) {
+    throw new Error("master image has no pixel dimensions");
+  }
+  for (const key of ["left", "top", "width", "height"]) {
+    if (!Number.isInteger(crop?.[key])) {
+      throw new Error(`crop ${key} must be an integer`);
+    }
+  }
+  if (
+    crop.left < 0 ||
+    crop.top < 0 ||
+    crop.left + crop.width > master.width ||
+    crop.top + crop.height > master.height
+  ) {
+    throw new Error(
+      `crop ${crop.left},${crop.top},${crop.width},${crop.height} lies outside the ${master.width}x${master.height} master`,
+    );
+  }
+  if (crop.width !== 2 * crop.height) {
+    throw new Error(`crop must be twice as wide as it is tall, got ${crop.width}x${crop.height}`);
+  }
+
+  // Same intermediate as generate-proof-derivatives.mjs: a PNG buffer, then encode.
+  const pngBuffer = await sharp(masterBytes, { failOn: "error" })
+    .extract({ left: crop.left, top: crop.top, width: crop.width, height: crop.height })
+    .resize(illustration.width, illustration.height, { kernel: "lanczos3" })
+    .png()
+    .toBuffer();
+  const intermediate = await sharp(pngBuffer).metadata();
+  if (intermediate.width !== illustration.width || intermediate.height !== illustration.height) {
+    throw new Error(
+      `intermediate: expected ${illustration.width}x${illustration.height}, got ${intermediate.width}x${intermediate.height}`,
+    );
+  }
+
+  const dir = path.join(ROOT, ILLUSTRATION_DIR);
+  await mkdir(dir, { recursive: true });
+
+  const files = [];
+  for (const format of ["avif", "webp"]) {
+    const encoderArgs = illustration.encoders[format];
+    const pipeline = sharp(pngBuffer);
+    const outputBytes = await (format === "avif"
+      ? pipeline.avif(encoderArgs)
+      : pipeline.webp(encoderArgs)
+    ).toBuffer();
+    const outMeta = await sharp(outputBytes, { failOn: "error" }).metadata();
+    if (outMeta.width !== illustration.width || outMeta.height !== illustration.height) {
+      throw new Error(`${illustration.asset}.${format}: unexpected derivative dimensions`);
+    }
+    if (outMeta.exif || outMeta.xmp || outMeta.iptc) {
+      throw new Error(`${illustration.asset}.${format}: derivative carries metadata`);
+    }
+    const outputPath = path.join(dir, `${illustration.asset}.${format}`);
+    await writeFile(outputPath, outputBytes);
+    files.push({
+      path: `illustrations/${illustration.asset}.${format}`,
+      format,
+      sha256: sha256(outputBytes),
+      size: outputBytes.length,
+      encoder: { quality: encoderArgs.quality, effort: encoderArgs.effort },
+    });
+  }
+
+  const source = {
+    sha256: sha256(masterBytes),
+    size: masterBytes.length,
+    width: master.width,
+    height: master.height,
+    crop: { left: crop.left, top: crop.top, width: crop.width, height: crop.height },
+    resize: "lanczos3",
+  };
+
+  const manifest = {
+    schemaVersion: 1,
+    kind: "generated-illustration",
+    evidence: false,
+    derivedOn,
+    assets: [
+      {
+        name: illustration.asset,
+        width: illustration.width,
+        height: illustration.height,
+        source,
+        files,
+      },
+    ],
+  };
+  const manifestPath = path.join(ROOT, ILLUSTRATION_MANIFEST);
+  await writeFile(manifestPath, JSON.stringify(manifest, null, 2) + "\n", "utf8");
+
+  return { source, files, manifestPath };
+}
+
+function parseCrop(value) {
+  if (typeof value !== "string" || value.length === 0) {
+    throw new Error("--crop is required as left,top,width,height");
+  }
+  const parts = value.split(",").map((part) => Number(part.trim()));
+  if (parts.length !== 4 || parts.some((part) => !Number.isInteger(part))) {
+    throw new Error(`--crop must be four integers, got ${value}`);
+  }
+  const [left, top, width, height] = parts;
+  return { left, top, width, height };
+}
+
+async function main(argv = process.argv.slice(2)) {
+  const options = {};
+  for (let index = 0; index < argv.length; index += 1) {
+    const flag = argv[index];
+    if (flag === "--master" || flag === "--crop" || flag === "--derived-on") {
+      options[flag.slice(2)] = argv[index + 1];
+      index += 1;
+    } else {
+      throw new Error(`unknown argument: ${flag}`);
+    }
+  }
+  if (!options.master) {
+    throw new Error("--master <absolute path> is required");
+  }
+  if (!path.isAbsolute(options.master)) {
+    throw new Error(`--master must be an absolute path, got ${options.master}`);
+  }
+  const crop = parseCrop(options.crop);
+  const derivedOn = options["derived-on"] ?? todayUtc();
+  const masterBytes = await readFile(options.master);
+  const { files, manifestPath } = await deriveIllustration({
+    masterBytes,
+    crop,
+    illustration: ILLUSTRATIONS[0],
+    derivedOn,
+  });
+  for (const file of files) {
+    console.log(
+      `[generate-illustrations] ${ILLUSTRATIONS[0].asset}.${file.format} ${file.size} bytes sha256 ${file.sha256}`,
+    );
+  }
+  console.log(`[generate-illustrations] wrote ${path.relative(ROOT, manifestPath)}`);
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  await main();
+}

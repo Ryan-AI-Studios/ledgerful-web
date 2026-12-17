@@ -4,6 +4,7 @@
 // the native picture contracts on the homepage and hero-proof component,
 // v2 hosted-capture raw-file parity, derivative digests, displayed-line
 // verbatim excerpts, OG card copy/crop provenance, and the signed SOC2 sample.
+// Section 8 keeps generated illustrations separate from every capture.
 // Browser checks supplement these source and file checks with rendered behavior.
 //
 // Informational notes do not affect the exit code.
@@ -32,6 +33,7 @@ import {
   verifyVerbatimExcerpt,
 } from "./lib/capture-evidence.mjs";
 import { buildCaptureLines } from "./generate-capture-lines.mjs";
+import { verifyIllustrations } from "./lib/illustration-assets.mjs";
 import { existsSync } from "node:fs";
 import { readdir, readFile } from "node:fs/promises";
 import { spawnSync } from "node:child_process";
@@ -603,6 +605,12 @@ for (const expected of cards) {
   }
 }
 failIf(ogErrors, "OG social cards verified against hotspot crop, captured values, and generation digests");
+
+// ---------------------------------------------------------------------------
+// 8. Generated illustrations are never evidence.
+// ---------------------------------------------------------------------------
+console.log("\n== 8. Generated illustrations are never evidence ==");
+failIf(await verifyIllustrations(root), "Generated illustrations are separate from captures and match their manifest");
 
 // ---------------------------------------------------------------------------
 // Summary

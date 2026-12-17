@@ -45,6 +45,7 @@ async function copyGateRepo() {
   await cp(path.join(root, "src"), path.join(dir, "src"), { recursive: true });
   await cp(path.join(root, "public"), path.join(dir, "public"), { recursive: true });
   await cp(path.join(root, "scripts"), path.join(dir, "scripts"), { recursive: true });
+  await cp(path.join(root, "docs"), path.join(dir, "docs"), { recursive: true });
   return dir;
 }
 

@@ -92,9 +92,28 @@ async function readText(filePath) {
   }
 }
 
+// Reads a file that may legitimately be absent. An absent file (ENOENT) is
+// still allowed and returns null, but a path that exists and cannot be read
+// (a directory, a permission error, anything else) is reported as
+// "cannot read <path>" so the guard fails closed instead of looking at an
+// empty string or skipping the file.
+async function readOrReport(filePath, relativePath, errors, options = { encoding: "utf8" }) {
+  try {
+    return await readFile(filePath, options);
+  } catch (error) {
+    if (error?.code !== "ENOENT") {
+      errors.push(`illustrations: cannot read ${relativePath}`);
+    }
+    return null;
+  }
+}
+
 // Walks the source tree. A directory that cannot be read is reported through
 // the caller's error list when one is supplied, so an unreadable tree fails
-// closed instead of looking like "nothing references it".
+// closed instead of looking like "nothing references it". An entry named like a
+// source file that is not a readable file (for example a directory named
+// notes.css) is still returned, so the caller's read reports it instead of the
+// walk stepping over it.
 async function walkSourceFiles(dir, errors = null, relative = (filePath) => filePath) {
   const found = [];
   let entries;
@@ -106,9 +125,14 @@ async function walkSourceFiles(dir, errors = null, relative = (filePath) => file
   }
   for (const entry of entries) {
     const full = path.join(dir, entry.name);
+    const isSourceName = SOURCE_EXTENSIONS.has(path.extname(entry.name));
     if (entry.isDirectory()) {
-      found.push(...(await walkSourceFiles(full, errors, relative)));
-    } else if (entry.isFile() && SOURCE_EXTENSIONS.has(path.extname(entry.name))) {
+      if (isSourceName) {
+        found.push(full);
+      } else {
+        found.push(...(await walkSourceFiles(full, errors, relative)));
+      }
+    } else if (isSourceName) {
       found.push(full);
     }
   }
@@ -116,20 +140,31 @@ async function walkSourceFiles(dir, errors = null, relative = (filePath) => file
 }
 
 // Walks a capture tree (public/product, public/evidence) recursively, so a
-// nested copy of an illustration is found too.
-async function walkImageFiles(dir) {
+// nested copy of an illustration is found too. An absent tree is allowed; a
+// tree that cannot be read is reported through the caller's error list. An
+// entry named like an image that is not a readable file is still returned, so
+// the caller's read reports it.
+async function walkImageFiles(dir, errors = null, relative = (filePath) => filePath) {
   const found = [];
   let entries;
   try {
     entries = await readdir(dir, { withFileTypes: true });
-  } catch {
+  } catch (error) {
+    if (errors && error?.code !== "ENOENT") {
+      errors.push(`illustrations: cannot read ${relative(dir)}`);
+    }
     return found;
   }
   for (const entry of entries) {
     const full = path.join(dir, entry.name);
+    const isImageName = IMAGE_EXTENSIONS.has(path.extname(entry.name).toLowerCase());
     if (entry.isDirectory()) {
-      found.push(...(await walkImageFiles(full)));
-    } else if (entry.isFile() && IMAGE_EXTENSIONS.has(path.extname(entry.name).toLowerCase())) {
+      if (isImageName) {
+        found.push(full);
+      } else {
+        found.push(...(await walkImageFiles(full, errors, relative)));
+      }
+    } else if (isImageName) {
       found.push(full);
     }
   }
@@ -158,6 +193,8 @@ export async function verifyIllustrations(root, illustrations = ILLUSTRATIONS) {
   const errors = [];
   const relative = (filePath) => path.relative(root, filePath).split(path.sep).join("/");
   const at = (relativePath) => path.join(root, relativePath);
+  // The same file can be met by more than one step; report each message once.
+  const finish = () => [...new Set(errors)];
 
   const dirPath = at(ILLUSTRATION_DIR);
   const componentPath = at(CONCEPT_COMPONENT);
@@ -189,7 +226,7 @@ export async function verifyIllustrations(root, illustrations = ILLUSTRATIONS) {
     for (const file of rootSources) {
       const relativePath = relative(file);
       if (relativePath === CONCEPT_COMPONENT) continue;
-      const text = await readText(file);
+      const text = await readOrReport(file, relativePath, errors);
       if (text !== null && text.includes("/illustrations/")) {
         errors.push(
           `illustrations: ${relativePath} references /illustrations/ but is not the concept component`,
@@ -197,7 +234,7 @@ export async function verifyIllustrations(root, illustrations = ILLUSTRATIONS) {
       }
     }
     for (const script of SHARE_CARD_SCRIPTS) {
-      const text = await readText(at(script));
+      const text = await readOrReport(at(script), script, errors);
       if (text !== null && text.includes("illustrations")) {
         errors.push(`illustrations: share-card script ${script} references illustrations`);
       }
@@ -207,7 +244,7 @@ export async function verifyIllustrations(root, illustrations = ILLUSTRATIONS) {
   // 3. Capture registries (always).
   await step(errors, "capture registries", async () => {
     for (const registry of CAPTURE_REGISTRIES) {
-      const text = await readText(at(registry));
+      const text = await readOrReport(at(registry), registry, errors);
       if (text !== null && text.includes("illustrations")) {
         errors.push(
           `illustrations: ${registry} mentions illustrations; illustrations are never registered as evidence`,
@@ -216,7 +253,7 @@ export async function verifyIllustrations(root, illustrations = ILLUSTRATIONS) {
     }
   });
 
-  if (!dirExists) return errors;
+  if (!dirExists) return finish();
 
   // 4. Directory closure.
   const present = new Set();
@@ -303,6 +340,11 @@ export async function verifyIllustrations(root, illustrations = ILLUSTRATIONS) {
         const crop = source.crop ?? {};
         const cropKeys = ["left", "top", "width", "height"];
         if (cropKeys.every((key) => isInteger(crop[key]))) {
+          if (crop.width <= 0 || crop.height <= 0) {
+            errors.push(
+              `illustrations: manifest ${illustration.asset} crop must have a positive width and height`,
+            );
+          }
           if (
             crop.left < 0 ||
             crop.top < 0 ||
@@ -434,10 +476,12 @@ export async function verifyIllustrations(root, illustrations = ILLUSTRATIONS) {
   // 7. No copied-in evidence.
   await step(errors, "capture directories", async () => {
     for (const dir of ["public/product", "public/evidence"]) {
-      for (const filePath of await walkImageFiles(at(dir))) {
-        const bytes = await readFile(filePath);
+      for (const filePath of await walkImageFiles(at(dir), errors, relative)) {
+        const relativePath = relative(filePath);
+        const bytes = await readOrReport(filePath, relativePath, errors, {});
+        if (bytes === null) continue;
         if (shippedDigests.has(sha256(bytes))) {
-          errors.push(`illustrations: ${relative(filePath)} is byte-identical to an illustration`);
+          errors.push(`illustrations: ${relativePath} is byte-identical to an illustration`);
         }
       }
     }
@@ -493,8 +537,10 @@ export async function verifyIllustrations(root, illustrations = ILLUSTRATIONS) {
         errors.push("illustrations: the concept component must contain exactly one <picture> block");
       }
       const picture = pictures[0] ?? "";
-      const sourceTags = [...picture.matchAll(/<source\b[^>]*\/>/g)].map((match) => match[0]);
-      const imageTags = [...picture.matchAll(/<img\b[^>]*\/>/g)].map((match) => match[0]);
+      const sourceMatches = [...picture.matchAll(/<source\b[^>]*\/>/g)];
+      const sourceTags = sourceMatches.map((match) => match[0]);
+      const imageMatches = [...picture.matchAll(/<img\b[^>]*\/>/g)];
+      const imageTags = imageMatches.map((match) => match[0]);
       for (const illustration of illustrations) {
         const expectedAvif = `/illustrations/${illustration.asset}.avif`;
         const expectedWebp = `/illustrations/${illustration.asset}.webp`;
@@ -513,6 +559,14 @@ export async function verifyIllustrations(root, illustrations = ILLUSTRATIONS) {
           continue;
         }
         const [image] = imageTags;
+        const sourcesBeforeImage =
+          sourceMatches.length === 2 &&
+          sourceMatches.every((match) => match.index < imageMatches[0].index);
+        if (!sourcesBeforeImage) {
+          errors.push(
+            "illustrations: the concept component picture must put both <source> elements before <img>",
+          );
+        }
         const hasDimension = (name, value) => new RegExp(String.raw`\b${name}=\{${value}\}`).test(image);
         if (
           attr(image, "src") !== expectedWebp ||
@@ -618,5 +672,5 @@ export async function verifyIllustrations(root, illustrations = ILLUSTRATIONS) {
     });
   }
 
-  return errors;
+  return finish();
 }

@@ -55,6 +55,9 @@ export async function deriveIllustration({
       throw new Error(`crop ${key} must be an integer`);
     }
   }
+  if (crop.width <= 0 || crop.height <= 0) {
+    throw new Error(`crop must have a positive width and height, got ${crop.width}x${crop.height}`);
+  }
   if (
     crop.left < 0 ||
     crop.top < 0 ||

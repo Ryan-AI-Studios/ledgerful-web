@@ -7,6 +7,7 @@ import test from "node:test";
 import { fileURLToPath } from "node:url";
 import sharp from "sharp";
 import { ILLUSTRATIONS, verifyIllustrations } from "../scripts/lib/illustration-assets.mjs";
+import { deriveIllustration } from "../scripts/generate-illustrations.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const ILLUSTRATION = ILLUSTRATIONS[0];
@@ -215,6 +216,13 @@ function assertMentions(errors, pattern, label) {
   );
 }
 
+function assertHasMessage(errors, expected, label) {
+  assert.ok(
+    errors.includes(expected),
+    `${label}: expected the message ${JSON.stringify(expected)}, got ${JSON.stringify(errors, null, 2)}`,
+  );
+}
+
 async function replaceIllustration(dir, format, bytes) {
   await writeFile(path.join(dir, DIR, `change-reach.${format}`), bytes);
   const manifestPath = path.join(dir, DIR, "manifest.json");
@@ -352,6 +360,32 @@ for (const registry of [
   });
 }
 
+for (const registry of [
+  "public/evidence/invoice-capture-provenance.json",
+  "public/evidence/invoice-og.json",
+  "public/evidence/capture-lines.json",
+  "src/components/captured-evidence.ts",
+  "src/components/artifact-preview.tsx",
+  "src/components/hero-proof.tsx",
+  "src/components/evidence-panel.tsx",
+]) {
+  test(`a capture registry that is a directory instead of a file is reported as unreadable (EISDIR): ${registry}`, async () => {
+    const errors = await verify(async (dir) => {
+      const file = path.join(dir, registry);
+      await rm(file, { force: true });
+      await mkdir(file, { recursive: true });
+    });
+    assertHasMessage(errors, `illustrations: cannot read ${registry}`, "unreadable registry");
+  });
+}
+
+test("an absent optional capture registry is still allowed", async () => {
+  const errors = await verify(async (dir) => {
+    await rm(path.join(dir, "public/evidence/invoice-capture-provenance.json"));
+  });
+  assert.deepEqual(errors, []);
+});
+
 test("an illustration copied into public/product is reported", async () => {
   const errors = await verify(async (dir) => {
     await cp(
@@ -379,6 +413,13 @@ for (const script of ["scripts/generate-og-images.mjs", "scripts/lib/invoice-pro
       await writeFile(path.join(dir, script), "// illustrations\n");
     });
     assertMentions(errors, /share-card script/, "share card");
+  });
+
+  test(`a share-card script that is a directory instead of a file is reported as unreadable (EISDIR): ${script}`, async () => {
+    const errors = await verify(async (dir) => {
+      await mkdir(path.join(dir, script), { recursive: true });
+    });
+    assertHasMessage(errors, `illustrations: cannot read ${script}`, "unreadable share card");
   });
 }
 
@@ -477,6 +518,13 @@ test("an unreadable source tree is reported", async () => {
   assertMentions(errors, /^illustrations: cannot read src$/, "unreadable src");
 });
 
+test("a discovered source file path that is a directory instead of a file is reported as unreadable (EISDIR)", async () => {
+  const errors = await verify(async (dir) => {
+    await mkdir(path.join(dir, "src/components/notes.css"), { recursive: true });
+  });
+  assertHasMessage(errors, "illustrations: cannot read src/components/notes.css", "unreadable source file");
+});
+
 // --- Manifest (step 5) ----------------------------------------------------
 
 test("a missing manifest is reported", async () => {
@@ -564,6 +612,32 @@ test("a manifest crop with a non-integer field is reported", async () => {
     });
   });
   assertMentions(errors, /crop must have integer left, top, width and height/, "crop integers");
+});
+
+test("a manifest crop with zero width and height is reported", async () => {
+  const errors = await verify(async (dir) => {
+    await editManifest(dir, (manifest) => {
+      manifest.assets[0].source.crop = { left: 68, top: 162, width: 0, height: 0 };
+    });
+  });
+  assertMentions(errors, /crop must have a positive width and height/, "zero crop");
+});
+
+test("a manifest crop with negative width and height is reported", async () => {
+  const errors = await verify(async (dir) => {
+    await editManifest(dir, (manifest) => {
+      manifest.assets[0].source.crop = { left: 68, top: 162, width: -1400, height: -700 };
+    });
+  });
+  assertMentions(errors, /crop must have a positive width and height/, "negative crop");
+});
+
+test("the generator refuses a crop that is not positive", async () => {
+  const master = await flatImage(1536, 1024).png().toBuffer();
+  await assert.rejects(
+    () => deriveIllustration({ masterBytes: master, crop: { left: 0, top: 0, width: 0, height: 0 } }),
+    /crop must have a positive width and height/,
+  );
 });
 
 test("a manifest source with non-integer dimensions is reported", async () => {
@@ -720,6 +794,21 @@ test("a nested copy of an illustration under public/evidence is reported", async
   assertMentions(errors, /public\/evidence\/sub\/copied\.avif is byte-identical/, "nested copy");
 });
 
+test("a capture file path that is a directory instead of a file is reported as unreadable (EISDIR)", async () => {
+  const errors = await verify(async (dir) => {
+    await mkdir(path.join(dir, "public/evidence/copied.avif"), { recursive: true });
+  });
+  assert.deepEqual(errors, ["illustrations: cannot read public/evidence/copied.avif"]);
+});
+
+test("a capture directory that is a file instead of a directory is reported as unreadable (ENOTDIR)", async () => {
+  const errors = await verify(async (dir) => {
+    await rm(path.join(dir, "public/product"), { recursive: true, force: true });
+    await writeFile(path.join(dir, "public/product"), "not a directory\n");
+  });
+  assert.deepEqual(errors, ["illustrations: cannot read public/product"]);
+});
+
 // --- Provenance document (step 8) ----------------------------------------
 
 for (const heading of [
@@ -820,6 +909,22 @@ test("a component offering WebP before AVIF is reported", async () => {
     );
   });
   assertMentions(errors, /must offer AVIF then WebP/, "source order");
+});
+
+test("a component whose img comes before the source elements is reported", async () => {
+  const errors = await verify(async (dir) => {
+    await editText(dir, "src/components/concept-illustration.tsx", (text) => {
+      const sourceLines =
+        '        <source srcSet="/illustrations/change-reach.avif" type="image/avif" />\n' +
+        '        <source srcSet="/illustrations/change-reach.webp" type="image/webp" />\n';
+      return text
+        .replace(sourceLines, "")
+        .replace("        />\n      </picture>", `        />\n${sourceLines}      </picture>`);
+    });
+  });
+  assert.deepEqual(errors, [
+    "illustrations: the concept component picture must put both <source> elements before <img>",
+  ]);
 });
 
 test("a component whose img class changed is reported", async () => {

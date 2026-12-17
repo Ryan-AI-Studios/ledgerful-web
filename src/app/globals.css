@@ -4593,6 +4593,15 @@ code {
   font-family: var(--font-jetbrains-mono), ui-monospace, monospace;
   font-size: 0.78rem;
   letter-spacing: 0.01em;
+  /* 0672: the captured dashboard URL (http://127.0.0.1:52001) is a single
+     unbreakable 22ch mono token, and it is what this wrapping row reports as
+     its min-content width. That width is the evidence frame's only grid
+     column, so at 200% text it grew to 22 × (0.6em + 0.01em) × 0.78rem +
+     32px padding = 367px, wider than the 347px phone shell. `anywhere`
+     (unlike `break-word`) also lowers the min-content contribution, so the
+     column stays at the shell width; a word only breaks when it could not
+     fit its line, so layout at normal text size is unchanged. */
+  overflow-wrap: anywhere;
 }
 
 .evidence-frame-caption,
@@ -5014,6 +5023,9 @@ code {
 .waitlist-field {
   display: grid;
   gap: 6px;
+  /* 0672: a grid item's automatic minimum size must not be the email input's
+     default `size=20` intrinsic width once 1rem is 32px. */
+  min-width: 0;
 }
 
 .waitlist-field label {
@@ -5024,6 +5036,11 @@ code {
 
 .waitlist-field input[type="email"] {
   min-height: 46px;
+  /* 0672: fill the field instead of using the `size=20` intrinsic width
+     (20 characters at 1rem, ~368px + 30px padding and border at 200% text),
+     and allow the box to shrink below that intrinsic width. */
+  width: 100%;
+  min-width: 0;
   border: 1px solid var(--rule);
   border-radius: var(--radius-control);
   padding: 12px 14px;

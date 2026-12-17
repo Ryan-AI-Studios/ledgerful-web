@@ -12,15 +12,18 @@ import Link from "next/link";
 export function BrandMark({
   className = "",
   footer = false,
+  onClick,
 }: {
   className?: string;
   footer?: boolean;
+  onClick?: () => void;
 }) {
   return (
     <Link
       href="/"
       className={footer ? `footer-brand ${className}`.trim() : `brand-mark ${className}`.trim()}
       aria-label="Ledgerful home"
+      onClick={onClick}
     >
       <span className={footer ? "brand-banner brand-banner--footer" : "brand-banner"}>
         {/* eslint-disable-next-line @next/next/no-img-element -- plain img so display:none works */}

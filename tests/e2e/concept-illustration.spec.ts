@@ -3,8 +3,8 @@ import { publicRoutes } from "./routes";
 
 const altText =
   "Abstract illustration of rounded blocks on a dark background. One larger outlined block has faint rings spreading toward the blocks around it.";
-const captionText =
-  "Conceptual illustration, not Ledgerful output. A change in one module can reach other modules.";
+const captionLabel = "Conceptual illustration, not Ledgerful output.";
+const captionText = `${captionLabel} A change in one module can reach other modules.`;
 
 test("home renders one concept illustration with the pinned alt, caption and dimensions", async ({ page }) => {
   await page.goto("/");
@@ -42,6 +42,8 @@ test("home renders one concept illustration with the pinned alt, caption and dim
 
   const caption = await figure.locator(".concept-figure-caption").innerText();
   expect(caption.replace(/\s+/g, " ").trim()).toBe(captionText);
+
+  await expect(figure.locator("figcaption strong")).toHaveText(captionLabel);
 });
 
 test("concept illustration appears only on the home page and never inside an evidence frame", async ({ page }) => {

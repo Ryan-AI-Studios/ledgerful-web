@@ -6,6 +6,11 @@
   "assets": [
     {
       "name": "change-reach",
+      "generator": {
+        "tool": "codex-cli",
+        "version": "0.177.4",
+        "method": "rendered by drawing code written by the Codex CLI agent from the prompt; not the output of an image-generation model"
+      },
       "width": 1400,
       "height": 700,
       "source": {

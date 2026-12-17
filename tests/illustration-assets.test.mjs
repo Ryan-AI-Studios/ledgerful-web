@@ -100,6 +100,7 @@ function manifestText({ avif, webp, evidence = false }) {
     assets: [
       {
         name: "change-reach",
+        generator: { ...ILLUSTRATION.generator },
         width: 1400,
         height: 700,
         source: {
@@ -136,7 +137,7 @@ function provenanceText({ avif, webp, extra = "" }) {
 
 ## Generator
 
-Synthetic fixture.
+Synthetic fixture. ${ILLUSTRATION.generator.method}
 
 ## Prompts
 
@@ -221,6 +222,19 @@ async function replaceIllustration(dir, format, bytes) {
   const entry = manifest.assets[0].files.find((file) => file.format === format);
   entry.sha256 = sha256(bytes);
   entry.size = bytes.length;
+  await writeFile(manifestPath, JSON.stringify(manifest, null, 2) + "\n");
+}
+
+async function editText(dir, relativePath, transform) {
+  const file = path.join(dir, relativePath);
+  const text = await readFile(file, "utf8");
+  await writeFile(file, transform(text));
+}
+
+async function editManifest(dir, mutate) {
+  const manifestPath = path.join(dir, DIR, "manifest.json");
+  const manifest = JSON.parse(await readFile(manifestPath, "utf8"));
+  mutate(manifest);
   await writeFile(manifestPath, JSON.stringify(manifest, null, 2) + "\n");
 }
 
@@ -317,6 +331,27 @@ test("a capture registry that mentions illustrations is reported", async () => {
   assertMentions(errors, /never registered as evidence/, "capture registry");
 });
 
+for (const registry of [
+  "public/evidence/invoice-og.json",
+  "public/evidence/capture-lines.json",
+  "src/components/captured-evidence.ts",
+  "src/components/artifact-preview.tsx",
+  "src/components/hero-proof.tsx",
+  "src/components/evidence-panel.tsx",
+]) {
+  test(`the capture registry ${registry} may not mention illustrations`, async () => {
+    const errors = await verify(async (dir) => {
+      const file = path.join(dir, registry);
+      await mkdir(path.dirname(file), { recursive: true });
+      await writeFile(
+        file,
+        registry.endsWith(".json") ? '{\n  "note": "illustrations"\n}\n' : "// illustrations\n",
+      );
+    });
+    assertMentions(errors, /never registered as evidence/, "registry mention");
+  });
+}
+
 test("an illustration copied into public/product is reported", async () => {
   const errors = await verify(async (dir) => {
     await cp(
@@ -337,13 +372,15 @@ test("another source file referencing /illustrations/ is reported", async () => 
   assertMentions(errors, /is not the concept component/, "source reference");
 });
 
-test("a share-card script mentioning illustrations is reported", async () => {
-  const errors = await verify(async (dir) => {
-    await mkdir(path.join(dir, "scripts"), { recursive: true });
-    await writeFile(path.join(dir, "scripts/generate-og-images.mjs"), "// illustrations\n");
+for (const script of ["scripts/generate-og-images.mjs", "scripts/lib/invoice-proof-cards.mjs"]) {
+  test(`the share-card script ${script} may not mention illustrations`, async () => {
+    const errors = await verify(async (dir) => {
+      await mkdir(path.dirname(path.join(dir, script)), { recursive: true });
+      await writeFile(path.join(dir, script), "// illustrations\n");
+    });
+    assertMentions(errors, /share-card script/, "share card");
   });
-  assertMentions(errors, /share-card script/, "share card");
-});
+}
 
 test("a component using evidence-frame is reported", async () => {
   const errors = await verify(async (dir) => {
@@ -407,6 +444,544 @@ test("a manifest that does not say evidence: false is reported", async () => {
     await writeFile(manifestPath, JSON.stringify(manifest, null, 2) + "\n");
   });
   assertMentions(errors, /evidence/, "manifest evidence");
+});
+
+// --- State (step 1) -------------------------------------------------------
+
+test("an absent directory referenced only by the page is a half-added state", async () => {
+  const errors = await verify(async (dir) => {
+    await rm(path.join(dir, DIR), { recursive: true, force: true });
+    await rm(path.join(dir, "src/components/concept-illustration.tsx"));
+  });
+  assertMentions(errors, /half-added/, "half-added by the page");
+});
+
+test("a directory present with the component deleted while the page uses it is a half-added state", async () => {
+  const errors = await verify(async (dir) => {
+    await rm(path.join(dir, "src/components/concept-illustration.tsx"));
+  });
+  assertMentions(errors, /half-added/, "half-added without the component");
+});
+
+test("an unreadable home page is reported", async () => {
+  const errors = await verify(async (dir) => {
+    await rm(path.join(dir, "src/app/page.tsx"));
+  });
+  assertMentions(errors, /cannot read src\/app\/page\.tsx/, "unreadable page");
+});
+
+test("an unreadable source tree is reported", async () => {
+  const errors = await verify(async (dir) => {
+    await rm(path.join(dir, "src"), { recursive: true, force: true });
+  });
+  assertMentions(errors, /^illustrations: cannot read src$/, "unreadable src");
+});
+
+// --- Manifest (step 5) ----------------------------------------------------
+
+test("a missing manifest is reported", async () => {
+  const errors = await verify(async (dir) => {
+    await rm(path.join(dir, DIR, "manifest.json"));
+  });
+  assertMentions(errors, /missing public\/illustrations\/manifest\.json/, "missing manifest");
+});
+
+test("a manifest that is not valid JSON is reported", async () => {
+  const errors = await verify(async (dir) => {
+    await writeFile(path.join(dir, DIR, "manifest.json"), "{\n");
+  });
+  assertMentions(errors, /is not valid JSON/, "invalid JSON");
+});
+
+test("a manifest schemaVersion other than 1 is reported", async () => {
+  const errors = await verify(async (dir) => {
+    await editManifest(dir, (manifest) => {
+      manifest.schemaVersion = 2;
+    });
+  });
+  assertMentions(errors, /schemaVersion must be 1/, "schemaVersion");
+});
+
+test("a manifest kind other than generated-illustration is reported", async () => {
+  const errors = await verify(async (dir) => {
+    await editManifest(dir, (manifest) => {
+      manifest.kind = "capture";
+    });
+  });
+  assertMentions(errors, /kind must be "generated-illustration"/, "manifest kind");
+});
+
+test("a manifest derivedOn that is not a date is reported", async () => {
+  const errors = await verify(async (dir) => {
+    await editManifest(dir, (manifest) => {
+      manifest.derivedOn = "17 December 2026";
+    });
+  });
+  assertMentions(errors, /derivedOn must be a YYYY-MM-DD date/, "derivedOn");
+});
+
+test("a manifest naming another asset is reported", async () => {
+  const errors = await verify(async (dir) => {
+    await editManifest(dir, (manifest) => {
+      manifest.assets[0].name = "other";
+    });
+  });
+  assertMentions(errors, /do not match the configured illustrations/, "asset names");
+  assertMentions(errors, /has no entry for change-reach/, "missing entry");
+});
+
+test("a manifest entry with an invalid source digest is reported", async () => {
+  const errors = await verify(async (dir) => {
+    await editManifest(dir, (manifest) => {
+      manifest.assets[0].source.sha256 = "not-a-digest";
+    });
+  });
+  assertMentions(errors, /source\.sha256 must be 64 hex digits/, "source digest");
+});
+
+test("a manifest crop outside the source is reported", async () => {
+  const errors = await verify(async (dir) => {
+    await editManifest(dir, (manifest) => {
+      manifest.assets[0].source.crop.left = 200;
+    });
+  });
+  assertMentions(errors, /crop lies outside the source/, "crop outside");
+});
+
+test("a manifest crop that is not twice as wide as it is tall is reported", async () => {
+  const errors = await verify(async (dir) => {
+    await editManifest(dir, (manifest) => {
+      manifest.assets[0].source.crop.height = 600;
+    });
+  });
+  assertMentions(errors, /crop must be twice as wide as it is tall/, "crop ratio");
+});
+
+test("a manifest crop with a non-integer field is reported", async () => {
+  const errors = await verify(async (dir) => {
+    await editManifest(dir, (manifest) => {
+      manifest.assets[0].source.crop.left = 68.5;
+    });
+  });
+  assertMentions(errors, /crop must have integer left, top, width and height/, "crop integers");
+});
+
+test("a manifest source with non-integer dimensions is reported", async () => {
+  const errors = await verify(async (dir) => {
+    await editManifest(dir, (manifest) => {
+      manifest.assets[0].source.width = "1536";
+    });
+  });
+  assertMentions(errors, /source dimensions must be integers/, "source dimensions");
+});
+
+test("a manifest entry with only one file is reported", async () => {
+  const errors = await verify(async (dir) => {
+    await editManifest(dir, (manifest) => {
+      manifest.assets[0].files = manifest.assets[0].files.filter((file) => file.format === "webp");
+    });
+  });
+  assertMentions(errors, /must record exactly two files/, "file count");
+  assertMentions(errors, /has no avif file entry/, "missing format");
+});
+
+test("a manifest file path for another asset is reported", async () => {
+  const errors = await verify(async (dir) => {
+    await editManifest(dir, (manifest) => {
+      manifest.assets[0].files[0].path = "illustrations/other.avif";
+    });
+  });
+  assertMentions(errors, /path must be illustrations\/change-reach\.avif/, "file path");
+});
+
+test("a manifest file digest that is not a sha256 is reported", async () => {
+  const errors = await verify(async (dir) => {
+    await editManifest(dir, (manifest) => {
+      manifest.assets[0].files[0].sha256 = "abc";
+    });
+  });
+  assertMentions(errors, /avif sha256 must be 64 hex digits/, "file digest");
+});
+
+test("a manifest file size that is not an integer is reported", async () => {
+  const errors = await verify(async (dir) => {
+    await editManifest(dir, (manifest) => {
+      manifest.assets[0].files[0].size = "7118";
+    });
+  });
+  assertMentions(errors, /avif size must be an integer/, "file size");
+});
+
+test("a manifest encoder that differs from the pinned settings is reported", async () => {
+  const errors = await verify(async (dir) => {
+    await editManifest(dir, (manifest) => {
+      manifest.assets[0].files.forEach((file) => {
+        if (file.format === "avif") file.encoder.quality = 80;
+      });
+    });
+  });
+  assertMentions(errors, /avif encoder does not match the pinned settings/, "encoder mismatch");
+});
+
+test("a manifest encoder with an extra key is reported", async () => {
+  const errors = await verify(async (dir) => {
+    await editManifest(dir, (manifest) => {
+      manifest.assets[0].files[0].encoder.extra = 1;
+    });
+  });
+  assertMentions(errors, /avif encoder does not match the pinned settings/, "encoder extra key");
+});
+
+test("a manifest encoder with reordered keys still passes", async () => {
+  const errors = await verify(async (dir) => {
+    await editManifest(dir, (manifest) => {
+      manifest.assets[0].files[0].encoder = { effort: 6, quality: 55 };
+    });
+  });
+  assert.deepEqual(errors, []);
+});
+
+test("a manifest width or height that differs from the pinned size is reported", async () => {
+  const errors = await verify(async (dir) => {
+    await editManifest(dir, (manifest) => {
+      manifest.assets[0].width = 1200;
+      manifest.assets[0].height = 800;
+    });
+  });
+  assertMentions(errors, /width must be 1400/, "manifest width");
+  assertMentions(errors, /height must be 700/, "manifest height");
+});
+
+test("a manifest generator that differs from the pinned one is reported", async () => {
+  const errors = await verify(async (dir) => {
+    await editManifest(dir, (manifest) => {
+      manifest.assets[0].generator.tool = "other-cli";
+    });
+  });
+  assertMentions(errors, /generator/, "generator mismatch");
+});
+
+test("a manifest without a generator object is reported", async () => {
+  const errors = await verify(async (dir) => {
+    await editManifest(dir, (manifest) => {
+      delete manifest.assets[0].generator;
+    });
+  });
+  assertMentions(errors, /generator/, "missing generator");
+});
+
+// --- Shipped files (step 6) ----------------------------------------------
+
+test("a shipped file that is not the declared format is reported", async () => {
+  const errors = await verify(async (dir) => {
+    await replaceIllustration(dir, "avif", Buffer.from("this is not an avif file"));
+  });
+  assertMentions(errors, /is not a valid avif file/, "format signature");
+  assertMentions(errors, /could not be decoded/, "decode");
+});
+
+test("a shipped file whose size differs from the manifest is reported", async () => {
+  const errors = await verify(async (dir) => {
+    await editManifest(dir, (manifest) => {
+      manifest.assets[0].files[0].size += 1;
+    });
+  });
+  assertMentions(errors, /size does not match the manifest/, "manifest size");
+});
+
+test("an unreadable shipped file is reported instead of throwing", async () => {
+  const errors = await verify(async (dir) => {
+    const file = path.join(dir, DIR, "change-reach.avif");
+    await rm(file);
+    await mkdir(file, { recursive: true });
+  });
+  assertMentions(errors, /could not be read/, "unreadable file");
+});
+
+test("a public/illustrations path that is not a directory is reported instead of throwing", async () => {
+  const errors = await verify(async (dir) => {
+    const file = path.join(dir, DIR);
+    await rm(file, { recursive: true, force: true });
+    await writeFile(file, "not a directory\n");
+  });
+  assertMentions(errors, /illustration directory check could not finish/, "contained step failure");
+});
+
+// --- Capture directories (step 7) ----------------------------------------
+
+test("a nested copy of an illustration under public/evidence is reported", async () => {
+  const errors = await verify(async (dir) => {
+    await mkdir(path.join(dir, "public/evidence/sub"), { recursive: true });
+    await cp(
+      path.join(dir, DIR, "change-reach.avif"),
+      path.join(dir, "public/evidence/sub/copied.avif"),
+    );
+  });
+  assertMentions(errors, /public\/evidence\/sub\/copied\.avif is byte-identical/, "nested copy");
+});
+
+// --- Provenance document (step 8) ----------------------------------------
+
+for (const heading of [
+  "## Generator",
+  "## Prompts",
+  "## Selection and edits",
+  "## Files",
+  "## License and usage",
+  "## Review record",
+]) {
+  test(`a provenance document missing the heading ${heading} is reported`, async () => {
+    const errors = await verify(async (dir) => {
+      await editText(dir, "docs/generated-artwork-provenance.md", (text) =>
+        text.split(heading).join("## Other"),
+      );
+    });
+    assertMentions(errors, /provenance/, `missing heading ${heading}`);
+  });
+}
+
+test("a provenance document that does not quote the alt text is reported", async () => {
+  const errors = await verify(async (dir) => {
+    await editText(dir, "docs/generated-artwork-provenance.md", (text) =>
+      text.replace(ILLUSTRATION.alt, "A different description."),
+    );
+  });
+  assertMentions(errors, /does not quote the pinned alt text/, "provenance alt");
+});
+
+test("a provenance document that omits the source digest is reported", async () => {
+  const errors = await verify(async (dir) => {
+    await editText(dir, "docs/generated-artwork-provenance.md", (text) =>
+      text.replace(SOURCE_DIGEST, "0".repeat(64)),
+    );
+  });
+  assertMentions(errors, /does not record the source sha256/, "provenance source digest");
+});
+
+test("a provenance document that omits a shipped digest is reported", async () => {
+  const { avif } = await syntheticImages();
+  const errors = await verify(async (dir) => {
+    await editText(dir, "docs/generated-artwork-provenance.md", (text) =>
+      text.replace(sha256(avif), "1".repeat(64)),
+    );
+  });
+  assertMentions(errors, /does not record the sha256 of change-reach\.avif/, "provenance file digest");
+});
+
+test("a provenance document that omits the generator method sentence is reported", async () => {
+  const errors = await verify(async (dir) => {
+    await editText(dir, "docs/generated-artwork-provenance.md", (text) =>
+      text.replace(ILLUSTRATION.generator.method, "rendered somehow"),
+    );
+  });
+  assertMentions(errors, /does not record the generator method sentence/, "provenance method");
+});
+
+for (const pathForm of ["C:/Users/someone/", "\\Users\\someone\\", "/Users/someone/", "/home/someone/"]) {
+  test(`a provenance document naming the user path form ${pathForm} is reported`, async () => {
+    const errors = await verify(async (dir) => {
+      await editText(dir, "docs/generated-artwork-provenance.md", (text) =>
+        `${text}\nRetained at ${pathForm}scratch/candidate-1.png\n`,
+      );
+    });
+    assertMentions(errors, /names a user profile path/, "profile path form");
+  });
+}
+
+// --- Component (step 9) --------------------------------------------------
+
+test("a component without a picture block is reported", async () => {
+  const errors = await verify(async (dir) => {
+    await editText(dir, "src/components/concept-illustration.tsx", (text) =>
+      text.replace(/      <picture>[\s\S]*?<\/picture>\n/, ""),
+    );
+  });
+  assertMentions(errors, /exactly one <picture> block/, "no picture");
+  assertMentions(errors, /exactly one <img> element/, "no image");
+});
+
+test("a component with two picture blocks is reported", async () => {
+  const errors = await verify(async (dir) => {
+    await editText(dir, "src/components/concept-illustration.tsx", (text) => {
+      const picture = text.match(/      <picture>[\s\S]*?<\/picture>\n/)[0];
+      return text.replace(picture, picture + picture);
+    });
+  });
+  assertMentions(errors, /exactly one <picture> block/, "two pictures");
+});
+
+test("a component offering WebP before AVIF is reported", async () => {
+  const errors = await verify(async (dir) => {
+    await editText(dir, "src/components/concept-illustration.tsx", (text) =>
+      text.replace(
+        '        <source srcSet="/illustrations/change-reach.avif" type="image/avif" />\n        <source srcSet="/illustrations/change-reach.webp" type="image/webp" />',
+        '        <source srcSet="/illustrations/change-reach.webp" type="image/webp" />\n        <source srcSet="/illustrations/change-reach.avif" type="image/avif" />',
+      ),
+    );
+  });
+  assertMentions(errors, /must offer AVIF then WebP/, "source order");
+});
+
+test("a component whose img class changed is reported", async () => {
+  const errors = await verify(async (dir) => {
+    await editText(dir, "src/components/concept-illustration.tsx", (text) =>
+      text.replace('className="concept-figure-media"', 'className="figure-media"'),
+    );
+  });
+  assertMentions(errors, /img source, alt, class, loading, decoding, dimensions/, "img class");
+});
+
+test("a component whose loading is not lazy is reported", async () => {
+  const errors = await verify(async (dir) => {
+    await editText(dir, "src/components/concept-illustration.tsx", (text) =>
+      text.replace('loading="lazy"', 'loading="eager"'),
+    );
+  });
+  assertMentions(errors, /img source, alt, class, loading, decoding, dimensions/, "loading");
+});
+
+test("a component without decoding is reported", async () => {
+  const errors = await verify(async (dir) => {
+    await editText(dir, "src/components/concept-illustration.tsx", (text) =>
+      text.replace('          decoding="async"\n', ""),
+    );
+  });
+  assertMentions(errors, /img source, alt, class, loading, decoding, dimensions/, "decoding");
+});
+
+test("a component whose img width changed is reported", async () => {
+  const errors = await verify(async (dir) => {
+    await editText(dir, "src/components/concept-illustration.tsx", (text) =>
+      text.replace("width={1400}", "width={1200}"),
+    );
+  });
+  assertMentions(errors, /img source, alt, class, loading, decoding, dimensions/, "img width");
+});
+
+test("a component whose img height changed is reported", async () => {
+  const errors = await verify(async (dir) => {
+    await editText(dir, "src/components/concept-illustration.tsx", (text) =>
+      text.replace("height={700}", "height={600}"),
+    );
+  });
+  assertMentions(errors, /img source, alt, class, loading, decoding, dimensions/, "img height");
+});
+
+test("a component with an inline style is reported", async () => {
+  const errors = await verify(async (dir) => {
+    await editText(dir, "src/components/concept-illustration.tsx", (text) =>
+      text.replace('          loading="lazy"', '          loading="lazy"\n          style={{ border: 0 }}'),
+    );
+  });
+  assertMentions(errors, /inline style/, "inline style");
+});
+
+test("a component that does not reference the illustration files is reported", async () => {
+  const errors = await verify(async (dir) => {
+    await editText(dir, "src/components/concept-illustration.tsx", (text) =>
+      text.replace('srcSet="/illustrations/change-reach.avif"', 'srcSet="/illustrations/other.avif"'),
+    );
+  });
+  assertMentions(errors, /must reference the change-reach files/, "asset files");
+});
+
+test("a component without the concept figure class is reported", async () => {
+  const errors = await verify(async (dir) => {
+    await editText(dir, "src/components/concept-illustration.tsx", (text) =>
+      text.replace('<figure className="concept-figure">', '<figure className="concept-figurex">'),
+    );
+  });
+  assertMentions(errors, /sit in <figure className="concept-figure">/, "figure class");
+});
+
+test("a component whose picture sits outside the figure is reported", async () => {
+  const errors = await verify(async (dir) => {
+    await editText(dir, "src/components/concept-illustration.tsx", (text) => {
+      const picture = text.match(/      <picture>[\s\S]*?<\/picture>\n/)[0];
+      return text.replace(picture, "").replace("    </figure>", `    </figure>\n${picture}`);
+    });
+  });
+  assertMentions(errors, /sit inside <figure className="concept-figure">/, "picture outside figure");
+});
+
+test("a component without the caption class is reported", async () => {
+  const errors = await verify(async (dir) => {
+    await editText(dir, "src/components/concept-illustration.tsx", (text) =>
+      text.replace('className="concept-figure-caption"', 'className="caption"'),
+    );
+  });
+  assertMentions(errors, /one <figcaption className="concept-figure-caption">/, "caption class");
+});
+
+test("a component whose caption label changed is reported", async () => {
+  const errors = await verify(async (dir) => {
+    await editText(dir, "src/components/concept-illustration.tsx", (text) =>
+      text.replace(ILLUSTRATION.captionLabel, "A different label."),
+    );
+  });
+  assertMentions(errors, /caption must carry the pinned label and text/, "caption label");
+});
+
+test("a component without the print rule is reported", async () => {
+  const errors = await verify(async (dir) => {
+    await editText(dir, "src/app/globals.css", (text) =>
+      text.replace(/@media print \{[\s\S]*?\n\}\n/, ""),
+    );
+  });
+  assertMentions(errors, /must hide \.concept-figure in print/, "print rule");
+});
+
+test("a component without the media rule is reported", async () => {
+  const errors = await verify(async (dir) => {
+    await editText(dir, "src/app/globals.css", (text) =>
+      text.replace(".concept-figure-media {\n  display: block;\n  width: 100%;\n  height: auto;\n}\n\n", ""),
+    );
+  });
+  assertMentions(errors, /has no \.concept-figure-media rule/, "media rule");
+});
+
+test("a component without globals.css is reported", async () => {
+  const errors = await verify(async (dir) => {
+    await rm(path.join(dir, "src/app/globals.css"));
+  });
+  assertMentions(errors, /globals\.css is missing/, "missing css");
+});
+
+// --- Page (step 10) ------------------------------------------------------
+
+test("a page that does not import the component is reported", async () => {
+  const errors = await verify(async (dir) => {
+    await editText(dir, "src/app/page.tsx", (text) =>
+      text.replace('import { ConceptIllustration } from "@/components/concept-illustration";\n\n', ""),
+    );
+  });
+  assertMentions(errors, /does not import ConceptIllustration/, "page import");
+});
+
+test("a page that does not place the component is reported", async () => {
+  const errors = await verify(async (dir) => {
+    await editText(dir, "src/app/page.tsx", (text) =>
+      text.replace("        <ConceptIllustration />\n", ""),
+    );
+  });
+  assertMentions(errors, /is not placed/, "page placement");
+});
+
+test("a page whose component is missing is reported", async () => {
+  const errors = await verify(async (dir) => {
+    await rm(path.join(dir, "src/app/page.tsx"));
+  });
+  assertMentions(errors, /page\.tsx is missing/, "missing page");
+});
+
+test("another source file using ConceptIllustration is reported", async () => {
+  const errors = await verify(async (dir) => {
+    await writeFile(
+      path.join(dir, "src/components/other.tsx"),
+      "export const other = ConceptIllustration;\n",
+    );
+  });
+  assertMentions(errors, /outside the home page/, "other file");
 });
 
 test("the repository passes at every commit of this track", async () => {

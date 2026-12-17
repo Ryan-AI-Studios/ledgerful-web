@@ -40,6 +40,12 @@ export async function deriveIllustration({
   if (typeof derivedOn !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(derivedOn)) {
     throw new Error(`--derived-on must be a YYYY-MM-DD date, got ${derivedOn}`);
   }
+  const generator = illustration.generator ?? {};
+  for (const key of ["tool", "version", "method"]) {
+    if (typeof generator[key] !== "string" || generator[key].length === 0) {
+      throw new Error(`the illustration generator ${key} is required`);
+    }
+  }
   const master = await sharp(masterBytes, { failOn: "error" }).metadata();
   if (!master.width || !master.height) {
     throw new Error("master image has no pixel dimensions");
@@ -122,6 +128,11 @@ export async function deriveIllustration({
     assets: [
       {
         name: illustration.asset,
+        generator: {
+          tool: generator.tool,
+          version: generator.version,
+          method: generator.method,
+        },
         width: illustration.width,
         height: illustration.height,
         source,

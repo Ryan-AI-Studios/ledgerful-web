@@ -32,6 +32,12 @@ export const ILLUSTRATIONS = Object.freeze([
       avif: Object.freeze({ quality: 55, effort: 6 }),
       webp: Object.freeze({ quality: 72, effort: 6 }),
     }),
+    generator: Object.freeze({
+      tool: "codex-cli",
+      version: "0.177.4",
+      method:
+        "rendered by drawing code written by the Codex CLI agent from the prompt; not the output of an image-generation model",
+    }),
     alt: "Abstract illustration of rounded blocks on a dark background. One larger outlined block has faint rings spreading toward the blocks around it.",
     captionLabel: "Conceptual illustration, not Ledgerful output.",
     captionText: "A change in one module can reach other modules.",
@@ -72,6 +78,7 @@ const FORBIDDEN_COMPONENT_TERMS = [
 const SOURCE_EXTENSIONS = new Set([".ts", ".tsx", ".css"]);
 const IMAGE_EXTENSIONS = new Set([".png", ".webp", ".avif", ".jpg", ".jpeg"]);
 const DIGEST_PATTERN = /^[0-9a-f]{64}$/;
+const PERSONAL_PATH_PATTERN = /(?:[A-Za-z]:[\\/]Users[\\/]|[\\/]Users[\\/]|\/home\/)/i;
 
 function sha256(bytes) {
   return createHash("sha256").update(bytes).digest("hex");
@@ -85,7 +92,32 @@ async function readText(filePath) {
   }
 }
 
-async function walkSourceFiles(dir) {
+// Walks the source tree. A directory that cannot be read is reported through
+// the caller's error list when one is supplied, so an unreadable tree fails
+// closed instead of looking like "nothing references it".
+async function walkSourceFiles(dir, errors = null, relative = (filePath) => filePath) {
+  const found = [];
+  let entries;
+  try {
+    entries = await readdir(dir, { withFileTypes: true });
+  } catch {
+    if (errors) errors.push(`illustrations: cannot read ${relative(dir)}`);
+    return found;
+  }
+  for (const entry of entries) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      found.push(...(await walkSourceFiles(full, errors, relative)));
+    } else if (entry.isFile() && SOURCE_EXTENSIONS.has(path.extname(entry.name))) {
+      found.push(full);
+    }
+  }
+  return found;
+}
+
+// Walks a capture tree (public/product, public/evidence) recursively, so a
+// nested copy of an illustration is found too.
+async function walkImageFiles(dir) {
   const found = [];
   let entries;
   try {
@@ -96,8 +128,8 @@ async function walkSourceFiles(dir) {
   for (const entry of entries) {
     const full = path.join(dir, entry.name);
     if (entry.isDirectory()) {
-      found.push(...(await walkSourceFiles(full)));
-    } else if (entry.isFile() && SOURCE_EXTENSIONS.has(path.extname(entry.name))) {
+      found.push(...(await walkImageFiles(full)));
+    } else if (entry.isFile() && IMAGE_EXTENSIONS.has(path.extname(entry.name).toLowerCase())) {
       found.push(full);
     }
   }
@@ -136,17 +168,24 @@ export async function verifyIllustrations(root, illustrations = ILLUSTRATIONS) {
   let pageUses = false;
   await step(errors, "home page state", async () => {
     const pageText = await readText(at("src/app/page.tsx"));
+    if (pageText === null) {
+      errors.push("illustrations: cannot read src/app/page.tsx");
+    }
     pageUses = pageText !== null && pageText.includes("ConceptIllustration");
   });
   if (!dirExists && (componentExists || pageUses)) {
     errors.push(
       "illustrations: half-added state (the component or page references illustrations but public/illustrations is absent)",
     );
+  } else if (dirExists && !componentExists && pageUses) {
+    errors.push(
+      "illustrations: half-added state (the page uses the concept component but src/components/concept-illustration.tsx is absent)",
+    );
   }
 
   // 2. Source closure (always).
   await step(errors, "source closure", async () => {
-    const rootSources = await walkSourceFiles(at("src"));
+    const rootSources = await walkSourceFiles(at("src"), errors, relative);
     for (const file of rootSources) {
       const relativePath = relative(file);
       if (relativePath === CONCEPT_COMPONENT) continue;
@@ -239,6 +278,23 @@ export async function verifyIllustrations(root, illustrations = ILLUSTRATIONS) {
         errors.push(`illustrations: manifest has no entry for ${illustration.asset}`);
         continue;
       }
+      const generator = entry.generator ?? {};
+      const expectedGenerator = illustration.generator ?? {};
+      if (
+        generator.tool !== expectedGenerator.tool ||
+        generator.version !== expectedGenerator.version ||
+        generator.method !== expectedGenerator.method
+      ) {
+        errors.push(
+          `illustrations: manifest ${illustration.asset} generator must name the pinned tool, version and method`,
+        );
+      }
+      if (entry.width !== illustration.width) {
+        errors.push(`illustrations: manifest ${illustration.asset} width must be ${illustration.width}`);
+      }
+      if (entry.height !== illustration.height) {
+        errors.push(`illustrations: manifest ${illustration.asset} height must be ${illustration.height}`);
+      }
       const source = entry.source ?? {};
       if (!DIGEST_PATTERN.test(String(source.sha256 ?? ""))) {
         errors.push(`illustrations: manifest ${illustration.asset} source.sha256 must be 64 hex digits`);
@@ -287,7 +343,18 @@ export async function verifyIllustrations(root, illustrations = ILLUSTRATIONS) {
         if (!isInteger(file.size)) {
           errors.push(`illustrations: manifest ${illustration.asset} ${format} size must be an integer`);
         }
-        if (JSON.stringify(file.encoder) !== JSON.stringify(illustration.encoders[format])) {
+        const encoder = file.encoder;
+        const expectedEncoder = illustration.encoders[format];
+        const encoderKeys =
+          encoder && typeof encoder === "object" && !Array.isArray(encoder) ? Object.keys(encoder) : [];
+        const encoderMatches =
+          encoderKeys.length === Object.keys(expectedEncoder).length &&
+          encoderKeys.every(
+            (key) =>
+              Object.prototype.hasOwnProperty.call(expectedEncoder, key) &&
+              encoder[key] === expectedEncoder[key],
+          );
+        if (!encoderMatches) {
           errors.push(
             `illustrations: manifest ${illustration.asset} ${format} encoder does not match the pinned settings`,
           );
@@ -367,15 +434,7 @@ export async function verifyIllustrations(root, illustrations = ILLUSTRATIONS) {
   // 7. No copied-in evidence.
   await step(errors, "capture directories", async () => {
     for (const dir of ["public/product", "public/evidence"]) {
-      let entries;
-      try {
-        entries = await readdir(at(dir), { withFileTypes: true });
-      } catch {
-        continue;
-      }
-      for (const entry of entries) {
-        if (!entry.isFile() || !IMAGE_EXTENSIONS.has(path.extname(entry.name).toLowerCase())) continue;
-        const filePath = path.join(at(dir), entry.name);
+      for (const filePath of await walkImageFiles(at(dir))) {
         const bytes = await readFile(filePath);
         if (shippedDigests.has(sha256(bytes))) {
           errors.push(`illustrations: ${relative(filePath)} is byte-identical to an illustration`);
@@ -396,6 +455,10 @@ export async function verifyIllustrations(root, illustrations = ILLUSTRATIONS) {
       if (!text.includes(heading)) problems.push(`is missing the heading "${heading}"`);
     }
     for (const illustration of illustrations) {
+      const method = illustration.generator?.method;
+      if (typeof method === "string" && !text.includes(method)) {
+        problems.push(`does not record the generator method sentence for ${illustration.asset}`);
+      }
       if (!text.includes(illustration.alt)) {
         problems.push(`does not quote the pinned alt text for ${illustration.asset}`);
       }
@@ -413,7 +476,7 @@ export async function verifyIllustrations(root, illustrations = ILLUSTRATIONS) {
         }
       }
     }
-    if (/[A-Za-z]:\\Users\\/.test(text)) {
+    if (PERSONAL_PATH_PATTERN.test(text)) {
       problems.push("names a user profile path");
     }
     for (const problem of problems) {

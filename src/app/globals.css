@@ -39,6 +39,12 @@
   --control-min: 44px;
   --header-brand-height-compact: 56px;
 
+  /* 0672 card tokens. --card-pad is the value the card groups already repeated.
+     --card-pad-compact is reserved for the main example card that 0667 places;
+     nothing in 0672 uses it. */
+  --card-pad: clamp(20px, 3vw, 28px);
+  --card-pad-compact: clamp(14px, 2.5vw, 20px);
+
   /* Compatibility aliases. New work uses the semantic names above. */
   --bg: var(--canvas);
   --surface: var(--surface-raised);
@@ -346,7 +352,9 @@ html[data-theme="light"] .brand-banner-img--light {
 }
 
 .theme-toggle--compact {
-  min-height: 38px;
+  min-width: var(--control-min);
+  min-height: var(--control-min);
+  justify-content: center;
   padding: 4px 10px;
 }
 
@@ -919,7 +927,7 @@ code {
   border: 1px solid var(--line);
   border-radius: var(--radius);
   background: var(--bg);
-  padding: clamp(20px, 3vw, 28px);
+  padding: var(--card-pad);
 }
 
 .evidence-map article {
@@ -4779,7 +4787,7 @@ code {
   border: 1px solid var(--rule);
   border-radius: var(--radius-panel);
   background: var(--canvas);
-  padding: clamp(20px, 3vw, 28px);
+  padding: var(--card-pad);
   display: grid;
   gap: 10px;
 }
@@ -4852,7 +4860,7 @@ code {
   border: 1px solid var(--rule);
   border-radius: var(--radius-panel);
   background: var(--canvas);
-  padding: clamp(20px, 3vw, 28px);
+  padding: var(--card-pad);
 }
 
 .pillar-card h3 {

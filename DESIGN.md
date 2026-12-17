@@ -70,7 +70,13 @@ nearly imperceptible.
 - Section heading: optional kicker only when it communicates a real category. Do not put a tiny
   uppercase eyebrow over every section.
 - Header: brand, primary evaluation paths, explicit theme choice, and one accented Install action.
-  “How it works” retains `/architecture`; Changelog is a footer utility.
+  At 900px and below the header is one row (wordmark, Menu, Install). Menu is a native
+  `<details>` that works without JavaScript; the primary links, GitHub and theme choice sit in its
+  panel. At 901px and up they are inline. "How it works" retains `/architecture`; Changelog is a
+  footer utility.
+- Controls and cards: interactive controls are at least `--control-min` (44px) in both axes.
+  Bordered cards use `--card-pad`. `--card-pad-compact` is declared and reserved for the main
+  example card that track 0667 places; nothing uses it yet.
 
 ## Motion and interaction
 
@@ -94,7 +100,7 @@ nearly imperceptible.
 Before shipping a new component or page:
 
 1. Use semantic tokens; do not introduce raw theme-specific colors in component code.
-2. Verify dark, light, 320px, keyboard, reduced-motion, no-JavaScript, and print behavior.
+2. Verify dark, light, 320px, keyboard, reduced-motion, no-JavaScript, and print behavior. Run the component matrix in tests/e2e/design-system.spec.ts.
 3. Confirm body text contrast ≥4.5:1 and large text/non-text controls ≥3:1.
 4. Preserve the strict hash CSP and `noindex,nofollow`.
 5. Ask whether the composition helps an engineer and reviewer make a decision from evidence. If it

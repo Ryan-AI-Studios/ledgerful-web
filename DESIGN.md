@@ -81,6 +81,11 @@ nearly imperceptible.
   waitlist checkbox. `--card-pad` is used by the card rules the matrix test measures:
   `.pillar-card`, `.problem-grid article` and `.pricing-card`. `--card-pad-compact` is declared and
   reserved for the main example card that track 0667 places; nothing uses it yet.
+- Product overview (`/product`): task sections are ruled `.feature-row` lists, not cards, and are
+  unordered, so they carry no numbers. Names, order and links live in
+  `src/lib/content/product-tasks.ts`; descriptions are looked up from `docs.ts`, `docs-pages.ts` and
+  `pillars.ts`, so the page repeats no capability sentence. The jump links and the guide links meet
+  the 44px minimum (`--control-min`); `tests/e2e/product-page.spec.ts` measures them.
 
 ## Motion and interaction
 

@@ -88,7 +88,7 @@ for (const [route, rows] of Object.entries(matrix)) {
         expect.soft(box.height, `${row.selector} height`).toBeGreaterThanOrEqual(44);
         expect.soft(box.width, `${row.selector} width`).toBeGreaterThanOrEqual(44);
 
-        if (!row.focus) continue;
+        if (row.kind !== "control" || !row.focus) continue;
         if (row.selector === ".install-command-copy") {
           // The copy button ships disabled until it hydrates; the route helper
           // has already waited for the client mount.

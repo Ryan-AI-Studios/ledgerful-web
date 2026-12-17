@@ -5652,3 +5652,36 @@ a.web-text-accent {
     margin-top: 12px;
   }
 }
+
+/* 0671 — generated illustration. Never evidence: no border, no terminal
+   chrome, no metadata row (DESIGN.md "Border restraint"). Print hides it. */
+.concept-figure {
+  display: grid;
+  gap: 12px;
+  margin: clamp(24px, 4vw, 40px) 0 0;
+}
+
+.concept-figure picture {
+  display: block;
+}
+
+.concept-figure-media {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: var(--radius-panel);
+}
+
+.concept-figure-caption {
+  margin: 0;
+  color: var(--ink-muted);
+  font-size: 0.9rem;
+  line-height: 1.55;
+  text-wrap: pretty;
+}
+
+@media print {
+  .concept-figure {
+    display: none;
+  }
+}

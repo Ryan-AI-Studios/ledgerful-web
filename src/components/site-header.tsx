@@ -58,7 +58,7 @@ export function SiteHeader() {
     }
   }
 
-  // Attached to each link inside the panel (not to the panel div), so the
+  // Attached to each link in the panel, the wordmark and Install, so the
   // handler sits on an interactive element and needs no lint exception.
   function onLinkChoice() {
     closeMenu(menuRef.current, false);
@@ -66,7 +66,7 @@ export function SiteHeader() {
 
   return (
     <header className="site-header" ref={headerRef} onKeyDown={onKeyDown} onBlur={onBlur}>
-      <BrandMark />
+      <BrandMark onClick={onLinkChoice} />
       <div className="header-actions">
         <details className="site-menu" ref={menuRef}>
           <summary className="site-menu-toggle">
@@ -126,6 +126,7 @@ export function SiteHeader() {
           href="/install"
           className="header-install"
           aria-current={pathname === "/install" ? "page" : undefined}
+          onClick={onLinkChoice}
         >
           Install
         </Link>

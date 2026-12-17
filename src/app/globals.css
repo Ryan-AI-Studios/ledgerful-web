@@ -427,8 +427,9 @@ html[data-theme="light"] .brand-banner-img--light {
 /* 0672 compact header and native Menu.
    900px and below: one row (wordmark, Menu, Install). The primary nav, GitHub
    link and theme toggle sit in .site-menu-panel, which `details.site-menu[open] ~`
-   shows. The summary works with no JavaScript. 901px and up: the toggle is
-   hidden and the panel is the inline desktop row, as before. */
+   shows. The summary works with no JavaScript. 901px and up: the menu (.site-menu,
+   the summary) is hidden and the panel is the inline desktop row, as before; the
+   theme control stays visible in that inline panel. */
 .site-header {
   position: relative;
 }

@@ -276,7 +276,15 @@ test("0672 outside press closes the menu", async ({ page }) => {
   await openHome(page, 375, "dark");
   await page.locator(controls.menu).click();
   await expect(page.locator("details.site-menu")).toHaveAttribute("open", "");
-  await page.mouse.click(4, 700);
+  // (2, 77) is in the page's left gutter. The header is a centred shell: at
+  // 640px and below it is calc(100% - 28px) wide, so its left edge is at least
+  // 14px; above 640px the clamp() keeps at least a 32px total gutter. The hero
+  // shares the same shell edge. At 375px the 56px wordmark plus 8px header
+  // padding puts the header bottom at 72px, so y = 77 is in the hero's 10px top
+  // padding, above its first child and left of its box. No link can be there,
+  // now or when hero content changes, because links sit inside that shell and
+  // below the padding.
+  await page.mouse.click(2, 77);
   await expect(page.locator("details.site-menu")).not.toHaveAttribute("open", "");
 });
 
@@ -379,6 +387,7 @@ test("0672 menu works with hydration blocked", async ({ browser }) => {
   for (let index = 0; index < primaryNavigation.length; index += 1) {
     await expect(links.nth(index)).toBeVisible();
   }
+  await expect(page.locator(".header-github")).toBeVisible();
   await expect(page.locator(".header-install")).toBeVisible();
 
   await summary.click();

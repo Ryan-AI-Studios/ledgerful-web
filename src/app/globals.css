@@ -35,6 +35,10 @@
   --density-explainer-width: 960px;
   --density-docs-width: 720px;
 
+  /* 0672 control and header tokens */
+  --control-min: 44px;
+  --header-brand-height-compact: 56px;
+
   /* Compatibility aliases. New work uses the semantic names above. */
   --bg: var(--canvas);
   --surface: var(--surface-raised);
@@ -375,7 +379,7 @@ html[data-theme="light"] .brand-banner-img--light {
 
 .header-install {
   display: inline-flex;
-  min-height: 40px;
+  min-height: var(--control-min);
   align-items: center;
   justify-content: center;
   border: 1px solid var(--brand-strong);
@@ -384,6 +388,7 @@ html[data-theme="light"] .brand-banner-img--light {
   background: var(--brand-strong);
   color: var(--on-brand);
   font-weight: 760;
+  white-space: nowrap;
 }
 
 .header-install:hover,
@@ -409,6 +414,170 @@ html[data-theme="light"] .brand-banner-img--light {
 .header-github:hover {
   background: var(--surface-strong);
   color: var(--ink);
+}
+
+/* 0672 compact header and native Menu.
+   900px and below: one row (wordmark, Menu, Install). The primary nav, GitHub
+   link and theme toggle sit in .site-menu-panel, which `details.site-menu[open] ~`
+   shows. The summary works with no JavaScript. 901px and up: the toggle is
+   hidden and the panel is the inline desktop row, as before. */
+.site-header {
+  position: relative;
+}
+
+.site-menu {
+  display: none;
+}
+
+.site-menu-toggle {
+  display: inline-flex;
+  min-width: var(--control-min);
+  min-height: var(--control-min);
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-control);
+  padding: 0 12px;
+  background: transparent;
+  color: var(--ink-muted);
+  font-size: 0.94rem;
+  font-weight: 640;
+  list-style: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.site-menu-toggle::-webkit-details-marker {
+  display: none;
+}
+
+.site-menu-toggle::marker {
+  content: "";
+}
+
+.site-menu-toggle:hover,
+.site-menu[open] > .site-menu-toggle {
+  background: var(--surface-strong);
+  color: var(--ink-primary);
+}
+
+.site-menu-icon--open,
+.site-menu[open] .site-menu-icon--closed {
+  display: none;
+}
+
+.site-menu[open] .site-menu-icon--open {
+  display: block;
+}
+
+.site-menu-panel {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+@media (max-width: 900px) {
+  .site-header {
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 12px;
+    padding-block: 8px;
+  }
+
+  .site-header .brand-mark .brand-banner {
+    height: var(--header-brand-height-compact);
+    max-width: none;
+  }
+
+  .site-header .brand-mark .brand-banner-img {
+    height: var(--header-brand-height-compact);
+  }
+
+  .header-actions {
+    flex-wrap: wrap;
+    margin-inline-start: auto;
+    gap: 8px;
+  }
+
+  .site-menu {
+    display: block;
+  }
+
+  .site-menu-panel {
+    display: none;
+  }
+
+  .site-menu[open] ~ .site-menu-panel {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: stretch;
+    justify-content: flex-start;
+    gap: 8px;
+    position: absolute;
+    inset-inline: 0;
+    top: 100%;
+    z-index: 20;
+    max-height: 80dvh;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    margin-top: 4px;
+    padding: 8px;
+    border: 1px solid var(--rule);
+    border-radius: var(--radius-panel);
+    background: var(--surface-raised);
+    box-shadow: var(--shadow-panel);
+  }
+
+  .site-menu-panel .site-nav {
+    flex: 1 1 100%;
+    flex-direction: column;
+    flex-wrap: nowrap;
+    align-items: stretch;
+    justify-content: flex-start;
+    gap: 2px;
+  }
+
+  .site-menu-panel .site-nav a {
+    display: flex;
+    min-height: var(--control-min);
+    align-items: center;
+    padding: 10px 12px;
+    font-size: 0.94rem;
+  }
+
+  .site-menu-panel .header-github {
+    flex: 0 0 var(--control-min);
+  }
+
+  .site-menu-panel .theme-toggle--compact {
+    flex: 1 1 auto;
+    min-height: var(--control-min);
+    justify-content: flex-start;
+    gap: 8px;
+    padding: 4px 12px;
+  }
+
+  .site-menu-panel .theme-toggle-label {
+    display: inline;
+  }
+}
+
+/* 0672 text-size guard. With root text at 200% on a 375px phone, long words in
+   the header, the open panel and the hero lead text must wrap instead of
+   widening the page. `break-word` acts only on a word that cannot fit its
+   line, so layout at normal text size is unchanged. */
+@media (max-width: 640px) {
+  .site-header,
+  .site-menu-panel,
+  .hero-copy h1,
+  .hero-copy p,
+  .hero-actions a,
+  .hero-launch-line {
+    overflow-wrap: break-word;
+  }
 }
 
 .hero-section {
@@ -1155,23 +1324,6 @@ code {
 }
 
 @media (max-width: 900px) {
-  .site-header {
-    align-items: flex-start;
-    flex-wrap: wrap;
-  }
-
-  .header-actions {
-    width: 100%;
-    flex-wrap: wrap;
-    justify-content: flex-start;
-  }
-
-  .site-nav {
-    width: 100%;
-    flex-basis: 100%;
-    justify-content: flex-start;
-  }
-
   .site-footer,
   .footer-grid {
     grid-template-columns: 1fr;
@@ -1212,62 +1364,9 @@ code {
     width: 100%;
   }
 
-  .theme-toggle {
-    flex: 0 0 auto;
-  }
-
-  .theme-toggle-label {
-    display: none;
-  }
-
-  .theme-toggle--compact {
-    padding: 2px 6px;
-    min-height: 34px;
-    gap: 0;
-  }
-
   .theme-toggle-placeholder {
     width: 38px;
     min-height: 38px;
-  }
-
-  /* Mobile header (DoD-2 follow-up): the header was wrapping brand, five
-     primary nav links, the theme toggle, and Install across up to four
-     stacked rows (~247px tall at 320-375px), which alone ate roughly half
-     of a realistic phone viewport's height before any hero content
-     rendered. DESIGN.md still requires brand, primary evaluation paths,
-     explicit theme choice, and the accented Install action all present in
-     the header — none are removed here. Primary navigation becomes a single
-     horizontally scrollable row instead of wrapping across two lines, and
-     padding/gaps tighten, so the header collapses to three compact rows
-     (brand; nav; theme toggle + Install) instead of four wrapped ones. */
-  .site-header {
-    gap: 10px;
-    padding-block: 14px;
-  }
-
-  .header-actions {
-    gap: 8px;
-  }
-
-  .site-nav {
-    flex: 1 1 100%;
-    flex-wrap: nowrap;
-    justify-content: flex-start;
-    gap: 2px;
-    overflow-x: auto;
-    overscroll-behavior-inline: contain;
-    scrollbar-width: none;
-  }
-
-  .site-nav::-webkit-scrollbar {
-    display: none;
-  }
-
-  .site-nav a {
-    flex-shrink: 0;
-    padding: 8px 6px;
-    font-size: 0.82rem;
   }
 }
 

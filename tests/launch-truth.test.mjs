@@ -39,7 +39,7 @@ test("release facts and newest launch entry share the verified release pair", ()
   assert.equal(changelogEntries[0].title, `Launch facts refreshed for ${release.tag}`);
   assert.match(changelogEntries[0].details, /npm @ledgerful\/mcp-server 0\.1\.34 with its v0\.2\.25 engine pin/);
   assert.match(mcpPackage.note, /ledgerful-mcp-server-0\.1\.34\.tgz wrapper/);
-  assert.match(changelogEntries[0].details, /installs the pinned CLI automatically on Windows x64/);
+  assert.doesNotMatch(changelogEntries[0].details, /installs the pinned CLI/);
   assert.match(changelogEntries[0].details, /WinGet catalog still serves 0\.2\.24; the 0\.2\.25 submission microsoft\/winget-pkgs#510108 is open and in validation/);
   const previousLaunch = changelogEntries.find((entry) => entry.title === "Launch facts refreshed for v0.2.21");
   assert.ok(previousLaunch);

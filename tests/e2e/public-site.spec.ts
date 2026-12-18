@@ -641,6 +641,8 @@ test("homepage keeps every required anchor and the legend redirect", async ({ pa
     await expect(target, `#${id}`).toHaveCount(1);
     await expect(target, `#${id}`).toBeVisible();
   }
+  // From "/" the hash alone is a same-document move. An old link loads the page.
+  await page.goto("about:blank");
   await page.goto("/#legend");
   await expect(page).toHaveURL(/\/editions#legend$/);
 });
@@ -705,6 +707,8 @@ for (const viewport of [
       { kind: "link", label: "Install Ledgerful", href: "/install" },
       { kind: "link", label: "Open the full change review", href: "/docs/change-review" },
       { kind: "button", label: "Copy install command" },
+      { kind: "link", label: "Public source on GitHub", href: "https://github.com/Ryan-AI-Studios/Ledgerful" },
+      { kind: "link", label: "release notes and verification", href: "/docs/releases" },
       { kind: "link", label: "code search guide", href: "/docs/search" },
     ] as const;
 

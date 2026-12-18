@@ -52,7 +52,7 @@ const surfaces: Surface[] = [
     role: "Engine",
     title: "Local CLI and engine",
     icon: "monitor",
-    body: "The Ledgerful binary runs entirely on your machine. The default build owns the ledger, scan, audit, verify, web (daemon), and MCP command surfaces. The standard CLI includes local sync, which stays disabled until you configure it and opt in. No remote service is required for normal operation.",
+    body: "Use the CLI to scan changes, run checks and record decisions locally. The standard download includes MCP and team sync. Sync stays off until you configure it and opt in.",
     meta: "Runs on host · local analysis and storage",
     maturity: "available",
     deployment: "runs-locally",
@@ -62,7 +62,7 @@ const surfaces: Surface[] = [
     role: "Dashboard",
     title: "Embedded loopback dashboard",
     icon: "globe",
-    body: "The dashboard is a local web UI served by the Ledgerful daemon, which binds to 127.0.0.1:52001 by default and uses a session bearer token.",
+    body: "The release download includes the dashboard. Run ledgerful web start to serve it locally. Source builds need the web feature for the server and embed-spa to include the interface.",
     meta: "Default bind 127.0.0.1:52001 · one-use handoff → Bearer auth",
     maturity: "available",
     deployment: "runs-locally",
@@ -331,15 +331,15 @@ export default function ArchitecturePage() {
         <div className="surface-strip surface-strip--2">
           <article className="surface-card">
             <div className="surface-head">
-              <span className="surface-role">DETAIL · DAEMON BIND</span>
+              <span className="surface-role">DETAIL · DASHBOARD SERVER</span>
             </div>
             <h3>The dashboard binds to loopback by default.</h3>
             <p>
-              The daemon defaults to <code>http://127.0.0.1:52001</code>.
+              The web server defaults to <code>http://127.0.0.1:52001</code>.
               Foreground <code>--open</code> uses a one-use fragment that the
               browser clears before exchange. The browser keeps the bearer token
               in memory and sends it in the <code>Authorization</code> header.
-              The daemon writes a token file by default. See the{" "}
+              The dashboard daemon writes a token file by default. See the{" "}
               <Link href="/docs/dashboard">dashboard guide</Link> for sign-in.
             </p>
           </article>
@@ -366,7 +366,7 @@ export default function ArchitecturePage() {
                 planned for enterprise
               </em>
               . They require the future hosted control plane and are not
-              implemented in the local daemon.
+              implemented in the local dashboard.
             </p>
           </article>
         </div>

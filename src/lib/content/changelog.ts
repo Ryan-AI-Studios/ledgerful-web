@@ -28,7 +28,7 @@ const rawEntries: Omit<ChangelogEntry, "slug">[] = [
     title: "Launch facts refreshed for v0.2.25",
     state: "completed",
     details:
-      "Launch facts now reflect GitHub Latest v0.2.25 and npm @ledgerful/mcp-server 0.1.34 with its v0.2.25 engine pin. The npm wrapper installs the pinned CLI automatically on Windows x64. The WinGet catalog still serves 0.2.24; the 0.2.25 submission microsoft/winget-pkgs#510108 is open and in validation.",
+      "Launch facts now reflect GitHub Latest v0.2.25 and npm @ledgerful/mcp-server 0.1.34 with its v0.2.25 engine pin. The WinGet catalog still serves 0.2.24; the 0.2.25 submission microsoft/winget-pkgs#510108 is open and in validation.",
   },
   {
     date: "2026-12-12",

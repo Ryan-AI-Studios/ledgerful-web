@@ -207,6 +207,11 @@ test("the displayed unified diff applies to the base fixture copy and equals the
 });
 
 test("quoted caller lines appear verbatim in the fixture sources", async () => {
+  assert.deepEqual(
+    changeReview.changeReviewImpact.reading.calls.map((call) => call.path).sort(),
+    ["src/report.ts", "src/server.ts"],
+    "the page must quote both callers",
+  );
   for (const call of changeReview.changeReviewImpact.reading.calls) {
     const source = await readFile(path.join(sourceDir, "base", call.path), "utf8");
     assert.ok(sourceLines(source).includes(call.line), `${call.path}: call line not found verbatim`);

@@ -209,6 +209,11 @@ test("0680 every command appears on a guide the same entry links, and concrete c
         .replace(/<!--[\s\S]*?-->/g, "")
         .replace(/<[^>]+>/g, ""),
     ).replace(/\s+/g, " ");
+  const placeholderCommands = new Set([
+    "ledgerful search <name>",
+    'ledgerful search --regex "<pattern>"',
+    'ledgerful ledger search "<words>"',
+  ]);
   for (const entry of entries) {
     if (entry.commands.length === 0) continue;
     const routes = [...new Set(entry.links.map((link) => link.href.split("#")[0]).filter((href) => href.startsWith("/")))];
@@ -216,9 +221,9 @@ test("0680 every command appears on a guide the same entry links, and concrete c
     for (const command of entry.commands) {
       const pattern = new RegExp(`${command}(?![\\w-])`);
       expect(texts.some((text) => pattern.test(text)), `${entry.id}: "${command}" is not on ${routes.join(" or ")}`).toBe(true);
-      // Placeholder forms document a family of invocations and have no 0679
-      // inventory row. Do not invent capability ids for them.
-      if (command.includes("<")) continue;
+      // These placeholder forms document a family of invocations and have no
+      // 0679 inventory row. Do not invent capability ids for them.
+      if (placeholderCommands.has(command)) continue;
       const row = `cli.${command.split(" ").slice(1).join(".")}`;
       expect(entry.capabilityIds, `${entry.id}: ${command} has no inventory row ${row}`).toContain(row);
     }

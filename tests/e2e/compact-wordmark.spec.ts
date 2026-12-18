@@ -102,3 +102,77 @@ for (const theme of themes) {
     );
   });
 }
+
+// 4. Without JavaScript the theme bootstrap in layout.tsx never runs, so
+// <html> never receives data-theme (it is deliberately not a React prop —
+// see the comments in layout.tsx and theme.ts). The wordmark rules therefore
+// fall back to their bare defaults: `.brand-banner-img--dark` is
+// `display: block` and `.brand-banner-img--light` is `display: none`
+// (globals.css), and the only switch is the `html[data-theme="light"]`
+// override. So the OS colour scheme cannot change which wordmark paints
+// before script runs: no-JS is always the dark asset. These cases pin that
+// behaviour for both colour schemes, at phone and desktop widths.
+const noJsCases = [
+  // /brand/banner-${theme}-compact.webp with theme "dark" (brand-mark.tsx:41).
+  { width: 375, height: 812, naturalWidth: 396, expectedPath: "/brand/banner-dark-compact.webp" },
+  // /brand/banner-${theme}-960.webp with theme "dark" (brand-mark.tsx:23).
+  { width: 1280, height: 812, naturalWidth: 960, expectedPath: "/brand/banner-dark-960.webp" },
+] as const;
+
+test.describe("compact wordmark without JavaScript", () => {
+  for (const colorScheme of themes) {
+    for (const { width, height, naturalWidth, expectedPath } of noJsCases) {
+      test(`0672b no-script ${colorScheme} scheme paints the default dark wordmark at ${width}px`, async ({
+        browser,
+      }) => {
+        const context = await browser.newContext({
+          javaScriptEnabled: false,
+          colorScheme,
+          viewport: { width, height },
+        });
+
+        try {
+          const page = await context.newPage();
+          await page.goto("/");
+
+          // The blocking theme script is JavaScript, so it never wrote
+          // data-theme and the CSS default (dark) applies.
+          await expect(page.locator("html")).not.toHaveAttribute("data-theme", /.*/);
+          // The context did ask the OS for the requested scheme; the page
+          // ignoring it is the behaviour under test, not a broken context.
+          await expect
+            .poll(() => page.evaluate(() => matchMedia("(prefers-color-scheme: dark)").matches))
+            .toBe(colorScheme === "dark");
+
+          // Both theme variants are server-rendered inside the header <picture>.
+          await expect(page.locator(".site-header .brand-banner img")).toHaveCount(2);
+
+          await expect
+            .poll(
+              async () =>
+                visible(await wordmarks(page, ".site-header")).map((mark) => mark.naturalWidth),
+              { message: "the painted header wordmark should finish loading" },
+            )
+            .toContain(naturalWidth);
+
+          const marks = await wordmarks(page, ".site-header");
+          expect(marks, JSON.stringify(marks)).toHaveLength(2);
+          const shown = visible(marks);
+          expect(shown, JSON.stringify(marks)).toHaveLength(1);
+
+          const [mark] = shown;
+          expect(new URL(mark.currentSrc).pathname, JSON.stringify(marks)).toBe(expectedPath);
+          expect(mark.width, JSON.stringify(marks)).toBeGreaterThan(0);
+          expect(mark.height, JSON.stringify(marks)).toBeGreaterThan(0);
+
+          // The link keeps its accessible name even with no hydration.
+          await expect(
+            page.locator(".site-header").getByRole("link", { name: "Ledgerful home" }),
+          ).toBeVisible();
+        } finally {
+          await context.close();
+        }
+      });
+    }
+  }
+});

@@ -336,45 +336,30 @@ async function collectHtmlFiles(directory) {
   return files;
 }
 
-async function main() {
-  const root = path.resolve(
-    path.dirname(fileURLToPath(import.meta.url)),
-    "..",
-  );
+/**
+ * Check the built pages under <root>/.next/server/app. Returns the problems
+ * found and the number of routes checked.
+ */
+export async function checkBuiltPageMetadata(
+  root,
+  { indexableRoutes, siteUrl },
+) {
+  if (!Array.isArray(indexableRoutes) || indexableRoutes.length === 0) {
+    return { checked: 0, errors: ["the list of indexable routes is empty"] };
+  }
+
   const serverAppDir = path.join(root, ".next", "server", "app");
-
-  if (!existsSync(serverAppDir)) {
-    console.error(
-      "check-page-metadata: missing .next/server/app build output. Run `npm run build` first.",
-    );
-    process.exit(1);
-  }
-
-  let htmlFiles;
-  try {
-    htmlFiles = await collectHtmlFiles(serverAppDir);
-  } catch (error) {
-    console.error(
-      `check-page-metadata: cannot read .next/server/app build output: ${error.message}`,
-    );
-    process.exit(1);
-  }
-
+  const htmlFiles = existsSync(serverAppDir)
+    ? await collectHtmlFiles(serverAppDir)
+    : [];
   if (htmlFiles.length === 0) {
-    console.error(
-      "check-page-metadata: no HTML files found under .next/server/app. Run `npm run build` first.",
-    );
-    process.exit(1);
+    return {
+      checked: 0,
+      errors: [
+        "no built pages found under .next/server/app. Run `npm run build` first.",
+      ],
+    };
   }
-
-  const { indexableRoutes } = await loadTsModule(
-    root,
-    "src/lib/content/routes.ts",
-  );
-  const { siteUrl } = await loadTsModule(
-    root,
-    "src/lib/content/navigation.ts",
-  );
 
   const filesByRelativePath = new Map();
   for (const file of htmlFiles) {
@@ -402,6 +387,51 @@ async function main() {
     siteUrl,
   });
 
+  // One wrong site address makes every page fail. Name the likely cause first.
+  const builtOrigins = builtCanonicalOrigins(pages);
+  const expectedOrigin = new URL(siteUrl).origin;
+  if (builtOrigins.length === 1 && builtOrigins[0] !== expectedOrigin) {
+    errors.unshift(
+      `the pages were built for ${builtOrigins[0]}, but this check expects ${expectedOrigin}. Use the same NEXT_PUBLIC_SITE_URL for the build and the check.`,
+    );
+  }
+
+  return { checked: indexableRoutes.length, errors };
+}
+
+function builtCanonicalOrigins(pages) {
+  const origins = new Set();
+  for (const html of pages.values()) {
+    for (const href of extractPageMetadata(html).canonicals) {
+      try {
+        origins.add(new URL(href).origin);
+      } catch {
+        // validatePageMetadata reports an address that cannot be read.
+      }
+    }
+  }
+  return [...origins];
+}
+
+async function main() {
+  const root = path.resolve(
+    path.dirname(fileURLToPath(import.meta.url)),
+    "..",
+  );
+  const { indexableRoutes } = await loadTsModule(
+    root,
+    "src/lib/content/routes.ts",
+  );
+  const { siteUrl } = await loadTsModule(
+    root,
+    "src/lib/content/navigation.ts",
+  );
+
+  const { checked, errors } = await checkBuiltPageMetadata(root, {
+    indexableRoutes,
+    siteUrl,
+  });
+
   if (errors.length > 0) {
     console.error("Page metadata validation failed:");
     for (const error of errors) {
@@ -410,9 +440,7 @@ async function main() {
     process.exit(1);
   }
 
-  console.log(
-    `Checked metadata for ${indexableRoutes.length} indexable page(s).`,
-  );
+  console.log(`Checked metadata for ${checked} indexable page(s).`);
   console.log(
     "All page titles, descriptions, and canonical links passed validation.",
   );

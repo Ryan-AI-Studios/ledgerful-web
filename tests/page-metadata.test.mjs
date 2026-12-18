@@ -1,8 +1,11 @@
 import assert from "node:assert/strict";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import {
+  checkBuiltPageMetadata,
   findDuplicateFieldErrors,
   readSourcePageDescriptions,
   validatePageMetadata,
@@ -307,4 +310,99 @@ test("the real source keeps the ledger and security description pairs distinct",
       `expected duplicate description error for ${first} and ${second}, got:\n${errors.join("\n")}`,
     );
   }
+});
+
+async function withBuiltPages(files, run) {
+  const root = await mkdtemp(path.join(tmpdir(), "page-metadata-"));
+  try {
+    for (const [name, html] of Object.entries(files)) {
+      const file = path.join(root, ".next", "server", "app", name);
+      await mkdir(path.dirname(file), { recursive: true });
+      await writeFile(file, html);
+    }
+    return await run(root);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+}
+
+function builtFiles() {
+  const pages = validPages();
+  return {
+    "index.html": pages.get("/"),
+    "product.html": pages.get("/product"),
+    "docs/security/index.html": pages.get("/docs/security"),
+  };
+}
+
+const builtRoutes = ["/", "/product", "/docs/security"];
+
+test("built pages are found by route and checked", async () => {
+  const result = await withBuiltPages(builtFiles(), (root) =>
+    checkBuiltPageMetadata(root, {
+      indexableRoutes: builtRoutes,
+      siteUrl: SITE_URL,
+    }),
+  );
+  assert.deepEqual(result, { checked: 3, errors: [] });
+
+  const files = builtFiles();
+  delete files["product.html"];
+  const missing = await withBuiltPages(files, (root) =>
+    checkBuiltPageMetadata(root, {
+      indexableRoutes: builtRoutes,
+      siteUrl: SITE_URL,
+    }),
+  );
+  assert.deepEqual(missing.errors, [
+    "missing page /product: no HTML found in build output",
+  ]);
+});
+
+test("an empty route list or an empty build never passes", async () => {
+  const noRoutes = await withBuiltPages(builtFiles(), (root) =>
+    checkBuiltPageMetadata(root, { indexableRoutes: [], siteUrl: SITE_URL }),
+  );
+  assert.deepEqual(noRoutes, {
+    checked: 0,
+    errors: ["the list of indexable routes is empty"],
+  });
+
+  const noBuild = await withBuiltPages({}, (root) =>
+    checkBuiltPageMetadata(root, {
+      indexableRoutes: builtRoutes,
+      siteUrl: SITE_URL,
+    }),
+  );
+  assert.equal(noBuild.checked, 0);
+  assert.match(noBuild.errors[0], /no built pages found/);
+});
+
+test("a build made for another site address names that as the cause", async () => {
+  const result = await withBuiltPages(builtFiles(), (root) =>
+    checkBuiltPageMetadata(root, {
+      indexableRoutes: builtRoutes,
+      siteUrl: "http://127.0.0.1:4180",
+    }),
+  );
+  assert.equal(result.errors.length, 4);
+  assert.match(
+    result.errors[0],
+    /built for https:\/\/www\.ledgerful\.dev, but this check expects http:\/\/127\.0\.0\.1:4180/,
+  );
+});
+
+test("the truth checks run the page metadata check", async () => {
+  const { scripts } = JSON.parse(
+    await readFile(path.join(repoRoot, "package.json"), "utf8"),
+  );
+  assert.equal(
+    scripts["check:page-metadata"],
+    "node scripts/check-page-metadata.mjs",
+  );
+  assert.ok(
+    scripts["check:truth"]
+      .split(" && ")
+      .includes("npm run check:page-metadata"),
+  );
 });

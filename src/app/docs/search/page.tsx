@@ -3,6 +3,7 @@ import Link from "next/link";
 import { PageShell } from "@/components/page-shell";
 import { SectionHeading } from "@/components/section-heading";
 import { StatusPill } from "@/components/status-pill";
+import { ScrollableTable } from "@/components/scrollable-table";
 import { homeOgImage, pageDescriptions } from "@/lib/content/navigation";
 import {
   searchAssistantCopy,
@@ -75,7 +76,10 @@ export default function DocsSearchPage() {
         <SectionHeading title={searchPickCopy.heading}>
           {searchPickCopy.intro}
         </SectionHeading>
-        <div className="table-scroll-wrapper">
+        <ScrollableTable
+          label="Choosing a Ledgerful search command, horizontally scrollable"
+          variant="wrapper"
+        >
           <table className="trust-table" aria-label="Choosing a Ledgerful search command">
             <thead>
               <tr>
@@ -96,7 +100,7 @@ export default function DocsSearchPage() {
               ))}
             </tbody>
           </table>
-        </div>
+        </ScrollableTable>
         <p className="doc-caption">
           <CopyText parts={searchPickCopy.forms} />
         </p>

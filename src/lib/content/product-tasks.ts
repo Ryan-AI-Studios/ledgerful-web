@@ -11,6 +11,7 @@ import { askCaveat } from "./pillars";
 export type ProductSource =
   | { kind: "topic"; title: string }
   | { kind: "tool"; name: string }
+  | { kind: "text"; text: string }
   | { kind: "pillar"; id: "impact" | "dependencies" | "checks" | "reason"; sentence?: number };
 
 export type ProductNote = { text: string; basis: string };
@@ -66,7 +67,10 @@ export const productGroups: ProductGroup[] = [
         id: "search-index",
         task: "Find code by name, words or pattern",
         topic: "Code search",
-        summary: { kind: "tool", name: "search" },
+        summary: {
+          kind: "text",
+          text: "Find code and text in the indexed repository by name, words or pattern. Add --auto-index to refresh a stale index first.",
+        },
         commands: ['ledgerful search <name>', 'ledgerful search --regex "<pattern>"'],
         note: {
           text: "To search the signed provenance records alone, see Remember.",

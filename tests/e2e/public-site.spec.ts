@@ -2,6 +2,7 @@ import type { ConsoleMessage, Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import AxeBuilder from "@axe-core/playwright";
 import { primaryNavigation, publicRoutes } from "./routes";
+import { expectScrollableTables } from "./scrollable-tables";
 import { goldenPathBash, goldenPathPowerShell } from "../../src/lib/content/golden-path";
 import { codingAgentsCheck, codingAgentsRule } from "../../src/lib/content/coding-agents";
 import { SOURCE_INSTALL_COMMAND } from "../../src/lib/content/install";
@@ -9,6 +10,16 @@ import { SOURCE_INSTALL_COMMAND } from "../../src/lib/content/install";
 const viewportWidths = [320, 375, 768, 1280, 1440] as const;
 const expectIndexing = process.env.EXPECT_INDEXING === "true";
 const soc2MappingEnabled = process.env.ENABLE_SOC2_MAPPING === "true";
+const axeRuleTags = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
+
+async function axeViolations(page: Page) {
+  const results = await new AxeBuilder({ page }).withTags(axeRuleTags).analyze();
+  return results.violations.map(({ id, impact, nodes }) => ({
+    id,
+    impact,
+    targets: nodes.map((node) => node.target),
+  }));
+}
 
 function collectRuntimeErrors(page: Page) {
   const errors: string[] = [];
@@ -191,18 +202,42 @@ for (const theme of ["dark", "light"] as const) {
       }, theme);
       await page.goto(route);
       await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
-      const results = await new AxeBuilder({ page })
-        .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
-        .analyze();
-      expect(
-        results.violations.map(({ id, impact, nodes }) => ({
-          id,
-          impact,
-          targets: nodes.map((node) => node.target),
-        })),
-      ).toEqual([]);
+      expect(await axeViolations(page)).toEqual([]);
     });
   }
+}
+
+for (const theme of ["dark", "light"] as const) {
+  for (const route of publicRoutes) {
+    test(`${route} has no detectable WCAG A or AA violations at 375px in ${theme} theme`, async ({
+      page,
+    }) => {
+      await page.addInitScript((selectedTheme) => {
+        localStorage.setItem("ledgerful-theme", selectedTheme);
+      }, theme);
+      await page.setViewportSize({ width: 375, height: 812 });
+      await page.goto(route);
+      await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+      expect(await axeViolations(page)).toEqual([]);
+    });
+  }
+}
+
+for (const route of [
+  "/ledger/10ffe79c-835f-4867-a537-ddac4feb9956",
+  "/route-that-does-not-exist",
+] as const) {
+  test(`${route} has no detectable WCAG A or AA violations at 375px in dark theme`, async ({
+    page,
+  }) => {
+    await page.addInitScript((selectedTheme) => {
+      localStorage.setItem("ledgerful-theme", selectedTheme);
+    }, "dark");
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.goto(route);
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+    expect(await axeViolations(page)).toEqual([]);
+  });
 }
 
 for (const width of viewportWidths) {
@@ -252,6 +287,116 @@ for (const width of viewportWidths) {
     });
   }
 }
+
+for (const width of [375, 1440] as const) {
+  for (const route of publicRoutes) {
+    test(`${route} scrollable tables behave at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: width < 1000 ? 900 : 1000 });
+      await page.goto(route);
+      await page.evaluate(async () => {
+        await document.fonts.ready;
+      });
+      await expectScrollableTables(page, route, width);
+    });
+  }
+}
+
+for (const width of [375, 1440] as const) {
+  test(`docs/security sample CSV disclosure measures its table when opened at ${width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: width < 1000 ? 900 : 1000 });
+    await page.goto("/docs/security");
+    await page.evaluate(async () => {
+      await document.fonts.ready;
+    });
+    const disclosure = page
+      .locator("details.sample-export")
+      .filter({ has: page.locator("table.sample-csv-table") });
+    const wrapper = disclosure.locator(".table-scroll");
+    await expect(disclosure).not.toHaveAttribute("open", "");
+    await expect(wrapper).toHaveAttribute("role", "region");
+    await expect(wrapper).toHaveAttribute("tabindex", "0");
+    await disclosure.locator("summary").click();
+    await expect(disclosure).toHaveAttribute("open", "");
+    await expectScrollableTables(page, "/docs/security", width);
+  });
+}
+
+test("/editions scroll region updates when resized from 375px to 1440px", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 900 });
+  await page.goto("/editions");
+  await page.evaluate(async () => {
+    await document.fonts.ready;
+  });
+  const wrapper = page.locator("main .matrix-scroll");
+  await expectScrollableTables(page, "/editions", 375);
+  await expect(wrapper).toHaveAttribute("role", "region");
+  await expect(wrapper).toHaveAttribute("tabindex", "0");
+  await expect(wrapper).toHaveAttribute(
+    "aria-label",
+    "Feature comparison table, horizontally scrollable",
+  );
+
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await expect(wrapper).not.toHaveAttribute("tabindex", "0");
+  await expect(wrapper).not.toHaveAttribute("role");
+  await expect(wrapper).not.toHaveAttribute("aria-label");
+  await expectScrollableTables(page, "/editions", 1440);
+});
+
+test("/editions scroll region keeps tabindex while focused and removes it on blur after resize", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 375, height: 900 });
+  await page.goto("/editions");
+  await page.evaluate(async () => {
+    await document.fonts.ready;
+  });
+  const wrapper = page.locator("main .matrix-scroll");
+  await expect(wrapper).toHaveAttribute("tabindex", "0");
+  await wrapper.focus();
+  await expect(wrapper).toBeFocused();
+
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await expect
+    .poll(() => wrapper.evaluate((element) => element.scrollWidth <= element.clientWidth))
+    .toBe(true);
+  await page.waitForTimeout(150);
+  await expect(wrapper).toBeFocused();
+  await expect(wrapper).toHaveAttribute("tabindex", "0");
+  await expect(wrapper).toHaveAttribute("role", "region");
+
+  await page.keyboard.press("Tab");
+  await expect(wrapper).not.toBeFocused();
+  await expect(wrapper).not.toHaveAttribute("tabindex", "0");
+  await expect(wrapper).not.toHaveAttribute("role");
+});
+
+test("without JavaScript an overflowing table stays a focusable named region", async ({
+  browser,
+}) => {
+  const context = await browser.newContext({
+    javaScriptEnabled: false,
+    viewport: { width: 375, height: 812 },
+  });
+  try {
+    const page = await context.newPage();
+    await page.goto("/ledger");
+    const wrapper = page
+      .locator("main .table-scroll")
+      .filter({ has: page.locator("table.ledger-table") });
+    await expect(wrapper).toBeVisible();
+    await expect(page.locator("table.ledger-table")).toHaveCSS("min-width", "720px");
+    await expect(wrapper).toHaveAttribute("role", "region");
+    await expect(wrapper).toHaveAttribute("tabindex", "0");
+    await expect(wrapper).toHaveAttribute("aria-label", "Ledger entries, horizontally scrollable");
+    await wrapper.focus();
+    await expect(wrapper).toBeFocused();
+  } finally {
+    await context.close();
+  }
+});
 
 test("primary navigation is active and survives client navigation", async ({ page }) => {
   await page.goto("/");
@@ -462,6 +607,67 @@ test("homepage hero install link opens the guide and the copy command gives feed
   await hero.getByRole("link", { name: "Install Ledgerful" }).click();
   await expect(page).toHaveURL(/\/install$/);
   await expect(page.getByText("rustup toolchain install VERSION", { exact: true })).toBeVisible();
+});
+
+test("homepage install command shows a visible copy failure and clears it after success", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    let denied = true;
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: {
+        async writeText(command: string) {
+          if (denied) throw new Error("denied");
+          document.documentElement.dataset.clipboardWrite = command;
+        },
+      },
+    });
+    (
+      window as unknown as { __setClipboardDenied: (value: boolean) => void }
+    ).__setClipboardDenied = (value: boolean) => {
+      denied = value;
+    };
+  });
+  await page.goto("/");
+  await page.locator(".theme-toggle--compact[data-theme-choice]").waitFor({ state: "attached" });
+
+  const hero = page.locator("#hero");
+  const status = hero.locator('.install-command [role="status"]');
+  const copyButton = hero.getByRole("button", { name: "Copy install command" });
+  await expect(copyButton).toBeEnabled();
+  await expect(status).toHaveCount(1);
+  await expect(status).toHaveAttribute("aria-live", "polite");
+
+  await copyButton.click();
+  await expect(status).toBeVisible();
+  await expect(status).toHaveText("Copy failed. Select the command and copy it.");
+  await expect(copyButton).toBeEnabled();
+  await expect(copyButton).toHaveAttribute("aria-label", "Copy install command");
+  const command = hero.locator(".install-command--expanded pre code");
+  await expect(command).toHaveText(SOURCE_INSTALL_COMMAND);
+  const selectedText = await command.evaluate((element) => {
+    const range = document.createRange();
+    range.selectNodeContents(element);
+    const selection = window.getSelection();
+    selection?.removeAllRanges();
+    selection?.addRange(range);
+    return selection?.toString();
+  });
+  expect(selectedText).toBe(SOURCE_INSTALL_COMMAND);
+
+  await page.evaluate(() => {
+    (
+      window as unknown as { __setClipboardDenied: (value: boolean) => void }
+    ).__setClipboardDenied(false);
+  });
+  await copyButton.click();
+  await expect(hero.getByRole("button", { name: "Install command copied" })).toBeVisible();
+  await expect(status).toHaveText("Install command copied to clipboard.");
+  await expect(status).not.toContainText("Copy failed");
+  expect(await page.locator("html").getAttribute("data-clipboard-write")).toBe(
+    SOURCE_INSTALL_COMMAND,
+  );
 });
 
 test("homepage hero example facts match the recorded sample and link to the walkthrough", async ({
@@ -1160,48 +1366,23 @@ test("docs card links raise no label-content-name-mismatch violations", async ({
 // the boundary table, the SOC2 ZIP layout, the telemetry schema, the
 // sample ledger CSV (inside the redacted export <details>), the
 // public-site subprocessor list, the product / future-hosted subprocessor
-// list, and the supply-chain components table. At 320/375px the boundary
-// table (5 columns of sentences), the sample ledger CSV (7 columns), the
-// public-site subprocessor table (1 row, but the purpose cell contains
-// a long sentence that wraps wider than the column), the product
-// subprocessor table (3 columns with longer purpose text), and the
-// supply-chain components table actually overflow. The SOC2 ZIP layout
-// and the telemetry schema do not.
+// list, and the supply-chain components table. The helper checks each visible
+// wrapper against its measured overflow at the current width.
 for (const width of [320, 375]) {
-  test(`docs/security only exposes necessary keyboard scroll regions at ${width}px`, async ({ page }) => {
+  test(`docs/security exposes the right keyboard scroll regions at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 812 });
     await page.goto("/docs/security");
-    const wrappers = page.locator(".table-scroll");
+    await page.evaluate(async () => {
+      await document.fonts.ready;
+    });
+    const wrappers = page.locator("main .table-scroll");
     await expect(wrappers).toHaveCount(7);
-    let scrollableCount = 0;
-
-    for (const wrapper of await wrappers.all()) {
-      const disclosure = wrapper.locator("xpath=ancestor::details[1]");
-      if ((await disclosure.count()) > 0 && !(await disclosure.getAttribute("open"))) {
-        await disclosure.locator("summary").click();
-      }
-      const before = await wrapper.evaluate((element) => ({
-        clientWidth: element.clientWidth,
-        scrollWidth: element.scrollWidth,
-        scrollLeft: element.scrollLeft,
-      }));
-
-      if (before.scrollWidth > before.clientWidth) {
-        scrollableCount += 1;
-        await expect(wrapper).toHaveAttribute("role", "region");
-        await expect(wrapper).toHaveAttribute("aria-label", /horizontally scrollable/);
-        await expect(wrapper).toHaveAttribute("tabindex", "0");
-        await wrapper.focus();
-        await page.keyboard.press("ArrowRight");
-        await expect
-          .poll(() => wrapper.evaluate((element) => element.scrollLeft))
-          .toBeGreaterThan(before.scrollLeft);
-      } else {
-        await expect(wrapper).not.toHaveAttribute("tabindex", "0");
-      }
-    }
-
-    expect(scrollableCount).toBe(5);
+    const disclosure = page
+      .locator("details.sample-export")
+      .filter({ has: page.locator("table.sample-csv-table") });
+    await disclosure.locator("summary").click();
+    await expect(disclosure).toHaveAttribute("open", "");
+    await expectScrollableTables(page, "/docs/security", width);
   });
 }
 
@@ -2035,6 +2216,80 @@ test("waitlist form with ESP configured shows double-opt-in confirmation (DoD-1 
   const statusMessage = page.locator('[role="status"]');
   await expect(statusMessage).toBeVisible({ timeout: 10_000 });
   await expect(statusMessage).toContainText(/check your email.*double opt-in/i);
+});
+
+test("waitlist form relates errors, focuses an empty address, and clears invalid state on correction", async ({
+  page,
+}) => {
+  let mode: "reject" | "accept" = "reject";
+  const requests: string[] = [];
+  await page.route("**/api/waitlist", async (route) => {
+    requests.push(route.request().postData() ?? "");
+    if (mode === "reject") {
+      await route.fulfill({
+        status: 503,
+        contentType: "application/json",
+        body: JSON.stringify({
+          ok: false,
+          message: "We could not process your request right now. Please try again later.",
+        }),
+      });
+    } else {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          ok: true,
+          message: "Thanks. Check your email to confirm your launch-updates subscription.",
+        }),
+      });
+    }
+  });
+
+  await page.goto("/waitlist");
+  const email = page.getByLabel("Email address");
+  const submit = page.getByRole("button", { name: "Get updates" });
+  const alert = page.locator('.waitlist-form [role="alert"]');
+
+  await submit.click();
+  await expect(alert).toBeVisible();
+  await expect(alert).toHaveText("Please enter your email address.");
+  const emptyErrorId = await alert.getAttribute("id");
+  expect(emptyErrorId).toBeTruthy();
+  await expect(email).toHaveAttribute("aria-invalid", "true");
+  await expect(email).toHaveAttribute("aria-describedby", emptyErrorId!);
+  await expect(email).toBeFocused();
+  expect(requests).toHaveLength(0);
+
+  await email.fill("reader@example.com");
+  await expect(alert).toHaveCount(0);
+  expect(await email.getAttribute("aria-invalid")).toBeNull();
+  expect(await email.getAttribute("aria-describedby")).toBeNull();
+
+  await submit.click();
+  await expect.poll(() => requests.length).toBe(1);
+  await expect(alert).toBeVisible();
+  await expect(alert).toHaveText(
+    "We could not process your request right now. Please try again later.",
+  );
+  const rejectedErrorId = await alert.getAttribute("id");
+  expect(rejectedErrorId).toBeTruthy();
+  expect(await email.getAttribute("aria-invalid")).toBeNull();
+  await expect(email).toHaveAttribute("aria-describedby", rejectedErrorId!);
+
+  await email.fill("reader+updated@example.com");
+  await expect(alert).toHaveCount(0);
+  expect(await email.getAttribute("aria-invalid")).toBeNull();
+  expect(await email.getAttribute("aria-describedby")).toBeNull();
+
+  mode = "accept";
+  await submit.click();
+  await expect.poll(() => requests.length).toBe(2);
+  const statusMessage = page.locator('[role="status"]');
+  await expect(statusMessage).toBeVisible();
+  await expect(statusMessage).toHaveText(
+    "Thanks. Check your email to confirm your launch-updates subscription.",
+  );
 });
 
 test("homepage includes a waitlist section with a link to /waitlist", async ({

@@ -3,6 +3,7 @@ import Link from "next/link";
 import { PageShell } from "@/components/page-shell";
 import { SectionHeading } from "@/components/section-heading";
 import { StatusPill } from "@/components/status-pill";
+import { ScrollableTable } from "@/components/scrollable-table";
 import { soc2ExportLayout } from "@/lib/content/trust";
 import { homeOgImage, pageDescriptions } from "@/lib/content/navigation";
 
@@ -95,7 +96,10 @@ export default function DocsCompliancePage() {
           The evidence ZIP contains a signed manifest, ledger CSV, verification
           history, and any ADR files committed to the ledger.
         </SectionHeading>
-        <div className="table-scroll-wrapper">
+        <ScrollableTable
+          label="SOC 2-style export ZIP file layout, horizontally scrollable"
+          variant="wrapper"
+        >
           <table className="trust-table" aria-label="SOC 2-style export ZIP file layout">
             <thead>
               <tr>
@@ -114,7 +118,7 @@ export default function DocsCompliancePage() {
               ))}
             </tbody>
           </table>
-        </div>
+        </ScrollableTable>
       </section>
 
       {/* ── Section 4: Offline verification ──────────────────── */}

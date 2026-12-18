@@ -4962,7 +4962,8 @@ code {
   outline-offset: 4px;
 }
 
-.waitlist-message {
+.waitlist-message,
+.copy-status {
   margin: 0;
   padding: 14px 16px;
   border: 1px solid var(--rule);

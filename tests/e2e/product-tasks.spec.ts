@@ -168,6 +168,8 @@ test("0680 every source resolves and every entry points at its own guide", () =>
       expect(docTopics.some((candidate) => candidate.title === source.title), `${entry.id}: topic ${source.title}`).toBe(true);
     } else if (source.kind === "tool") {
       expect(mcpTools.some((tool) => tool.name === source.name), `${entry.id}: tool ${source.name}`).toBe(true);
+    } else if (source.kind === "text") {
+      expect(source.text.trim().length, `${entry.id}: text summary is empty`).toBeGreaterThan(0);
     } else {
       const pillar = pillars.find((candidate) => candidate.id === source.id);
       expect(pillar, `${entry.id}: pillar ${source.id}`).toBeDefined();
@@ -175,6 +177,16 @@ test("0680 every source resolves and every entry points at its own guide", () =>
       expect(source.sentence ?? 0, `${entry.id}: sentence index`).toBeLessThan(sentences.length);
     }
   }
+
+  const searchEntry = entries.find((entry) => entry.id === "search-index");
+  expect(searchEntry?.summary).toEqual({
+    kind: "text",
+    text: "Find code and text in the indexed repository by name, words or pattern. Add --auto-index to refresh a stale index first.",
+  });
+  const searchTool = mcpTools.find((tool) => tool.name === "search");
+  expect(searchTool?.description).toBe(
+    "Find code and text in the indexed repository by name, words or pattern. Refreshes a stale local index first.",
+  );
 });
 
 test("0680 the outcome record is internally consistent (a record check, not an evidence check)", () => {
@@ -235,6 +247,7 @@ test("0680 task copy makes no future promise, release number or inventory id", (
     strings.push(group.label, group.question, group.intro.text);
     for (const entry of group.entries) {
       strings.push(entry.task, ...entry.commands, ...entry.links.map((link) => link.label));
+      if (entry.summary.kind === "text") strings.push(entry.summary.text);
       if (entry.note) strings.push(entry.note.text);
     }
   }

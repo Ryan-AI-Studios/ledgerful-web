@@ -1,15 +1,18 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 
 type FormStatus =
   | { kind: "idle" }
   | { kind: "submitting" }
   | { kind: "success"; message: string }
-  | { kind: "error"; message: string };
+  | { kind: "error"; message: string; invalidField: boolean };
+
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export function WaitlistForm() {
   const [status, setStatus] = useState<FormStatus>({ kind: "idle" });
+  const emailInputRef = useRef<HTMLInputElement>(null);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -19,7 +22,22 @@ export function WaitlistForm() {
     const website = String(formData.get("website") ?? "").trim();
 
     if (!email) {
-      setStatus({ kind: "error", message: "Please enter your email address." });
+      setStatus({
+        kind: "error",
+        message: "Please enter your email address.",
+        invalidField: true,
+      });
+      emailInputRef.current?.focus();
+      return;
+    }
+
+    if (!EMAIL_PATTERN.test(email)) {
+      setStatus({
+        kind: "error",
+        message: "Please enter a valid email address.",
+        invalidField: true,
+      });
+      emailInputRef.current?.focus();
       return;
     }
 
@@ -49,14 +67,21 @@ export function WaitlistForm() {
 
       const message =
         body.message ?? "Something went wrong. Please try again.";
-      setStatus({ kind: "error", message });
+      setStatus({ kind: "error", message, invalidField: false });
     } catch {
       setStatus({
         kind: "error",
         message: "We could not submit your request. Please try again.",
+        invalidField: false,
       });
     }
   }
+
+  function handleEmailChange() {
+    if (status.kind === "error") setStatus({ kind: "idle" });
+  }
+
+  const isError = status.kind === "error";
 
   return (
     <div>
@@ -75,12 +100,16 @@ export function WaitlistForm() {
           <div className="waitlist-field">
             <label htmlFor="waitlist-email">Email address</label>
             <input
+              ref={emailInputRef}
               id="waitlist-email"
               type="email"
               name="email"
               autoComplete="email"
               required
               placeholder="you@example.com"
+              onChange={handleEmailChange}
+              aria-invalid={isError && status.invalidField ? true : undefined}
+              aria-describedby={isError ? "waitlist-error" : undefined}
             />
           </div>
 
@@ -93,8 +122,8 @@ export function WaitlistForm() {
             className="web-waitlist-honeypot"
           />
 
-          {status.kind === "error" ? (
-            <p className="waitlist-message" role="alert">
+          {isError ? (
+            <p id="waitlist-error" className="waitlist-message" role="alert">
               {status.message}
             </p>
           ) : null}

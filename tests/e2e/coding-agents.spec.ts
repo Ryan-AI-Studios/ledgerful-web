@@ -1,4 +1,5 @@
 import { expect, test } from "./fixtures";
+import { expectScrollableTables } from "./scrollable-tables";
 import { mcpTools } from "../../src/lib/content/docs-pages";
 
 const sections = [
@@ -206,17 +207,9 @@ for (const width of [320, 375] as const) {
 
     const wrappers = page.locator("main .table-scroll-wrapper");
     await expect(wrappers).toHaveCount(3);
-    for (const wrapper of await wrappers.all()) {
-      const overflow = await wrapper.evaluate(
-        (element) => element.scrollWidth - element.clientWidth,
-      );
-      if (overflow <= 0) continue;
-      await expect(wrapper).toHaveAttribute("role", "region");
-      await expect(wrapper).toHaveAttribute("aria-label", /horizontally scrollable/);
-      await expect(wrapper).toHaveAttribute("tabindex", "0");
-      await wrapper.focus();
-      await page.keyboard.press("ArrowRight");
-      await expect.poll(() => wrapper.evaluate((element) => element.scrollLeft)).toBeGreaterThan(0);
-    }
+    await page.evaluate(async () => {
+      await document.fonts.ready;
+    });
+    await expectScrollableTables(page, "/docs/coding-agents", width);
   });
 }

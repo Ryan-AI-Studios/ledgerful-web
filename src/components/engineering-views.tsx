@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ScrollableTable } from "@/components/scrollable-table";
 import type { EngineeringArticle, EngineeringBodyBlock } from "@/lib/content/engineering";
 
 function EngineeringBodyBlockView({
@@ -61,12 +62,7 @@ function EngineeringBodyBlockView({
     case "table":
       return (
         <div key={index}>
-          <div
-            className="table-scroll-wrapper"
-            role="region"
-            aria-label={`${block.caption}, horizontally scrollable`}
-            tabIndex={0}
-          >
+          <ScrollableTable label={`${block.caption}, horizontally scrollable`}>
             <table className="trust-table">
               <caption className="doc-caption">{block.caption}</caption>
               <thead>
@@ -88,7 +84,7 @@ function EngineeringBodyBlockView({
                 ))}
               </tbody>
             </table>
-          </div>
+          </ScrollableTable>
         </div>
       );
     case "figure":

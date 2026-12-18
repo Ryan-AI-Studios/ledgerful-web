@@ -4,6 +4,7 @@ import { Cloud, HardDrive, RadioTower, Shield } from "lucide-react";
 import { PageShell } from "@/components/page-shell";
 import { SectionHeading } from "@/components/section-heading";
 import { StatusPill } from "@/components/status-pill";
+import { ScrollableTable } from "@/components/scrollable-table";
 import { TrustSectionNav } from "@/components/trust-section-nav";
 import { TrustSummary } from "@/components/trust-summary";
 import { homeOgImage, pageDescriptions } from "@/lib/content/navigation";
@@ -849,11 +850,9 @@ export default function SecurityPage() {
               writes, what can leave the machine, and what stays local. Every
               row traces back to the sections below.
             </SectionHeading>
-            <div
-              className="table-scroll"
-              role="region"
-              aria-label="Reads, writes, uploads, and what stays local, horizontally scrollable"
-              tabIndex={0}
+            <ScrollableTable
+              label="Reads, writes, uploads, and what stays local, horizontally scrollable"
+              variant="scroll"
             >
               <table
                 className="trust-table boundary-table"
@@ -882,7 +881,7 @@ export default function SecurityPage() {
                   ))}
                 </tbody>
               </table>
-            </div>
+            </ScrollableTable>
             <p
               className="item-caveat web-note-muted-top-12"
             >
@@ -1243,11 +1242,9 @@ export default function SecurityPage() {
             >
               What each release carries
             </h3>
-            <div
-              className="table-scroll"
-              role="region"
-              aria-label="Supply chain attestation components, horizontally scrollable"
-              tabIndex={0}
+            <ScrollableTable
+              label="Supply chain attestation components, horizontally scrollable"
+              variant="scroll"
             >
               <table
                 className="trust-table web-table-min-width"
@@ -1275,7 +1272,7 @@ export default function SecurityPage() {
                   ))}
                 </tbody>
               </table>
-            </div>
+            </ScrollableTable>
 
             <h3
               className="trust-subheading u-space-top-32-bottom-16"
@@ -1356,7 +1353,10 @@ export default function SecurityPage() {
               Ingest endpoint:{" "}
               <code className="technical-token">{telemetry.endpoint}</code>
             </p>
-            <div className="table-scroll">
+            <ScrollableTable
+              label="Telemetry fields sent when opt-in is enabled, horizontally scrollable"
+              variant="scroll"
+            >
               <table
                 className="trust-table telemetry-table"
                 aria-label="Telemetry fields sent when opt-in is enabled"
@@ -1378,7 +1378,7 @@ export default function SecurityPage() {
                   ))}
                 </tbody>
               </table>
-            </div>
+            </ScrollableTable>
             <p className="item-caveat u-space-top-12">
               Command arguments, source code, file paths, diff text, query
               text, commit messages, and author identities are not part of
@@ -1433,7 +1433,11 @@ export default function SecurityPage() {
             >
               ZIP layout
             </h3>
-            <div className="table-scroll u-space-bottom-28">
+            <ScrollableTable
+              label="SOC 2-style export ZIP file layout, horizontally scrollable"
+              variant="scroll"
+              className="u-space-bottom-28"
+            >
               <table
                 className="trust-table"
                 aria-label="SOC 2-style export ZIP file layout"
@@ -1455,7 +1459,7 @@ export default function SecurityPage() {
                   ))}
                 </tbody>
               </table>
-            </div>
+            </ScrollableTable>
             <h3
               className="web-section-heading-compact"
             >
@@ -1530,11 +1534,9 @@ export default function SecurityPage() {
 (raw binary; not human-readable; placeholder shown)`}</code>
               </pre>
               <h4>ledger.csv (SAMPLE — first 3 rows)</h4>
-              <div
-                className="table-scroll"
-                role="region"
-                aria-label="Sample ledger CSV rows, horizontally scrollable"
-                tabIndex={0}
+              <ScrollableTable
+                label="Sample ledger CSV rows, horizontally scrollable"
+                variant="scroll"
               >
                 <table
                   className="sample-csv-table"
@@ -1587,7 +1589,7 @@ export default function SecurityPage() {
                     </tr>
                   </tbody>
                 </table>
-              </div>
+              </ScrollableTable>
             </details>
           </section>
 
@@ -1743,11 +1745,9 @@ export default function SecurityPage() {
                 provider for the marketing site, not as a product
                 subprocessor.
               </p>
-              <div
-                className="table-scroll"
-                role="region"
-                aria-label="Public-site subprocessors, horizontally scrollable"
-                tabIndex={0}
+              <ScrollableTable
+                label="Public-site subprocessors, horizontally scrollable"
+                variant="scroll"
               >
                 <table
                   className="trust-table"
@@ -1774,7 +1774,7 @@ export default function SecurityPage() {
                     ))}
                   </tbody>
                 </table>
-              </div>
+              </ScrollableTable>
             </div>
 
             <div
@@ -1794,11 +1794,9 @@ export default function SecurityPage() {
                 send today; &ldquo;planned&rdquo; rows are reserved for a future hosted
                 control plane and do not receive any data yet.
               </p>
-              <div
-                className="table-scroll"
-                role="region"
-                aria-label="Product and future-hosted subprocessors, horizontally scrollable"
-                tabIndex={0}
+              <ScrollableTable
+                label="Product and future-hosted subprocessors, horizontally scrollable"
+                variant="scroll"
               >
                 <table
                   className="trust-table"
@@ -1825,7 +1823,7 @@ export default function SecurityPage() {
                     ))}
                   </tbody>
                 </table>
-              </div>
+              </ScrollableTable>
             </div>
 
             <p

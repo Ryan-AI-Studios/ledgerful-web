@@ -78,22 +78,47 @@ test("adjacent channel copy controls follow tab order and activate from the keyb
   );
 });
 
-test("clipboard denial is announced and leaves the command visible", async ({ page }) => {
+test("clipboard denial is shown, announced, and cleared by the next successful copy", async ({
+  page,
+}) => {
   await page.addInitScript(() => {
+    let denied = true;
     Object.defineProperty(navigator, "clipboard", {
       configurable: true,
-      value: { writeText: async () => { throw new Error("denied"); } },
+      value: {
+        async writeText(command: string) {
+          if (denied) throw new Error("denied");
+          document.documentElement.dataset.clipboardWrite = command;
+        },
+      },
     });
+    (
+      window as unknown as { __setClipboardDenied: (value: boolean) => void }
+    ).__setClipboardDenied = (value: boolean) => {
+      denied = value;
+    };
   });
   await page.goto("/install");
   const card = page.locator('.install-channel-card[data-channel="homebrew"]');
   const button = card.getByRole("button", { name: "Copy command for Homebrew" });
+  const status = card.getByRole("status");
+  const expected = "brew install Ryan-AI-Studios/tap/ledgerful";
   await button.click();
-  await expect(card.getByRole("status")).toHaveText(
-    "Could not copy the Homebrew command. Select and copy the command above.",
-  );
+  await expect(status).toBeVisible();
+  await expect(status).toHaveText("Copy failed. Select the command and copy it.");
   await expect(button).toBeEnabled();
-  await expect(card.locator("pre code")).toHaveText("brew install Ryan-AI-Studios/tap/ledgerful");
+  await expect(card.locator("pre code")).toHaveText(expected);
+
+  await page.evaluate(() => {
+    (
+      window as unknown as { __setClipboardDenied: (value: boolean) => void }
+    ).__setClipboardDenied(false);
+  });
+  await button.click();
+  await expect(card.getByRole("button", { name: "Copied for Homebrew" })).toBeVisible();
+  await expect(status).toHaveText("Homebrew command copied to clipboard.");
+  await expect(status).not.toContainText("Copy failed");
+  expect(await page.locator("html").getAttribute("data-clipboard-write")).toBe(expected);
 });
 
 test.describe("install page without JavaScript", () => {

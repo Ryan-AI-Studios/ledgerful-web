@@ -3,6 +3,7 @@ import Link from "next/link";
 import { PageShell } from "@/components/page-shell";
 import { SectionHeading } from "@/components/section-heading";
 import { StatusPill } from "@/components/status-pill";
+import { ScrollableTable } from "@/components/scrollable-table";
 import {
   policyCheckBaseBranchConstraint,
   policyCheckHonestLimit,
@@ -112,7 +113,11 @@ ledgerful policy check --pr origin/main...HEAD --format json`}
             </code>
           </pre>
         </div>
-        <div className="table-scroll-wrapper u-space-top-20">
+        <ScrollableTable
+          label="policy check flags, horizontally scrollable"
+          variant="wrapper"
+          className="u-space-top-20"
+        >
           <table className="trust-table" aria-label="policy check flags">
             <thead>
               <tr>
@@ -161,7 +166,7 @@ ledgerful policy check --pr origin/main...HEAD --format json`}
               </tr>
             </tbody>
           </table>
-        </div>
+        </ScrollableTable>
       </section>
 
       <section className="content-band" id="evaluation-target">
@@ -169,7 +174,10 @@ ledgerful policy check --pr origin/main...HEAD --format json`}
           Local mode predicts CI for committed content and still catches
           pending work before push.
         </SectionHeading>
-        <div className="table-scroll-wrapper">
+        <ScrollableTable
+          label="policy evaluation targets, horizontally scrollable"
+          variant="wrapper"
+        >
           <table className="trust-table" aria-label="policy evaluation targets">
             <thead>
               <tr>
@@ -198,7 +206,7 @@ ledgerful policy check --pr origin/main...HEAD --format json`}
               </tr>
             </tbody>
           </table>
-        </div>
+        </ScrollableTable>
         <div className="disclosure-notice u-space-top-20">
           <p>
             <strong>Git-only vs ledger-backed:</strong>{" "}
@@ -216,7 +224,10 @@ ledgerful policy check --pr origin/main...HEAD --format json`}
           Named, parameterized rules in a flat TOML config. No expression-language
           DSL.
         </SectionHeading>
-        <div className="table-scroll-wrapper">
+        <ScrollableTable
+          label="built-in policy rules, horizontally scrollable"
+          variant="wrapper"
+        >
           <table className="trust-table" aria-label="built-in policy rules">
             <thead>
               <tr>
@@ -237,7 +248,7 @@ ledgerful policy check --pr origin/main...HEAD --format json`}
               ))}
             </tbody>
           </table>
-        </div>
+        </ScrollableTable>
       </section>
 
       <section className="content-band" id="config">
@@ -316,7 +327,11 @@ ledgerful policy check --pr origin/main...HEAD --format json`}
           evaluates and exits; posting comments or check-runs stays in the Action
           wrapper.
         </SectionHeading>
-        <div className="table-scroll-wrapper u-space-bottom-24">
+        <ScrollableTable
+          label="CI permissions for policy check, horizontally scrollable"
+          variant="wrapper"
+          className="u-space-bottom-24"
+        >
           <table className="trust-table" aria-label="CI permissions for policy check">
             <thead>
               <tr>
@@ -335,7 +350,7 @@ ledgerful policy check --pr origin/main...HEAD --format json`}
               ))}
             </tbody>
           </table>
-        </div>
+        </ScrollableTable>
         <p className="doc-caption">
           Replace <code>VERSION</code> in the example with the Rust version referenced in{" "}
           <Link href="/docs/cli#cargo-source" className="inline-link">

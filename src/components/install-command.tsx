@@ -1,8 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Check, Copy } from "lucide-react";
 import { SOURCE_INSTALL_COMMAND } from "@/lib/content/install";
+
+type CopyStatus = "idle" | "success" | "failure";
+
+const COPY_FAILED_MESSAGE = "Copy failed. Select the command and copy it.";
 
 /**
  * The install guide renders the source command as selectable text. The copy
@@ -10,27 +14,45 @@ import { SOURCE_INSTALL_COMMAND } from "@/lib/content/install";
  */
 export function InstallCommand() {
   const [copied, setCopied] = useState(false);
+  const [status, setStatus] = useState<CopyStatus>("idle");
   // Hydration guard: the copy button must not be clickable/focusable-as-
   // active before the client-side handler is attached. See the doc comment
   // above.
   const [mounted, setMounted] = useState(false);
+  const resetTimer = useRef<number | null>(null);
 
   useEffect(() => {
     // Deferred via setTimeout(0), matching the existing ThemeToggle
-    // hydration-guard pattern — avoids the synchronous setState-in-effect
+    // hydration-guard pattern, avoids the synchronous setState-in-effect
     // lint rule while still flipping to enabled on the very next tick after
     // mount (imperceptible to a real user).
     const enable = window.setTimeout(() => setMounted(true), 0);
-    return () => window.clearTimeout(enable);
+    return () => {
+      window.clearTimeout(enable);
+      if (resetTimer.current !== null) window.clearTimeout(resetTimer.current);
+    };
   }, []);
 
   async function handleCopy() {
     try {
+      if (!navigator.clipboard?.writeText) throw new Error("Clipboard unavailable");
       await navigator.clipboard.writeText(SOURCE_INSTALL_COMMAND);
       setCopied(true);
-      window.setTimeout(() => setCopied(false), 2000);
+      setStatus("success");
+      if (resetTimer.current !== null) window.clearTimeout(resetTimer.current);
+      resetTimer.current = window.setTimeout(() => {
+        setCopied(false);
+        setStatus((current) => (current === "success" ? "idle" : current));
+        resetTimer.current = null;
+      }, 2000);
     } catch {
       // Clipboard access can be blocked. The command remains selectable.
+      if (resetTimer.current !== null) {
+        window.clearTimeout(resetTimer.current);
+        resetTimer.current = null;
+      }
+      setCopied(false);
+      setStatus("failure");
     }
   }
 
@@ -39,6 +61,13 @@ export function InstallCommand() {
     : copied
       ? "Install command copied"
       : "Copy install command";
+
+  const statusMessage =
+    status === "failure"
+      ? COPY_FAILED_MESSAGE
+      : status === "success"
+        ? "Install command copied to clipboard."
+        : "";
 
   return (
     <div className="install-command install-command--expanded">
@@ -65,6 +94,14 @@ export function InstallCommand() {
           </button>
         </div>
       </div>
+      <p
+        className={status === "failure" ? "copy-status" : "visually-hidden"}
+        role="status"
+        aria-live="polite"
+        aria-atomic="true"
+      >
+        {statusMessage}
+      </p>
     </div>
   );
 }

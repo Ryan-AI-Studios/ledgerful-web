@@ -31,6 +31,7 @@ function topicFor(title: string) {
 
 function summaryFor(source: ProductSource): string {
   if (source.kind === "topic") return topicFor(source.title).summary;
+  if (source.kind === "text") return source.text;
   if (source.kind === "tool") {
     const tool = mcpTools.find((candidate) => candidate.name === source.name);
     if (!tool) throw new Error(`Product task refers to a missing MCP tool: ${source.name}`);

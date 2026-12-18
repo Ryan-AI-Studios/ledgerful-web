@@ -157,11 +157,22 @@ function hasAncestor(node, predicate) {
       "Assert 21 FAIL [home]: do not claim 'releases are checksum-verified' as a blanket statement",
     );
   }
+  const lines = collectElements(parseHtml(homepageHtml), (node) =>
+    getAttr(node, "class")?.split(/\s+/).includes("hero-launch-line"),
+  );
+  const [line] = lines;
+  const statements = collectElements(line, (node) => node.tagName === "strong");
+  const links = collectElements(
+    line,
+    (node) => node.tagName === "a" && getAttr(node, "href") === "/docs/releases",
+  );
   if (
-    !lower.includes("sha-256 checksums") ||
-    !lower.includes("cosign") ||
-    !lower.includes("sbom") ||
-    !homepageHtml.includes('href="/docs/releases"')
+    lines.length !== 1 ||
+    statements.length !== 1 ||
+    !/^v\d+\.\d+\.\d+ with SHA-256 checksums, SBOM, and cosign signing\.$/.test(
+      getText(statements[0]).replace(/\s+/g, " ").trim(),
+    ) ||
+    !links.some((link) => getText(link).trim() === "release notes and verification")
   ) {
     failures.push(
       "Assert 21 FAIL [home]: release line must state the published checksum, SBOM and cosign facts and link /docs/releases",

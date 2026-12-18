@@ -7,11 +7,13 @@ import test from "node:test";
 import { fileURLToPath } from "node:url";
 import sharp from "sharp";
 import { ILLUSTRATIONS, verifyIllustrations } from "../scripts/lib/illustration-assets.mjs";
-import { deriveIllustration } from "../scripts/generate-illustrations.mjs";
+import { deriveIllustration, renderSvgMaster } from "../scripts/generate-illustrations.mjs";
+import { drawChangeReach } from "../scripts/illustrations/draw-change-reach.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const ILLUSTRATION = ILLUSTRATIONS[0];
 const DIR = "public/illustrations";
+const DRAWING_MASTER = path.join(root, "scripts/illustrations/change-reach.svg");
 const SOURCE_DIGEST = sha256(Buffer.from("synthetic retained master"));
 
 function sha256(bytes) {
@@ -106,10 +108,10 @@ function manifestText({ avif, webp, evidence = false }) {
         height: 700,
         source: {
           sha256: SOURCE_DIGEST,
-          size: 123456,
-          width: 1536,
-          height: 1024,
-          crop: { left: 68, top: 162, width: 1400, height: 700 },
+          size: 1982,
+          width: 2800,
+          height: 1400,
+          crop: { left: 0, top: 0, width: 2800, height: 1400 },
           resize: "lanczos3",
         },
         files: [
@@ -617,7 +619,7 @@ test("a manifest crop with a non-integer field is reported", async () => {
 test("a manifest crop with zero width and height is reported", async () => {
   const errors = await verify(async (dir) => {
     await editManifest(dir, (manifest) => {
-      manifest.assets[0].source.crop = { left: 68, top: 162, width: 0, height: 0 };
+      manifest.assets[0].source.crop = { left: 0, top: 0, width: 0, height: 0 };
     });
   });
   assertMentions(errors, /crop must have a positive width and height/, "zero crop");
@@ -626,7 +628,7 @@ test("a manifest crop with zero width and height is reported", async () => {
 test("a manifest crop with negative width and height is reported", async () => {
   const errors = await verify(async (dir) => {
     await editManifest(dir, (manifest) => {
-      manifest.assets[0].source.crop = { left: 68, top: 162, width: -1400, height: -700 };
+      manifest.assets[0].source.crop = { left: 0, top: 0, width: -2800, height: -1400 };
     });
   });
   assertMentions(errors, /crop must have a positive width and height/, "negative crop");
@@ -643,7 +645,7 @@ test("the generator refuses a crop that is not positive", async () => {
 test("a manifest source with non-integer dimensions is reported", async () => {
   const errors = await verify(async (dir) => {
     await editManifest(dir, (manifest) => {
-      manifest.assets[0].source.width = "1536";
+      manifest.assets[0].source.width = "2800";
     });
   });
   assertMentions(errors, /source dimensions must be integers/, "source dimensions");
@@ -1087,6 +1089,40 @@ test("another source file using ConceptIllustration is reported", async () => {
     );
   });
   assertMentions(errors, /outside the home page/, "other file");
+});
+
+// --- Drawing script (the master's complete record) -----------------------
+
+test("the committed SVG master is exactly the drawing script's output", async () => {
+  const committed = await readFile(DRAWING_MASTER);
+  assert.deepEqual(committed, Buffer.from(drawChangeReach(), "utf8"));
+});
+
+test("the SVG master contains no image, reference, script, text or external URL", async () => {
+  const text = await readFile(DRAWING_MASTER, "utf8");
+  for (const forbidden of ["<image", "href=", "<script", "<text", "url("]) {
+    assert.ok(!text.includes(forbidden), `the SVG master must not contain ${forbidden}`);
+  }
+});
+
+test("the drawing script returns identical text on every call", () => {
+  assert.equal(drawChangeReach(), drawChangeReach());
+});
+
+test("the drawing script's output renders to exactly 2800 x 1400", async () => {
+  const png = await renderSvgMaster(Buffer.from(drawChangeReach(), "utf8"));
+  const meta = await sharp(png, { failOn: "error" }).metadata();
+  assert.equal(meta.width, 2800);
+  assert.equal(meta.height, 1400);
+});
+
+test("the manifest records the committed SVG as the master source", async () => {
+  const svg = await readFile(DRAWING_MASTER);
+  const manifest = JSON.parse(await readFile(path.join(root, DIR, "manifest.json"), "utf8"));
+  const source = manifest.assets[0].source;
+  assert.equal(source.sha256, sha256(svg));
+  assert.equal(source.size, svg.length);
+  assert.deepEqual(source.crop, { left: 0, top: 0, width: 2800, height: 1400 });
 });
 
 test("the repository passes at every commit of this track", async () => {

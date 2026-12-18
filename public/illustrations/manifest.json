@@ -2,27 +2,27 @@
   "schemaVersion": 1,
   "kind": "generated-illustration",
   "evidence": false,
-  "derivedOn": "2026-12-17",
+  "derivedOn": "2026-12-18",
   "assets": [
     {
       "name": "change-reach",
       "generator": {
-        "tool": "codex-cli",
-        "version": "0.177.4",
-        "method": "rendered by drawing code written by the Codex CLI agent from the prompt; not the output of an image-generation model"
+        "tool": "ledgerful-web drawing script",
+        "version": "scripts/illustrations/draw-change-reach.mjs",
+        "method": "drawn by a deterministic drawing script kept in this repository; no image tool or image model was used"
       },
       "width": 1400,
       "height": 700,
       "source": {
-        "sha256": "55c3ff2d257b17f461ea77064eab7637d1fae27a25213285d1ab01f6677fd260",
-        "size": 150065,
-        "width": 3840,
-        "height": 2160,
+        "sha256": "f05b5d3889696838a934ffa4dd3edf3b62a484fb1443a1e1dcc4cc6ec4c845d0",
+        "size": 1982,
+        "width": 2800,
+        "height": 1400,
         "crop": {
           "left": 0,
-          "top": 120,
-          "width": 3840,
-          "height": 1920
+          "top": 0,
+          "width": 2800,
+          "height": 1400
         },
         "resize": "lanczos3"
       },
@@ -30,8 +30,8 @@
         {
           "path": "illustrations/change-reach.avif",
           "format": "avif",
-          "sha256": "f8b4ef205b88c0f7eea4a694148b95dd7f14bd65a9308d58a649281a8f37e6a5",
-          "size": 7118,
+          "sha256": "2522eeba995dac784b4b4c623fa1a08be3e1c640578fc34fffa86c0fc632b5d4",
+          "size": 5469,
           "encoder": {
             "quality": 55,
             "effort": 6
@@ -40,8 +40,8 @@
         {
           "path": "illustrations/change-reach.webp",
           "format": "webp",
-          "sha256": "95703cdc31f6dbdf18442f9ffd4d81d093b09feb90a3f48e2d5f43ee7c746cb5",
-          "size": 9236,
+          "sha256": "77fae3385e0d7cfd1577d0d329b86a7470b246ad24b848a3c34613f5d409704f",
+          "size": 5974,
           "encoder": {
             "quality": 72,
             "effort": 6

@@ -33,10 +33,10 @@ export const ILLUSTRATIONS = Object.freeze([
       webp: Object.freeze({ quality: 72, effort: 6 }),
     }),
     generator: Object.freeze({
-      tool: "codex-cli",
-      version: "0.177.4",
+      tool: "ledgerful-web drawing script",
+      version: "scripts/illustrations/draw-change-reach.mjs",
       method:
-        "rendered by drawing code written by the Codex CLI agent from the prompt; not the output of an image-generation model",
+        "drawn by a deterministic drawing script kept in this repository; no image tool or image model was used",
     }),
     alt: "Abstract illustration of rounded blocks on a dark background. One larger outlined block has faint rings spreading toward the blocks around it.",
     captionLabel: "Conceptual illustration, not Ledgerful output.",

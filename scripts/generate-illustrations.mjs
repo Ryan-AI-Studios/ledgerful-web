@@ -1,10 +1,12 @@
 #!/usr/bin/env node
-// Produce the generated illustration derivatives from a retained master image:
-// crop the reviewed region, resize it to the pinned size through a PNG buffer,
-// encode AVIF and WebP with the pinned settings (no metadata), and write the
-// manifest that records the source hash, crop, resize kernel and both file
-// digests. The illustration stays under public/illustrations; it is never
-// evidence and this script touches nothing else.
+// Produce the generated illustration derivatives from the retained master:
+// either the drawing script's SVG (--svg, rendered to a 2800 x 1400 PNG at
+// its intrinsic size with no crop) or a raster master (--master, cropped to
+// the reviewed region). Both paths then resize through a PNG buffer to the
+// pinned size, encode AVIF and WebP with the pinned settings (no metadata),
+// and write the manifest that records the source hash, crop, resize kernel and
+// both file digests. The illustration stays under public/illustrations; it is
+// never evidence and this script touches nothing else.
 
 import { createHash } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
@@ -20,6 +22,12 @@ import {
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, "..");
 
+// The drawing-script master's intrinsic size, in viewBox units, and the
+// density that renders it one-to-one (sharp's base is 72 dpi).
+export const SVG_MASTER_WIDTH = 2800;
+export const SVG_MASTER_HEIGHT = 1400;
+const SVG_MASTER_DENSITY = 72;
+
 function sha256(bytes) {
   return createHash("sha256").update(bytes).digest("hex");
 }
@@ -28,14 +36,37 @@ function todayUtc() {
   return new Date().toISOString().slice(0, 10);
 }
 
+// Renders the SVG master to a PNG buffer of exactly the master's pixel size.
+// sharp rasterises SVG at `density` dots per inch; at 72 a viewBox of
+// 2800 x 1400 with matching width and height attributes gives 2800 x 1400
+// pixels, so nothing is scaled or resampled here.
+export async function renderSvgMaster(
+  svgBytes,
+  { width = SVG_MASTER_WIDTH, height = SVG_MASTER_HEIGHT, density = SVG_MASTER_DENSITY } = {},
+) {
+  if (!svgBytes || svgBytes.length === 0) {
+    throw new Error("SVG master text is required");
+  }
+  const pngBuffer = await sharp(Buffer.from(svgBytes), { failOn: "error", density }).png().toBuffer();
+  const meta = await sharp(pngBuffer, { failOn: "error" }).metadata();
+  if (meta.width !== width || meta.height !== height) {
+    throw new Error(`SVG master rendered ${meta.width}x${meta.height}, expected ${width}x${height}`);
+  }
+  return pngBuffer;
+}
+
 export async function deriveIllustration({
   masterBytes,
+  sourceBytes = masterBytes,
   crop,
   illustration = ILLUSTRATIONS[0],
   derivedOn = todayUtc(),
 }) {
   if (!masterBytes || masterBytes.length === 0) {
     throw new Error("master image bytes are required");
+  }
+  if (!sourceBytes || sourceBytes.length === 0) {
+    throw new Error("source bytes are required");
   }
   if (typeof derivedOn !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(derivedOn)) {
     throw new Error(`--derived-on must be a YYYY-MM-DD date, got ${derivedOn}`);
@@ -115,8 +146,8 @@ export async function deriveIllustration({
   }
 
   const source = {
-    sha256: sha256(masterBytes),
-    size: masterBytes.length,
+    sha256: sha256(sourceBytes),
+    size: sourceBytes.length,
     width: master.width,
     height: master.height,
     crop: { left: crop.left, top: crop.top, width: crop.width, height: crop.height },
@@ -165,24 +196,43 @@ async function main(argv = process.argv.slice(2)) {
   const options = {};
   for (let index = 0; index < argv.length; index += 1) {
     const flag = argv[index];
-    if (flag === "--master" || flag === "--crop" || flag === "--derived-on") {
+    if (flag === "--master" || flag === "--svg" || flag === "--crop" || flag === "--derived-on") {
       options[flag.slice(2)] = argv[index + 1];
       index += 1;
     } else {
       throw new Error(`unknown argument: ${flag}`);
     }
   }
-  if (!options.master) {
-    throw new Error("--master <absolute path> is required");
+  if (options.master && options.svg) {
+    throw new Error("--master and --svg are exclusive; give exactly one master");
   }
-  if (!path.isAbsolute(options.master)) {
-    throw new Error(`--master must be an absolute path, got ${options.master}`);
+  if (!options.master && !options.svg) {
+    throw new Error("--master <absolute path> or --svg <path> is required");
   }
-  const crop = parseCrop(options.crop);
   const derivedOn = options["derived-on"] ?? todayUtc();
-  const masterBytes = await readFile(options.master);
+  let masterBytes;
+  let sourceBytes;
+  let crop;
+  if (options.svg) {
+    // The drawing script's SVG is the source of record: its bytes are hashed
+    // into the manifest, and it is rendered at its intrinsic size so the crop
+    // is the full 2800 x 1400 frame.
+    sourceBytes = await readFile(options.svg);
+    masterBytes = await renderSvgMaster(sourceBytes);
+    crop = options.crop
+      ? parseCrop(options.crop)
+      : { left: 0, top: 0, width: SVG_MASTER_WIDTH, height: SVG_MASTER_HEIGHT };
+  } else {
+    if (!path.isAbsolute(options.master)) {
+      throw new Error(`--master must be an absolute path, got ${options.master}`);
+    }
+    masterBytes = await readFile(options.master);
+    sourceBytes = masterBytes;
+    crop = parseCrop(options.crop);
+  }
   const { files, manifestPath } = await deriveIllustration({
     masterBytes,
+    sourceBytes,
     crop,
     illustration: ILLUSTRATIONS[0],
     derivedOn,

@@ -160,6 +160,10 @@ test("0666 /docs/coding-agents states the recorded run and its limits plainly", 
   await expect(main).toContainText("No MCP tool ran the tests here.");
   await expect(main).toContainText("Your agent is a separate program.");
   await expect(main).toContainText("may be sent to its own model provider");
+  await expect(main.locator("#data code")).toHaveText([
+    "LEDGERFUL_MCP_ALLOW_CLOUD_EGRESS=1",
+    "LEDGERFUL_NO_NETWORK=1",
+  ]);
   await expect(main).toContainText("Tool responses are Ledgerful's.");
 });
 

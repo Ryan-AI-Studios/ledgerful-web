@@ -340,6 +340,13 @@ export default function DocsCodingAgentsPage() {
 
       <section className="content-band" id="data">
         <SectionHeading title={data.heading}>{data.intro}</SectionHeading>
+        <p>
+          {data.modelNote.before}
+          <code>{data.modelNote.allowSetting}</code>
+          {data.modelNote.middle}
+          <code>{data.modelNote.offSetting}</code>
+          {data.modelNote.after}
+        </p>
         <div className="disclosure-notice">
           <p>{data.agentNote}</p>
           <p className="u-space-top-12">{data.attributionNote}</p>

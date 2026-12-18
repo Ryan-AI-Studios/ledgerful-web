@@ -26,7 +26,24 @@
 // comes from how you capture, not from editing.
 
 import { readFile, readdir } from "node:fs/promises";
-import { join } from "node:path";
+import { basename, join } from "node:path";
+import {
+  PRODUCT_DERIVATIVE_DIGESTS,
+  RAW_FILE_DIGESTS,
+  collectDisplayedExhibitLines,
+  deriveScanImpactReceiptLines,
+  deriveVerificationHealthLines,
+  deriveVerificationPanelLines,
+  loadCapturedEvidence,
+  readCaptureLinesSources,
+  receiptCommand,
+  sha256,
+  verifyDerivedScanImpactSummary,
+  verifyNoBoxDrawing,
+  verifyScanImpactSelection,
+  verifyVerbatimExcerpt,
+} from "./lib/capture-evidence.mjs";
+import { buildCaptureLines } from "./generate-capture-lines.mjs";
 
 const root = process.cwd();
 
@@ -85,6 +102,37 @@ const FORBIDDEN_PATTERNS = [
     pattern: /\bcommand shape current through\b/i,
     label: "currency-lie caption (command shape current through)",
   },
+  // 0664 hosted capture v2: legacy exhibit content must not reappear.
+  { pattern: /dashboard-risk-summary/gi, label: "legacy dashboard asset name (dashboard-risk-summary)" },
+  { pattern: /Synthetic invoice fixture/gi, label: "legacy fixture wording (Synthetic invoice fixture)" },
+  { pattern: /synthetic invoice-service example/gi, label: "legacy wording (synthetic invoice-service example)" },
+  { pattern: /invoice-fixture/gi, label: "legacy fixture wording (invoice-fixture)" },
+  { pattern: /Separate Cargo test/gi, label: "legacy exhibit heading (Separate Cargo test)" },
+  { pattern: /1,105/g, label: "legacy test value (1,105)" },
+  { pattern: /\b1105\b/g, label: "legacy test value (1105)" },
+  { pattern: /invoice_rounding/gi, label: "legacy test name (invoice_rounding)" },
+  { pattern: /cargo test/gi, label: "legacy test command (cargo test)" },
+  { pattern: /Warnings = 4/g, label: "legacy doctor projection (Warnings = 4)" },
+  { pattern: /Ledger clean = false/g, label: "legacy verify-health projection (Ledger clean = false)" },
+  { pattern: /kind:\s*unknown/gi, label: "legacy verification field (kind: unknown)" },
+];
+
+const EXHIBIT_FILES = new Set([
+  join(root, "src", "components", "captured-evidence.ts"),
+  join(root, "src", "components", "hero-proof.tsx"),
+  join(root, "src", "components", "evidence-panel.tsx"),
+  join(root, "src", "app", "page.tsx"),
+  join(root, "src", "app", "install", "page.tsx"),
+  join(root, "src", "app", "architecture", "page.tsx"),
+  join(root, "public", "evidence", "capture-lines.json"),
+  join(root, "public", "evidence", "invoice-og.json"),
+  join(root, "public", "evidence", "invoice-capture-provenance.json"),
+]);
+
+const EXHIBIT_FORBIDDEN_PATTERNS = [
+  { pattern: /\bUnavailable\b/g, label: "legacy exhibit text (Unavailable)" },
+  { pattern: /\bCritical\b/g, label: "legacy exhibit text (Critical)" },
+  { pattern: /\bv?0\.2\.12\b/g, label: "legacy exhibit version (0.2.12)" },
 ];
 
 const SCAN_DIRS = [
@@ -174,7 +222,8 @@ async function scanFile(filePath) {
   let content;
   try {
     content = await readFile(filePath, "utf8");
-  } catch {
+  } catch (error) {
+    violations.push(`${filePath}: could not be read for capture hygiene (${error.message})`);
     return;
   }
   scanned++;
@@ -187,6 +236,17 @@ async function scanFile(filePath) {
       );
     }
   }
+  if (EXHIBIT_FILES.has(filePath)) {
+    for (const { pattern, label } of EXHIBIT_FORBIDDEN_PATTERNS) {
+      pattern.lastIndex = 0;
+      const matches = content.match(pattern);
+      if (matches) {
+        violations.push(
+          `${filePath}: ${label} (${matches.length} hit${matches.length > 1 ? "s" : ""})`,
+        );
+      }
+    }
+  }
   findStaleVersionHits(filePath, content);
 }
 
@@ -194,7 +254,8 @@ async function scanDir(dir) {
   let entries;
   try {
     entries = await readdir(dir, { withFileTypes: true });
-  } catch {
+  } catch (error) {
+    violations.push(`${dir}: could not be read for capture hygiene (${error.message})`);
     return;
   }
   for (const entry of entries) {
@@ -214,8 +275,229 @@ for (const dir of SCAN_DIRS) {
   await scanDir(dir);
 }
 
+// Hosted capture v2 parity: raw files and derivatives must match the pinned
+// digest constants and provenance, generated lines must match raw text, and
+// displayed lines must stay verbatim. Only a root with neither the provenance
+// file nor src/components/captured-evidence.ts (e.g. the isolated launch-truth
+// temp fixture) may skip this block; any other provenance error is a failure.
+const provenancePath = join(root, "public", "evidence", "invoice-capture-provenance.json");
+const capturedEvidencePath = join(root, "src", "components", "captured-evidence.ts");
+let provenanceText = null;
+let v2Checked = false;
+try {
+  provenanceText = await readFile(provenancePath, "utf8");
+} catch (error) {
+  if (error?.code !== "ENOENT") {
+    violations.push(
+      `public/evidence/invoice-capture-provenance.json could not be read (${error.message})`,
+    );
+  } else {
+    let componentPresent = true;
+    try {
+      await readFile(capturedEvidencePath, "utf8");
+    } catch (componentError) {
+      if (componentError?.code === "ENOENT") {
+        componentPresent = false;
+      } else {
+        violations.push(
+          `src/components/captured-evidence.ts could not be read (${componentError.message})`,
+        );
+      }
+    }
+    if (componentPresent) {
+      violations.push(
+        "public/evidence/invoice-capture-provenance.json is missing while src/components/captured-evidence.ts is present",
+      );
+    }
+  }
+}
+if (provenanceText !== null) {
+  v2Checked = true;
+  try {
+    const publicDir = join(root, "public");
+    const provenance = JSON.parse(provenanceText);
+    const pinnedRawPaths = Object.keys(RAW_FILE_DIGESTS).map((name) => `evidence/${name}`);
+    const pinnedDerivativePaths = Object.keys(PRODUCT_DERIVATIVE_DIGESTS).map(
+      (name) => `product/${name}`,
+    );
+    if (!Array.isArray(provenance.files) || provenance.files.length === 0) {
+      violations.push("provenance.files must be a non-empty list of copied raw capture files");
+    } else {
+      if (provenance.files.length !== pinnedRawPaths.length) {
+        violations.push(
+          `provenance.files must record exactly ${pinnedRawPaths.length} raw capture files, found ${provenance.files.length}`,
+        );
+      }
+      const seen = new Set();
+      for (const entry of provenance.files) {
+        const entryPath = entry?.path;
+        if (typeof entryPath !== "string" || !pinnedRawPaths.includes(entryPath)) {
+          violations.push(
+            `provenance.files lists unexpected raw capture path ${JSON.stringify(entryPath)}`,
+          );
+          continue;
+        }
+        if (seen.has(entryPath)) {
+          violations.push(`provenance.files lists duplicate raw capture path ${entryPath}`);
+          continue;
+        }
+        seen.add(entryPath);
+        const pinned = RAW_FILE_DIGESTS[basename(entryPath)];
+        let bytes;
+        try {
+          bytes = await readFile(join(publicDir, entryPath));
+        } catch (error) {
+          violations.push(`public/${entryPath}: raw capture copy could not be read (${error.message})`);
+          continue;
+        }
+        const digest = sha256(bytes);
+        if (entry.sha256 !== pinned || digest !== pinned || bytes.length !== entry.size) {
+          violations.push(
+            `public/${entryPath}: raw capture copy differs from its pinned v2 digest or provenance entry`,
+          );
+        }
+      }
+      for (const expectedPath of pinnedRawPaths) {
+        if (!seen.has(expectedPath)) {
+          violations.push(`provenance.files is missing required raw capture ${expectedPath}`);
+        }
+      }
+    }
+    if (!Array.isArray(provenance.derivatives) || provenance.derivatives.length === 0) {
+      violations.push("provenance.derivatives must be a non-empty list of product derivatives");
+    } else {
+      if (provenance.derivatives.length !== pinnedDerivativePaths.length) {
+        violations.push(
+          `provenance.derivatives must record exactly ${pinnedDerivativePaths.length} product derivatives, found ${provenance.derivatives.length}`,
+        );
+      }
+      const seen = new Set();
+      for (const entry of provenance.derivatives) {
+        const entryPath = entry?.path;
+        if (typeof entryPath !== "string" || !pinnedDerivativePaths.includes(entryPath)) {
+          violations.push(
+            `provenance.derivatives lists unexpected derivative path ${JSON.stringify(entryPath)}`,
+          );
+          continue;
+        }
+        if (seen.has(entryPath)) {
+          violations.push(`provenance.derivatives lists duplicate derivative path ${entryPath}`);
+          continue;
+        }
+        seen.add(entryPath);
+        const pinned = PRODUCT_DERIVATIVE_DIGESTS[basename(entryPath)];
+        let bytes;
+        try {
+          bytes = await readFile(join(publicDir, entryPath));
+        } catch (error) {
+          violations.push(`public/${entryPath}: derivative could not be read (${error.message})`);
+          continue;
+        }
+        const digest = sha256(bytes);
+        if (entry.sha256 !== pinned || digest !== pinned || bytes.length !== entry.size) {
+          violations.push(
+            `public/${entryPath}: derivative differs from its pinned v2 digest or provenance entry`,
+          );
+        }
+      }
+      for (const expectedPath of pinnedDerivativePaths) {
+        if (!seen.has(expectedPath)) {
+          violations.push(`provenance.derivatives is missing required derivative ${expectedPath}`);
+        }
+      }
+    }
+    const expectedLines = await buildCaptureLines(root);
+    const checkedInLines = JSON.parse(
+      await readFile(join(root, "public", "evidence", "capture-lines.json"), "utf8"),
+    );
+    if (JSON.stringify(expectedLines) !== JSON.stringify(checkedInLines)) {
+      violations.push("public/evidence/capture-lines.json disagrees with the raw text captures");
+    }
+    const [receiptBytes, verifyExecutedBytes, verifyHealthBytes] = await Promise.all([
+      readFile(join(root, "public", "evidence", "invoice-capture.json")),
+      readFile(join(root, "public", "evidence", "verify-executed.json")),
+      readFile(join(root, "public", "evidence", "verify-health.json")),
+    ]);
+    const receipt = JSON.parse(receiptBytes.toString("utf8"));
+    const verifyExecuted = JSON.parse(verifyExecutedBytes.toString("utf8"));
+    const verifyHealth = JSON.parse(verifyHealthBytes.toString("utf8"));
+    const sources = await readCaptureLinesSources(root);
+    const evidence = await loadCapturedEvidence(root);
+    const scanImpactSummary = evidence.artifactPreviews.scanImpact.summary;
+    const scanImpactExcerpt = evidence.artifactPreviews.scanImpact.excerpt;
+    for (const error of [
+      ...verifyVerbatimExcerpt(evidence.capturedEvidence.version.lines, sources.versionText, "version"),
+      ...verifyVerbatimExcerpt(evidence.capturedEvidence.doctor.lines, sources.doctorText, "doctor"),
+      ...verifyVerbatimExcerpt(scanImpactExcerpt.lines, sources.scanImpactText, "scanImpact.excerpt"),
+      ...verifyVerbatimExcerpt(evidence.capturedEvidence.verifyHealth.lines, verifyHealthBytes.toString("utf8"), "verifyHealth"),
+      ...verifyDerivedScanImpactSummary(scanImpactSummary.lines, receipt.scanImpact, sources.scanImpactText),
+    ]) {
+      violations.push(error);
+    }
+    if (JSON.stringify(evidence.capturedEvidence.version.lines) !==
+        JSON.stringify(checkedInLines.version)) {
+      violations.push("version display drifted from capture-lines.json");
+    }
+    if (JSON.stringify(evidence.capturedEvidence.doctor.lines) !==
+        JSON.stringify(checkedInLines.doctor)) {
+      violations.push("doctor display drifted from capture-lines.json");
+    }
+    if (JSON.stringify(evidence.capturedEvidence.verifyHealth.lines) !==
+        JSON.stringify(deriveVerificationHealthLines(verifyHealth))) {
+      violations.push("verify-health display drifted from verify-health.json");
+    }
+    for (const error of verifyScanImpactSelection(scanImpactExcerpt.lines)) {
+      violations.push(error);
+    }
+    if (JSON.stringify(scanImpactExcerpt.lines) !==
+        JSON.stringify(checkedInLines.scanImpact)) {
+      violations.push("scan-impact excerpt display drifted from capture-lines.json");
+    }
+    for (const error of verifyScanImpactSelection(checkedInLines.scanImpact)) {
+      violations.push(error);
+    }
+    if (scanImpactSummary.label !== "Summary values from the capture receipt" ||
+        scanImpactExcerpt.label !== "Excerpt of the command output") {
+      violations.push("scan-impact panel must label the derived and verbatim blocks distinctly");
+    }
+    if (JSON.stringify(scanImpactSummary.lines) !==
+        JSON.stringify(deriveScanImpactReceiptLines(receipt.scanImpact))) {
+      violations.push("scan-impact summary display drifted from invoice-capture.json scanImpact");
+    }
+    for (const { label, lines } of collectDisplayedExhibitLines(
+      evidence.capturedEvidence,
+      evidence.artifactPreviews,
+    )) {
+      for (const error of verifyNoBoxDrawing(lines, label)) {
+        violations.push(error);
+      }
+    }
+    for (const error of [
+      ...verifyNoBoxDrawing(checkedInLines.version, "capture-lines.version"),
+      ...verifyNoBoxDrawing(checkedInLines.doctor, "capture-lines.doctor"),
+      ...verifyNoBoxDrawing(checkedInLines.scanImpact, "capture-lines.scanImpact"),
+    ]) {
+      violations.push(error);
+    }
+    if (JSON.stringify(evidence.artifactPreviews.verificationPlan.lines) !==
+        JSON.stringify(deriveVerificationPanelLines(verifyExecuted))) {
+      violations.push("verification panel display drifted from verify-executed.json");
+    }
+    if (evidence.artifactPreviews.scanImpact.sourceLabel !== receiptCommand(receipt, "scan-impact") ||
+        !evidence.artifactPreviews.scanImpact.caption.includes("one commit under review")) {
+      violations.push("scan-impact caption must show the exact receipt command and 'one commit under review'");
+    }
+    if (!evidence.artifactPreviews.verificationPlan.caption.includes("planned by Ledgerful's verification policy")) {
+      violations.push("verification panel must say planned by Ledgerful's verification policy");
+    }
+  } catch (error) {
+    violations.push(`v2 capture parity check failed: ${error.message}`);
+  }
+}
+
 console.log(
-  `\n== Capture hygiene (0056) — ${scanned} text files scanned; current engine ${currentVersion} ==`,
+  `\n== Capture hygiene (0056) — ${scanned} text files scanned; current engine ${currentVersion}` +
+    `${v2Checked ? "; v2 capture parity checked" : ""} ==`,
 );
 
 if (violations.length > 0) {

@@ -5,6 +5,8 @@
  * Public claims stay within shipped CLI evaluation only — not certification.
  */
 
+import { SOURCE_INSTALL_COMMAND, SOURCE_TOOLCHAIN_SETUP } from "./install";
+
 export const policyCheckHonestLimit =
   "policy check evaluates the declared rules over the presented ledger and risk inputs. It is not a compliance verdict, certification, or proof that a change is safe. Chain continuity strengthens the presented ledger; it is still not a substitute for your org's change-management process.";
 
@@ -113,7 +115,9 @@ jobs:
           fetch-depth: 0
 
       - name: Install ledgerful
-        run: cargo install --git https://github.com/Ryan-AI-Studios/Ledgerful --bin ledgerful --locked
+        run: |
+          ${SOURCE_TOOLCHAIN_SETUP}
+          ${SOURCE_INSTALL_COMMAND}
 
       - name: Policy check
         run: |

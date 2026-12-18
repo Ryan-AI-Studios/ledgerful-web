@@ -1,0 +1,93 @@
+{
+  "schemaVersion": 2,
+  "size": {
+    "width": 1200,
+    "height": 630
+  },
+  "receipt": {
+    "path": "evidence/invoice-capture.json",
+    "sha256": "214f677838e848ad9c2923da2ef3821d85d21a9f9ab99c11a19822c54e0a2d28"
+  },
+  "dashboard": {
+    "sourcePath": "evidence/dashboard-hotspots.png",
+    "sourceSha256": "f05d6de84eec8ff55bad6214d655aab34e41ebf5893c5e3d7229d6486f525b4e",
+    "sourceWidth": 2880,
+    "sourceHeight": 1800,
+    "crop": {
+      "left": 568,
+      "top": 120,
+      "width": 2080,
+      "height": 1680
+    },
+    "previewWidth": 2080,
+    "previewHeight": 1680,
+    "previewSha256": "fc7aff33a354aa83805a6615bf01482ba16270052a4ec7fddabaec183a89c368"
+  },
+  "command": "ledgerful scan --impact --base-ref HEAD^",
+  "commandLabel": "OVERALL RISK HIGH · 2 callers to check · 2 co-change pairs",
+  "commandSource": "commands.scan-impact in invoice-capture.json and scan-impact.txt",
+  "evidenceCaption": "Sample invoice-service repo",
+  "releaseTag": "v0.2.25",
+  "cards": [
+    {
+      "filename": "home.png",
+      "route": "/",
+      "title": "Understand code change risk before it ships. Runs locally.",
+      "titleSource": "src/app/page.tsx <h1>",
+      "description": "Ledgerful runs on your machine to analyze repo changes, record signed provenance, plan verification, and export audit evidence without uploading source code by default.",
+      "descriptionSource": "src/lib/content/navigation.ts pageDescriptions.home",
+      "command": "ledgerful scan --impact --base-ref HEAD^",
+      "commandLabel": "OVERALL RISK HIGH · 2 callers to check · 2 co-change pairs",
+      "commandSource": "commands.scan-impact in invoice-capture.json and scan-impact.txt",
+      "sha256": "73bc932ffeb4c693e7d9c4b382eded188f3092c6494299300b6760a61ae4ded2"
+    },
+    {
+      "filename": "trust.png",
+      "route": "/trust",
+      "title": "Trust and security — local-first data flow and SOC 2-style evidence",
+      "titleSource": "src/app/trust/page.tsx metadata.title",
+      "description": "Local-first data flow, telemetry, sync, SOC 2-style export, and future hosted boundaries.",
+      "descriptionSource": "src/lib/content/navigation.ts pageDescriptions.trust",
+      "command": "ledgerful scan --impact --base-ref HEAD^",
+      "commandLabel": "OVERALL RISK HIGH · 2 callers to check · 2 co-change pairs",
+      "commandSource": "commands.scan-impact in invoice-capture.json and scan-impact.txt",
+      "sha256": "c807ff29d8058ca9d4fe75797ccc6ab3480ea05065f4ee64fb77f50328e8b14d"
+    },
+    {
+      "filename": "pricing.png",
+      "route": "/editions",
+      "title": "Editions — licenses and feature states",
+      "titleSource": "src/app/editions/page.tsx metadata.title",
+      "description": "Ledgerful editions with explicit available, beta, and planned states.",
+      "descriptionSource": "src/lib/content/navigation.ts pageDescriptions.pricing",
+      "command": "ledgerful scan --impact --base-ref HEAD^",
+      "commandLabel": "OVERALL RISK HIGH · 2 callers to check · 2 co-change pairs",
+      "commandSource": "commands.scan-impact in invoice-capture.json and scan-impact.txt",
+      "sha256": "d3c8d0f94a5cc86b8449b5d8b3352ad074ba96973d2f880fbe9f4165dca429df"
+    },
+    {
+      "filename": "install.png",
+      "route": "/install",
+      "title": "Install the Ledgerful CLI",
+      "titleSource": "src/app/install/page.tsx metadata.title",
+      "description": "Install the Ledgerful CLI with Homebrew, Scoop, winget, prebuilt binaries, or a source build. Verify the binary and run your first scan.",
+      "descriptionSource": "src/lib/content/navigation.ts pageDescriptions.install",
+      "command": "ledgerful doctor",
+      "commandLabel": "✓ Doctor: ready for publish env · 1 optional",
+      "commandSource": "commands.doctor in invoice-capture.json and first line of doctor.txt",
+      "sha256": "6cf4710c0fcae26f38aaeb579a357f5579951007acef36cb300029b9c95a4486"
+    },
+    {
+      "filename": "architecture.png",
+      "route": "/architecture",
+      "title": "How Ledgerful works locally",
+      "titleSource": "src/app/architecture/page.tsx metadata.title",
+      "description": "What Ledgerful reads, analyzes, and produces entirely on your machine, then the three Ledgerful surfaces: local engine and CLI, embedded loopback dashboard, public web, and the planned hosted control plane. Local-first data flow, opt-in telemetry.",
+      "descriptionSource": "src/lib/content/navigation.ts pageDescriptions.architecture",
+      "command": "ledgerful scan --impact --base-ref HEAD^",
+      "commandLabel": "OVERALL RISK HIGH · 2 callers to check · 2 co-change pairs",
+      "commandSource": "commands.scan-impact in invoice-capture.json and scan-impact.txt",
+      "sha256": "066780a83e9825c916c9dbe4f80972a3b23dbcc831d86d2fbeb079cb8c42ca55"
+    }
+  ]
+}

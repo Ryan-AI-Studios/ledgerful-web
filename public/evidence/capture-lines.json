@@ -1,0 +1,46 @@
+{
+  "schemaVersion": 2,
+  "kind": "hosted-invoice-capture-v2-lines",
+  "generatedBy": "scripts/generate-capture-lines.mjs",
+  "sourceFiles": {
+    "version.txt": {
+      "sha256": "293a8258c55bd370754630669c7e2b73d6387dc91ffeb0504e6cd7b5ba36311c",
+      "lineCount": 1
+    },
+    "doctor.txt": {
+      "sha256": "3ed1716e7dedbb162e70fe1114e8f622662c0132b940408a1536d73027e8cdf6",
+      "lineCount": 33
+    },
+    "scan-impact.txt": {
+      "sha256": "8ca580582522a19a8c58e593bfa165703063c752b78fe0090572f572bd75d7dc",
+      "lineCount": 61
+    }
+  },
+  "version": [
+    "ledgerful 0.2.25 (f9ae8007a756)"
+  ],
+  "doctor": [
+    "✓ Doctor: ready for publish env · 1 optional",
+    "  (Ready means zero block findings. Not required for ready: chain, full tests, signer trust)",
+    "…",
+    "Index Health:",
+    "  • Gate mode: observe (matches ledger history)",
+    "  • Search index: OK (8 documents)",
+    "  • Graph state: Current",
+    "  • Impact report: Current (Clean tree)"
+  ],
+  "scanImpact": [
+    "Structural blast radius (call graph — not deploy high-blast resources)",
+    "…",
+    "  Must-touch files:",
+    "    - src/report.ts",
+    "    - src/server.ts",
+    "  Top callers (hop · status · evidence):",
+    "    - hop1 monthlyReport@src/report.ts → invoiceTotal  [RESOLVED call_expr:invoiceTotal()]",
+    "    - hop1 createInvoice@src/server.ts → invoiceTotal  [RESOLVED call_expr:invoiceTotal()]",
+    "…",
+    "Affected HTTP flows (registered routes — not CRG call-chain traces)",
+    "  Status: available  flowCount=1",
+    "  - POST /invoices  [express]  (createInvoice)"
+  ]
+}

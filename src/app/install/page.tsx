@@ -9,14 +9,15 @@ import { StatusPill } from "@/components/status-pill";
 import {
   BINSTALL_COMMAND,
   BREW_COMMAND,
-  INSTALL_COMMAND,
   QUARANTINE_BYPASS,
   SCOOP_COMMANDS,
+  SOURCE_TOOLCHAIN_SETUP,
+  SOURCE_TOOLCHAIN_URL,
   packageChannels,
   scriptChannels,
   type InstallChannel,
 } from "@/lib/content/install";
-import { capturedEvidence, captureTag } from "@/components/captured-evidence";
+import { capturedEvidence, captureDate, captureReceiptUrl, captureRunUrl, captureTag } from "@/components/captured-evidence";
 import { launchTruth, wingetCatalogNote } from "@/lib/content/launch-facts";
 import { pageDescriptions } from "@/lib/content/navigation";
 
@@ -31,7 +32,7 @@ export const metadata: Metadata = {
         url: "/og/install.png",
         width: 1200,
         height: 630,
-        alt: "Install the Ledgerful CLI — the real source-build install command beside a real local dashboard receipt showing Project Health and Recent Changes.",
+        alt: "Install the Ledgerful CLI. Ledgerful v0.2.25 with a Hotspots dashboard risk table and a Ledgerful doctor command showing its first result line for a sample invoice-service repo.",
       },
     ],
   },
@@ -60,11 +61,7 @@ function CodeBlock({ children, caption }: { children: string; caption?: string }
   );
 }
 
-// Real captured `ledgerful doctor` output (see captured-evidence.ts) — kept
-// as a representative environment-health sample. The install guide also
-// shows captured `--version` and `verify --health` output inline; this
-// component is reused so the page never invents literal command output.
-function DoctorOutputPreview() {
+function DoctorResultsPreview() {
   const panel = capturedEvidence.doctor;
   return (
     <div
@@ -83,7 +80,7 @@ function DoctorOutputPreview() {
       </pre>
       <div className="terminal-annotation">
         <span className="terminal-caption">
-          {`Representative output — captured from a real ${captureTag} run`}
+          Selected health summary and Index Health block
         </span>
         <span className="terminal-meta">{panel.command}</span>
       </div>
@@ -132,7 +129,14 @@ function ChannelCard({ channel }: { channel: InstallChannel }) {
       <p className="install-channel-summary">{channel.summary}</p>
       {channel.prereq ? (
         <p className="install-channel-prereq">
-          Prerequisite: {channel.prereq}
+          Prerequisite:{" "}
+          {channel.prereqHref ? (
+            <a className="inline-link" href={channel.prereqHref} target="_blank" rel="noopener noreferrer">
+              {channel.prereq}<span className="sr-only"> (opens in new tab)</span>
+            </a>
+          ) : (
+            channel.prereq
+          )}
         </p>
       ) : null}
       {commandBlock ? (
@@ -205,24 +209,34 @@ export default function InstallPage() {
           {launchTruth.facts.release.tag} · macOS, Linux, Windows · package managers and prebuilt binaries
           · no hosted account required.
         </p>
-        <div className="install-hero-command">
-          <InstallCommand variant="expanded" showLink={false} />
-        </div>
         <div className="install-hero-meta">
           <span className="status-pill status-available">Available</span>
           <span className="status-pill status-runs-locally">Runs locally</span>
           <span className="install-hero-prereq">
-            Source install needs Rust 1.85+ via{" "}
+            To build from source, use{" "}
             <a
               href="https://rustup.rs"
               target="_blank"
               rel="noopener noreferrer"
               className="inline-link"
             >
-              rustup.rs
+              rustup<span className="sr-only"> (opens in new tab)</span>
             </a>
-            . Homebrew and cargo binstall install prebuilt release binaries.
+            . Run <code>{SOURCE_TOOLCHAIN_SETUP}</code> first. Replace{" "}
+            <code>VERSION</code> in each command with the Rust version in{" "}
+            <a
+              href={SOURCE_TOOLCHAIN_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-link"
+            >
+              Ledgerful&apos;s toolchain file<span className="sr-only"> (opens in new tab)</span>
+            </a>
+            .
           </span>
+        </div>
+        <div className="install-hero-command">
+          <InstallCommand />
         </div>
         <p className="install-hero-result">
           Expected result: a <code>ledgerful</code> binary on your PATH, ready to
@@ -284,7 +298,7 @@ export default function InstallPage() {
             </Link>{" "}
             for a manual SHA-256 check. A missing archive or failed verification
             stops the direct install. To build from source, follow the{" "}
-            <Link href="/docs/cli" className="inline-link">
+            <Link href="/docs/cli#cargo-source" className="inline-link">
               Cargo source-install instructions
             </Link>
             .
@@ -397,9 +411,12 @@ export default function InstallPage() {
           <div className="step-body">
             <p>
               Prefer a package manager or prebuilt path when you want a release
-              binary without a full workspace compile. Use the source cargo
-              install when you need a custom feature build. Crates.io is not used
-              for distribution.
+              binary without a full workspace compile. For a source build, use
+              the{" "}
+              <Link href="/docs/cli#cargo-source" className="inline-link">
+                Cargo instructions for the pinned Rust toolchain
+              </Link>
+              .
             </p>
           </div>
         </div>
@@ -411,9 +428,6 @@ export default function InstallPage() {
         </CodeBlock>
         <CodeBlock caption="install · cargo binstall · any platform with cargo-binstall">
           {BINSTALL_COMMAND}
-        </CodeBlock>
-        <CodeBlock caption="install · cargo · source build · ~3–6 min on first run">
-          {INSTALL_COMMAND}
         </CodeBlock>
         <ExpectedOutput caption="Expected result">
           <p>
@@ -432,35 +446,39 @@ export default function InstallPage() {
           </div>
           <div className="step-body">
             <p>
-              Print the version string and run a dependency health check. Both
-              commands exit non-zero on a broken install.
+              Print the version to confirm the CLI is on your path. The health
+              check reports the verification environment and ledger status.
             </p>
           </div>
         </div>
         <CodeBlock caption="verify · version string and dependency health">
           {`ledgerful --version
-ledgerful verify --health`}
+ledgerful verify --health --json`}
         </CodeBlock>
-        <ExpectedOutput caption={`Expected output — captured from a real ${captureTag} run`}>
+        <ExpectedOutput caption={`Sample output from ${captureTag} on Linux · sample invoice-service repo`}>
           <div className="expected-output-grid">
             <div className="expected-output-sample">
-              <p className="expected-output-command">ledgerful --version</p>
+              <p className="expected-output-command">{capturedEvidence.version.command}</p>
               <pre>
                 <code>{capturedEvidence.version.lines.join("\n")}</code>
               </pre>
             </div>
             <div className="expected-output-sample">
-              <p className="expected-output-command">ledgerful verify --health</p>
+              <p className="expected-output-command">{capturedEvidence.verifyHealth.command}</p>
               <pre>
                 <code>{capturedEvidence.verifyHealth.lines.join("\n")}</code>
               </pre>
             </div>
           </div>
           <p className="expected-output-extra">
-            A fuller environment report is available via{" "}
-            <code>ledgerful doctor</code>:
+            <code>ledgerful doctor</code> reports the environment and index
+            health. These results are from the sample invoice-service
+            repo captured on {captureDate}. Read the{" "}
+            <a href={captureReceiptUrl} className="inline-link">capture receipt</a>{" "}
+            or open the{" "}
+            <a href={captureRunUrl} className="inline-link">hosted capture run</a>.
           </p>
-          <DoctorOutputPreview />
+          <DoctorResultsPreview />
         </ExpectedOutput>
 
         {/* Step 3: Scan a repo */}

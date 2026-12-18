@@ -1,4 +1,5 @@
-✓ Doctor: ready for publish env · 5 warning(s) · 1 optional
+✓ Doctor: ready for publish env · 1 optional
+  (Ready means zero block findings. Not required for ready: chain, full tests, signer trust)
 
 Ledgerful Doctor - Environment Health Check
 ==================================================
@@ -10,30 +11,23 @@ Tools:
   git                Found (/usr/bin/git)
   gemini CLI         NOT FOUND (optional CLI; not the Cloud Ask backend)
 
-Current Path:        /tmp/neutral-repo
+Current Path:        /tmp/invoice-service
 Path Type:           Native
-Work root:           /tmp/neutral-repo
-State dir:           /tmp/neutral-repo/.ledgerful
+Work root:           /tmp/invoice-service
+State dir:           /tmp/invoice-service/.ledgerful
 
 Active Ask Backend:  Local (127.0.0.1)
-Native Graph:        Ready (CozoDB active, 1 nodes, 1 edges)
+Native Graph:        Ready (CozoDB active, 28 nodes, 25 edges)
 
 Index Health:
   • Gate mode: observe (matches ledger history)
-  • Search index: Empty (0 documents — run 'ledgerful index')
-  • [warn] [graph-empty] Graph state: Empty (never indexed)
-  • [warn] [impact-missing] Impact report: None (run 'ledgerful scan --impact')
-  • [warn] [search-empty] Search index: present but empty (0 documents); full-text search unusable until populated
-    ledgerful index
-    # first search also rebuilds when empty:
-    # ledgerful search "<query>"
-    ledgerful doctor --json
+  • Search index: OK (8 documents)
+  • Graph state: Current
+  • Impact report: Current (Clean tree)
 
 ── Optional Accelerators ──────────────────────
-Embedding Model:     unreachable (Local embedding model server at http://127.0.0.1:8083 is unreachable after 1 retries)
+Embedding Model:     unreachable (Model network access is disabled by LEDGERFUL_NO_NETWORK.)
 Completion Model:    Not configured
 
-11 hygiene finding(s) collapsed (1 optional warning) — run doctor --full
-
-2 signing finding(s) deferred (observe) — run doctor --full
+7 hygiene finding(s) collapsed (1 optional warning) — run doctor --full
 GPU VRAM:            n/a (Windows-only monitoring)

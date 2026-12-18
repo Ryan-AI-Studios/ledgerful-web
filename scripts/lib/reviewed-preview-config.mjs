@@ -10,11 +10,16 @@ const fallbackHeaders = {
   "strict-transport-security": "max-age=300",
 };
 
-// Recorded Output API policy for the locked Next 16.5.0 site and Preview
+// Output API policy first recorded on Next 16.5.0 and re-qualified for
+// 16.5.1 before the pin moved: no-deploy `vercel build` runs of this change
+// (run 49533416865) and of main on 16.5.0 (run 49533976972) produced the same
+// images, overrides, crons and 629 routes once per-build hashes and commit
+// IDs are masked; only framework.version differed. Recorded for the Preview
 // builder. A change to framework, scheduler, image or routing policy needs
 // qualification on the protected validator. Build IDs, concrete pages and
 // their CSP hashes come from the separately checked candidate artifacts.
-const framework = { slug: "nextjs", version: "16.5.0" };
+const framework = { slug: "nextjs", version: "16.5.1" };
+export { framework as reviewedPreviewFramework };
 const images = {
   domains: [],
   sizes: [640, 750, 828, 1080, 1200, 1920, 2048, 3840, 32, 48, 64, 96, 128, 256, 384],

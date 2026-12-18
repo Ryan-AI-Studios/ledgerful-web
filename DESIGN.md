@@ -70,7 +70,23 @@ nearly imperceptible.
 - Section heading: optional kicker only when it communicates a real category. Do not put a tiny
   uppercase eyebrow over every section.
 - Header: brand, primary evaluation paths, explicit theme choice, and one accented Install action.
-  “How it works” retains `/architecture`; Changelog is a footer utility.
+  From 360px to 900px wide the closed header is one row (wordmark, Menu, Install); below 360px, or
+  with enlarged text, it wraps to a second row without clipping. Menu is a native `<details>` that
+  works without JavaScript; the primary links, GitHub and theme choice sit in its panel. At 901px
+  and up they are inline. "How it works" retains `/architecture`; Changelog is a footer utility.
+- Controls and cards: the 44px minimum (`--control-min`) applies to the header controls (Menu,
+  Install, and the links and controls inside the open menu panel), the primary and secondary hero
+  buttons, the theme control and the install copy button; the header suite and component matrix
+  test these. It does not cover inline text links, desktop navigation links, footer links or the
+  waitlist checkbox. `--card-pad` is used by the card rules the matrix test measures:
+  `.pillar-card`, `.problem-grid article` and `.pricing-card`. `--card-pad-compact` is declared and
+  reserved for the main example card that track 0667 places; nothing uses it yet.
+- Product overview (`/product`): task sections are ruled `.feature-row` lists, not cards, and are
+  unordered, so they carry no numbers. Names, order and links live in
+  `src/lib/content/product-tasks.ts`; descriptions are looked up from `docs.ts`, `docs-pages.ts` and
+  `pillars.ts`, so no entry repeats a capability sentence. Group introductions and notes are short
+  sentences taken from existing site pages; each records its source in a `basis` field. The jump links and the guide links meet
+  the 44px minimum (`--control-min`); `tests/e2e/product-page.spec.ts` measures them.
 
 ## Motion and interaction
 
@@ -94,7 +110,7 @@ nearly imperceptible.
 Before shipping a new component or page:
 
 1. Use semantic tokens; do not introduce raw theme-specific colors in component code.
-2. Verify dark, light, 320px, keyboard, reduced-motion, no-JavaScript, and print behavior.
+2. Verify dark, light, 320px, keyboard, reduced-motion, no-JavaScript, and print behavior. Run the component matrix in tests/e2e/design-system.spec.ts.
 3. Confirm body text contrast ≥4.5:1 and large text/non-text controls ≥3:1.
 4. Preserve the strict hash CSP and `noindex,nofollow`.
 5. Ask whether the composition helps an engineer and reviewer make a decision from evidence. If it

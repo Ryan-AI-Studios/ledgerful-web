@@ -1,0 +1,1611 @@
+{
+  "schemaVersion": 2,
+  "kind": "generated-invoice-capture-v2",
+  "release": {
+    "tag": "v0.2.25",
+    "commit": "f9ae8007a75681b1c7e32e1ba68f944c8e7cb939",
+    "frontend": "92714f21d1372060db691f65e1068a6096aae302",
+    "archive": "ledgerful-x86_64-unknown-linux-gnu.tar.gz",
+    "archiveSha256": "5bbcf88be828f307d8fbfb0b1e88ef0da5ec90185f2aee1e4012d7def342f76e",
+    "sidecarSha256": "c6785835cc051e73ab38db6ee842954d5ac7f706a544cacd4e6d9e13c55697df",
+    "executableSha256": "1ddb77520ef67c5ce7477cf8a46eaa2989c0d129330f074cbbbe920eeed20b70"
+  },
+  "fixture": {
+    "name": "invoice-service",
+    "language": "TypeScript (Node.js ESM, zero npm dependencies)",
+    "historyCommits": 12,
+    "workRoot": "/tmp/invoice-service",
+    "baseRef": "invoice-parent",
+    "parent": {
+      "oid": "1d2754638618c0da302a2eeb4a76883d6c0e4e49",
+      "tree": "b76d5c99672e1ff7c86c68d76f2600e551786993",
+      "date": "2026-11-16T10:00:00Z",
+      "message": "Release invoice-service 1.4.0",
+      "pinnedOid": "1d2754638618c0da302a2eeb4a76883d6c0e4e49",
+      "pinnedTree": "b76d5c99672e1ff7c86c68d76f2600e551786993",
+      "oidMatches": true,
+      "treeMatches": true
+    },
+    "child": {
+      "oid": "eb6e198b9b0f2af5b65e9d2a5bf9c5b07549c1c2",
+      "tree": "c10071cbd6d50c5488a4e552dc92ac6a562f15ec",
+      "date": "2026-11-20T10:00:00Z",
+      "message": "Apply invoice discount in total",
+      "pinnedOid": "eb6e198b9b0f2af5b65e9d2a5bf9c5b07549c1c2",
+      "pinnedTree": "c10071cbd6d50c5488a4e552dc92ac6a562f15ec",
+      "oidMatches": true,
+      "treeMatches": true
+    },
+    "parentCommit": "1d2754638618c0da302a2eeb4a76883d6c0e4e49",
+    "childCommit": "eb6e198b9b0f2af5b65e9d2a5bf9c5b07549c1c2",
+    "files": {
+      "base/.gitignore": "f4f885e15bda9c0a0cb2610cb0c6711517661ac938c9d488c9e60aaac63e97e4",
+      "base/README.md": "e696d63b8aad93108c39d01f81c79c571add18a9b21604658670918cd22ea77b",
+      "base/package.json": "e16abfa355c10768a71d3b8b7f3b573b5b9b9fbccbdbd0291aff6ad2354495ab",
+      "base/src/discount.ts": "7e0fd65cfb795935afa953a8eb35e5a667f4985b1d246e1db1941897796f9672",
+      "base/src/invoice.ts": "2a7e80a839e826cc750fce1ad5b18fd8c8f4d617ebfa2f7716a180d2f518ecfc",
+      "base/src/report.ts": "bd720074a5f3b1441780c6559d309210feb869bbf13f1343505628bd4b380a28",
+      "base/src/server.ts": "26f14784f878df8d8565c12048543ab75dceb4d4927c9070444a1148defa84c2",
+      "base/src/tax.ts": "b2a1aad4658d3a7dcd429e3a30d6cff4f3221cd303b6590d22034e07d8c45ea4",
+      "base/tests/invoice.test.ts": "b99200aa71b9f7ead83e1496d853be99d5ba0d1d73ad29c118a3d1b951b57332",
+      "child/src/invoice.ts": "cc43464be48ba9ccc4d16cf243f5d14b20959de6679c28fb1bb3b6c7016c8981",
+      "child/tests/invoice.test.ts": "bf969c9da9adca92cdd57fbe6ba9553e4f2eea01f88397538b218ba4cf0e997a"
+    },
+    "commitIdMatches": {
+      "parent": true,
+      "child": true
+    }
+  },
+  "observedAt": "2026-12-18T05:06:55.970Z",
+  "platform": "linux-x64",
+  "host": {
+    "node": "v24.24.0",
+    "platform": "linux",
+    "arch": "x64"
+  },
+  "verdict": "pass",
+  "warnings": [],
+  "checks": {
+    "published_source_fixture": "pass",
+    "official_release_executable": "pass",
+    "terminal_package_and_revision_capture": "pass",
+    "local_daemon_readiness": "pass",
+    "authenticated_exact_edge_and_evidence": "pass",
+    "authenticated_dashboard_capture": "pass",
+    "publishable_generated_projection": "pass",
+    "content_assertions": "pass",
+    "publishable_projection_hygiene": "pass"
+  },
+  "assertions": {
+    "required_raw_files": {
+      "status": "pass"
+    },
+    "fixture_file_digests": {
+      "status": "pass"
+    },
+    "fixture_commit_ids": {
+      "status": "pass",
+      "matchesPins": true,
+      "parent": {
+        "actual": "1d2754638618c0da302a2eeb4a76883d6c0e4e49",
+        "pinned": "1d2754638618c0da302a2eeb4a76883d6c0e4e49",
+        "matches": true
+      },
+      "child": {
+        "actual": "eb6e198b9b0f2af5b65e9d2a5bf9c5b07549c1c2",
+        "pinned": "eb6e198b9b0f2af5b65e9d2a5bf9c5b07549c1c2",
+        "matches": true
+      }
+    },
+    "version_line": {
+      "status": "pass"
+    },
+    "verify_health_clean": {
+      "status": "pass"
+    },
+    "doctor_clean": {
+      "status": "pass"
+    },
+    "comparison_added_relationship": {
+      "status": "pass"
+    },
+    "edge_cross_file_calls": {
+      "status": "pass"
+    },
+    "verify_dry_run_planned": {
+      "status": "pass"
+    },
+    "verify_executed_four_exit_zero": {
+      "status": "pass"
+    },
+    "verify_signatures_all_valid": {
+      "status": "pass"
+    },
+    "export_verifies": {
+      "status": "pass"
+    },
+    "api_projects_healthy": {
+      "status": "pass"
+    },
+    "sidebar_not_critical": {
+      "status": "pass"
+    }
+  },
+  "rawFiles": {
+    "version.txt": {
+      "size": 32,
+      "sha256": "293a8258c55bd370754630669c7e2b73d6387dc91ffeb0504e6cd7b5ba36311c"
+    },
+    "init.txt": {
+      "size": 1054,
+      "sha256": "3313cdab1807ec1ce472160ec71ecf6389fe0c97776175ca32c1fc8379e9f43e"
+    },
+    "identity.json": {
+      "size": 902,
+      "sha256": "6ccd721518696db989a534421ed204cadb80bae6004265245096fde8b1fa12b9"
+    },
+    "config-pin.txt": {
+      "size": 149,
+      "sha256": "e803781a8037fb671132117ebf8a7c34dccff611a65618b8450dfb909b05a917"
+    },
+    "config-minsig.txt": {
+      "size": 78,
+      "sha256": "cb012e14595f3cbd3b0014501b5fc53babdb86fa0960af1413949dc70b71c162"
+    },
+    "parent-index.json": {
+      "size": 1740,
+      "sha256": "7c0e30f1a09a65633cf20ad9aec02c252eb8f6c198e11e44755e76d166defb24"
+    },
+    "baseline-create.json": {
+      "size": 977,
+      "sha256": "d916a45033e6c93273bb1656aa8b128aac477e3d4d267b2894b6a202e0647288"
+    },
+    "attest-baseline.json": {
+      "size": 407,
+      "sha256": "5a3d85b61d59317756d80335999535ccada42ba0b31f88e02269f972a4703caf"
+    },
+    "child-commit.txt": {
+      "size": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "child-index.json": {
+      "size": 1743,
+      "sha256": "b5118df777db04e84d90a12b42a72f7a31ba7f89951555f7df14a2496adaf6f3"
+    },
+    "scan-impact.txt": {
+      "size": 4444,
+      "sha256": "8ca580582522a19a8c58e593bfa165703063c752b78fe0090572f572bd75d7dc"
+    },
+    "doctor.txt": {
+      "size": 1304,
+      "sha256": "3ed1716e7dedbb162e70fe1114e8f622662c0132b940408a1536d73027e8cdf6"
+    },
+    "doctor-json.json": {
+      "size": 2717,
+      "sha256": "4d978ab6855caebc6ead51cc3d7b50e4527bb74fe459c3d1292c76ef4e7f2812"
+    },
+    "verify-health.json": {
+      "size": 422,
+      "sha256": "8629fc13ff6c4126ca399060c3993cf98fd3b69f96b16163f0ac5185313c173e"
+    },
+    "verify-dry-run.json": {
+      "size": 2595,
+      "sha256": "a5107eb3d532f04c29141aee046c3563fc183a4c7a557b4cd1043a7f0598d6b1"
+    },
+    "verify-dry.txt": {
+      "size": 506,
+      "sha256": "f50d3b6699d08057147d4aae7cbe710d15780a1584a21f52f06fecadf94eb3e7"
+    },
+    "verify-executed.json": {
+      "size": 2634,
+      "sha256": "807314cf2cdfd718765dcb74eeef1f20e851437b624fff88b92ccf63882f8d13"
+    },
+    "tests.txt": {
+      "size": 208,
+      "sha256": "98a39d930b65afed701afae5a11b920a1af8d99583e11bf1f6b39118b81e93e4"
+    },
+    "endpoints.txt": {
+      "size": 675,
+      "sha256": "f43b8f16281d8598bf3dca1d44a2c2a1574edf20a2dec1daae694578b935a1df"
+    },
+    "search.txt": {
+      "size": 613,
+      "sha256": "bbccd8e965e009ab2cdb6c7cd21b490ffc1d2efc39203fb0239634d6e2a49189"
+    },
+    "prepare.json": {
+      "size": 453,
+      "sha256": "393a8c9a7f738b4ceedb21b5f427c956ed9b0f3f2d709032fd2be00f3afff5c0"
+    },
+    "baseline-compare.json": {
+      "size": 1719,
+      "sha256": "285cae664280dccea1736953ba595c12b130596d5c38b57196821b2d36ac5045"
+    },
+    "verify-signatures.txt": {
+      "size": 217,
+      "sha256": "e4cb273b4a204a29910f276229173245fe9aabee90d27d3cac36f9478be769ab"
+    },
+    "export-provenance.json": {
+      "size": 1908,
+      "sha256": "7e04ddd304cfbc7128a9a147507c955873903be4a3aa266456493ad32aa96fdb"
+    },
+    "export-evidence.txt": {
+      "size": 69,
+      "sha256": "11fe1d647ad2810d66f10edbfdb5081412136c8ee1df4e47f035296eaaca2f3b"
+    },
+    "export-manifest.json": {
+      "size": 1020,
+      "sha256": "3453c141ed762055596a2c51db9299b0085de1096c6934e40160c6cf90c19bfa"
+    },
+    "ledger.csv": {
+      "size": 781,
+      "sha256": "ae3a17d2f82bc7e2f25f5d0ac42f569092465cfa4032b3f5730b9cfae784955b"
+    },
+    "verify-against-export.txt": {
+      "size": 156,
+      "sha256": "536eee1124bb5b3e006aa0c3f190e67b45ff8c245fb687cd2ed0038b215cfbd6"
+    },
+    "change-evidence-api.json": {
+      "size": 4438,
+      "sha256": "4f11335d961b3c5f46caa949afbb2877d6ad41da57d98509f0524fae5cec7602"
+    },
+    "knowledge-graph.json": {
+      "size": 8413,
+      "sha256": "f2653f285f6a5f31ce7cb68958c30adb7e7f64c812e2df365353505d564b52cd"
+    },
+    "api-status.json": {
+      "size": 153,
+      "sha256": "24dc2814b0cc52e8d02ee484f4217a36bbe228c290fce6d8438fe3e70dcfcd90"
+    },
+    "api-projects.json": {
+      "size": 334,
+      "sha256": "ad994c82090389310c562b536c147efcb703295dff7363f409505e2e121e40b3"
+    },
+    "api-compliance-summary.json": {
+      "size": 119,
+      "sha256": "1f9453c28e2190b9c5ab2ac25f6e3a3a763c00736414a91b10c697ab3be7a9ac"
+    }
+  },
+  "commands": {
+    "version": {
+      "command": "ledgerful",
+      "executable": "/tmp/invoice-service-bin/ledgerful-x86_64-unknown-linux-gnu/ledgerful",
+      "argv": [
+        "/tmp/invoice-service-bin/ledgerful-x86_64-unknown-linux-gnu/ledgerful",
+        "--version"
+      ],
+      "exitCode": 0,
+      "timeoutMs": 140000,
+      "stdout": {
+        "file": "version.txt",
+        "size": 32,
+        "sha256": "293a8258c55bd370754630669c7e2b73d6387dc91ffeb0504e6cd7b5ba36311c"
+      },
+      "stderr": {
+        "size": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "private": true
+      },
+      "head": "1d2754638618c0da302a2eeb4a76883d6c0e4e49"
+    },
+    "init": {
+      "command": "ledgerful",
+      "executable": "/tmp/invoice-service-bin/ledgerful-x86_64-unknown-linux-gnu/ledgerful",
+      "argv": [
+        "/tmp/invoice-service-bin/ledgerful-x86_64-unknown-linux-gnu/ledgerful",
+        "init"
+      ],
+      "exitCode": 0,
+      "timeoutMs": 120000,
+      "stdout": {
+        "file": "init.txt",
+        "size": 1054,
+        "sha256": "3313cdab1807ec1ce472160ec71ecf6389fe0c97776175ca32c1fc8379e9f43e"
+      },
+      "stderr": {
+        "size": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "private": true
+      },
+      "head": "1d2754638618c0da302a2eeb4a76883d6c0e4e49"
+    },
+    "identity": {
+      "command": "ledgerful",
+      "executable": "/tmp/invoice-service-bin/ledgerful-x86_64-unknown-linux-gnu/ledgerful",
+      "argv": [
+        "/tmp/invoice-service-bin/ledgerful-x86_64-unknown-linux-gnu/ledgerful",
+        "ledger",
+        "export-provenance"
+      ],
+      "exitCode": 0,
+      "timeoutMs": 120000,
+      "stdout": {
+        "file": "identity.json",
+        "size": 902,
+        "sha256": "6ccd721518696db989a534421ed204cadb80bae6004265245096fde8b1fa12b9"
+      },
+      "stderr": {
+        "size": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "private": true
+      },
+      "head": "1d2754638618c0da302a2eeb4a76883d6c0e4e49"
+    },
+    "config-pin": {
+      "command": "ledgerful",
+      "executable": "/tmp/invoice-service-bin/ledgerful-x86_64-unknown-linux-gnu/ledgerful",
+      "argv": [
+        "/tmp/invoice-service-bin/ledgerful-x86_64-unknown-linux-gnu/ledgerful",
+        "config",
+        "set",
+        "intent.trusted_public_keys=[\"3df044355c4460d74f449728b449d8a48580a3d2cb9e376cbbd54586484feeda\"]"
+      ],
+      "exitCode": 0,
+      "timeoutMs": 140000,
+      "stdout": {
+        "file": "config-pin.txt",
+        "size": 149,
+        "sha256": "e803781a8037fb671132117ebf8a7c34dccff611a65618b8450dfb909b05a917"
+      },
+      "stderr": {
+        "size": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "private": true
+      },
+      "head": "1d2754638618c0da302a2eeb4a76883d6c0e4e49"
+    },
+    "config-minsig": {
+      "command": "ledgerful",
+      "executable": "/tmp/invoice-service-bin/ledgerful-x86_64-unknown-linux-gnu/ledgerful",
+      "argv": [
+        "/tmp/invoice-service-bin/ledgerful-x86_64-unknown-linux-gnu/ledgerful",
+        "config",
+        "set",
+        "intent.min_sig_version=2"
+      ],
+      "exitCode": 0,
+      "timeoutMs": 140000,
+      "stdout": {
+        "file": "config-minsig.txt",
+        "size": 78,
+        "sha256": "cb012e14595f3cbd3b0014501b5fc53babdb86fa0960af1413949dc70b71c162"
+      },
+      "stderr": {
+        "size": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "private": true
+      },
+      "head": "1d2754638618c0da302a2eeb4a76883d6c0e4e49"
+    },
+    "parent-index": {
+      "command": "ledgerful",
+      "executable": "/tmp/invoice-service-bin/ledgerful-x86_64-unknown-linux-gnu/ledgerful",
+      "argv": [
+        "/tmp/invoice-service-bin/ledgerful-x86_64-unknown-linux-gnu/ledgerful",
+        "index",
+        "--full",
+        "--analyze-graph",
+        "--json"
+      ],
+      "exitCode": 0,
+      "timeoutMs": 180000,
+      "stdout": {
+        "file": "parent-index.json",
+        "size": 1740,
+        "sha256": "7c0e30f1a09a65633cf20ad9aec02c252eb8f6c198e11e44755e76d166defb24"
+      },
+      "stderr": {
+        "size": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "private": true
+      },
+      "head": "1d2754638618c0da302a2eeb4a76883d6c0e4e49"
+    },
+    "baseline-create": {
+      "command": "ledgerful",
+      "executable": "/tmp/invoice-service-bin/ledgerful-x86_64-unknown-linux-gnu/ledgerful",
+      "argv": [
+        "/tmp/invoice-service-bin/ledgerful-x86_64-unknown-linux-gnu/ledgerful",
+        "baseline",
+        "create",
+        "invoice-parent",
+        "--json"
+      ],
+      "exitCode": 0,
+      "timeoutMs": 140000,
+      "stdout": {
+        "file": "baseline-create.json",
+        "size": 977,
+        "sha256": "d916a45033e6c93273bb1656aa8b128aac477e3d4d267b2894b6a202e0647288"
+      },
+      "stderr": {
+        "size": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "private": true
+      },
+      "head": "1d2754638618c0da302a2eeb4a76883d6c0e4e49"
+    },
+    "attest-baseline": {
+      "command": "ledgerful",
+      "executable": "/tmp/invoice-service-bin/ledgerful-x86_64-unknown-linux-gnu/ledgerful",
+      "argv": [
+        "/tmp/invoice-service-bin/ledgerful-x86_64-unknown-linux-gnu/ledgerful",
+        "change-evidence",
+        "attest-baseline",
+        "invoice-parent",
+        "--json"
+      ],
+      "exitCode": 0,
+      "timeoutMs": 140000,
+      "stdout": {
+        "file": "attest-baseline.json",
+        "size": 407,
+        "sha256": "5a3d85b61d59317756d80335999535ccada42ba0b31f88e02269f972a4703caf"
+      },
+      "stderr": {
+        "size": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "private": true
+      },
+      "head": "1d2754638618c0da302a2eeb4a76883d6c0e4e49"
+    },
+    "child-commit": {
+      "command": "git",
+      "executable": "/usr/bin/git",
+      "argv": [
+        "/usr/bin/git",
+        "-c",
+        "user.name=Ledgerful Demo",
+        "-c",
+        "user.email=demo@ledgerful.example",
+        "-c",
+        "commit.gpgsign=false",
+        "-c",
+        "core.autocrlf=false",
+        "-c",
+        "core.filemode=true",
+        "commit",
+        "-q",
+        "-m",
+        "Apply invoice discount in total"
+      ],
+      "exitCode": 0,
+      "timeoutMs": 240000,
+      "stdout": {
+        "file": "child-commit.txt",
+        "size": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "stderr": {
+        "size": 472,
+        "sha256": "3454675986ed6c1bb0a459892a09d328505b2cf38f1bcf149aeadb8ee2bbea63",
+        "private": true
+      },
+      "head": "eb6e198b9b0f2af5b65e9d2a5bf9c5b07549c1c2"
+    },
+    "child-index": {
+      "command": "ledgerful",
+      "executable": "/tmp/invoice-service-bin/ledgerful-x86_64-unknown-linux-gnu/ledgerful",
+      "argv": [
+        "/tmp/invoice-service-bin/ledgerful-x86_64-unknown-linux-gnu/ledgerful",
+        "index",
+        "--full",
+        "--analyze-graph",
+        "--json"
+      ],
+      "exitCode": 0,
+      "timeoutMs": 180000,
+      "stdout": {
+        "file": "child-index.json",
+        "size": 1743,
+        "sha256": "b5118df777db04e84d90a12b42a72f7a31ba7f89951555f7df14a2496adaf6f3"
+      },
+      "stderr": {
+        "size": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "private": true
+      },
+      "head": "eb6e198b9b0f2af5b65e9d2a5bf9c5b07549c1c2"
+    },
+    "scan-impact": {
+      "command": "ledgerful",
+      "executable": "/tmp/invoice-service-bin/ledgerful-x86_64-unknown-linux-gnu/ledgerful",
+      "argv": [
+        "/tmp/invoice-service-bin/ledgerful-x86_64-unknown-linux-gnu/ledgerful",
+        "scan",
+        "--impact",
+        "--base-ref",
+        "HEAD^"
+      ],
+      "exitCode": 0,
+      "timeoutMs": 140000,
+      "stdout": {
+        "file": "scan-impact.txt",
+        "size": 4444,
+        "sha256": "8ca580582522a19a8c58e593bfa165703063c752b78fe0090572f572bd75d7dc"
+      },
+      "stderr": {
+        "size": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "private": true
+      },
+      "head": "eb6e198b9b0f2af5b65e9d2a5bf9c5b07549c1c2"
+    },
+    "doctor": {
+      "command": "ledgerful",
+      "executable": "/tmp/invoice-service-bin/ledgerful-x86_64-unknown-linux-gnu/ledgerful",
+      "argv": [
+        "/tmp/invoice-service-bin/ledgerful-x86_64-unknown-linux-gnu/ledgerful",
+        "doctor"
+      ],
+      "exitCode": 0,
+      "timeoutMs": 140000,
+      "stdout": {
+        "file": "doctor.txt",
+        "size": 1304,
+        "sha256": "3ed1716e7dedbb162e70fe1114e8f622662c0132b940408a1536d73027e8cdf6"
+      },
+      "stderr": {
+        "size": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "private": true
+      },
+      "head": "eb6e198b9b0f2af5b65e9d2a5bf9c5b07549c1c2"
+    },
+    "doctor-json": {
+      "command": "ledgerful",
+      "executable": "/tmp/invoice-service-bin/ledgerful-x86_64-unknown-linux-gnu/ledgerful",
+      "argv": [
+        "/tmp/invoice-service-bin/ledgerful-x86_64-unknown-linux-gnu/ledgerful",
+        "doctor",
+        "--json"
+      ],
+      "exitCode": 0,
+      "timeoutMs": 140000,
+      "stdout": {
+        "file": "doctor-json.json",
+        "size": 2717,
+        "sha256": "4d978ab6855caebc6ead51cc3d7b50e4527bb74fe459c3d1292c76ef4e7f2812"
+      },
+      "stderr": {
+        "size": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "private": true
+      },
+      "head": "eb6e198b9b0f2af5b65e9d2a5bf9c5b07549c1c2"
+    },
+    "verify-health": {
+      "command": "ledgerful",
+      "executable": "/tmp/invoice-service-bin/ledgerful-x86_64-unknown-linux-gnu/ledgerful",
+      "argv": [
+        "/tmp/invoice-service-bin/ledgerful-x86_64-unknown-linux-gnu/ledgerful",
+        "verify",
+        "--health",
+        "--json"
+      ],
+      "exitCode": 0,
+      "timeoutMs": 140000,
+      "stdout": {
+        "file": "verify-health.json",
+        "size": 422,
+        "sha256": "8629fc13ff6c4126ca399060c3993cf98fd3b69f96b16163f0ac5185313c173e"
+      },
+      "stderr": {
+        "size": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "private": true
+      },
+      "head": "eb6e198b9b0f2af5b65e9d2a5bf9c5b07549c1c2"
+    },
+    "verify-dry-run": {
+      "command": "ledgerful",
+      "executable": "/tmp/invoice-service-bin/ledgerful-x86_64-unknown-linux-gnu/ledgerful",
+      "argv": [
+        "/tmp/invoice-service-bin/ledgerful-x86_64-unknown-linux-gnu/ledgerful",
+        "verify",
+        "--scope",
+        "full",
+        "--capture-change-evidence",
+        "--json",
+        "--dry-run"
+      ],
+      "exitCode": 0,
+      "timeoutMs": 140000,
+      "stdout": {
+        "file": "verify-dry-run.json",
+        "size": 2595,
+        "sha256": "a5107eb3d532f04c29141aee046c3563fc183a4c7a557b4cd1043a7f0598d6b1"
+      },
+      "stderr": {
+        "size": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "private": true
+      },
+      "head": "eb6e198b9b0f2af5b65e9d2a5bf9c5b07549c1c2"
+    },
+    "verify-dry": {
+      "command": "ledgerful",
+      "executable": "/tmp/invoice-service-bin/ledgerful-x86_64-unknown-linux-gnu/ledgerful",
+      "argv": [
+        "/tmp/invoice-service-bin/ledgerful-x86_64-unknown-linux-gnu/ledgerful",
+        "verify",
+        "--scope",
+        "full",
+        "--dry-run"
+      ],
+      "exitCode": 0,
+      "timeoutMs": 140000,
+      "stdout": {
+        "file": "verify-dry.txt",
+        "size": 506,
+        "sha256": "f50d3b6699d08057147d4aae7cbe710d15780a1584a21f52f06fecadf94eb3e7"
+      },
+      "stderr": {
+        "size": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "private": true
+      },
+      "head": "eb6e198b9b0f2af5b65e9d2a5bf9c5b07549c1c2"
+    },
+    "verify-executed": {
+      "command": "ledgerful",
+      "executable": "/tmp/invoice-service-bin/ledgerful-x86_64-unknown-linux-gnu/ledgerful",
+      "argv": [
+        "/tmp/invoice-service-bin/ledgerful-x86_64-unknown-linux-gnu/ledgerful",
+        "verify",
+        "--scope",
+        "full",
+        "--capture-change-evidence",
+        "--json"
+      ],
+      "exitCode": 0,
+      "timeoutMs": 420000,
+      "stdout": {
+        "file": "verify-executed.json",
+        "size": 2634,
+        "sha256": "807314cf2cdfd718765dcb74eeef1f20e851437b624fff88b92ccf63882f8d13"
+      },
+      "stderr": {
+        "size": 333,
+        "sha256": "38880a06e926a30d40b65eb029271c5e5fdd30fb631b3ff34752fadab880d633",
+        "private": true
+      },
+      "head": "eb6e198b9b0f2af5b65e9d2a5bf9c5b07549c1c2"
+    },
+    "tests": {
+      "command": "ledgerful",
+      "executable": "/tmp/invoice-service-bin/ledgerful-x86_64-unknown-linux-gnu/ledgerful",
+      "argv": [
+        "/tmp/invoice-service-bin/ledgerful-x86_64-unknown-linux-gnu/ledgerful",
+        "tests",
+        "src/invoice.ts"
+      ],
+      "exitCode": 0,
+      "timeoutMs": 140000,
+      "stdout": {
+        "file": "tests.txt",
+        "size": 208,
+        "sha256": "98a39d930b65afed701afae5a11b920a1af8d99583e11bf1f6b39118b81e93e4"
+      },
+      "stderr": {
+        "size": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "private": true
+      },
+      "head": "eb6e198b9b0f2af5b65e9d2a5bf9c5b07549c1c2"
+    },
+    "endpoints": {
+      "command": "ledgerful",
+      "executable": "/tmp/invoice-service-bin/ledgerful-x86_64-unknown-linux-gnu/ledgerful",
+      "argv": [
+        "/tmp/invoice-service-bin/ledgerful-x86_64-unknown-linux-gnu/ledgerful",
+        "endpoints"
+      ],
+      "exitCode": 0,
+      "timeoutMs": 140000,
+      "stdout": {
+        "file": "endpoints.txt",
+        "size": 675,
+        "sha256": "f43b8f16281d8598bf3dca1d44a2c2a1574edf20a2dec1daae694578b935a1df"
+      },
+      "stderr": {
+        "size": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "private": true
+      },
+      "head": "eb6e198b9b0f2af5b65e9d2a5bf9c5b07549c1c2"
+    },
+    "search": {
+      "command": "ledgerful",
+      "executable": "/tmp/invoice-service-bin/ledgerful-x86_64-unknown-linux-gnu/ledgerful",
+      "argv": [
+        "/tmp/invoice-service-bin/ledgerful-x86_64-unknown-linux-gnu/ledgerful",
+        "search",
+        "discountFor"
+      ],
+      "exitCode": 0,
+      "timeoutMs": 140000,
+      "stdout": {
+        "file": "search.txt",
+        "size": 613,
+        "sha256": "bbccd8e965e009ab2cdb6c7cd21b490ffc1d2efc39203fb0239634d6e2a49189"
+      },
+      "stderr": {
+        "size": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "private": true
+      },
+      "head": "eb6e198b9b0f2af5b65e9d2a5bf9c5b07549c1c2"
+    },
+    "prepare": {
+      "command": "ledgerful",
+      "executable": "/tmp/invoice-service-bin/ledgerful-x86_64-unknown-linux-gnu/ledgerful",
+      "argv": [
+        "/tmp/invoice-service-bin/ledgerful-x86_64-unknown-linux-gnu/ledgerful",
+        "change-evidence",
+        "prepare",
+        "invoice-parent",
+        "--json"
+      ],
+      "exitCode": 0,
+      "timeoutMs": 140000,
+      "stdout": {
+        "file": "prepare.json",
+        "size": 453,
+        "sha256": "393a8c9a7f738b4ceedb21b5f427c956ed9b0f3f2d709032fd2be00f3afff5c0"
+      },
+      "stderr": {
+        "size": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "private": true
+      },
+      "head": "eb6e198b9b0f2af5b65e9d2a5bf9c5b07549c1c2"
+    },
+    "baseline-compare": {
+      "command": "ledgerful",
+      "executable": "/tmp/invoice-service-bin/ledgerful-x86_64-unknown-linux-gnu/ledgerful",
+      "argv": [
+        "/tmp/invoice-service-bin/ledgerful-x86_64-unknown-linux-gnu/ledgerful",
+        "baseline",
+        "compare",
+        "invoice-parent",
+        "--json"
+      ],
+      "exitCode": 0,
+      "timeoutMs": 140000,
+      "stdout": {
+        "file": "baseline-compare.json",
+        "size": 1719,
+        "sha256": "285cae664280dccea1736953ba595c12b130596d5c38b57196821b2d36ac5045"
+      },
+      "stderr": {
+        "size": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "private": true
+      },
+      "head": "eb6e198b9b0f2af5b65e9d2a5bf9c5b07549c1c2"
+    },
+    "verify-signatures": {
+      "command": "ledgerful",
+      "executable": "/tmp/invoice-service-bin/ledgerful-x86_64-unknown-linux-gnu/ledgerful",
+      "argv": [
+        "/tmp/invoice-service-bin/ledgerful-x86_64-unknown-linux-gnu/ledgerful",
+        "verify",
+        "--signatures"
+      ],
+      "exitCode": 0,
+      "timeoutMs": 140000,
+      "stdout": {
+        "file": "verify-signatures.txt",
+        "size": 217,
+        "sha256": "e4cb273b4a204a29910f276229173245fe9aabee90d27d3cac36f9478be769ab"
+      },
+      "stderr": {
+        "size": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "private": true
+      },
+      "head": "eb6e198b9b0f2af5b65e9d2a5bf9c5b07549c1c2"
+    },
+    "export-provenance": {
+      "command": "ledgerful",
+      "executable": "/tmp/invoice-service-bin/ledgerful-x86_64-unknown-linux-gnu/ledgerful",
+      "argv": [
+        "/tmp/invoice-service-bin/ledgerful-x86_64-unknown-linux-gnu/ledgerful",
+        "ledger",
+        "export-provenance"
+      ],
+      "exitCode": 0,
+      "timeoutMs": 140000,
+      "stdout": {
+        "file": "export-provenance.json",
+        "size": 1908,
+        "sha256": "7e04ddd304cfbc7128a9a147507c955873903be4a3aa266456493ad32aa96fdb"
+      },
+      "stderr": {
+        "size": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "private": true
+      },
+      "head": "eb6e198b9b0f2af5b65e9d2a5bf9c5b07549c1c2"
+    },
+    "export-evidence": {
+      "command": "ledgerful",
+      "executable": "/tmp/invoice-service-bin/ledgerful-x86_64-unknown-linux-gnu/ledgerful",
+      "argv": [
+        "/tmp/invoice-service-bin/ledgerful-x86_64-unknown-linux-gnu/ledgerful",
+        "export",
+        "evidence",
+        "-o",
+        "/tmp/invoice-service-evidence.zip",
+        "--force"
+      ],
+      "exitCode": 0,
+      "timeoutMs": 120000,
+      "stdout": {
+        "file": "export-evidence.txt",
+        "size": 69,
+        "sha256": "11fe1d647ad2810d66f10edbfdb5081412136c8ee1df4e47f035296eaaca2f3b"
+      },
+      "stderr": {
+        "size": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "private": true
+      },
+      "head": "eb6e198b9b0f2af5b65e9d2a5bf9c5b07549c1c2"
+    },
+    "verify-against-export": {
+      "command": "ledgerful",
+      "executable": "/tmp/invoice-service-bin/ledgerful-x86_64-unknown-linux-gnu/ledgerful",
+      "argv": [
+        "/tmp/invoice-service-bin/ledgerful-x86_64-unknown-linux-gnu/ledgerful",
+        "verify",
+        "--signatures",
+        "--against-export",
+        "/tmp/invoice-service-evidence.zip"
+      ],
+      "exitCode": 0,
+      "timeoutMs": 140000,
+      "stdout": {
+        "file": "verify-against-export.txt",
+        "size": 156,
+        "sha256": "536eee1124bb5b3e006aa0c3f190e67b45ff8c245fb687cd2ed0038b215cfbd6"
+      },
+      "stderr": {
+        "size": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "private": true
+      },
+      "head": "eb6e198b9b0f2af5b65e9d2a5bf9c5b07549c1c2"
+    }
+  },
+  "privateRawStreams": {
+    "version.stderr": {
+      "size": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "init.stderr": {
+      "size": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "identity.stderr": {
+      "size": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "config-pin.stderr": {
+      "size": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "config-minsig.stderr": {
+      "size": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "parent-index.stderr": {
+      "size": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "baseline-create.stderr": {
+      "size": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "attest-baseline.stderr": {
+      "size": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "child-commit.stderr": {
+      "size": 472,
+      "sha256": "3454675986ed6c1bb0a459892a09d328505b2cf38f1bcf149aeadb8ee2bbea63"
+    },
+    "child-index.stderr": {
+      "size": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "scan-impact.stderr": {
+      "size": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "doctor.stderr": {
+      "size": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "doctor-json.stderr": {
+      "size": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "verify-health.stderr": {
+      "size": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "verify-dry-run.stderr": {
+      "size": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "verify-dry.stderr": {
+      "size": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "verify-executed.stderr": {
+      "size": 333,
+      "sha256": "38880a06e926a30d40b65eb029271c5e5fdd30fb631b3ff34752fadab880d633"
+    },
+    "tests.stderr": {
+      "size": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "endpoints.stderr": {
+      "size": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "search.stderr": {
+      "size": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "prepare.stderr": {
+      "size": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "baseline-compare.stderr": {
+      "size": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "verify-signatures.stderr": {
+      "size": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "export-provenance.stderr": {
+      "size": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "export-evidence.stderr": {
+      "size": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "verify-against-export.stderr": {
+      "size": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  },
+  "dashboard": {
+    "viewport": {
+      "width": 1440,
+      "height": 900,
+      "deviceScaleFactor": 2
+    },
+    "sidebarStatusText": "STATUS Healthy",
+    "sidebarStatus": "Healthy",
+    "screenshots": {
+      "changes": {
+        "file": "dashboard-changes.png",
+        "size": 217270,
+        "sha256": "bc2d8db0e6acfe82c7af3144b3e83a4dbf93fe19d8caf83616204159b9f71080",
+        "emptyState": false
+      },
+      "dependency": {
+        "file": "dashboard-dependency.png",
+        "size": 92326,
+        "sha256": "dd6b53b302a825dfa97e1ecb732998a9ff14c0228638ac72419b07d2d227af8a",
+        "emptyState": false
+      },
+      "full": {
+        "file": "dashboard-full.png",
+        "size": 666975,
+        "sha256": "2275df1b27320bd1586874d8cb6898c407993115c0f34d6cb53b801d2648faed",
+        "emptyState": false
+      },
+      "hotspots": {
+        "file": "dashboard-hotspots.png",
+        "size": 260871,
+        "sha256": "f05d6de84eec8ff55bad6214d655aab34e41ebf5893c5e3d7229d6486f525b4e",
+        "emptyState": false
+      },
+      "verify": {
+        "file": "dashboard-verify.png",
+        "size": 155906,
+        "sha256": "13074a46fcc8d632a276d8b37d1b272e5a658bb013c152fed86d48b567f162d4",
+        "emptyState": false
+      }
+    },
+    "warnings": [],
+    "blockedRequests": [],
+    "nonLoopbackRequests": [],
+    "consoleErrors": [],
+    "pageErrors": [],
+    "cspViolations": 0,
+    "networkIdle": [
+      {
+        "stage": "changes_initial",
+        "quiet": true,
+        "timedOut": false
+      },
+      {
+        "stage": "changes_load_more",
+        "quiet": true,
+        "timedOut": false
+      },
+      {
+        "stage": "evidence_panel",
+        "quiet": true,
+        "timedOut": false
+      },
+      {
+        "stage": "hotspots",
+        "quiet": true,
+        "timedOut": false
+      },
+      {
+        "stage": "verify",
+        "quiet": true,
+        "timedOut": false
+      }
+    ],
+    "framing": {
+      "panelTopInViewport": 370,
+      "panelTopVisible": true,
+      "tableVisible": true,
+      "tableRect": {
+        "top": 252.5,
+        "bottom": 353,
+        "height": 100.5
+      },
+      "scroller": {
+        "usesElementScroller": false,
+        "tag": null,
+        "id": null
+      }
+    },
+    "pages": {
+      "changes": {
+        "emptyState": false,
+        "heading": "Changes",
+        "rows": 1
+      },
+      "hotspots": {
+        "emptyState": false,
+        "heading": "Hotspots (9)",
+        "rows": 9,
+        "apiStatus": 200,
+        "framing": {
+          "headingTopInViewport": 80,
+          "headingVisible": true,
+          "contentTopInViewport": 268.5,
+          "contentVisible": true
+        }
+      },
+      "verify": {
+        "emptyState": false,
+        "heading": "Verification History",
+        "rows": 4,
+        "apiStatuses": {
+          "health": 200,
+          "steps": 200,
+          "history": 200
+        },
+        "framing": {
+          "headingTopInViewport": 80,
+          "headingVisible": true,
+          "contentTopInViewport": 194.5,
+          "contentVisible": true
+        }
+      }
+    },
+    "diagnostics": {},
+    "panel": {
+      "tag": "section",
+      "role": null
+    },
+    "dependencySection": {
+      "tag": "section",
+      "text": "Dependency changes Observed repository-wide differences in resolved file-to-file calls. A changed count does not identify the cause or establish a policy or runtime result. Unchanged resolved relationships 4 Comparison prepared 2026-12-18T05:06:58.314700739Z Current inputs checked 2026-12-18T05:07:03.004264588Z Analyzer scope Repository · native Baseline analyzer build 0.2.25 (f9ae8007a756) Current analyzer build 0.2.25 (f9ae8007a756) Checkout and index checks describe the observed inputs. Later"
+    }
+  },
+  "dashboardApi": {
+    "changeEvidence": {
+      "file": "change-evidence-api.json",
+      "repoScope": "181cba35-2181-4783-be93-c9c9fc11e2db",
+      "head": "eb6e198b9b0f2af5b65e9d2a5bf9c5b07549c1c2",
+      "base": "1d2754638618c0da302a2eeb4a76883d6c0e4e49",
+      "baselineName": "invoice-parent",
+      "baselineDigest": "blake3:86c79ab6551247d02b41e2ca4bf25a47f1f36d7749493671edfe1d071d14ae38"
+    },
+    "projectStatus": "healthy",
+    "projectStatusHealthy": true,
+    "healthScore": 100,
+    "projects": [
+      {
+        "id": "invoice-service",
+        "name": "invoice-service",
+        "path": "/tmp/invoice-service",
+        "status": "healthy",
+        "health_score": 100,
+        "validation_warnings": []
+      }
+    ],
+    "status": {
+      "index_ready": true,
+      "graph_ready": true,
+      "pending_transactions": 0,
+      "unaudited_drift": 0,
+      "embedding_model_reachable": false,
+      "completion_model_reachable": false
+    },
+    "compliance": {
+      "totalSigned": 2,
+      "validityPercent": 100
+    }
+  },
+  "verification": {
+    "dryRun": {
+      "schemaVersion": 1,
+      "kind": "verifyDryRun",
+      "scopeRequested": "full",
+      "scopeExecuted": "full",
+      "executed": false,
+      "planSource": "auto-policy",
+      "execution": "planned",
+      "plannedSteps": 4,
+      "steps": [
+        {
+          "name": "git diff --cached",
+          "command": "git diff --cached --check",
+          "status": "planned",
+          "timeoutSecs": 400
+        },
+        {
+          "name": "git diff --check",
+          "command": "git diff --check",
+          "status": "planned",
+          "timeoutSecs": 400
+        },
+        {
+          "name": "npm run build",
+          "command": "npm run build",
+          "status": "planned",
+          "timeoutSecs": 400
+        },
+        {
+          "name": "npm run test:ci",
+          "command": "npm run test:ci",
+          "status": "planned",
+          "timeoutSecs": 400
+        }
+      ],
+      "prediction": {
+        "state": "skipped",
+        "warningCount": 0
+      },
+      "changeEvidenceCapture": {
+        "status": "recorded",
+        "attemptId": "1afedab1-ef12-4df1-ad69-51a05d176f56",
+        "attemptKind": "dry-run"
+      }
+    },
+    "executed": {
+      "ok": true,
+      "scopeRequested": "full",
+      "scopeExecuted": "full",
+      "steps": [
+        {
+          "name": "git diff --cached",
+          "command": "git diff --cached --check",
+          "status": "pass",
+          "exitCode": 0
+        },
+        {
+          "name": "git diff --check",
+          "command": "git diff --check",
+          "status": "pass",
+          "exitCode": 0
+        },
+        {
+          "name": "npm run build",
+          "command": "npm run build",
+          "status": "pass",
+          "exitCode": 0
+        },
+        {
+          "name": "npm run test:ci",
+          "command": "npm run test:ci",
+          "status": "pass",
+          "exitCode": 0
+        }
+      ],
+      "executionAssurance": {
+        "planSource": "auto-policy",
+        "execution": "results-recorded",
+        "plannedSteps": 4,
+        "recordedSteps": 4,
+        "passedSteps": 4,
+        "failedSteps": 0
+      },
+      "prediction": {
+        "state": "ran",
+        "warningCount": 1,
+        "impactFreshnessStatus": "available",
+        "impactFreshnessReason": "latest-impact.json matches live HEAD"
+      },
+      "selectionSteps": [
+        {
+          "index": 0,
+          "command": "git diff --cached --check",
+          "kind": "non-test",
+          "state": "passed"
+        },
+        {
+          "index": 1,
+          "command": "git diff --check",
+          "kind": "non-test",
+          "state": "passed"
+        },
+        {
+          "index": 2,
+          "command": "npm run build",
+          "kind": "unknown",
+          "state": "passed"
+        },
+        {
+          "index": 3,
+          "command": "npm run test:ci",
+          "kind": "unknown",
+          "state": "passed"
+        }
+      ],
+      "changeEvidenceCapture": {
+        "status": "recorded",
+        "schemaVersion": 1,
+        "attemptId": "9053de3c-6f85-460b-b1a1-ec8a9b8e3935",
+        "attemptKind": "executed",
+        "runId": 1
+      }
+    }
+  },
+  "comparison": {
+    "baselineName": "invoice-parent",
+    "status": "comparable",
+    "regression": "present",
+    "counts": {
+      "added": 1,
+      "removed": 0,
+      "worsened": 0,
+      "improved": 0,
+      "unchanged": 4
+    },
+    "items": [
+      {
+        "srcPath": "src/invoice.ts",
+        "dstPath": "src/discount.ts",
+        "source": "src/invoice.ts",
+        "target": "src/discount.ts",
+        "class": "added",
+        "baselineWeight": null,
+        "currentWeight": 1
+      }
+    ],
+    "changedFiles": [
+      "src/invoice.ts",
+      "tests/invoice.test.ts"
+    ],
+    "gitFiles": [
+      {
+        "kind": "modified",
+        "path": "src/invoice.ts",
+        "additions": 10,
+        "deletions": 8,
+        "isBinary": false
+      },
+      {
+        "kind": "modified",
+        "path": "tests/invoice.test.ts",
+        "additions": 10,
+        "deletions": 3,
+        "isBinary": false
+      }
+    ],
+    "unchangedResolvedRelationships": 4,
+    "baselineDigest": "blake3:86c79ab6551247d02b41e2ca4bf25a47f1f36d7749493671edfe1d071d14ae38",
+    "api": {
+      "status": "comparable",
+      "regression": "present",
+      "counts": {
+        "added": 1,
+        "removed": 0,
+        "worsened": 0,
+        "improved": 0,
+        "unchanged": 4
+      },
+      "items": [
+        {
+          "srcPath": "src/invoice.ts",
+          "dstPath": "src/discount.ts",
+          "class": "added",
+          "baselineWeight": null,
+          "currentWeight": 1
+        }
+      ]
+    }
+  },
+  "edge": {
+    "caller": "invoiceTotal",
+    "callerPath": "src/invoice.ts",
+    "callee": "discountFor",
+    "calleePath": "src/discount.ts",
+    "relation": "calls",
+    "source": "knowledge-graph.json"
+  },
+  "evidenceZip": {
+    "path": "/tmp/invoice-service-evidence.zip",
+    "size": 2314,
+    "sha256": "4a7d3aa0e1e8f3157deceda02f327ddc977d37bc8685e65fa5f66bc66dc830a8"
+  },
+  "proofRevision": "db41f7b2f7671364f74e6740782052cf83544ea5",
+  "hostedRun": {
+    "id": "50229576114",
+    "attempt": 1
+  },
+  "releaseSource": {
+    "kind": "github_release_https_download",
+    "pinnedSha256Enforced": true
+  },
+  "version": "ledgerful 0.2.25 (f9ae8007a756)",
+  "terminal": {
+    "version": "ledgerful 0.2.25 (f9ae8007a756)",
+    "verifyHealth": {
+      "ok": true,
+      "clean": true,
+      "unauditedCount": 0,
+      "stalePending": false,
+      "noImpactReport": false
+    },
+    "doctor": {
+      "firstLine": "✓ Doctor: ready for publish env · 1 optional",
+      "readyForPublish": true,
+      "blocking": 0,
+      "warnings": 1,
+      "warnAction": 0,
+      "warnOptional": 1,
+      "optional": 1,
+      "info": 6,
+      "nonOptionalWarnings": 0,
+      "counts": {
+        "block": 0,
+        "warn": 1,
+        "warnAction": 0,
+        "warnOptional": 1,
+        "nonOptionalWarnings": 0,
+        "info": 6
+      },
+      "source": "doctor-json.json+doctor.txt"
+    }
+  },
+  "verifyHealth": {
+    "ok": true,
+    "clean": true,
+    "unauditedCount": 0,
+    "stalePending": false,
+    "noImpactReport": false
+  },
+  "doctor": {
+    "firstLine": "✓ Doctor: ready for publish env · 1 optional",
+    "readyForPublish": true,
+    "blocking": 0,
+    "warnings": 1,
+    "warnAction": 0,
+    "warnOptional": 1,
+    "optional": 1,
+    "info": 6,
+    "nonOptionalWarnings": 0,
+    "counts": {
+      "block": 0,
+      "warn": 1,
+      "warnAction": 0,
+      "warnOptional": 1,
+      "nonOptionalWarnings": 0,
+      "info": 6
+    },
+    "source": "doctor-json.json+doctor.txt"
+  },
+  "attempts": {
+    "executed": {
+      "attemptId": "9053de3c-6f85-460b-b1a1-ec8a9b8e3935",
+      "attemptKind": "executed",
+      "runId": 1,
+      "status": "recorded"
+    },
+    "dryRun": {
+      "attemptId": "1afedab1-ef12-4df1-ad69-51a05d176f56",
+      "attemptKind": "dry-run",
+      "status": "recorded"
+    }
+  },
+  "signatures": {
+    "entries": 2,
+    "valid": 2,
+    "invalid": 0,
+    "skipped": 0,
+    "federatedSkip": 0,
+    "allValid": true
+  },
+  "export": {
+    "entryCount": 2,
+    "files": [
+      {
+        "name": "chain_head.json",
+        "sha256": "580ce14a74fd585d6e335f90dad9d6b753bca69275e534c04dc192f38d644e38",
+        "size": 431
+      },
+      {
+        "name": "ledger.csv",
+        "sha256": "ae3a17d2f82bc7e2f25f5d0ac42f569092465cfa4032b3f5730b9cfae784955b",
+        "size": 781
+      },
+      {
+        "name": "verification_history.csv",
+        "sha256": "7dd3af3ec39e880514fb55ac9f88c6685a2b964456ffca757948c3185ab24f15",
+        "size": 314
+      }
+    ],
+    "ledgerRows": 2,
+    "ledgerEntries": [
+      {
+        "tx_id": "eb5c17aa-1f50-427f-b6f0-d805cd9ff294",
+        "category": "CHORE",
+        "entity": "ledgerful/gate-mode",
+        "change_type": "Modify",
+        "summary": "Gate mode initialized to observe",
+        "reason": "Initial mode set by ledgerful init",
+        "committed_at": "2026-12-18T05:06:57.089202347+00:00",
+        "signed": "yes"
+      },
+      {
+        "tx_id": "3d7e05b3-c575-40bb-8942-9c312d0a6abd",
+        "category": "CHORE",
+        "entity": "src/invoice.ts (+1 more)",
+        "change_type": "Modify",
+        "summary": "Apply invoice discount in total",
+        "reason": "Apply invoice discount in total",
+        "committed_at": "2026-12-18T05:06:57.431680299+00:00",
+        "signed": "yes"
+      }
+    ],
+    "verifyAgainstExport": {
+      "entries": 2,
+      "verified": true
+    },
+    "zip": {
+      "path": "/tmp/invoice-service-evidence.zip",
+      "size": 2314,
+      "sha256": "4a7d3aa0e1e8f3157deceda02f327ddc977d37bc8685e65fa5f66bc66dc830a8"
+    }
+  },
+  "scanImpact": {
+    "branch": "main",
+    "head": "eb6e198b9b0f2af5b65e9d2a5bf9c5b07549c1c2",
+    "state": "DIRTY",
+    "overallRisk": "HIGH",
+    "pathMode": "code",
+    "analysisMode": "base_ref",
+    "demotedTemporal": 4,
+    "hotspots": [
+      {
+        "rank": 1,
+        "display": 6.909,
+        "frequency": 9.5,
+        "complexity": 2,
+        "path": "src/tax.ts"
+      },
+      {
+        "rank": 2,
+        "display": 6.691,
+        "frequency": 7.6,
+        "complexity": 2,
+        "path": "src/invoice.ts"
+      },
+      {
+        "rank": 3,
+        "display": 5.976,
+        "frequency": 3.7,
+        "complexity": 2,
+        "path": "src/report.ts"
+      },
+      {
+        "rank": 4,
+        "display": 5.531,
+        "frequency": 4.8,
+        "complexity": 1,
+        "path": "tests/invoice.test.ts"
+      },
+      {
+        "rank": 5,
+        "display": 4.572,
+        "frequency": 0.9,
+        "complexity": 2,
+        "path": "src/server.ts"
+      }
+    ],
+    "mustTouchFiles": [
+      "src/report.ts",
+      "src/server.ts"
+    ],
+    "couplings": [
+      {
+        "strength": "87%",
+        "fileA": "src/invoice.ts",
+        "fileB": "src/tax.ts"
+      },
+      {
+        "strength": "79%",
+        "fileA": "tests/invoice.test.ts",
+        "fileB": "src/tax.ts"
+      }
+    ],
+    "testGapsStatus": "available",
+    "flowStatus": "available",
+    "flowCount": 1,
+    "flows": [
+      {
+        "route": "POST /invoices",
+        "framework": "express",
+        "handler": "createInvoice"
+      }
+    ]
+  },
+  "search": {
+    "query": "discountFor",
+    "hitCount": 4,
+    "files": [
+      "src/discount.ts",
+      "src/invoice.ts"
+    ],
+    "hits": [
+      {
+        "mode": "Regex",
+        "file": "src/discount.ts",
+        "line": 1,
+        "score": 24.37
+      },
+      {
+        "mode": "Regex",
+        "file": "src/invoice.ts",
+        "line": 2,
+        "score": 15
+      },
+      {
+        "mode": "Regex",
+        "file": "src/invoice.ts",
+        "line": 25,
+        "score": 15
+      },
+      {
+        "mode": "BM25",
+        "file": "src/invoice.ts",
+        "line": 1,
+        "score": 7.36
+      }
+    ]
+  },
+  "hygiene": {
+    "status": "pass",
+    "scannedFiles": 38,
+    "deletedFiles": [],
+    "receiptLeaks": false,
+    "forbiddenNeedleCount": 5
+  }
+}

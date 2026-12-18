@@ -1,14 +1,37 @@
 // check-proof-assets.mjs
 //
-// Static, no-server truth check for the 0021-WebProofAssets proof assets:
+// Static, no-server truth check for the proof assets:
 // the native picture contracts on the homepage and hero-proof component,
-// image dimensions, OG images, and the signed SOC2 sample. Browser checks
-// supplement these source and file checks with rendered behavior.
+// v2 hosted-capture raw-file parity, derivative digests, displayed-line
+// verbatim excerpts, OG card copy/crop provenance, and the signed SOC2 sample.
+// Browser checks supplement these source and file checks with rendered behavior.
 //
-// Exit code: 0 only if every HARD check below passes. Soft warnings (see
-// section 7) are reported but do not fail the run.
+// Informational notes do not affect the exit code.
 
 import sharp from "sharp";
+import { readInvoiceCardContent } from "./lib/invoice-proof-cards.mjs";
+import {
+  CAPTURE_RUN,
+  PRODUCT_DERIVATIVES,
+  PRODUCT_DERIVATIVE_DIGESTS,
+  RAW_FILE_DIGESTS,
+  collectDisplayedExhibitLines,
+  deriveScanImpactReceiptLines,
+  deriveScanImpactSummary,
+  deriveVerificationHealthLines,
+  deriveVerificationPanelLines,
+  loadCapturedEvidence,
+  readCaptureLines,
+  readCaptureLinesSources,
+  receiptCommand,
+  sha256,
+  textLines,
+  verifyDerivedScanImpactSummary,
+  verifyNoBoxDrawing,
+  verifyScanImpactSelection,
+  verifyVerbatimExcerpt,
+} from "./lib/capture-evidence.mjs";
+import { buildCaptureLines } from "./generate-capture-lines.mjs";
 import { existsSync } from "node:fs";
 import { readdir, readFile } from "node:fs/promises";
 import { spawnSync } from "node:child_process";
@@ -16,10 +39,9 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const root = path.join(__dirname, "..");
+const root = process.argv[2] ? path.resolve(process.argv[2]) : path.join(__dirname, "..");
 
 const hardErrors = [];
-const warnings = [];
 const notes = [];
 
 function fail(msg) {
@@ -29,120 +51,216 @@ function fail(msg) {
 function pass(msg) {
   console.log(`  [OK]   ${msg}`);
 }
-function warn(msg) {
-  warnings.push(msg);
-  console.warn(`  [WARN] ${msg}`);
-}
-function note(msg) {
-  notes.push(msg);
-  console.log(`  [NOTE] ${msg}`);
-}
 
 async function dims(filePath) {
   const meta = await sharp(filePath).metadata();
   return { width: meta.width, height: meta.height };
 }
 
-// ---------------------------------------------------------------------------
-// 1. Image dimensions: public/product/* and public/og/*
-// ---------------------------------------------------------------------------
-console.log("\n== 1. Image dimensions ==");
+function failIf(errors, label) {
+  if (errors.length > 0) {
+    for (const error of errors) fail(error);
+    return false;
+  }
+  pass(label);
+  return true;
+}
 
-const expectedCapture = "/product/dashboard-risk-summary";
-const expectedAlt = "Ledgerful local dashboard showing Project Health and Recent Changes for a scanned sample repository, with per-file risk state";
-const expectedDimensions = { width: 2560, height: 1600 };
-const pictureSources = [
-  ["src/app/page.tsx", `${expectedCapture}.webp`],
-  ["src/components/hero-proof.tsx", `${expectedCapture}.webp`],
+// ---------------------------------------------------------------------------
+// 1. Raw v2 capture files, provenance, derivative images, and picture contracts
+// ---------------------------------------------------------------------------
+console.log("\n== 1. Image dimensions and v2 capture provenance ==");
+
+const receiptPath = "evidence/invoice-capture.json";
+const receiptBytes = await readFile(path.join(root, "public", receiptPath));
+const receipt = JSON.parse(receiptBytes);
+
+if (sha256(receiptBytes) !== RAW_FILE_DIGESTS["invoice-capture.json"]) {
+  fail("Invoice receipt does not match the qualified hosted capture v2 digest");
+} else {
+  pass("Invoice receipt matches the pinned v2 digest");
+}
+
+if (receipt.schemaVersion !== 2 ||
+    receipt.kind !== "generated-invoice-capture-v2" ||
+    receipt.release?.tag !== "v0.2.25" ||
+    receipt.hostedRun?.id !== CAPTURE_RUN.runId ||
+    receipt.hostedRun?.attempt !== CAPTURE_RUN.attempt ||
+    receipt.proofRevision !== CAPTURE_RUN.commit) {
+  fail("Invoice receipt is not the qualified v2 hosted capture");
+} else {
+  pass("Invoice receipt is the qualified v2 hosted capture");
+}
+
+const captureProvenance = JSON.parse(
+  await readFile(path.join(root, "public/evidence/invoice-capture-provenance.json"), "utf8"),
+);
+const provenanceErrors = [];
+if (captureProvenance.schemaVersion !== 2 ||
+    captureProvenance.release?.tag !== receipt.release.tag ||
+    captureProvenance.observedAt !== receipt.observedAt ||
+    captureProvenance.hostedRun?.repository !== CAPTURE_RUN.repository ||
+    captureProvenance.hostedRun?.runId !== CAPTURE_RUN.runId ||
+    captureProvenance.hostedRun?.attempt !== CAPTURE_RUN.attempt ||
+    captureProvenance.hostedRun?.branch !== CAPTURE_RUN.branch ||
+    captureProvenance.hostedRun?.commit !== CAPTURE_RUN.commit ||
+    captureProvenance.hostedRun?.proofRevision !== CAPTURE_RUN.commit ||
+    captureProvenance.hostedRun?.artifactSha256 !== CAPTURE_RUN.artifactSha256 ||
+    captureProvenance.hostedRun?.url !==
+      `https://github.com/${CAPTURE_RUN.repository}/actions/runs/${CAPTURE_RUN.runId}` ||
+    captureProvenance.receipt?.path !== receiptPath ||
+    captureProvenance.receipt?.sha256 !== RAW_FILE_DIGESTS["invoice-capture.json"] ||
+    captureProvenance.receipt?.size !== receiptBytes.length) {
+  provenanceErrors.push("Invoice capture v2 provenance header does not bind the hosted run, commit, branch, artifact digest and receipt");
+}
+
+const expectedRawFiles = [
+  ["evidence/invoice-capture.json", "receipt.json", null],
+  ["evidence/scan-impact.txt", "scan-impact.txt", receipt.rawFiles?.["scan-impact.txt"]],
+  ["evidence/verify-executed.json", "verify-executed.json", receipt.rawFiles?.["verify-executed.json"]],
+  ["evidence/verify-health.json", "verify-health.json", receipt.rawFiles?.["verify-health.json"]],
+  ["evidence/doctor.txt", "doctor.txt", receipt.rawFiles?.["doctor.txt"]],
+  ["evidence/version.txt", "version.txt", receipt.rawFiles?.["version.txt"]],
+  ["evidence/dashboard-hotspots.png", "dashboard-hotspots.png", receipt.dashboard?.screenshots?.hotspots],
+  ["evidence/dashboard-changes.png", "dashboard-changes.png", receipt.dashboard?.screenshots?.changes],
+  ["evidence/dashboard-dependency.png", "dashboard-dependency.png", receipt.dashboard?.screenshots?.dependency],
+];
+for (const [publicPath, artifactFile, receiptEntry] of expectedRawFiles) {
+  const bytes = await readFile(path.join(root, "public", publicPath));
+  const digest = sha256(bytes);
+  const basename = path.basename(publicPath);
+  if (digest !== RAW_FILE_DIGESTS[basename]) {
+    provenanceErrors.push(`${publicPath}: copied raw file digest differs from pinned v2 artifact`);
+  }
+  if (artifactFile === "receipt.json") {
+    if (receipt.rawFiles?.[artifactFile] !== undefined) {
+      provenanceErrors.push(`${publicPath}: receipt must not list itself in receipt.rawFiles`);
+    }
+  } else if (!receiptEntry || receiptEntry.sha256 !== digest || receiptEntry.size !== bytes.length) {
+    provenanceErrors.push(`${publicPath}: copied raw file does not match receipt entry ${artifactFile}`);
+  }
+  const recorded = captureProvenance.files?.find((entry) => entry.path === publicPath);
+  if (!recorded || recorded.artifactFile !== artifactFile ||
+      recorded.sha256 !== digest || recorded.size !== bytes.length) {
+    provenanceErrors.push(`${publicPath}: provenance.files entry is missing or does not match the copied raw file`);
+  }
+}
+if (captureProvenance.files?.length !== expectedRawFiles.length) {
+  provenanceErrors.push("provenance.files must record every copied raw capture file");
+}
+failIf(provenanceErrors, "Invoice capture v2 provenance binds raw files, hosted run, commit, branch, and artifact digest");
+
+const pictures = [
+  {
+    source: "src/app/page.tsx",
+    asset: "dashboard-change-evidence",
+    alt: "Ledgerful Change Evidence showing the selected revision and first-parent baseline for the sample invoice-service repo",
+    width: 2880,
+    height: 1800,
+  },
+  {
+    source: "src/app/page.tsx",
+    asset: "dashboard-dependency-changes",
+    alt: "Ledgerful Change Evidence dependency changes showing the added call from src/invoice.ts to src/discount.ts for the sample invoice-service repo",
+    width: 1880,
+    height: 814,
+  },
+  {
+    source: "src/components/hero-proof.tsx",
+    asset: "dashboard-hotspots",
+    alt: "Ledgerful local dashboard Hotspots page with file risk badges for the sample invoice-service repo",
+    width: 2880,
+    height: 1800,
+  },
 ];
 
-for (const [relativePath, fallback] of pictureSources) {
+for (const { source: relativePath, asset, alt, width, height } of pictures) {
+  const expectedCapture = `/product/${asset}`;
   const source = await readFile(path.join(root, relativePath), "utf8");
-  const pictures = [...source.matchAll(/<picture\b[^>]*>[\s\S]*?<\/picture>/g)]
+  const matches = [...source.matchAll(/<picture\b[^>]*>[\s\S]*?<\/picture>/g)]
     .map((match) => match[0])
     .filter((picture) => picture.includes(expectedCapture));
-  if (pictures.length !== 1) {
-    fail(`${relativePath}: expected exactly one dashboard-capture picture`);
+  if (matches.length !== 1) {
+    fail(`${relativePath}: expected exactly one ${asset} picture`);
     continue;
   }
-  const picture = pictures[0];
+  const [picture] = matches;
   const sourceTags = [...picture.matchAll(/<source\b[^>]*\/>/g)].map((match) => match[0]);
   const imageTags = [...picture.matchAll(/<img\b[^>]*\/>/g)].map((match) => match[0]);
-  const attr = (tag, name) => tag.match(new RegExp(`\\b${name}="([^"]*)"`))?.[1];
+  const attr = (tag, name) => tag.match(new RegExp(String.raw`\b${name}="([^"]*)"`))?.[1];
   const ordered = sourceTags.length === 2 &&
     attr(sourceTags[0], "srcSet") === `${expectedCapture}.avif` &&
     attr(sourceTags[0], "type") === "image/avif" &&
     attr(sourceTags[1], "srcSet") === `${expectedCapture}.webp` &&
     attr(sourceTags[1], "type") === "image/webp";
-  if (!ordered) fail(`${relativePath}: dashboard picture must offer AVIF then WebP`);
-  else pass(`${relativePath}: dashboard picture offers AVIF then WebP`);
+  if (!ordered) fail(`${relativePath}: ${asset} picture must offer AVIF then WebP`);
+  else pass(`${relativePath}: ${asset} picture offers AVIF then WebP`);
 
   if (imageTags.length !== 1 || /<Image\b/.test(picture)) {
-    fail(`${relativePath}: expected exactly one native image fallback`);
+    fail(`${relativePath}: expected exactly one native image fallback for ${asset}`);
     continue;
   }
-  const image = imageTags[0];
-  if (attr(image, "src") !== fallback || attr(image, "alt") !== expectedAlt ||
+  const [image] = imageTags;
+  const hasDimension = (name, value) => new RegExp(String.raw`\b${name}=\{${value}\}`).test(image);
+  if (attr(image, "src") !== `${expectedCapture}.webp` || attr(image, "alt") !== alt ||
       attr(image, "loading") !== "lazy" || attr(image, "decoding") !== "async" ||
       attr(image, "className") !== "evidence-frame-media" ||
-      !/\bwidth=\{2560\}/.test(image) || !/\bheight=\{1600\}/.test(image) ||
+      !hasDimension("width", width) || !hasDimension("height", height) ||
       /\bstyle\s*=|\{\s*\.\.\./.test(picture)) {
-    fail(`${relativePath}: image fallback source, alt, dimensions, loading, class or inline style contract changed`);
+    fail(`${relativePath}: ${asset} image fallback source, alt, dimensions, loading, class or inline style contract changed`);
   } else {
-    pass(`${relativePath}: native fallback retains the capture, descriptive alt, dimensions and lazy loading`);
+    pass(`${relativePath}: ${asset} native fallback retains the capture, descriptive alt, dimensions and lazy loading`);
   }
 }
 
-for (const ext of ["avif", "webp"]) {
-  const p = path.join(root, "public/product", `dashboard-risk-summary.${ext}`);
-  if (!existsSync(p)) {
-    fail(`Missing expected asset: ${path.relative(root, p)}`);
-    continue;
-  }
-  const { width, height } = await dims(p);
-  if (width === expectedDimensions.width && height === expectedDimensions.height) {
-    pass(`${path.basename(p)} is ${width}x${height}, matching the native image declarations`);
-  } else {
-    fail(`${path.basename(p)} is ${width}x${height}, expected ${expectedDimensions.width}x${expectedDimensions.height}`);
+const KNOWN_PRODUCT_FILES = new Set();
+const derivativeProvenanceErrors = [];
+for (const item of PRODUCT_DERIVATIVES) {
+  for (const format of ["avif", "webp"]) {
+    const filename = `${item.asset}.${format}`;
+    KNOWN_PRODUCT_FILES.add(filename);
+    const file = path.join(root, "public/product", filename);
+    if (!existsSync(file)) {
+      derivativeProvenanceErrors.push(`Missing expected asset: ${path.relative(root, file)}`);
+      continue;
+    }
+    const bytes = await readFile(file);
+    const digest = sha256(bytes);
+    if (digest !== PRODUCT_DERIVATIVE_DIGESTS[filename]) {
+      derivativeProvenanceErrors.push(`${filename}: bytes differ from the pinned derivative digest`);
+    }
+    const actual = await dims(file);
+    if (actual.width !== item.width || actual.height !== item.height) {
+      derivativeProvenanceErrors.push(`${filename}: expected ${item.width}x${item.height}, got ${actual.width}x${actual.height}`);
+    }
+    const recorded = captureProvenance.derivatives?.find((entry) => entry.path === `product/${filename}`);
+    if (!recorded ||
+        recorded.asset !== item.asset ||
+        recorded.format !== format ||
+        recorded.sha256 !== digest ||
+        recorded.size !== bytes.length ||
+        recorded.width !== item.width ||
+        recorded.height !== item.height ||
+        recorded.source !== `evidence/${item.source}` ||
+        recorded.sourceSha256 !== RAW_FILE_DIGESTS[item.source] ||
+        recorded.encoder?.format !== format ||
+        recorded.encoder?.quality !== item.encoders[format].quality ||
+        recorded.encoder?.effort !== item.encoders[format].effort) {
+      derivativeProvenanceErrors.push(`${filename}: derivative provenance does not match its recorded digest, dimensions, source and encoder settings`);
+    }
   }
 }
-
-// The -detail crop is not referenced by any component yet (out of scope for
-// this track), so its expected dimensions are hardcoded from the capture
-// pipeline's known crop (see optimize-assets.mjs / *.provenance.json) rather
-// than cross-checked against a prop.
-const DETAIL_EXPECTED = { width: 1400, height: 416 };
-for (const ext of ["avif", "webp"]) {
-  const p = path.join(root, "public/product", `dashboard-risk-summary-detail.${ext}`);
-  if (!existsSync(p)) {
-    fail(`Missing expected asset: ${path.relative(root, p)}`);
-    continue;
-  }
-  const { width, height } = await dims(p);
-  if (width === DETAIL_EXPECTED.width && height === DETAIL_EXPECTED.height) {
-    pass(`${path.basename(p)} is ${width}x${height}`);
-  } else {
-    fail(
-      `${path.basename(p)} is ${width}x${height}, expected ${DETAIL_EXPECTED.width}x${DETAIL_EXPECTED.height}`,
-    );
-  }
+if (captureProvenance.derivatives?.length !== PRODUCT_DERIVATIVES.length * 2) {
+  derivativeProvenanceErrors.push("provenance.derivatives must record exactly the six product derivatives");
 }
+failIf(derivativeProvenanceErrors, "Product dashboard derivatives match recorded v2 digests, dimensions and sharp settings");
 
-// Flag any file in public/product/ that isn't one of the four known assets —
-// informational only, since a future track may add more, but worth a note so
-// a stray/unoptimized file doesn't go unnoticed.
-const KNOWN_PRODUCT_FILES = new Set([
-  "dashboard-risk-summary.avif",
-  "dashboard-risk-summary.webp",
-  "dashboard-risk-summary-detail.avif",
-  "dashboard-risk-summary-detail.webp",
-]);
 const productDir = path.join(root, "public/product");
 if (existsSync(productDir)) {
   const productFiles = await readdir(productDir);
   for (const f of productFiles) {
     if (!KNOWN_PRODUCT_FILES.has(f)) {
-      note(`public/product/${f} is not one of the four known dashboard-capture assets — not dimension-checked by this script`);
+      fail(`public/product/${f} is not one of the six v2 dashboard-capture derivatives`);
     }
   }
 } else {
@@ -183,6 +301,12 @@ const soc2Verifier = path.join(soc2Dir, "verify-soc2-sample.mjs");
 if (!existsSync(soc2Zip) || !existsSync(soc2Verifier)) {
   fail(`Missing SOC2 sample zip and/or verifier script under ${path.relative(root, soc2Dir)}`);
 } else {
+  const historicalSha256 = "b682e0570f322dcd91ea3ee0db6487cceeeb8d7152d986852291bb9b70da3edc";
+  if (sha256(await readFile(soc2Zip)) !== historicalSha256) {
+    fail("The historical SOC2 sample ZIP was modified");
+  } else {
+    pass("Historical July 2026 SOC2 sample ZIP is byte-identical to the pinned digest");
+  }
   const result = spawnSync(process.execPath, [soc2Verifier, soc2Zip], { encoding: "utf8" });
   const output = `${result.stdout ?? ""}${result.stderr ?? ""}`;
   const printedValid = /^VALID:/m.test(output);
@@ -247,126 +371,248 @@ if (existsSync(indexMdPath)) {
 }
 
 // ---------------------------------------------------------------------------
-// 7. Provenance redaction sanity check for public/product/* assets.
-//
-// The capture script (capture-dashboard.mjs) already refuses to save a
-// screenshot if its own DOM leak-scan finds an un-redactable leak — that is
-// the correct place for that check, before rasterizing, and is not
-// duplicated here. This check instead confirms the provenance mechanism
-// actually ran and actually recorded a `redactions` field for every shipped
-// asset — a cheap sanity check, not a re-implementation of the leak scan.
-//
-// These files live outside the ledgerful-web repo
-// (C:\dev\FrontendDev\output\ledgerful-assets\) and are not committed, so if
-// that directory is absent (e.g. in CI, or a fresh clone), this section is a
-// soft warning only. Every other section above checks files that ARE
-// committed to this repo and therefore hard-fails.
+// 7. v2 capture text exhibits, generated lines, and social cards.
 // ---------------------------------------------------------------------------
-console.log("\n== 7. Provenance redaction sanity check (soft outside this repo) ==");
+console.log("\n== 7. Hosted invoice capture v2 exhibit parity ==");
 
-const provenanceDir = "C:\\dev\\FrontendDev\\output\\ledgerful-assets";
+const captureLines = await readCaptureLines(root);
+const sourceTexts = await readCaptureLinesSources(root);
+const expectedCaptureLines = await buildCaptureLines(root);
+const linesErrors = [];
+if (JSON.stringify(captureLines) !== JSON.stringify(expectedCaptureLines)) {
+  linesErrors.push("capture-lines.json drifted from the raw text files; run node scripts/generate-capture-lines.mjs");
+}
+linesErrors.push(...verifyVerbatimExcerpt(captureLines.version, sourceTexts.versionText, "capture-lines.version"));
+linesErrors.push(...verifyVerbatimExcerpt(captureLines.doctor, sourceTexts.doctorText, "capture-lines.doctor"));
+linesErrors.push(...verifyVerbatimExcerpt(captureLines.scanImpact, sourceTexts.scanImpactText, "capture-lines.scanImpact"));
+linesErrors.push(...verifyScanImpactSelection(captureLines.scanImpact));
+linesErrors.push(...verifyNoBoxDrawing(captureLines.version, "capture-lines.version"));
+linesErrors.push(...verifyNoBoxDrawing(captureLines.doctor, "capture-lines.doctor"));
+linesErrors.push(...verifyNoBoxDrawing(captureLines.scanImpact, "capture-lines.scanImpact"));
+failIf(linesErrors, "capture-lines.json matches the raw text files, every line is a verbatim excerpt, scanImpact uses the curated plain-text selection, and no displayed line contains box-drawing characters");
 
-if (!existsSync(provenanceDir)) {
-  warn(
-    `Provenance directory not found at ${provenanceDir} — it lives outside the ledgerful-web repo and won't exist in every environment (e.g. CI, a fresh clone). Skipping the redaction sanity check as a soft warning, not a hard failure.`,
-  );
-} else if (existsSync(productDir)) {
-  const shippedAssets = (await readdir(productDir)).filter((f) => KNOWN_PRODUCT_FILES.has(f));
-  for (const asset of shippedAssets) {
-    const provPath = path.join(provenanceDir, `${asset}.provenance.json`);
-    if (!existsSync(provPath)) {
-      fail(`No provenance file found for shipped asset public/product/${asset} (expected ${provPath})`);
-      continue;
-    }
+const verifyExecuted = JSON.parse(
+  await readFile(path.join(root, "public/evidence/verify-executed.json"), "utf8"),
+);
+const verifyHealth = JSON.parse(
+  await readFile(path.join(root, "public/evidence/verify-health.json"), "utf8"),
+);
+const verifyHealthText = await readFile(path.join(root, "public/evidence/verify-health.json"), "utf8");
 
-    let prov;
-    try {
-      prov = JSON.parse(await readFile(provPath, "utf8"));
-    } catch (err) {
-      fail(`${asset}: could not parse ${provPath} as JSON — ${err.message}`);
-      continue;
-    }
+let evidenceModule;
+const exhibitErrors = [];
+try {
+  evidenceModule = await loadCapturedEvidence(root);
+} catch (error) {
+  exhibitErrors.push(`Could not load src/components/captured-evidence.ts: ${error.message}`);
+}
 
-    // Optimized-derivative provenance files (this repo's shipped assets) point
-    // back at the raw-capture provenance file that actually recorded
-    // `redactions` (the leak-scan runs against the raw DOM capture, before
-    // rasterizing/cropping/re-encoding). Check directly first, then follow
-    // sourceRawProvenance if the field isn't on this file itself.
-    let redactions = prov.redactions;
-    let checkedPath = provPath;
-    if (!redactions && prov.sourceRawProvenance) {
-      const rawProvPath = path.join(provenanceDir, prov.sourceRawProvenance);
-      if (existsSync(rawProvPath)) {
-        try {
-          const rawProv = JSON.parse(await readFile(rawProvPath, "utf8"));
-          redactions = rawProv.redactions;
-          checkedPath = rawProvPath;
-        } catch (err) {
-          fail(`${asset}: could not parse ${rawProvPath} as JSON — ${err.message}`);
-          continue;
-        }
-      }
-    }
+if (evidenceModule) {
+  const {
+    capturedEvidence,
+    artifactPreviews,
+    captureTag,
+    captureDate,
+    captureReceiptUrl,
+    captureRunUrl,
+  } = evidenceModule;
 
-    const populated = Array.isArray(redactions) && redactions.length > 0;
-    if (populated) {
-      pass(`${asset}: \`redactions\` populated in ${path.basename(checkedPath)} — ${JSON.stringify(redactions)}`);
-    } else {
-      fail(
-        `${asset}: no populated \`redactions\` field found (checked ${path.basename(provPath)}${prov.sourceRawProvenance ? ` -> ${prov.sourceRawProvenance}` : ""}) — the provenance/leak-scan mechanism may not have run for this asset`,
-      );
-    }
+  if (captureTag !== captureProvenance.release.tag) {
+    exhibitErrors.push("captureTag must come from the v2 provenance JSON release tag");
+  }
+  const expectedDate = new Intl.DateTimeFormat("en-US", {
+    dateStyle: "long",
+    timeZone: "UTC",
+  }).format(new Date(captureProvenance.observedAt)) + " UTC";
+  if (captureDate !== expectedDate) {
+    exhibitErrors.push("captureDate must come from the v2 provenance JSON observedAt");
+  }
+  if (captureRunUrl !== captureProvenance.hostedRun.url) {
+    exhibitErrors.push("captureRunUrl must come from the v2 provenance JSON hostedRun.url");
+  }
+  if (captureReceiptUrl !== "/evidence/invoice-capture.json") {
+    exhibitErrors.push("captureReceiptUrl must link the copied raw receipt");
   }
 
-  // Every shipped public/og/*.png needs a `.provenance.json` companion too
-  // (generate-og-images.mjs's writeOgProvenance()) — DoD-6 applies to every
-  // generated asset, not just the DOM captures under public/product/. OG
-  // cards aren't DOM captures, so there's no `redactions` field to check
-  // here (nothing is redacted — every field is copied verbatim from a real
-  // source at generation time); instead this confirms the provenance file
-  // exists, parses, and actually cites a source for each rendered field.
-  if (existsSync(ogDir)) {
-    const shippedOgAssets = (await readdir(ogDir)).filter((f) => f.toLowerCase().endsWith(".png"));
-    for (const asset of shippedOgAssets) {
-      const provPath = path.join(provenanceDir, `${asset}.provenance.json`);
-      if (!existsSync(provPath)) {
-        fail(`No provenance file found for shipped asset public/og/${asset} (expected ${provPath})`);
-        continue;
-      }
+  exhibitErrors.push(...verifyVerbatimExcerpt(capturedEvidence.version.lines, sourceTexts.versionText, "capturedEvidence.version"));
+  exhibitErrors.push(...verifyVerbatimExcerpt(capturedEvidence.doctor.lines, sourceTexts.doctorText, "capturedEvidence.doctor"));
+  const scanImpactSummary = artifactPreviews.scanImpact.summary;
+  const scanImpactExcerpt = artifactPreviews.scanImpact.excerpt;
+  exhibitErrors.push(...verifyVerbatimExcerpt(scanImpactExcerpt.lines, sourceTexts.scanImpactText, "artifactPreviews.scanImpact.excerpt"));
+  exhibitErrors.push(...verifyScanImpactSelection(scanImpactExcerpt.lines));
+  if (scanImpactSummary.label !== "Summary values from the capture receipt" ||
+      scanImpactExcerpt.label !== "Excerpt of the command output") {
+    exhibitErrors.push("scan impact panel must label the derived and verbatim blocks distinctly");
+  }
+  if (JSON.stringify(scanImpactSummary.lines) !==
+      JSON.stringify(deriveScanImpactReceiptLines(receipt.scanImpact))) {
+    exhibitErrors.push("scan impact summary lines do not derive from invoice-capture.json scanImpact");
+  }
+  exhibitErrors.push(...verifyDerivedScanImpactSummary(scanImpactSummary.lines, receipt.scanImpact, sourceTexts.scanImpactText));
 
-      let prov;
-      try {
-        prov = JSON.parse(await readFile(provPath, "utf8"));
-      } catch (err) {
-        fail(`${asset}: could not parse ${provPath} as JSON — ${err.message}`);
-        continue;
-      }
+  if (JSON.stringify(capturedEvidence.version.lines) !== JSON.stringify(captureLines.version)) {
+    exhibitErrors.push("version panel lines differ from capture-lines.json");
+  }
+  if (JSON.stringify(capturedEvidence.doctor.lines) !== JSON.stringify(captureLines.doctor)) {
+    exhibitErrors.push("doctor panel lines differ from capture-lines.json");
+  }
+  if (JSON.stringify(scanImpactExcerpt.lines) !== JSON.stringify(captureLines.scanImpact)) {
+    exhibitErrors.push("scan impact excerpt lines differ from capture-lines.json");
+  }
+  for (const { label, lines } of collectDisplayedExhibitLines(capturedEvidence, artifactPreviews)) {
+    exhibitErrors.push(...verifyNoBoxDrawing(lines, label));
+  }
 
-      const requiredContentFields = ["title", "description", "command", "commandLabel"];
-      const missingCitations = requiredContentFields.filter(
-        (field) => !prov.content?.[field]?.source,
-      );
-      if (missingCitations.length > 0) {
-        fail(
-          `${asset}: provenance is missing a \`source\` citation for content field(s): ${missingCitations.join(", ")}`,
-        );
-      } else if (!prov.dashboardImage?.provenanceFile) {
-        fail(`${asset}: provenance is missing \`dashboardImage.provenanceFile\` (the evidence-panel source citation)`);
-      } else {
-        pass(`${asset}: provenance present with source citations for all content fields + dashboard image`);
-      }
+  const expectedHealthLines = deriveVerificationHealthLines(verifyHealth);
+  if (JSON.stringify(capturedEvidence.verifyHealth.lines) !== JSON.stringify(expectedHealthLines)) {
+    exhibitErrors.push("verify --health --json panel lines do not derive from verify-health.json");
+  }
+  exhibitErrors.push(...verifyVerbatimExcerpt(capturedEvidence.verifyHealth.lines, verifyHealthText, "capturedEvidence.verifyHealth"));
+  if (capturedEvidence.verifyHealth.lines[0] !== "{" ||
+      capturedEvidence.verifyHealth.lines.at(-1) !== "}" ||
+      capturedEvidence.verifyHealth.lines.filter((line) => line === "…").length !== 3) {
+    exhibitErrors.push("verify health panel must wrap the selected fields in verbatim { } lines with … omission markers");
+  }
+  if (verifyHealth.ok !== true || verifyHealth.ledger?.clean !== true || verifyHealth.ledger?.stalePending !== false || verifyHealth.ledger?.noImpactReport !== false) {
+    exhibitErrors.push("verify-health.json no longer shows the clean v2 verification health shape");
+  }
+  const scanCaption = `${artifactPreviews.scanImpact.caption} ${artifactPreviews.scanImpact.sourceLabel}`;
+  if (artifactPreviews.scanImpact.sourceLabel !== receiptCommand(receipt, "scan-impact")) {
+    exhibitErrors.push("scan impact source label is not the exact receipt command");
+  }
+  if (!scanCaption.includes("one commit under review")) {
+    exhibitErrors.push("scan impact caption must say 'one commit under review'");
+  }
+  if (scanCaption.toLowerCase().includes("cargo")) {
+    exhibitErrors.push("scan impact caption must not mention cargo");
+  }
+
+  const expectedVerificationLines = deriveVerificationPanelLines(verifyExecuted);
+  if (JSON.stringify(artifactPreviews.verificationPlan.lines) !== JSON.stringify(expectedVerificationLines)) {
+    exhibitErrors.push("verification panel lines do not derive from verify-executed.json");
+  }
+  const verificationText = `${artifactPreviews.verificationPlan.caption} ${artifactPreviews.verificationPlan.sourceLabel} ${artifactPreviews.verificationPlan.lines.join("\n")}`;
+  if (!verificationText.includes("planned by Ledgerful's verification policy")) {
+    exhibitErrors.push("verification panel must say 'planned by Ledgerful's verification policy'");
+  }
+  if (/\bunknown\b/i.test(verificationText) || /\bkind\b/i.test(verificationText)) {
+    exhibitErrors.push("verification panel must not display kind/unknown fields");
+  }
+  if (/cargo/i.test(verificationText)) {
+    exhibitErrors.push("verification panel must not mention cargo");
+  }
+  if (verifyExecuted.executionAssurance?.plannedSteps !== 4 ||
+      verifyExecuted.executionAssurance?.recordedSteps !== 4 ||
+      verifyExecuted.executionAssurance?.passedSteps !== 4 ||
+      verifyExecuted.executionAssurance?.failedSteps !== 0 ||
+      verifyExecuted.steps?.length !== 4 ||
+      verifyExecuted.steps.some((step) => step.status !== "pass" || step.exitCode !== 0)) {
+    exhibitErrors.push("verify-executed.json no longer records four planned and passed commands");
+  }
+  for (const step of verifyExecuted.steps ?? []) {
+    const line = artifactPreviews.verificationPlan.lines.find((entry) => entry.startsWith(`${step.command} · exit `));
+    if (!line || !line.includes(`exit ${step.exitCode}`) || !line.includes(step.status)) {
+      exhibitErrors.push(`verification panel is missing command/exit line for ${step.command}`);
     }
+  }
+  if (artifactPreviews.verificationPlan.sourceLabel !== receiptCommand(receipt, "verify-executed")) {
+    exhibitErrors.push("verification panel source label is not the exact receipt command");
+  }
+
+  for (const key of ["provenanceRecord", "evidenceExport"]) {
+    if (!/July 2026 sample-soc2 export/.test(artifactPreviews[key].caption)) {
+      exhibitErrors.push(`${key} preview must stay labelled as the July 2026 sample-soc2 export`);
+    }
+  }
+  if (!capturedEvidence.doctor.command.includes("ledgerful doctor") ||
+      capturedEvidence.doctor.command.includes("--json")) {
+    exhibitErrors.push("doctor exhibit must be the ledgerful doctor command, not --json");
   }
 }
+failIf(exhibitErrors, "Captured-evidence exhibits match the raw v2 files (verbatim excerpts, JSON-derived values, labels)");
+
+const ogProvenance = JSON.parse(
+  await readFile(path.join(root, "public/evidence/invoice-og.json"), "utf8"),
+);
+const ogErrors = [];
+const { cards, ...expectedCopy } = await readInvoiceCardContent(root, receipt);
+const scanSummary = deriveScanImpactSummary(sourceTexts.scanImpactText);
+if (ogProvenance.schemaVersion !== 2 ||
+    ogProvenance.size?.width !== 1200 || ogProvenance.size?.height !== 630 ||
+    ogProvenance.receipt?.path !== receiptPath ||
+    ogProvenance.receipt?.sha256 !== RAW_FILE_DIGESTS["invoice-capture.json"]) {
+  ogErrors.push("Social card provenance does not cite the v2 receipt or 1200x630 size");
+}
+const hotspotsBytes = await readFile(path.join(root, "public/evidence/dashboard-hotspots.png"));
+const hotspotsMeta = await sharp(hotspotsBytes).metadata();
+if (ogProvenance.dashboard?.sourcePath !== "evidence/dashboard-hotspots.png" ||
+    ogProvenance.dashboard?.sourceSha256 !== RAW_FILE_DIGESTS["dashboard-hotspots.png"] ||
+    ogProvenance.dashboard?.sourceWidth !== hotspotsMeta.width ||
+    ogProvenance.dashboard?.sourceHeight !== hotspotsMeta.height) {
+  ogErrors.push("Social cards do not cite the genuine dashboard-hotspots.png screenshot");
+}
+const crop = ogProvenance.dashboard?.crop;
+if (!crop || !["left", "top", "width", "height"].every((key) => Number.isInteger(crop[key])) ||
+    crop.left < 0 || crop.top < 0 ||
+    crop.left + crop.width > hotspotsMeta.width || crop.top + crop.height > hotspotsMeta.height ||
+    ogProvenance.dashboard.previewWidth !== crop.width ||
+    ogProvenance.dashboard.previewHeight !== crop.height) {
+  ogErrors.push("Social card hotspot crop is missing or out of bounds");
+} else {
+  const cropBuffer = await sharp(hotspotsBytes).extract(crop).png().toBuffer();
+  if (sha256(cropBuffer) !== ogProvenance.dashboard.previewSha256) {
+    ogErrors.push("Social card hotspot crop preview digest differs from the genuine screenshot crop");
+  }
+}
+if (Object.entries(expectedCopy).some(([key, value]) => ogProvenance[key] !== value)) {
+  ogErrors.push("Social card command, result, caption or copy does not match the capture files");
+}
+if (ogProvenance.command !== receiptCommand(receipt, "scan-impact") ||
+    ogProvenance.commandLabel !== scanSummary.label ||
+    ogProvenance.releaseTag !== captureProvenance.release.tag) {
+  ogErrors.push("Social card command/result/footer values are not derived from the v2 capture files");
+}
+const installCard = cards.find((card) => card.filename === "install.png");
+const doctorLines = textLines(sourceTexts.doctorText);
+if (ogProvenance.evidenceCaption !== "Sample invoice-service repo") {
+  ogErrors.push("Social card footer caption must be the sample invoice-service repo wording");
+}
+if (!installCard ||
+    installCard.command !== receiptCommand(receipt, "doctor") ||
+    installCard.commandLabel !== doctorLines[0] ||
+    installCard.commandLabel !== "✓ Doctor: ready for publish env · 1 optional") {
+  ogErrors.push("Install social card must show ledgerful doctor with the verbatim first line of doctor.txt");
+}
+const ogCopyBlob = JSON.stringify({ ...expectedCopy, cards });
+if (/cargo/i.test(ogCopyBlob)) {
+  ogErrors.push("Social card copy must not mention cargo anywhere");
+}
+const expectedCards = cards.map(({ filename }) => filename).sort();
+const actualOgFiles = (await readdir(ogDir)).filter((name) => name.endsWith(".png")).sort();
+if (JSON.stringify(ogProvenance.cards.map(({ filename }) => filename).sort()) !== JSON.stringify(expectedCards) ||
+    JSON.stringify(actualOgFiles) !== JSON.stringify(expectedCards)) {
+  ogErrors.push("Social card PNGs and provenance must match the five route cards");
+}
+for (const expected of cards) {
+  const { filename } = expected;
+  const card = ogProvenance.cards.find((entry) => entry.filename === filename);
+  const bytes = await readFile(path.join(ogDir, filename));
+  if (Object.entries(expected).some(([key, value]) => card?.[key] !== value)) {
+    ogErrors.push(`${filename}: social card copy or citations differ from the page sources`);
+  } else if (sha256(bytes) !== card.sha256) {
+    ogErrors.push(`${filename}: social card bytes differ from generation provenance`);
+  }
+}
+failIf(ogErrors, "OG social cards verified against hotspot crop, captured values, and generation digests");
 
 // ---------------------------------------------------------------------------
 // Summary
 // ---------------------------------------------------------------------------
 console.log("\n===================================================");
 if (hardErrors.length > 0) {
-  console.error(`FAILED: ${hardErrors.length} hard error(s), ${warnings.length} warning(s), ${notes.length} note(s).`);
+  console.error(`FAILED: ${hardErrors.length} hard error(s), ${notes.length} note(s).`);
   process.exit(1);
 } else {
-  console.log(`PASSED: 0 hard errors, ${warnings.length} warning(s), ${notes.length} note(s).`);
+  console.log(`PASSED: 0 hard errors, ${notes.length} note(s).`);
   process.exit(0);
 }

@@ -14,9 +14,12 @@
 
 import { wingetCatalogNote } from "./launch-facts";
 
-/** Canonical source-build install. Crates.io is not used for distribution. */
-export const INSTALL_COMMAND =
-  "cargo install --git https://github.com/Ryan-AI-Studios/Ledgerful --bin ledgerful";
+export const SOURCE_TOOLCHAIN_URL =
+  "https://github.com/Ryan-AI-Studios/Ledgerful/blob/main/rust-toolchain.toml";
+
+export const SOURCE_TOOLCHAIN_SETUP = "rustup toolchain install VERSION";
+export const SOURCE_INSTALL_COMMAND =
+  "cargo +VERSION install --git https://github.com/Ryan-AI-Studios/Ledgerful --bin ledgerful --locked";
 
 /** cargo-binstall path (prebuilt when assets match; may compile as fallback). */
 export const BINSTALL_COMMAND =
@@ -64,6 +67,7 @@ export type InstallChannel = {
   summary: string;
   notes?: string;
   prereq?: string;
+  prereqHref?: string;
 };
 
 /**
@@ -124,12 +128,13 @@ export const packageChannels: readonly InstallChannel[] = [
     name: "Cargo (source)",
     scope: "any · full toolchain",
     status: "available",
-    commands: [INSTALL_COMMAND],
+    commands: [SOURCE_INSTALL_COMMAND],
     summary:
-      "Canonical source build from the public GitHub repository. Crates.io is not used for distribution.",
+      `Run ${SOURCE_TOOLCHAIN_SETUP} first. Replace VERSION in each command with the version in the toolchain file.`,
     notes:
-      "Requires Rust 1.85+ via rustup. First build takes several minutes; subsequent installs reuse the cargo cache.",
-    prereq: "Rust 1.85+ (rustup.rs)",
+      "The first build takes several minutes.",
+    prereq: "Rust version pinned in Ledgerful’s toolchain file",
+    prereqHref: SOURCE_TOOLCHAIN_URL,
   },
 ];
 

@@ -1,14 +1,6 @@
 import { artifactPreviews, type ArtifactPreviewId } from "./captured-evidence";
 
-/**
- * Sanitized artifact preview: one real, redacted capture rendered in the same
- * `.terminal-window.annotated` evidence-frame language as `evidence-panel.tsx`
- * (structural border, raised/terminal surface, compact metadata row, real
- * content — never a screenshot or generated image). Use for the verification
- * plan, a signed provenance record, or the evidence-export manifest; the
- * risk-summary preview is the real captured dashboard image instead (see
- * `hero-proof.tsx`), not a text artifact, so it is not a variant here.
- */
+/** Render the typed verification display or an excerpt from the signed sample. */
 export function ArtifactPreview({
   id,
   className,
@@ -31,11 +23,40 @@ export function ArtifactPreview({
         <span />
         <span />
       </div>
-      <pre>
-        {panel.lines.map((line, i) => (
-          <code key={`${id}-${i}`}>{line}</code>
-        ))}
-      </pre>
+      {"summary" in panel ? (
+        <>
+          <section
+            className="terminal-derived"
+            aria-label={panel.summary.label}
+          >
+            <p className="terminal-section-label">{panel.summary.label}</p>
+            <ul className="terminal-derived-list">
+              {panel.summary.lines.map((line, i) => (
+                <li key={`${id}-summary-${i}`}>
+                  <code>{line}</code>
+                </li>
+              ))}
+            </ul>
+          </section>
+          <section
+            className="terminal-excerpt"
+            aria-label={panel.excerpt.label}
+          >
+            <p className="terminal-section-label">{panel.excerpt.label}</p>
+            <pre>
+              {panel.excerpt.lines.map((line, i) => (
+                <code key={`${id}-excerpt-${i}`}>{line}</code>
+              ))}
+            </pre>
+          </section>
+        </>
+      ) : (
+        <pre>
+          {panel.lines.map((line, i) => (
+            <code key={`${id}-${i}`}>{line}</code>
+          ))}
+        </pre>
+      )}
       <div className="terminal-annotation">
         <span className="terminal-caption">{panel.caption}</span>
         <span className="terminal-meta">{panel.sourceLabel}</span>

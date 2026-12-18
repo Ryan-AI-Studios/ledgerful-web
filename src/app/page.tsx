@@ -4,13 +4,13 @@ import Link from "next/link";
 import { ArtifactPreview } from "@/components/artifact-preview";
 import { AudienceRoutes } from "@/components/audience-routes";
 import { EvidencePanel } from "@/components/evidence-panel";
-import { InstallCommand } from "@/components/install-command";
+import { HeroProof } from "@/components/hero-proof";
 import { LegendHashRedirect } from "@/components/legend-hash-redirect";
 import { PageShell } from "@/components/page-shell";
 import { ProofStrip } from "@/components/proof-strip";
 import { SectionHeading } from "@/components/section-heading";
 import { WaitlistForm } from "@/components/waitlist-form";
-import { captureTag } from "@/components/captured-evidence";
+import { captureDashboardUrl, captureDate, captureReceiptUrl, captureRunUrl, captureTag, invoiceChange } from "@/components/captured-evidence";
 import { launchTruth } from "@/lib/content/launch-facts";
 import { pageDescriptions, siteUrl } from "@/lib/content/navigation";
 import { pillars, askCaveat } from "@/lib/content/pillars";
@@ -32,31 +32,54 @@ const softwareApplicationJsonLd: WithContext<SoftwareApplication> = {
   featureList: pillars.map((p) => p.label),
 };
 
-// Real captured URL, same source as hero-proof.tsx (see that file's comment
-// for the full provenance chain). Reused here at a smaller frame for the
-// "what a scan produces" preview grid — same real image, different caption.
-const DASHBOARD_CAPTURE_URL = "http://127.0.0.1:52001/dashboard";
-
-
-function RiskSummaryPreview() {
+function ChangeEvidencePreview() {
   return (
     <figure className="evidence-frame">
       <picture>
-        <source srcSet="/product/dashboard-risk-summary.avif" type="image/avif" />
-        <source srcSet="/product/dashboard-risk-summary.webp" type="image/webp" />
+        <source srcSet="/product/dashboard-change-evidence.avif" type="image/avif" />
+        <source srcSet="/product/dashboard-change-evidence.webp" type="image/webp" />
         <img
           loading="lazy"
           decoding="async"
           className="evidence-frame-media"
-          src="/product/dashboard-risk-summary.webp"
-          alt="Ledgerful local dashboard showing Project Health and Recent Changes for a scanned sample repository, with per-file risk state"
-          width={2560}
-          height={1600}
+          src="/product/dashboard-change-evidence.webp"
+          alt="Ledgerful Change Evidence showing the selected revision and first-parent baseline for the sample invoice-service repo"
+          width={2880}
+          height={1800}
         />
       </picture>
       <figcaption className="evidence-frame-meta">
-        <span className="evidence-frame-caption">Local dashboard receipt</span>
-        <span className="evidence-frame-url">{DASHBOARD_CAPTURE_URL}</span>
+        <span className="evidence-frame-caption">
+          Local dashboard · sample invoice-service repo · {captureDate}
+        </span>
+        <span className="evidence-frame-url">{captureDashboardUrl}</span>
+        <a href="/evidence/dashboard-changes.png" className="inline-link">View raw screenshot</a>
+      </figcaption>
+    </figure>
+  );
+}
+
+function DependencyChangesPreview() {
+  return (
+    <figure className="evidence-frame">
+      <picture>
+        <source srcSet="/product/dashboard-dependency-changes.avif" type="image/avif" />
+        <source srcSet="/product/dashboard-dependency-changes.webp" type="image/webp" />
+        <img
+          loading="lazy"
+          decoding="async"
+          className="evidence-frame-media"
+          src="/product/dashboard-dependency-changes.webp"
+          alt="Ledgerful Change Evidence dependency changes showing the added call from src/invoice.ts to src/discount.ts for the sample invoice-service repo"
+          width={1880}
+          height={814}
+        />
+      </picture>
+      <figcaption className="evidence-frame-meta">
+        <span className="evidence-frame-caption">
+          Dependency changes — added call from src/invoice.ts to src/discount.ts · sample invoice-service repo · {captureDate}
+        </span>
+        <a href="/evidence/dashboard-dependency.png" className="inline-link">View raw screenshot</a>
       </figcaption>
     </figure>
   );
@@ -79,7 +102,7 @@ export default function Home() {
             uploading source code by default.
           </p>
           <div className="hero-actions hero-actions--primary hero-actions--with-release">
-            <InstallCommand />
+            <Link className="button-primary" href="/install">Install Ledgerful</Link>
             <Link className="button-secondary" href="/architecture">
               See how it works
             </Link>
@@ -91,6 +114,9 @@ export default function Home() {
               </span>
             </div>
           </div>
+        </section>
+        <section aria-label="Change impact scan and local dashboard">
+          <HeroProof />
         </section>
       </div>
 
@@ -119,7 +145,7 @@ export default function Home() {
       </section>
 
       <section className="content-band" id="sample-receipt" aria-label="Sample signed provenance receipt">
-        <p className="hero-visual-label">Sample signed receipt</p>
+        <p className="hero-visual-label">Signed sample receipt · July 2026</p>
         <ArtifactPreview id="provenanceRecord" className="hero-visual-frame" />
       </section>
 
@@ -170,27 +196,38 @@ export default function Home() {
           an export packages evidence for offline review.
         </SectionHeading>
         <div className="produces-grid">
-          <article>
-            <h3>Risk summary</h3>
-            <RiskSummaryPreview />
+          <article className="produces-wide">
+            <h3>Change Evidence</h3>
+            <ChangeEvidencePreview />
+          </article>
+          <article className="produces-wide">
+            <h3>Dependency changes</h3>
+            <DependencyChangesPreview />
           </article>
           <article>
-            <h3>Verification plan</h3>
+            <h3>Verification and test results</h3>
             <ArtifactPreview id="verificationPlan" />
           </article>
           <article>
-            <h3>Evidence export</h3>
+            <h3>Evidence export · July 2026 sample</h3>
             <ArtifactPreview id="evidenceExport" />
           </article>
         </div>
         <p className="doc-caption">
-          These artifacts come from a dated {captureTag} run. Try the{" "}
+          In the {captureTag} hosted capture of the sample invoice-service
+          repo, the change modified <code>{invoiceChange.changedFiles.join(", ")}</code>.
+          Change Evidence recorded one added resolved call from{" "}
+          <code>{invoiceChange.addedEdge?.from ?? invoiceChange.callerPath}</code> to{" "}
+          <code>{invoiceChange.addedEdge?.to ?? invoiceChange.calleePath}</code> and{" "}
+          {invoiceChange.unchangedRelationships} unchanged resolved relationships.
+          The capture also planned and ran four verification commands; the{" "}
+          <a href={captureReceiptUrl} className="inline-link">capture receipt</a> and the{" "}
+          <a href={captureRunUrl} className="inline-link">hosted capture run</a> record the
+          same revision. The signed provenance record and export manifest shown above are
+          from the July 2026 sample-soc2 export, not this capture. Follow the{" "}
           <Link href="/docs/dashboard#change-evidence" className="inline-link">
             Change Evidence walkthrough
-          </Link>{" "}
-          to inspect a changed file, a named dependency baseline comparison,
-          a dry-run plan, and an executed verification attempt bound to the
-          same Git revision.
+          </Link>.
         </p>
       </section>
 

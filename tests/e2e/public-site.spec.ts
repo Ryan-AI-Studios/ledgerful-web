@@ -258,10 +258,6 @@ test("primary navigation is active and survives client navigation", async ({ pag
       name: item.label,
       exact: true,
     });
-    if (item.label === "Product") {
-      await expect(link).toHaveAttribute("aria-current", "page");
-      continue;
-    }
     await link.click();
     await expect(page).toHaveURL(new RegExp(`${item.href.replace("/", "\\/")}$`));
     await expect(
@@ -330,23 +326,13 @@ test("homepage relocated evidence panel is visible in the 'how it stays local' s
   await expect(panel).toBeVisible();
 });
 
-test("homepage install command copy button copies the real install command", async ({
-  page,
-  context,
-}) => {
-  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+test("homepage install link opens the guide before offering a source command", async ({ page }) => {
   await page.goto("/");
-  const copyButton = page
-    .locator("#hero")
-    .getByRole("button", { name: "Copy install command" });
-  await copyButton.click();
-  await expect(
-    page.locator("#hero").getByRole("button", { name: "Install command copied" }),
-  ).toBeVisible();
-  const clipboardText = await page.evaluate(() => navigator.clipboard.readText());
-  expect(clipboardText).toBe(
-    "cargo install --git https://github.com/Ryan-AI-Studios/Ledgerful --bin ledgerful",
-  );
+  const hero = page.locator("#hero");
+  await expect(hero.getByRole("button", { name: "Copy install command" })).toHaveCount(0);
+  await hero.getByRole("link", { name: "Install Ledgerful" }).click();
+  await expect(page).toHaveURL(/\/install$/);
+  await expect(page.getByText("rustup toolchain install VERSION", { exact: true })).toBeVisible();
 });
 
 // WEB-0022 — homepage narrative structure: one h1, then h2s in the exact
@@ -896,6 +882,9 @@ test("theme controls expose visible keyboard focus", async ({ page }) => {
 test("mobile header visual order matches keyboard order", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await page.goto("/");
+  // 0672: at compact widths the theme toggle lives in the Menu panel, which is
+  // closed by default. Open it with the native summary before reading order.
+  await page.locator("summary.site-menu-toggle").click();
   // ThemeToggle hydrates client-side (it renders a placeholder until mount);
   // wait for the real control before reading DOM order so this assertion
   // doesn't race the homepage's client-side hydration under load.
@@ -928,6 +917,9 @@ test("mobile header visual order matches keyboard order", async ({ page }) => {
 test("every primary navigation link is visible at 320px", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 800 });
   await page.goto("/");
+  // 0672: at compact widths the theme toggle lives in the Menu panel, which is
+  // closed by default. Open it with the native summary before reading order.
+  await page.locator("summary.site-menu-toggle").click();
 
   const visibility = await page.locator(".site-nav a").evaluateAll((links) =>
     links.map((link) => {
@@ -936,6 +928,7 @@ test("every primary navigation link is visible at 320px", async ({ page }) => {
         label: link.textContent?.trim(),
         left: rect.left,
         right: rect.right,
+        width: rect.width,
         viewportWidth: document.documentElement.clientWidth,
       };
     }),
@@ -947,6 +940,7 @@ test("every primary navigation link is visible at 320px", async ({ page }) => {
     expect(link.right, `${link.label} ends outside the viewport`).toBeLessThanOrEqual(
       link.viewportWidth,
     );
+    expect(link.width, `${link.label} has no rendered width`).toBeGreaterThan(0);
   }
 });
 
@@ -1109,7 +1103,7 @@ test("install page documents live package managers including winget (0051)", asy
     "cargo binstall --git https://github.com/Ryan-AI-Studios/Ledgerful",
   );
   expect(bodyText).toContain(
-    "cargo install --git https://github.com/Ryan-AI-Studios/Ledgerful --bin ledgerful",
+    "cargo +VERSION install --git https://github.com/Ryan-AI-Studios/Ledgerful --bin ledgerful --locked",
   );
   expect(bodyText).toContain("scoop install ledgerful");
   expect(bodyText).toContain(
@@ -1168,7 +1162,7 @@ test("install page copy button ships server-rendered disabled — no dead UI whe
   await context.close();
 });
 
-test("install page copy button becomes enabled after hydration and copies the real install command", async ({
+test("install page copies only the locked source command in the hero and source card", async ({
   page,
   context,
 }) => {
@@ -1184,9 +1178,30 @@ test("install page copy button becomes enabled after hydration and copies the re
     page.locator(".install-command--expanded").getByRole("button", { name: "Install command copied" }),
   ).toBeVisible();
 
-  const clipboardText = await page.evaluate(() => navigator.clipboard.readText());
-  expect(clipboardText).toBe(
-    "cargo install --git https://github.com/Ryan-AI-Studios/Ledgerful --bin ledgerful",
+  const expected = "cargo +VERSION install --git https://github.com/Ryan-AI-Studios/Ledgerful --bin ledgerful --locked";
+  const readClipboard = () => page.evaluate(() => navigator.clipboard.readText());
+  const writeClipboard = (text: string) =>
+    page.evaluate((value) => navigator.clipboard.writeText(value), text);
+  expect(await readClipboard()).toBe(expected);
+  const sourceCard = page.locator('[data-channel="cargo-source"]');
+  await expect(sourceCard.getByRole("link")).toHaveAttribute(
+    "href",
+    "https://github.com/Ryan-AI-Studios/Ledgerful/blob/main/rust-toolchain.toml",
+  );
+  await expect(sourceCard.getByRole("link")).toHaveAttribute("target", "_blank");
+  await expect(sourceCard.getByRole("link")).toHaveAttribute("rel", "noopener noreferrer");
+  const sentinel = "ledgerful-clipboard-sentinel";
+  await writeClipboard(sentinel);
+  expect(await readClipboard()).toBe(sentinel);
+  await sourceCard.getByRole("button", { name: "Copy command for Cargo (source)" }).click();
+  await expect(sourceCard.getByRole("button", { name: "Copied for Cargo (source)" })).toBeVisible();
+  expect(await readClipboard()).toBe(expected);
+
+  await page.getByRole("link", { name: "Cargo source-install instructions" }).click();
+  await expect(page).toHaveURL(/\/docs\/cli#cargo-source$/);
+  await expect(page.locator("#cargo-source")).toBeVisible();
+  await expect(page.locator("pre code").filter({ hasText: expected })).toHaveText(
+    `rustup toolchain install VERSION\n${expected}`,
   );
 });
 

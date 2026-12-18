@@ -1339,6 +1339,15 @@ test("trust page states default Ed25519 signing and the public ledger limits", a
   await expect(body).not.toContainText(/bypass-proof/i);
 });
 
+test("the CLI guide describes audit as a change activity report", async ({ page }) => {
+  await page.goto("/docs/cli");
+  const example = page.locator("pre code").filter({ hasText: "ledgerful audit" });
+  await expect(example).toContainText(
+    /# See how often changes are recorded and which files change most\s+ledgerful audit/,
+  );
+  await expect(example).not.toContainText(/full audit of the ledger/i);
+});
+
 test("docs/releases and docs/cli describe ledgerful doctor from the captured report", async ({ page }) => {
   for (const route of ["/docs/releases", "/docs/cli"]) {
     await page.goto(route);

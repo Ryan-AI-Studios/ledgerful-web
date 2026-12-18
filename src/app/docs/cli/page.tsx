@@ -218,7 +218,7 @@ ledgerful scan --base-ref main
 # Scan with JSON output and an impact flag
 ledgerful scan --base-ref main --impact --json
 
-# Run a full audit of the ledger
+# See how often changes are recorded and which files change most
 ledgerful audit
 
 # Start the local dashboard daemon

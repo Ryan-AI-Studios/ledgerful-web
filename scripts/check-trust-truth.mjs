@@ -14,8 +14,21 @@ function readHtml(route) {
 
 const trustHtmlRaw = readHtml("/trust");
 const securityHtmlRaw = readHtml("/docs/security");
+const publicLedgerHtmlRaw = readHtml("/docs/public-ledger");
 const trustLower = trustHtmlRaw.toLowerCase();
 const securityLower = securityHtmlRaw.toLowerCase();
+function plainText(html) {
+  return html
+    .replace(/<script[\s\S]*?<\/script>/gi, " ")
+    .replace(/<style[\s\S]*?<\/style>/gi, " ")
+    .replace(/<!--[\s\S]*?-->/g, " ")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/&[a-z#0-9]+;/gi, " ")
+    .replace(/\s+/g, " ")
+    .toLowerCase();
+}
+const trustText = plainText(trustHtmlRaw);
+const publicLedgerText = plainText(publicLedgerHtmlRaw);
 const failures = [];
 
 // Assertions that must hold on the concise /trust landing page.
@@ -50,6 +63,89 @@ if (!trustLower.includes("sha-256") && !trustLower.includes("checksum")) {
 }
 if (!trustLower.includes("responsible disclosure")) {
   failures.push('Assert 6 FAIL: "responsible disclosure" not found on /trust');
+}
+
+// Assert 6b: signing is default-on Ed25519 and verify --signatures reports UNSIGNED.
+if (!trustText.includes("signed with ed25519 by default")) {
+  failures.push(
+    'Assert 6b FAIL: /trust must say entries are signed with Ed25519 by default',
+  );
+}
+if (!trustText.includes("unsigned") || !trustLower.includes("verify --signatures")) {
+  failures.push(
+    'Assert 6b FAIL: /trust must say ledgerful verify --signatures marks an unsigned entry as UNSIGNED',
+  );
+}
+for (const oldClaim of [
+  "every ledger entry is ed25519-signed",
+  "each ledger entry is ed25519-signed",
+  "every entry carries",
+  "every entry is signed",
+  "honesty fence",
+  "honest fence",
+]) {
+  if (trustText.includes(oldClaim)) {
+    failures.push(`Assert 6b FAIL: old wrong claim "${oldClaim}" returned on /trust`);
+  }
+}
+for (const [route, text] of [
+  ["/trust", trustText],
+  ["/docs/public-ledger", publicLedgerText],
+]) {
+  for (const phrase of [
+    "signed with ed25519 by default",
+    "if signing fails and signing is not required",
+    "recorded without a signature",
+    "signed version 1 entries",
+    "entry without a signature is not verified",
+  ]) {
+    if (!text.includes(phrase)) {
+      failures.push(`Assert 6b FAIL [${route}]: signing qualification "${phrase}" missing`);
+    }
+  }
+  for (const oldClaim of [
+    "every entry carries",
+    "every entry is signed",
+    "every ledger entry is ed25519-signed",
+    "each ledger entry is ed25519-signed",
+  ]) {
+    if (text.includes(oldClaim)) {
+      failures.push(`Assert 6b FAIL [${route}]: old wrong claim "${oldClaim}" returned`);
+    }
+  }
+}
+
+// Assert 6c: public ledger counts come from the published entries and keep the limits.
+{
+  const ledgerEntries = readFileSync(
+    join(process.cwd(), "public", "ledger", "entries.ndjson"),
+    "utf8",
+  )
+    .split("\n")
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .map((line) => JSON.parse(line));
+  let version1 = 0;
+  let version2 = 0;
+  for (const entry of ledgerEntries) {
+    const version = entry.sig_version == null ? 1 : Number(entry.sig_version);
+    if (Number.isFinite(version) && version >= 2) version2 += 1;
+    else version1 += 1;
+  }
+  for (const phrase of [
+    `${ledgerEntries.length} entries`,
+    `${version1} version 1 entries`,
+    `${version2} version 2 entries`,
+    "editorial snapshot",
+    "cannot be fully checked from the public copy because some signed fields are removed",
+    "does not check the downloaded bundle",
+    "that no entry is missing",
+    "compare the key through another channel",
+  ]) {
+    if (!trustText.includes(phrase)) {
+      failures.push(`Assert 6c FAIL: /trust public ledger copy is missing "${phrase}"`);
+    }
+  }
 }
 
 // Assert 14: banned terms must not appear on either trust/security page.

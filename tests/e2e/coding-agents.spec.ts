@@ -185,6 +185,13 @@ test("0666 /docs/mcp states that verify_plan predicts the plan and runs nothing"
   );
 });
 
+test("0666 /docs/mcp describes the repository root without layout.root", async ({ page }) => {
+  await page.goto("/docs/mcp");
+  const body = page.locator("body");
+  await expect(body).toContainText("reads the repository root from the current working directory");
+  await expect(body).not.toContainText("layout.root");
+});
+
 for (const width of [320, 375] as const) {
   test(`0666 /docs/coding-agents fits and its wide tables scroll by keyboard at ${width}px`, async ({
     page,

@@ -22,6 +22,7 @@ import { buildChangeExample } from "@/lib/change-example";
 import { readVerifyExecutedSha256 } from "@/lib/change-example-file";
 import { codingAgentsCheck, codingAgentsRule } from "@/lib/content/coding-agents";
 import { launchTruth } from "@/lib/content/launch-facts";
+import { getPublicLedgerVersionCounts } from "@/lib/content/public-ledger";
 import { pageDescriptions, siteUrl } from "@/lib/content/navigation";
 import { pillars } from "@/lib/content/pillars";
 import invoiceCapture from "../../public/evidence/invoice-capture.json";
@@ -121,6 +122,7 @@ export default function Home() {
   const { release, repository } = launchTruth.facts;
   const passedSteps = codingAgentsCheck.verify.totals.passedSteps;
   const checkExitCode = codingAgentsCheck.check.exitCode;
+  const ledgerCounts = getPublicLedgerVersionCounts();
 
   return (
     <PageShell>
@@ -365,16 +367,23 @@ export default function Home() {
           <Link href="/ledger" className="inline-link">
             /ledger
           </Link>
-          . Some entries cannot be fully checked from the public copy, because it
-          leaves out some signed details.
+          . The public copy has {ledgerCounts.total} entries:{" "}
+          {ledgerCounts.version1} version 1 entries and {ledgerCounts.version2}{" "}
+          version 2 entries. Entries are signed with Ed25519 by default. If
+          signing fails and signing is not required, the entry is recorded
+          without a signature. The browser can fully check all signed version 1
+          entries. The {ledgerCounts.version2} version 2 entries cannot be fully
+          checked from the public copy because some signed fields are removed. An
+          entry without a signature is not verified.
         </SectionHeading>
       </section>
 
-      {/* Waitlist / launch updates */}
+      {/* Waitlist / product updates */}
       <section className="content-band" id="waitlist">
-        <SectionHeading title="Get launch updates">
-          Ledgerful {release.tag} is available today. If you want launch announcements
-          and changelog updates, leave your email.{" "}
+        <SectionHeading title="Get product updates">
+          Ledgerful {release.tag} is available now. You do not need to sign up to
+          use it. If you want product updates and changelog announcements, leave
+          your email.{" "}
           <Link href="/waitlist" className="inline-link">
             Open the full form
           </Link>

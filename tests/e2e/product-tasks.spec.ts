@@ -3,9 +3,12 @@ import path from "node:path";
 import { expect, test } from "./fixtures";
 import { docTopics } from "../../src/lib/content/docs";
 import { mcpTools } from "../../src/lib/content/docs-pages";
+import { featureStates } from "../../src/lib/content/features";
 import { pillars } from "../../src/lib/content/pillars";
+import { matrixGroups } from "../../src/lib/content/pricing";
 import { indexableRoutes } from "../../src/lib/content/routes";
 import { pillarSentences, productGroups } from "../../src/lib/content/product-tasks";
+import { trustDataFlows } from "../../src/lib/content/trust";
 
 const groupOrder = ["explore", "understand", "review", "verify", "remember", "integrate"];
 
@@ -50,7 +53,7 @@ const installPathIds = [
 ];
 
 // Outcome 3: held (32 rows). 27 are routed to this track with an unresolved public claim status;
-// 5 are guide rows whose status label the site has not settled.
+// 5 are guide rows held pending a separate command-level review.
 const held: Record<string, { reason: string; ids: string[] }> = {
   graph: {
     reason:
@@ -74,7 +77,7 @@ const held: Record<string, { reason: string; ids: string[] }> = {
   },
   "team-sync-status": {
     reason:
-      "The site labels team sync Beta in the docs, features, home, architecture and sync pages and Available in the editions matrix; released help says Available - opt-in shared-folder v1. Held until the owner chooses (plan owner question 3).",
+      "Local team sync carries the owner's Beta label on the public site (ledgerful-team-sync-label A). These command rows stay held in a separate command-level review. The released CLI help labels sync Available - opt-in shared-folder v1, and the product entry lists no commands.",
     ids: ["cli.sync.init", "cli.sync.run", "cli.sync.status", "cli.sync.verify", "cli.sync.log"],
   },
   "index-modes": {
@@ -113,8 +116,8 @@ const held: Record<string, { reason: string; ids: string[] }> = {
   },
 };
 
-// Topics whose status label the site gives two ways. They stay off the page until the owner decides.
-const contestedTopics = ["Local team sync"];
+// Local team sync carries the owner's Beta label (ledgerful-team-sync-label A).
+const betaTopics: Record<string, "beta"> = { "Local team sync": "beta" };
 
 const entries = productGroups.flatMap((group) => group.entries);
 
@@ -159,8 +162,7 @@ test("0680 every source resolves and every entry points at its own guide", () =>
     const topic = docTopics.find((candidate) => candidate.title === entry.topic);
     expect(topic, `${entry.id}: missing docs topic ${entry.topic}`).toBeDefined();
     expect(topic?.href, `${entry.id}: topic has no guide`).toBeDefined();
-    expect(contestedTopics, `${entry.id}: topic status is contested, see plan owner question 3`).not.toContain(entry.topic);
-    expect(topic?.maturity, `${entry.id}: only available topics are shown without an owner decision`).toBe("available");
+    expect(topic?.maturity, `${entry.id}: unexpected maturity for ${entry.topic}`).toBe(betaTopics[entry.topic] ?? "available");
     const linkedRoutes = entry.links.map((link) => link.href.split("#")[0]);
     expect(linkedRoutes, `${entry.id} does not link its topic guide`).toContain(topic?.href);
 
@@ -176,6 +178,63 @@ test("0680 every source resolves and every entry points at its own guide", () =>
       expect(source.sentence ?? 0, `${entry.id}: sentence index`).toBeLessThan(sentences.length);
     }
   }
+});
+
+test("0680 Local team sync shared statuses stay Beta", () => {
+  expect(docTopics.find((topic) => topic.title === "Local team sync")?.maturity).toBe("beta");
+  expect(featureStates.find((feature) => feature.name === "Local team sync foundation")?.maturity).toBe(
+    "beta",
+  );
+  const syncRow = matrixGroups
+    .flatMap((group) => group.rows)
+    .find((row) => row.feature === "Local team sync (opt-in)");
+  expect(syncRow?.cells.map((cell) => cell?.maturity)).toEqual(["beta", "beta", "beta", "beta"]);
+  expect(syncRow?.cells.map((cell) => cell?.deployment)).toEqual([
+    "runs-locally",
+    "runs-locally",
+    "runs-locally",
+    "runs-locally",
+  ]);
+  expect(trustDataFlows.find((flow) => flow.title === "Local sync (dir://)")?.maturity).toBe("beta");
+});
+
+test("0680 Local team sync renders Beta on product, docs, security, and editions", async ({
+  page,
+}) => {
+  const expected = "Beta · Runs locally";
+
+  await page.goto("/product");
+  await expect(page.locator("#team-sync .status-pill")).toHaveText(expected);
+
+  await page.goto("/docs");
+  const docsCard = page.locator("a.doc-card-link").filter({
+    has: page.getByRole("heading", { level: 3, name: "Local team sync", exact: true }),
+  });
+  await expect(docsCard).toHaveCount(1);
+  await expect(docsCard.locator(".status-pill")).toHaveText(expected);
+
+  await page.goto("/docs/sync");
+  await expect(page.locator(".page-hero .status-pill")).toHaveText(expected);
+
+  await page.goto("/docs/security");
+  const flow = page.locator("#data-flow article").filter({
+    has: page.getByRole("heading", { level: 3, name: "Local sync (dir://)", exact: true }),
+  });
+  await expect(flow).toHaveCount(1);
+  await expect(flow.locator(".status-pill")).toHaveText(expected);
+
+  await page.goto("/editions");
+  const row = page.getByRole("row").filter({
+    has: page.getByRole("rowheader", { name: "Local team sync (opt-in)", exact: true }),
+  });
+  await expect(row).toHaveCount(1);
+  await expect(row.locator("td .status-pill")).toHaveCount(4);
+  await expect(row.locator("td .status-pill")).toHaveText([expected, expected, expected, expected]);
+  const item = page.locator(".available-today-list li").filter({
+    hasText: "Local team sync foundation",
+  });
+  await expect(item).toHaveCount(1);
+  await expect(item.locator(".status-pill")).toHaveText(expected);
 });
 
 test("0680 the outcome record is internally consistent (a record check, not an evidence check)", () => {

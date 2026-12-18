@@ -25,8 +25,9 @@ export type PublicLedgerEntry = {
   prev_hash: string | null;
   /**
    * Signature codec version from engine export allowlist v2+.
-   * `1` / missing = legacy five-field offline verify;
-   * `>=2` = full provenance (redacted offline — honesty fence).
+   * `1` / missing = version 1, five-field offline check;
+   * `>=2` = version 2, cannot be fully checked from the public copy because
+   * some signed fields are removed.
    */
   sig_version?: number;
 };
@@ -197,4 +198,24 @@ export function getPublicLedgerChainHead(): PublicLedgerChainHead | null {
 
 export function getPublicLedgerEntryByTxId(txId: string): PublicLedgerEntry | undefined {
   return getPublicLedgerEntries().find((entry) => entry.tx_id === txId);
+}
+
+/** Signature version used by the browser verifier (missing means version 1). */
+export function publicLedgerEntryVersion(entry: PublicLedgerEntry): number {
+  if (entry.sig_version == null) return 1;
+  const version = Number(entry.sig_version);
+  return Number.isFinite(version) ? version : 1;
+}
+
+/** Counts computed from the published entries at build time. */
+export function getPublicLedgerVersionCounts(
+  entries: PublicLedgerEntry[] = getPublicLedgerEntries(),
+): { total: number; version1: number; version2: number } {
+  let version1 = 0;
+  let version2 = 0;
+  for (const entry of entries) {
+    if (publicLedgerEntryVersion(entry) >= 2) version2 += 1;
+    else version1 += 1;
+  }
+  return { total: entries.length, version1, version2 };
 }

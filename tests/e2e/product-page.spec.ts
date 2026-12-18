@@ -99,11 +99,19 @@ test("0680 /product states availability for every entry, taken from its docs top
   );
   for (let index = 0; index < entryCount; index += 1) {
     const pill = rows.nth(index).locator(".status-pill");
+    const topic = docTopics.find((candidate) => candidate.title === productGroups.flatMap((group) => group.entries)[index].topic);
     await expect(pill).toHaveCount(1);
     await expect(pill).toHaveText(expected[index]);
-    await expect(pill).not.toHaveText(/Beta|Planned/);
+    if (topic?.maturity === "beta") {
+      await expect(pill).toContainText("Beta");
+    } else {
+      await expect(pill).not.toHaveText(/Beta|Planned/);
+    }
   }
-  await expect(page.locator("#team-sync")).toHaveCount(0);
+  const teamSync = page.locator("#team-sync");
+  await expect(teamSync).toHaveCount(1);
+  await expect(teamSync.locator(".status-pill")).toHaveText("Beta · Runs locally");
+  await expect(teamSync.locator('a[href="/docs/sync"]')).toBeVisible();
   await expect(page.locator("#ask-repository")).toContainText("If you select a configured cloud model");
 });
 

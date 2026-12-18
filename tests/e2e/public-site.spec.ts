@@ -922,7 +922,7 @@ const homepageH2Order = [
   "Local by default",
   "Start where you sit",
   "See the public ledger",
-  "Get launch updates",
+  "Get product updates",
   "Install now, or read the docs first",
 ];
 
@@ -1182,7 +1182,17 @@ test("homepage serves the review hero, example facts and links without JavaScrip
     );
     await expect(page.locator("#audience #capabilities")).toBeVisible();
     await expect(page.locator("#public-ledger-proof")).toContainText(
-      "Some entries cannot be fully checked from the public copy",
+      "The browser can fully check all signed version 1 entries",
+    );
+    await expect(page.locator("#public-ledger-proof")).toContainText(
+      "Entries are signed with Ed25519 by default",
+    );
+    await expect(page.locator("#public-ledger-proof")).toContainText(
+      "An entry without a signature is not verified",
+    );
+    await expect(page.locator("#public-ledger-proof")).not.toContainText("Every entry carries");
+    await expect(page.locator("#public-ledger-proof")).toContainText(
+      "version 2 entries cannot be fully checked from the public copy because some signed fields are removed",
     );
     await page.locator("#hero").getByRole("link", { name: "See an example change" }).click();
     await expect(page).toHaveURL(/\/docs\/change-review$/);
@@ -1325,6 +1335,53 @@ test("trust disclosure and license sections reflect resolved state", async ({ pa
   await expect(page.locator("#license")).toContainText("in force");
 });
 
+test("trust page states default Ed25519 signing and the public ledger limits", async ({ page }) => {
+  await page.goto("/trust");
+  const body = page.locator("body");
+  await expect(body).toContainText("Entries are signed with Ed25519 by default");
+  await expect(body).toContainText(
+    "If signing fails and signing is not required, the entry is recorded without a signature.",
+  );
+  await expect(body).toContainText("UNSIGNED");
+  await expect(body).toContainText("editorial snapshot");
+  await expect(body).toContainText("signed version 1 entries");
+  await expect(body).toContainText("An entry without a signature is not verified.");
+  await expect(body).toContainText("does not check the downloaded bundle");
+  await expect(body).toContainText("December 18, 2026");
+  await expect(body).not.toContainText("Every ledger entry is Ed25519-signed");
+  await expect(body).not.toContainText("Every entry carries");
+  await expect(body).not.toContainText(/bypass-proof/i);
+});
+
+test("the CLI guide describes audit as a change activity report", async ({ page }) => {
+  await page.goto("/docs/cli");
+  const example = page.locator("pre code").filter({ hasText: "ledgerful audit" });
+  await expect(example).toContainText(
+    /# See how often changes are recorded and which files change most\s+ledgerful audit/,
+  );
+  await expect(example).not.toContainText(/full audit of the ledger/i);
+});
+
+test("docs/releases and docs/cli describe ledgerful doctor from the captured report", async ({ page }) => {
+  for (const route of ["/docs/releases", "/docs/cli"]) {
+    await page.goto(route);
+    const body = page.locator("body");
+    for (const phrase of [
+      "environment",
+      "tools",
+      "paths",
+      "model backend",
+      "native graph",
+      "index health",
+      "optional accelerators",
+      "check the output before you share it",
+    ]) {
+      await expect(body, `${route}: ${phrase}`).toContainText(new RegExp(phrase, "i"));
+    }
+    await expect(body).not.toContainText(/daemon reachability|key pair presence|verifies daemon, ledger, and key state|safe to share/i);
+  }
+});
+
 test("trust inline links are distinguishable without color alone", async ({ page }) => {
   await page.goto("/trust");
   const links = page.locator("a.inline-link:visible");
@@ -1387,6 +1444,9 @@ test("trust policy-as-code section states honest limit and base-branch constrain
   await expect(section).toContainText("declared");
   await expect(section).toContainText("presented");
   await expect(section).toContainText("base branch");
+  await expect(section).toContainText("A pull request cannot change the policy it is checked against");
+  await expect(section).toContainText("protect the workflow and make the check required");
+  await expect(section).not.toContainText(/bypass-proof/i);
   await expect(section.getByRole("link", { name: /policy check docs/i })).toBeVisible();
 });
 
@@ -1402,6 +1462,9 @@ test("docs/policy-check documents rules, permissions, and machine contract", asy
   await expect(page.locator("body")).toContainText("base branch");
   await expect(page.locator("body")).toContainText("declared");
   await expect(page.locator("body")).toContainText("presented");
+  await expect(page.locator("body")).toContainText("A pull request cannot change the policy it is checked against");
+  await expect(page.locator("body")).toContainText("protect the workflow and make the check required");
+  await expect(page.locator("body")).not.toContainText(/bypass-proof/i);
 });
 
 // Track 0070 DoD-5 — golden-path proof loop page
@@ -1421,17 +1484,24 @@ test("docs/golden-path shows two clocks, crypto commands, honesty, and commercia
   await expect(page.locator("body")).toContainText("T_proof");
   await expect(page.locator("body")).toContainText("T_first");
   await expect(page.locator("body")).toContainText("5.31");
+  await expect(page.locator("body")).toContainText("12.92");
+  await expect(page.locator("body")).toContainText("2026-07-21");
+  await expect(page.locator("body")).toContainText("Windows x64");
+  await expect(page.locator("body")).toContainText("Never average them");
   await expect(page.locator("body")).toContainText("CRYPTO VALID");
   await expect(page.locator("body")).toContainText("CLI-only");
   await expect(page.locator("body")).toContainText("disposable");
   await expect(page.locator("body")).toContainText("observe");
+  await expect(page.locator("body")).not.toContainText("Honesty (load-bearing)");
+  await expect(page.locator("body")).not.toContainText("Skeptic exit-criteria");
   await expect(page.getByRole("link", { name: /install ledgerful/i })).toBeVisible();
   await expect(
     page.getByRole("link", { name: /request commercial license/i }),
   ).toBeVisible();
   await expect(page.getByRole("link", { name: /open public ledger/i })).toBeVisible();
-  // Skeptic checklist section
-  await expect(page.locator("#skeptic-checklist")).toBeVisible();
+  // What you should see checklist
+  await expect(page.locator("#what-you-should-see")).toBeVisible();
+  await expect(page.locator("#what-you-should-see")).toContainText("What you should see");
   // Keyboard: install CTA is focusable
   await page.getByRole("link", { name: /install ledgerful/i }).focus();
   await expect(page.getByRole("link", { name: /install ledgerful/i })).toBeFocused();
@@ -2264,8 +2334,12 @@ test("waitlist page renders the interest-capture form with one email field", asy
   await page.goto("/waitlist");
 
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-    "Get launch updates",
+    "Get product updates",
   );
+  await expect(page.locator(".page-hero")).toContainText(
+    "Ledgerful is available now. You do not need to sign up to use it.",
+  );
+  await expect(page.locator("body")).toContainText("Double opt-in");
 
   const emailInput = page.getByLabel("Email address");
   await expect(emailInput).toBeVisible();
@@ -2420,7 +2494,7 @@ test("homepage includes a waitlist section with a link to /waitlist", async ({
 
 // ── Track 0045 Public Ledger page tests ────────────────────────────────────────
 
-test("public ledger index renders h1, honest ceiling, entry table, and verify link", async ({
+test("public ledger index renders h1, what this does not show, entry table, and verify link", async ({
   page,
 }) => {
   await page.goto("/ledger");
@@ -2432,6 +2506,40 @@ test("public ledger index renders h1, honest ceiling, entry table, and verify li
   await expect(
     page.locator("a").filter({ hasText: /verify entries/i }).first(),
   ).toBeVisible();
+  const body = page.locator("body");
+  await expect(body).toContainText("editorial snapshot");
+  await expect(body).toContainText("Entries are signed with Ed25519 by default");
+  await expect(body).toContainText(
+    "If signing fails and signing is not required, the entry is recorded without a signature.",
+  );
+  await expect(body).toContainText("The browser can fully check signed version 1 entries");
+  await expect(body).toContainText("An entry without a signature is not verified.");
+  await expect(body).toContainText("version 2 entries cannot be fully checked from the public copy because some signed fields are removed");
+  await expect(body).toContainText("checks the ledger of the repository you run it in");
+  await expect(body).toContainText("does not check the downloaded bundle");
+  await expect(body).toContainText("that no entry is missing");
+  await expect(body).toContainText("compare the key through another channel");
+  await expect(body).not.toContainText("Every entry carries");
+});
+
+test("docs/public-ledger qualifies default signing and keeps the v1 and v2 limits", async ({ page }) => {
+  await page.goto("/docs/public-ledger");
+  const body = page.locator("body");
+  await expect(body).toContainText("editorial snapshot");
+  await expect(body).toContainText("Entries are signed with Ed25519 by default.");
+  await expect(body).toContainText(
+    "If signing fails and signing is not required, the entry is recorded without a signature.",
+  );
+  await expect(body).toContainText(
+    "The browser can fully check signed version 1 entries over the published five fields.",
+  );
+  await expect(body).toContainText("An entry without a signature is not verified.");
+  await expect(body).toContainText(
+    "version 2 entries cannot be fully checked from the public copy because some signed fields are removed",
+  );
+  await expect(body).toContainText("does not check the downloaded bundle");
+  await expect(body).not.toContainText("Every entry carries");
+  await expect(body).not.toContainText("Every ledger entry is Ed25519-signed");
 });
 
 test("public ledger entry page renders entry details", async ({ page }) => {
@@ -2442,6 +2550,13 @@ test("public ledger entry page renders entry details", async ({ page }) => {
   await expect(page.locator(".ledger-detail-list")).toContainText("tx_id");
   await expect(page.locator(".ledger-detail-list")).toContainText("Signature");
   await expect(page.locator(".ledger-detail-list")).toContainText("Public key");
+  const body = page.locator("body");
+  await expect(body).toContainText("Signature version");
+  await expect(body).toContainText(
+    "This entry is version 1. If it carries a signature, the browser runs the full Ed25519 check offline. An entry without a signature is not verified.",
+  );
+  await expect(body).toContainText("Entries are signed with Ed25519 by default");
+  await expect(body).toContainText("does not check the downloaded bundle");
 });
 
 test("public ledger entry page verifier button is present and clickable", async ({ page }) => {
@@ -2488,7 +2603,7 @@ test("public ledger offline verifier page loads and has verify controls", async 
   test.setTimeout(180_000);
   await page.goto("/ledger/verifier.html");
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-  // 0072 honesty fence: v1 offline; v2 not re-verified offline.
+  // public/ledger/verifier.html is byte-identical and keeps its v1/v2 limit text.
   await expect(page.locator("body")).toContainText(/Honesty fence/i);
   await expect(page.locator("body")).toContainText(
     /not.*re-verified offline|ledgerful verify --signatures/i,

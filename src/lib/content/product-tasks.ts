@@ -281,7 +281,7 @@ export const productGroups: ProductGroup[] = [
     question: "How do I connect it to my tools?",
     intro: {
       text: "Connect AI assistants and CI to the local engine.",
-      basis: "src/app/docs/page.tsx:39, Integrate group description, with its team-sync clause left out while that status is undecided",
+      basis: "src/app/docs/page.tsx:41, Integrate group description, with its team-sync clause left out because Local team sync has its own entry below",
     },
     entries: [
       {
@@ -310,6 +310,15 @@ export const productGroups: ProductGroup[] = [
         commands: [],
         links: [{ href: "/docs/github-action", label: "Open the GitHub Action guide" }],
         capabilityIds: ["integration.github-action"],
+      },
+      {
+        id: "team-sync",
+        task: "Sync a team through a shared folder",
+        topic: "Local team sync",
+        summary: { kind: "topic", title: "Local team sync" },
+        commands: [],
+        links: [{ href: "/docs/sync", label: "Open the local team sync guide" }],
+        capabilityIds: [],
       },
     ],
   },

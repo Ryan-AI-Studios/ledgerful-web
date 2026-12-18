@@ -271,8 +271,9 @@ export default function InstallPage() {
         aria-label="Package managers and prebuilt installs"
       >
         <SectionHeading title="Package managers and prebuilt installs">
-          Live channels install a real release binary (or a source build). Only
-          verified public packages show install commands — no fabricated paths.
+          These package managers install a real release binary, or you can use
+          a source build. Only verified public packages show install commands,
+          so every listed command points to a real package.
         </SectionHeading>
         <div className="install-channel-grid">
           {packageChannels.map((channel) => (
@@ -406,7 +407,7 @@ export default function InstallPage() {
         <div className="step-block">
           <div className="step-head">
             <span className="step-index">01 · INSTALL CLI</span>
-            <h2>Pick a live channel and install the binary.</h2>
+            <h2>Pick a package manager or installer and install the binary.</h2>
           </div>
           <div className="step-body">
             <p>

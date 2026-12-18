@@ -19,8 +19,8 @@ export const docTopics: DocTopic[] = [
     deployment: "runs-locally",
     pillar: "track",
     summary:
-      "Install the Ledgerful CLI from a release binary or source, then run your first scan to confirm it works.",
-    nextAction: "Build from source or download a release binary; run a smoke test.",
+      "Install the Ledgerful CLI with Homebrew, Scoop, winget, cargo binstall, or a Cargo source build. Then check the install and run your first scan.",
+    nextAction: "Install the CLI, run ledgerful --version, and scan a repository.",
     href: "/docs/cli",
   },
   {
@@ -29,7 +29,7 @@ export const docTopics: DocTopic[] = [
     deployment: "runs-locally",
     pillar: "ask",
     summary:
-      "Find a definition, its uses, or a recorded decision. Search code by name, words or pattern, and search recorded decisions in the signed ledger.",
+      "Find code by name, words, or pattern in the local index, and search recorded decisions in the signed ledger. Includes examples and version-specific limits.",
     nextAction: "Run ledgerful search or ledgerful ledger search.",
     href: "/docs/search",
   },
@@ -39,7 +39,7 @@ export const docTopics: DocTopic[] = [
     deployment: "runs-locally",
     pillar: "assess",
     summary:
-      "Follow one commit in a sample invoice service from the edit to the impact scan, dependency comparison, executed checks and signed record. Shows what remains unknown.",
+      "Follow one commit in a sample invoice service from the edit to the impact scan, dependency comparison, recorded checks, and signed record. Shows what remains unknown.",
     nextAction: "Walk through one change from edit to signed record.",
     href: "/docs/change-review",
   },
@@ -49,7 +49,7 @@ export const docTopics: DocTopic[] = [
     deployment: "runs-locally",
     pillar: "assess",
     summary:
-      "Connect Claude Code or Codex to the MCP server on a sample repository. A recorded local run, with tool calls made by a script, checks a project rule before an edit and the indexed code after it.",
+      "Connect Claude Code or Codex to Ledgerful's MCP server on a sample repository. A recorded local run, with tool calls made by a script, checks a project rule before an edit and the indexed code after it.",
     nextAction: "Connect your coding agent and try the example prompt.",
     href: "/docs/coding-agents",
   },
@@ -59,8 +59,8 @@ export const docTopics: DocTopic[] = [
     deployment: "runs-locally",
     pillar: "prove",
     summary:
-      "Self-guided magic moment: demo --keep → cryptographic VALID (signatures + chain + against-export) → openable DEMO evidence zip. CLI-only; not a compliance verdict.",
-    nextAction: "Run the golden path and check the skeptic exit-criteria.",
+      "Run a disposable demo from an installed binary. It records a signed change with synthetic data, shows cryptographic VALID for signatures, chain, and export binding, and leaves an openable DEMO evidence zip. CLI-only; not a compliance verdict.",
+    nextAction: "Run the golden path and check what you should see.",
     href: "/docs/golden-path",
   },
   {
@@ -69,7 +69,7 @@ export const docTopics: DocTopic[] = [
     deployment: "runs-locally",
     pillar: "track",
     summary:
-      "Open the loopback dashboard and use the public walkthrough to inspect a change, a named baseline comparison, and captured verification attempts for the same revision.",
+      "Start the local dashboard and follow the Change Evidence walkthrough to inspect one change, a named baseline comparison, and captured verification attempts for the same revision.",
     nextAction: "Run the Change Evidence walkthrough.",
     href: "/docs/dashboard",
   },
@@ -78,8 +78,8 @@ export const docTopics: DocTopic[] = [
     maturity: "available",
     deployment: "runs-locally",
     pillar: "ask",
-    summary: `Connect a local MCP server with ${mcpTools.length} tools, including capped change context and advisory architecture proposals. ${launchTruth.facts.mcpPackage.note}`,
-    nextAction: "Install via npx or npm install; configure your MCP client.",
+    summary: `Connect an MCP client to Ledgerful's local stdio server and its ${mcpTools.length} tools, including capped change context and advisory architecture proposals. ${launchTruth.facts.mcpPackage.note}`,
+    nextAction: "Install via npx or npm install, then configure your MCP client.",
     href: "/docs/mcp",
   },
   {
@@ -87,7 +87,8 @@ export const docTopics: DocTopic[] = [
     maturity: "available",
     deployment: "runs-locally",
     pillar: "assess",
-    summary: "Compare observed dependencies before and after a change, assess configured boundaries and cycles, and check what the index can support.",
+    summary:
+      "Compare observed dependencies before and after a change, assess configured boundaries and cycles, and check what the index can support.",
     nextAction: "Inspect dependency evidence and compare a named baseline.",
     href: "/docs/dependency-baselines",
   },
@@ -107,8 +108,8 @@ export const docTopics: DocTopic[] = [
     deployment: "runs-locally",
     pillar: "prove",
     summary:
-      "Local daemon can generate a ZIP with signed manifest, ledger CSV, verification history, and ADRs.",
-    nextAction: "Keep this framed as a local export, not a hosted SOC 2 portal.",
+      "Export a local ZIP from the dashboard with a signed manifest, ledger CSV, verification history, and ADRs for your auditor or reviewer. This is a local export, not a hosted SOC 2 portal.",
+    nextAction: "Export evidence from the local dashboard.",
     href: "/docs/compliance",
   },
   {
@@ -117,7 +118,7 @@ export const docTopics: DocTopic[] = [
     deployment: "runs-locally",
     pillar: "prove",
     summary:
-      "Deep local-first security model: data boundary, token auth, signing and keys, release verification, telemetry schema, threat model, and responsible disclosure.",
+      "Read the full local-first security model: data boundary, token auth, signing and keys, release verification, telemetry schema, threat model, and responsible disclosure.",
     nextAction: "Read the security architecture when reviewing trust posture in depth.",
     href: "/docs/security",
   },
@@ -137,8 +138,8 @@ export const docTopics: DocTopic[] = [
     deployment: "runs-locally",
     pillar: "track",
     summary:
-      "Team sync foundation uses signed/encrypted local-first bundles and dir:// transport.",
-    nextAction: "Document setup and recovery once the product workflow is finalized.",
+      "Write signed, encrypted sync bundles to a shared folder you control with the local dir:// transport. Team sync is Beta, off by default, and opt-in only.",
+    nextAction: "Read how to set up and run local team sync.",
     href: "/docs/sync",
   },
   {
@@ -146,7 +147,7 @@ export const docTopics: DocTopic[] = [
     maturity: "available",
     deployment: "runs-locally",
     pillar: "prove",
-    summary: `Verify the ${launchTruth.facts.release.tag} release binary with its SHA-256 checksum and run the local health report.`,
+    summary: `Verify the ${launchTruth.facts.release.tag} release binary with its SHA-256 checksum, then run ledgerful doctor for an environment and index health report.`,
     nextAction: "Download the release and verify the SHA-256 checksum.",
     href: "/docs/releases",
   },
@@ -156,8 +157,8 @@ export const docTopics: DocTopic[] = [
     deployment: "runs-locally",
     pillar: "prove",
     summary:
-      "Ledgerful's own development ledger, published as a redacted, signed, browser-verifiable bundle at /ledger.",
-    nextAction: "Open the public ledger page to verify entries in your browser.",
+      "Browse an editorial snapshot of Ledgerful's own development ledger, published as a redacted static bundle. Entries are signed with Ed25519 by default. The browser can fully check signed version 1 entries. Version 2 entries cannot be fully checked from the public copy because some signed fields are removed.",
+    nextAction: "Open the public ledger page to check signed version 1 entries in your browser.",
     href: "/docs/public-ledger",
   },
   {
@@ -166,8 +167,8 @@ export const docTopics: DocTopic[] = [
     deployment: "runs-locally",
     pillar: "assess",
     summary:
-      "ledgerful policy check evaluates declared named rules against PR/diff/ledger state and exits nonzero on violation. Offline; base-branch policy is bypass-proof in CI.",
-    nextAction: "Read the rule set, CI permissions model, and honest limits.",
+      "Run ledgerful policy check to evaluate declared named rules against PR, diff, and ledger state. It exits nonzero on a violation. A pull request cannot change the policy it is checked against because the policy is read from the base branch. A pull request can still edit the workflow file, so protect the workflow and make the check required.",
+    nextAction: "Read the rule set, CI permissions model, and limits.",
     href: "/docs/policy-check",
   },
 ];

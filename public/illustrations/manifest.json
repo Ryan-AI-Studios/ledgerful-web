@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 1,
+  "kind": "generated-illustration",
+  "evidence": false,
+  "derivedOn": "2026-12-18",
+  "assets": [
+    {
+      "name": "change-reach",
+      "generator": {
+        "tool": "ledgerful-web drawing script",
+        "version": "scripts/illustrations/draw-change-reach.mjs",
+        "method": "drawn by a deterministic drawing script kept in this repository; no image-generation tool or image model was used"
+      },
+      "width": 1400,
+      "height": 700,
+      "source": {
+        "sha256": "f05b5d3889696838a934ffa4dd3edf3b62a484fb1443a1e1dcc4cc6ec4c845d0",
+        "size": 1982,
+        "width": 2800,
+        "height": 1400,
+        "crop": {
+          "left": 0,
+          "top": 0,
+          "width": 2800,
+          "height": 1400
+        },
+        "resize": "lanczos3"
+      },
+      "files": [
+        {
+          "path": "illustrations/change-reach.avif",
+          "format": "avif",
+          "sha256": "2522eeba995dac784b4b4c623fa1a08be3e1c640578fc34fffa86c0fc632b5d4",
+          "size": 5469,
+          "encoder": {
+            "quality": 55,
+            "effort": 6
+          }
+        },
+        {
+          "path": "illustrations/change-reach.webp",
+          "format": "webp",
+          "sha256": "77fae3385e0d7cfd1577d0d329b86a7470b246ad24b848a3c34613f5d409704f",
+          "size": 5974,
+          "encoder": {
+            "quality": 72,
+            "effort": 6
+          }
+        }
+      ]
+    }
+  ]
+}

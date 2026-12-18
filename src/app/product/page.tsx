@@ -121,7 +121,7 @@ export default function ProductPage() {
           {release.tag} is the current release. The CLI guide covers install and first commands. Commands
           that no guide covers are not described on this page; <code>ledgerful --help</code> shows the
           command list of the binary you installed, and <code>ledgerful surfaces</code> lists the gated
-          ones.
+          and empty ones.
         </SectionHeading>
         <div className="hero-actions">
           <Link href="/install" className="button-primary">

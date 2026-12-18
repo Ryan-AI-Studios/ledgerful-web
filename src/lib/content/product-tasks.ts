@@ -95,7 +95,7 @@ export const productGroups: ProductGroup[] = [
     label: "Understand",
     question: "What does this change touch?",
     intro: {
-      text: "Scan the changed files first. Save a baseline before an edit when you want to compare dependencies after it.",
+      text: "Scan the changed files. Save a baseline before an edit when you want to compare dependencies after it.",
       basis: "docs-pages.ts mcpTools scan description (risk scan on changed files); /docs/dependency-baselines hero: save the observed dependency graph before an edit, then compare",
     },
     entries: [

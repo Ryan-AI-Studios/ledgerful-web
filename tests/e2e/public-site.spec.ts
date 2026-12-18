@@ -1212,7 +1212,8 @@ test("architecture page explains diff to impact report, keeps facts and links th
     "/docs/change-review",
   );
   await expect(page.locator("#workflow")).toContainText(".ledgerful/reports/");
-  await expect(page.locator("#workflow")).toContainText(".ledgerful/ledger.db");
+  await expect(page.locator("#workflow")).toContainText(".ledgerful/state/ledger.db");
+  await expect(page.locator("#workflow")).toContainText(".ledgerful/search_index/");
   await expect(page.locator("#modes")).toContainText("Sync is off by default.");
   await expect(page.locator("#modes table.arch-state-table tbody tr")).toHaveCount(5);
   await expect(page.locator("#modes table.arch-state-table")).toContainText("Planned · Hosted");
@@ -1222,6 +1223,21 @@ test("architecture page explains diff to impact report, keeps facts and links th
   );
   await expect(page.locator("#bindings")).toContainText("daemon writes a token file by default");
   await expect(page.locator("#bindings")).toContainText("~/.ledgerful/keys/private.key");
+});
+
+test("team sync distinguishes setup, device identity and single-bundle verification", async ({ page }) => {
+  await page.goto("/docs/sync");
+  const guide = page.locator('[data-feature="sync"]').filter({ hasText: "Initialize sync" });
+  await expect(guide).toContainText("leaves sync disabled");
+  await expect(guide).toContainText("ledgerful sync setup --enable");
+  const security = page.getByRole("table", { name: "Sync security properties" });
+  const signing = security.getByRole("row").filter({ hasText: "Signing" });
+  await expect(signing).toContainText(".ledgerful/sync/device.key");
+  await expect(signing).toContainText(".ledgerful/sync/device.pub");
+  await expect(signing).toContainText("~/.ledgerful/keys/");
+  await expect(security).toContainText("ledgerful sync verify <path>");
+  const commands = page.getByRole("table", { name: "Ledgerful sync commands" });
+  await expect(commands.getByText("ledgerful sync verify <path>", { exact: true })).toBeVisible();
 });
 
 test("architecture page keeps its sections without JavaScript", async ({ browser }) => {

@@ -212,6 +212,7 @@ test("the page states the recorded run came from a script and carries the correc
     "ARCHITECTURE_STORAGE_UNAVAILABLE",
     "ledgerful index --full",
     "agent session open",
+    "another tool call can bring it back",
     "right before the proposal and right before the check",
     "no new session is needed",
   ]) {
@@ -331,11 +332,13 @@ test("exit codes, commands, counts and the rule id equal the captures", async ()
   const check = codingAgents.codingAgentsCheck;
 
   assert.equal(check.edit.command, diffParts.command);
-  const commitCommandMatch = /^git commit -am "([^"]+)"$/.exec(check.commitCommand);
-  assert.ok(commitCommandMatch, "commit command must use -am and quote the message");
+  const commitCommandMatch = /^git commit -m "([^"]+)"$/.exec(check.commitCommand);
+  assert.ok(commitCommandMatch, "commit command must use -m and quote the message");
   const capturedCommitMessage = /^git commit -m (.+)$/.exec(commitParts.command)?.[1];
   assert.ok(capturedCommitMessage, "capture 16 commit message not found");
   assert.equal(commitCommandMatch[1], capturedCommitMessage);
+  assert.equal(check.commitCommand.replaceAll('"', ""), commitParts.command);
+  assert.match(check.commitNote, /staged the edit with git add -A first/);
   assert.ok(
     commitParts.stdout.some((line) => line.endsWith(`] ${capturedCommitMessage}`)),
     "commit message must match the captured commit output",

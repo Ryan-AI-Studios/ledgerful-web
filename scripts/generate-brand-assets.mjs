@@ -25,6 +25,10 @@ const desktopDir =
 
 const ICON_SIZES = [32, 64, 180, 512];
 const BANNER_WIDTH = 960;
+// Compact header wordmark: crop to the plate-free mark, scale it to a fixed
+// visible height, and centre it on a transparent 3x canvas (132x56 at 1x).
+const COMPACT_MARK_HEIGHT = 120;
+const COMPACT_CANVAS = { width: 396, height: 168 };
 
 function resolveSource(candidates) {
   for (const candidate of candidates) {
@@ -95,6 +99,68 @@ async function resizeIcon(stem, sources) {
   }
 }
 
+/**
+ * Opaque bounding box of a keyed banner (alpha above the noise floor).
+ */
+async function opaqueBounds(pngPath, alphaFloor = 16) {
+  const { data, info } = await sharp(pngPath)
+    .ensureAlpha()
+    .raw()
+    .toBuffer({ resolveWithObject: true });
+  const { width, height, channels } = info;
+  let left = width;
+  let top = height;
+  let right = -1;
+  let bottom = -1;
+
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      if (data[(y * width + x) * channels + 3] > alphaFloor) {
+        if (x < left) left = x;
+        if (x > right) right = x;
+        if (y < top) top = y;
+        if (y > bottom) bottom = y;
+      }
+    }
+  }
+
+  if (right < 0) throw new Error(`No opaque pixels in ${pngPath}`);
+  return { left, top, width: right - left + 1, height: bottom - top + 1 };
+}
+
+/**
+ * Compact header wordmark: crop the keyed 960 banner to its own opaque box,
+ * scale that mark to COMPACT_MARK_HEIGHT, centre it on a transparent canvas.
+ */
+async function writeCompactBanner(stem, keyedPng) {
+  const bounds = await opaqueBounds(keyedPng);
+  const mark = await sharp(keyedPng)
+    .extract(bounds)
+    .resize({ height: COMPACT_MARK_HEIGHT, fit: "inside" })
+    .png({ compressionLevel: 9 })
+    .toBuffer();
+
+  const composed = sharp({
+    create: {
+      width: COMPACT_CANVAS.width,
+      height: COMPACT_CANVAS.height,
+      channels: 4,
+      background: { r: 0, g: 0, b: 0, alpha: 0 },
+    },
+  }).composite([{ input: mark, gravity: "center" }]);
+
+  const destPng = path.join(outDir, `${stem}-compact.png`);
+  const destWebp = path.join(outDir, `${stem}-compact.webp`);
+  await composed.clone().png({ compressionLevel: 9 }).toFile(destPng);
+  await composed.clone().webp({ quality: 90, alphaQuality: 100 }).toFile(destWebp);
+
+  console.log(
+    path.relative(root, destWebp),
+    `crop ${bounds.width}x${bounds.height}@${bounds.left},${bounds.top}`,
+    fs.statSync(destWebp).size,
+  );
+}
+
 async function resizeBanner(stem, sources, keyOpts) {
   const input = resolveSource(sources);
   const destPng = path.join(outDir, `${stem}-${BANNER_WIDTH}.png`);
@@ -115,6 +181,8 @@ async function resizeBanner(stem, sources, keyOpts) {
 
   console.log(path.relative(root, destPng), fs.statSync(destPng).size);
   console.log(path.relative(root, destWebp), fs.statSync(destWebp).size);
+
+  await writeCompactBanner(stem, destPng);
 }
 
 fs.mkdirSync(outDir, { recursive: true });

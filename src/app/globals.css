@@ -501,8 +501,18 @@ html[data-theme="light"] .brand-banner-img--light {
     max-width: none;
   }
 
+  /* <picture> only wraps the header images; keep it out of the layout so the
+     images' own theme display rules decide which wordmark paints. */
+  .site-header .brand-mark .brand-banner picture {
+    display: contents;
+  }
+
+  /* Compact header wordmark: cropped mark on a 396x168 (3x) canvas, so the
+     box stays ~132x56 and nothing in the header shifts. */
   .site-header .brand-mark .brand-banner-img {
     height: var(--header-brand-height-compact);
+    width: auto;
+    aspect-ratio: 396 / 168;
   }
 
   .header-actions {

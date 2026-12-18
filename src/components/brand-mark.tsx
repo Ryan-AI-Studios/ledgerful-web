@@ -8,7 +8,46 @@ import Link from "next/link";
  * - Pure CSS works before hydration and when client JS is delayed
  * - Avoids dual next/image wrappers that ignored display:none
  * - Avoids defaulting to the dark asset when the FOUC script already set light
+ *
+ * The header serves a compact, individually cropped wordmark below 900px via
+ * <picture>, so the phone mark reads larger without growing the 56px box. The
+ * footer keeps the plain full-width 960 banner.
  */
+type ThemeName = "dark" | "light";
+
+function WordmarkImage({ theme, footer }: { theme: ThemeName; footer: boolean }) {
+  const image = (
+    <>
+      {/* eslint-disable-next-line @next/next/no-img-element -- plain img so display:none works */}
+      <img
+        src={`/brand/banner-${theme}-960.webp`}
+        alt=""
+        width={960}
+        // The header fallback uses the banner's real ratio; the footer keeps
+        // its existing hint (CSS sets the painted height for both).
+        height={footer ? 411 : 406}
+        decoding="async"
+        className={`brand-banner-img brand-banner-img--${theme}`}
+      />
+    </>
+  );
+
+  if (footer) return image;
+
+  return (
+    <picture>
+      <source
+        media="(max-width: 900px)"
+        srcSet={`/brand/banner-${theme}-compact.webp`}
+        type="image/webp"
+        width={396}
+        height={168}
+      />
+      {image}
+    </picture>
+  );
+}
+
 export function BrandMark({
   className = "",
   footer = false,
@@ -26,24 +65,8 @@ export function BrandMark({
       onClick={onClick}
     >
       <span className={footer ? "brand-banner brand-banner--footer" : "brand-banner"}>
-        {/* eslint-disable-next-line @next/next/no-img-element -- plain img so display:none works */}
-        <img
-          src="/brand/banner-dark-960.webp"
-          alt=""
-          width={960}
-          height={411}
-          decoding="async"
-          className="brand-banner-img brand-banner-img--dark"
-        />
-        {/* eslint-disable-next-line @next/next/no-img-element -- plain img so display:none works */}
-        <img
-          src="/brand/banner-light-960.webp"
-          alt=""
-          width={960}
-          height={411}
-          decoding="async"
-          className="brand-banner-img brand-banner-img--light"
-        />
+        <WordmarkImage theme="dark" footer={footer} />
+        <WordmarkImage theme="light" footer={footer} />
       </span>
     </Link>
   );

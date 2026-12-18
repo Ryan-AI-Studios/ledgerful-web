@@ -941,11 +941,12 @@ test("homepage heading and landmark structure matches the specified section orde
   await expect(h2s).toHaveText(homepageH2Order);
 });
 
-// At 320px vertical scrolling is allowed; content stays readable without
-// truncation or page-wide sideways movement, and the install link is reachable.
+// On short phones the install link must fit before scrolling, even when
+// the example card continues below the fold.
 const narrowViewports = [
   { width: 320, height: 568 },
   { width: 320, height: 812 },
+  { width: 375, height: 667 },
 ] as const;
 
 for (const theme of ["dark", "light"] as const) {
@@ -973,7 +974,8 @@ for (const theme of ["dark", "light"] as const) {
       expect(subhead.scrollHeight).toBeLessThanOrEqual(subhead.clientHeight);
 
       const install = page.locator("#hero").getByRole("link", { name: "Install Ledgerful" });
-      await install.scrollIntoViewIfNeeded();
+      await page.evaluate(() => document.fonts.ready.then(() => undefined));
+      expect(await page.evaluate(() => window.scrollY)).toBe(0);
       const box = await install.boundingBox();
       expect(box).not.toBeNull();
       expect(box!.x).toBeGreaterThanOrEqual(0);

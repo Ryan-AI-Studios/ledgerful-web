@@ -5662,3 +5662,78 @@ a.web-text-accent {
     margin-top: 12px;
   }
 }
+
+/* 0680 product overview. Ruled task lists in feature-row's visual language,
+   no cards. 44px targets use --control-min (0672). */
+.product-jump-nav {
+  margin-top: 24px;
+}
+
+.product-jump {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.product-jump a {
+  display: inline-flex;
+  min-height: var(--control-min);
+  align-items: center;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-control);
+  padding: 0 14px;
+  color: var(--ink-primary);
+  font-weight: 640;
+  text-decoration: none;
+}
+
+.product-jump a:hover {
+  background: var(--surface-strong);
+}
+
+.product-intro {
+  max-width: 68ch;
+  margin: 0 0 20px;
+  color: var(--ink-muted);
+  line-height: 1.6;
+  text-wrap: pretty;
+}
+
+.product-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.product-entry {
+  align-items: start;
+}
+
+.product-entry-body {
+  display: grid;
+  min-width: 0;
+  gap: 10px;
+}
+
+.product-entry-body p {
+  max-width: 68ch;
+}
+
+.product-commands,
+.product-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.product-links a {
+  display: inline-flex;
+  min-height: var(--control-min);
+  align-items: center;
+}

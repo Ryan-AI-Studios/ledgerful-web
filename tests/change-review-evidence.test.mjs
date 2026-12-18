@@ -237,7 +237,10 @@ test("displayed commit ids, edge and unknowns match the capture files", async ()
   );
   const checks = changeReview.changeReviewChecks;
   assert.equal(executed.steps.length, 4);
-  assert.equal(executed.steps.length, receipt.verification.executed.steps.length);
+  assert.deepEqual(
+    executed.steps.map((step) => [step.command, step.exitCode, step.status]),
+    receipt.verification.executed.steps.map((step) => [step.command, step.exitCode, step.status]),
+  );
   assert.equal(
     checks.scope,
     `scope requested: ${executed.scopeRequested}, scope executed: ${executed.scopeExecuted}`,
@@ -274,6 +277,13 @@ test("displayed commit ids, edge and unknowns match the capture files", async ()
     await readFile(path.join(rawDir, "baseline-compare.json"), "utf8"),
   );
   const dependencies = changeReview.changeReviewDependencies;
+  assert.deepEqual(receipt.comparison.counts, compare.counts);
+  assert.deepEqual(
+    [compare.counts.added, compare.counts.unchanged, compare.counts.removed],
+    [1, 4, 0],
+  );
+  assert.ok(dependencies.intro.includes(`${compare.counts.added} added`));
+  assert.ok(dependencies.intro.includes(`${compare.counts.unchanged} unchanged`));
   assert.equal(compare.items.length, 1);
   assert.equal(dependencies.addedEdge.from, compare.items[0].edgeKey.srcPath);
   assert.equal(dependencies.addedEdge.to, compare.items[0].edgeKey.dstPath);

@@ -367,10 +367,14 @@ export default function Home() {
           <Link href="/ledger" className="inline-link">
             /ledger
           </Link>
-          . The public copy has {ledgerCounts.total} entries. The browser can
-          fully check all {ledgerCounts.version1} version 1 entries. The{" "}
-          {ledgerCounts.version2} version 2 entries cannot be fully checked from
-          the public copy because some signed fields are removed.
+          . The public copy has {ledgerCounts.total} entries:{" "}
+          {ledgerCounts.version1} version 1 entries and {ledgerCounts.version2}{" "}
+          version 2 entries. Entries are signed with Ed25519 by default. If
+          signing fails and signing is not required, the entry is recorded
+          without a signature. The browser can fully check all signed version 1
+          entries. The {ledgerCounts.version2} version 2 entries cannot be fully
+          checked from the public copy because some signed fields are removed. An
+          entry without a signature is not verified.
         </SectionHeading>
       </section>
 

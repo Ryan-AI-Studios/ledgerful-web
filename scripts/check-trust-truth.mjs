@@ -14,16 +14,21 @@ function readHtml(route) {
 
 const trustHtmlRaw = readHtml("/trust");
 const securityHtmlRaw = readHtml("/docs/security");
+const publicLedgerHtmlRaw = readHtml("/docs/public-ledger");
 const trustLower = trustHtmlRaw.toLowerCase();
 const securityLower = securityHtmlRaw.toLowerCase();
-const trustText = trustHtmlRaw
-  .replace(/<script[\s\S]*?<\/script>/gi, " ")
-  .replace(/<style[\s\S]*?<\/style>/gi, " ")
-  .replace(/<!--[\s\S]*?-->/g, " ")
-  .replace(/<[^>]+>/g, " ")
-  .replace(/&[a-z#0-9]+;/gi, " ")
-  .replace(/\s+/g, " ")
-  .toLowerCase();
+function plainText(html) {
+  return html
+    .replace(/<script[\s\S]*?<\/script>/gi, " ")
+    .replace(/<style[\s\S]*?<\/style>/gi, " ")
+    .replace(/<!--[\s\S]*?-->/g, " ")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/&[a-z#0-9]+;/gi, " ")
+    .replace(/\s+/g, " ")
+    .toLowerCase();
+}
+const trustText = plainText(trustHtmlRaw);
+const publicLedgerText = plainText(publicLedgerHtmlRaw);
 const failures = [];
 
 // Assertions that must hold on the concise /trust landing page.
@@ -74,11 +79,39 @@ if (!trustText.includes("unsigned") || !trustLower.includes("verify --signatures
 for (const oldClaim of [
   "every ledger entry is ed25519-signed",
   "each ledger entry is ed25519-signed",
+  "every entry carries",
+  "every entry is signed",
   "honesty fence",
   "honest fence",
 ]) {
   if (trustText.includes(oldClaim)) {
     failures.push(`Assert 6b FAIL: old wrong claim "${oldClaim}" returned on /trust`);
+  }
+}
+for (const [route, text] of [
+  ["/trust", trustText],
+  ["/docs/public-ledger", publicLedgerText],
+]) {
+  for (const phrase of [
+    "signed with ed25519 by default",
+    "if signing fails and signing is not required",
+    "recorded without a signature",
+    "signed version 1 entries",
+    "entry without a signature is not verified",
+  ]) {
+    if (!text.includes(phrase)) {
+      failures.push(`Assert 6b FAIL [${route}]: signing qualification "${phrase}" missing`);
+    }
+  }
+  for (const oldClaim of [
+    "every entry carries",
+    "every entry is signed",
+    "every ledger entry is ed25519-signed",
+    "each ledger entry is ed25519-signed",
+  ]) {
+    if (text.includes(oldClaim)) {
+      failures.push(`Assert 6b FAIL [${route}]: old wrong claim "${oldClaim}" returned`);
+    }
   }
 }
 
@@ -103,6 +136,7 @@ for (const oldClaim of [
     `${ledgerEntries.length} entries`,
     `${version1} version 1 entries`,
     `${version2} version 2 entries`,
+    "editorial snapshot",
     "cannot be fully checked from the public copy because some signed fields are removed",
     "does not check the downloaded bundle",
     "that no entry is missing",

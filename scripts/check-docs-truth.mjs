@@ -1046,8 +1046,41 @@ if (!pages["github-action"].includes("Ryan-AI-Studios/ledgerful-action@")) {
   if (!page.includes("1,000-byte")) {
     failures.push("Assert 25 FAIL [docs/search]: the 1,000-byte long-line limit is not disclosed");
   }
+  if (!page.includes("v0.2.24") || !page.includes("v0.2.25 fixes this")) {
+    failures.push(
+      "Assert 25 FAIL [docs/search]: the long-line limit must name v0.2.24 and earlier and say v0.2.25 fixes it",
+    );
+  }
   if (!page.includes("ledgerful --version")) {
     failures.push("Assert 25 FAIL [docs/search]: version check command missing");
+  }
+  const staleLimit = "includes examples, limits, and the 1,000-byte line limit";
+  const indexPath = getText(parseHtml(pages["index"])).replace(/\s+/g, " ").toLowerCase();
+  if (!indexPath.includes("includes examples and version-specific limits")) {
+    failures.push(
+      "Assert 25 FAIL [docs]: the search index card must describe version-specific limits",
+    );
+  }
+  if (indexPath.includes(staleLimit)) {
+    failures.push(
+      "Assert 25 FAIL [docs]: the search index card still presents the 1,000-byte line limit as current",
+    );
+  }
+  const searchDescription = (
+    collectElements(
+      parseHtml(page),
+      (node) => node.tagName === "meta" && getAttr(node, "name") === "description",
+    ).map((node) => getAttr(node, "content") ?? "")[0] ?? ""
+  ).toLowerCase();
+  if (!searchDescription.includes("includes examples and version-specific limits")) {
+    failures.push(
+      "Assert 25 FAIL [docs/search]: metadata must describe version-specific limits",
+    );
+  }
+  if (searchDescription.includes(staleLimit)) {
+    failures.push(
+      "Assert 25 FAIL [docs/search]: metadata still presents the 1,000-byte line limit as current",
+    );
   }
 }
 
@@ -1208,6 +1241,36 @@ if (!pages["github-action"].includes("Ryan-AI-Studios/ledgerful-action@")) {
       if (!text.includes(phrase)) {
         failures.push(`Assert 28 FAIL [${route}]: public ledger copy is missing "${phrase}"`);
       }
+    }
+  }
+}
+
+// ── Assert 29: /docs/public-ledger qualifies default signing and the snapshot limits ──
+
+{
+  const text = getText(parseHtml(pages["public-ledger"])).replace(/\s+/g, " ").toLowerCase();
+  for (const phrase of [
+    "editorial snapshot",
+    "signed with ed25519 by default",
+    "if signing fails and signing is not required",
+    "recorded without a signature",
+    "signed version 1 entries",
+    "entry without a signature is not verified",
+    "cannot be fully checked from the public copy because some signed fields are removed",
+    "does not check the downloaded bundle",
+  ]) {
+    if (!text.includes(phrase)) {
+      failures.push(`Assert 29 FAIL [docs/public-ledger]: required statement "${phrase}" missing`);
+    }
+  }
+  for (const oldClaim of [
+    "every entry carries",
+    "every entry is signed",
+    "every ledger entry is ed25519-signed",
+    "each ledger entry is ed25519-signed",
+  ]) {
+    if (text.includes(oldClaim)) {
+      failures.push(`Assert 29 FAIL [docs/public-ledger]: unqualified signing claim "${oldClaim}" returned`);
     }
   }
 }

@@ -62,7 +62,7 @@ export const pageDescriptions = {
   docsPolicyCheck:
     "Run ledgerful policy check to gate merges on declared named rules. Read the rule set, CI permissions, base-branch policy behavior, and JSON output. Not a compliance certificate.",
   docsSearch:
-    "Find code by name, words, or pattern in the local index, and search recorded decisions in the signed ledger. Includes examples, limits, and the 1,000-byte line limit.",
+    "Find code by name, words, or pattern in the local index, and search recorded decisions in the signed ledger. Includes examples and version-specific limits.",
   docsChangeReview:
     "Follow one commit in a sample invoice-service repository from the edit to the impact scan, dependency comparison, recorded checks, and signed record. Shows what remains unknown.",
   docsCodingAgents:
@@ -72,5 +72,5 @@ export const pageDescriptions = {
   docsSecurity:
     "Read the security architecture for Ledgerful's local-first model: reads and writes, loopback token auth, signing and key storage, release verification, opt-in telemetry schema, threat model, and responsible disclosure.",
   ledger:
-    "Ledgerful's development change ledger, published as a redacted signed sample. The browser can fully check version 1 entries. Version 2 entries cannot be fully checked from the public copy because some signed fields are removed.",
+    "Ledgerful's development change ledger, an editorial snapshot published as a redacted static sample. Entries are signed with Ed25519 by default. The browser can fully check signed version 1 entries. Version 2 entries cannot be fully checked from the public copy because some signed fields are removed.",
 };

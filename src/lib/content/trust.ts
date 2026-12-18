@@ -46,7 +46,7 @@ export const trustDataFlows: TrustDataFlow[] = [
     iconName: "HardDrive",
     title: "Local sync (dir://)",
     body: "When sync is enabled with a dir:// transport, Ledgerful writes signed, encrypted bundles to a local directory path you control. No cloud transport is involved. Bundles are signed and encrypted before leaving the engine.",
-    maturity: "available",
+    maturity: "beta",
     deployment: "runs-locally",
   },
   {

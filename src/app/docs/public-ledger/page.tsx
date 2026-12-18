@@ -34,60 +34,56 @@ export default function DocsPublicLedgerPage() {
         <h1>Public ledger.</h1>
         <StatusPill maturity="available" deployment="runs-locally" />
         <p>
-          Ledgerful publishes its own development change ledger as a redacted,
-          signed static bundle at{" "}
+          Ledgerful publishes an editorial snapshot of its own development
+          change ledger as a redacted static bundle at{" "}
           <Link href="/ledger" className="inline-link">
             /ledger
           </Link>
-          . The public copy has {counts.total} entries. The browser can fully
-          check all {counts.version1} version 1 entries. The {counts.version2}{" "}
-          version 2 entries cannot be fully checked from the public copy because
-          some signed fields are removed.
+          . Entries are signed with Ed25519 by default. If signing fails and
+          signing is not required, the entry is recorded without a signature.
+          The public copy has {counts.total} entries: {counts.version1} version
+          1 entries and {counts.version2} version 2 entries. The browser can
+          fully check signed version 1 entries over the published five fields.
+          The {counts.version2} version 2 entries cannot be fully checked from
+          the public copy because some signed fields are removed. An entry
+          without a signature is not verified.
         </p>
       </section>
 
       {/* ── What it is ───────────────────────────────────────── */}
       <section className="content-band">
         <SectionHeading title="What it is">
-          Ledgerful&apos;s own development change ledger, published as a
-          redacted static bundle at{" "}
-          <Link href="/ledger" className="inline-link">
-            /ledger
-          </Link>
-          . Every entry carries a real Ed25519 signature from the engine&apos;s
-          commit hook. The browser can fully check version 1 entries over the
-          published five fields. Version 2 entries cannot be fully checked from
-          the public copy because some signed fields are removed. Only someone
-          with the original ledger can fully check version 2 entries.
+          This snapshot is exported locally and published as a redacted static
+          bundle. It is refreshed by export, not streamed live.
         </SectionHeading>
       </section>
 
       {/* ── What it proves ─────────────────────────────────────── */}
       <section className="content-band">
         <SectionHeading title="What it proves">
-          For version 1 entries (or rows without <code>sig_version</code>), the
-          browser recomputes Ed25519 over the published five fields with
-          WebCrypto and makes no backend call. For version 2 entries, the browser
-          can confirm only that a signature is present. It cannot fully check
-          them from the public copy because some signed fields are removed.
+          For signed version 1 entries (or signed rows without{" "}
+          <code>sig_version</code>), the browser recomputes Ed25519 over the
+          published five fields with WebCrypto and makes no backend call. An
+          entry without a signature is not verified. For version 2 entries, the
+          browser can confirm only that a signature is present. It cannot fully
+          check them from the public copy because some signed fields are removed.
         </SectionHeading>
       </section>
 
       {/* ── What this does not show ────────────────────────────── */}
       <section className="content-band">
         <SectionHeading title="What this does not show">
-          That no entry is missing, the order or set of entries (chain
-          continuity), signer identity unless you compare the key through
-          another channel, or the removed version 2 signed fields.
+          The snapshot does not establish completeness, chain continuity, or
+          signer identity.
         </SectionHeading>
         <div className="disclosure-notice">
           <p>
             <strong>What this does not show:</strong> the public ledger lets the
-            browser fully check version 1 entry signatures. It does not show
-            that no entry is missing, the order of entries (chain continuity),
-            signer identity unless you compare the key through another channel,
-            or the removed version 2 signed fields. Only someone with the
-            original ledger can fully check version 2 entries.{" "}
+            browser fully check signed version 1 entry signatures. It does not
+            show that no entry is missing, the order of entries (chain
+            continuity), signer identity unless you compare the key through
+            another channel, or the removed version 2 signed fields. Only
+            someone with the original ledger can fully check version 2 entries.{" "}
             <code>ledgerful verify --signatures</code> checks the ledger of the
             repository you run it in. It does not check the downloaded bundle.
           </p>
@@ -132,11 +128,7 @@ export default function DocsPublicLedgerPage() {
       {/* ── How to verify ────────────────────────────────────── */}
       <section className="content-band">
         <SectionHeading title="How to verify">
-          The browser can fully check the {counts.version1} version 1 entries in
-          the {counts.total}-entry public copy. The {counts.version2} version 2
-          entries cannot be fully checked from the public copy because some
-          signed fields are removed. You can check version 1 entries without
-          installing Ledgerful.
+          Use the offline verifier to check signatures in the public bundle.
         </SectionHeading>
         <ol className="doc-step-list">
           <li>
@@ -265,7 +257,7 @@ ledgerful verify --signatures --against-export .\\head.json`}
       {/* ── Trust model warning ──────────────────────────────── */}
       <section className="content-band">
         <SectionHeading title="Trust model warning">
-          Treat the public ledger as a signed sample, not a trust anchor.
+          Treat the public ledger as an editorial snapshot, not a trust anchor.
         </SectionHeading>
         <div className="disclosure-notice">
           <p>

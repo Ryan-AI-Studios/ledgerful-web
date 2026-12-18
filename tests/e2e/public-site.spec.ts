@@ -1182,8 +1182,15 @@ test("homepage serves the review hero, example facts and links without JavaScrip
     );
     await expect(page.locator("#audience #capabilities")).toBeVisible();
     await expect(page.locator("#public-ledger-proof")).toContainText(
-      "The browser can fully check all",
+      "The browser can fully check all signed version 1 entries",
     );
+    await expect(page.locator("#public-ledger-proof")).toContainText(
+      "Entries are signed with Ed25519 by default",
+    );
+    await expect(page.locator("#public-ledger-proof")).toContainText(
+      "An entry without a signature is not verified",
+    );
+    await expect(page.locator("#public-ledger-proof")).not.toContainText("Every entry carries");
     await expect(page.locator("#public-ledger-proof")).toContainText(
       "version 2 entries cannot be fully checked from the public copy because some signed fields are removed",
     );
@@ -1332,10 +1339,17 @@ test("trust page states default Ed25519 signing and the public ledger limits", a
   await page.goto("/trust");
   const body = page.locator("body");
   await expect(body).toContainText("Entries are signed with Ed25519 by default");
+  await expect(body).toContainText(
+    "If signing fails and signing is not required, the entry is recorded without a signature.",
+  );
   await expect(body).toContainText("UNSIGNED");
+  await expect(body).toContainText("editorial snapshot");
+  await expect(body).toContainText("signed version 1 entries");
+  await expect(body).toContainText("An entry without a signature is not verified.");
   await expect(body).toContainText("does not check the downloaded bundle");
   await expect(body).toContainText("December 18, 2026");
   await expect(body).not.toContainText("Every ledger entry is Ed25519-signed");
+  await expect(body).not.toContainText("Every entry carries");
   await expect(body).not.toContainText(/bypass-proof/i);
 });
 
@@ -2493,12 +2507,39 @@ test("public ledger index renders h1, what this does not show, entry table, and 
     page.locator("a").filter({ hasText: /verify entries/i }).first(),
   ).toBeVisible();
   const body = page.locator("body");
-  await expect(body).toContainText("The browser can fully check all");
+  await expect(body).toContainText("editorial snapshot");
+  await expect(body).toContainText("Entries are signed with Ed25519 by default");
+  await expect(body).toContainText(
+    "If signing fails and signing is not required, the entry is recorded without a signature.",
+  );
+  await expect(body).toContainText("The browser can fully check signed version 1 entries");
+  await expect(body).toContainText("An entry without a signature is not verified.");
   await expect(body).toContainText("version 2 entries cannot be fully checked from the public copy because some signed fields are removed");
   await expect(body).toContainText("checks the ledger of the repository you run it in");
   await expect(body).toContainText("does not check the downloaded bundle");
   await expect(body).toContainText("that no entry is missing");
   await expect(body).toContainText("compare the key through another channel");
+  await expect(body).not.toContainText("Every entry carries");
+});
+
+test("docs/public-ledger qualifies default signing and keeps the v1 and v2 limits", async ({ page }) => {
+  await page.goto("/docs/public-ledger");
+  const body = page.locator("body");
+  await expect(body).toContainText("editorial snapshot");
+  await expect(body).toContainText("Entries are signed with Ed25519 by default.");
+  await expect(body).toContainText(
+    "If signing fails and signing is not required, the entry is recorded without a signature.",
+  );
+  await expect(body).toContainText(
+    "The browser can fully check signed version 1 entries over the published five fields.",
+  );
+  await expect(body).toContainText("An entry without a signature is not verified.");
+  await expect(body).toContainText(
+    "version 2 entries cannot be fully checked from the public copy because some signed fields are removed",
+  );
+  await expect(body).toContainText("does not check the downloaded bundle");
+  await expect(body).not.toContainText("Every entry carries");
+  await expect(body).not.toContainText("Every ledger entry is Ed25519-signed");
 });
 
 test("public ledger entry page renders entry details", async ({ page }) => {
@@ -2511,7 +2552,10 @@ test("public ledger entry page renders entry details", async ({ page }) => {
   await expect(page.locator(".ledger-detail-list")).toContainText("Public key");
   const body = page.locator("body");
   await expect(body).toContainText("Signature version");
-  await expect(body).toContainText("This entry is version 1, so the browser runs the full Ed25519 check offline.");
+  await expect(body).toContainText(
+    "This entry is version 1. If it carries a signature, the browser runs the full Ed25519 check offline. An entry without a signature is not verified.",
+  );
+  await expect(body).toContainText("Entries are signed with Ed25519 by default");
   await expect(body).toContainText("does not check the downloaded bundle");
 });
 

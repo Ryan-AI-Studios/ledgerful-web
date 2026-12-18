@@ -1,5 +1,7 @@
 import { expect, test } from "./fixtures";
+import { docTopics } from "../../src/lib/content/docs";
 import { mcpTools } from "../../src/lib/content/docs-pages";
+import { pageDescriptions } from "../../src/lib/content/navigation";
 
 const sectionHeadings = [
   "Pick the right search",
@@ -39,6 +41,29 @@ test("0681 /docs/search names the affected release and the 1,000-byte limit", as
   await expect(body).toContainText("v0.2.24");
   await expect(body).toContainText("1,000-byte");
   await expect(body).toContainText("v0.2.25");
+  await expect(body).toContainText("v0.2.25 fixes this");
+});
+
+test("0681 the search index card and description keep the line limit historical", async ({ page }) => {
+  const summary = docTopics.find((topic) => topic.title === "Code search")?.summary;
+  expect(summary).toBeDefined();
+  expect(summary).toBe(pageDescriptions.docsSearch);
+  expect(summary).toContain("Includes examples and version-specific limits.");
+  expect(summary).not.toMatch(/Includes examples, limits, and the 1,000-byte line limit\./);
+
+  await page.goto("/docs");
+  const card = page.locator("a.doc-card-link").filter({
+    has: page.getByRole("heading", { level: 3, name: "Code search", exact: true }),
+  });
+  await expect(card).toHaveCount(1);
+  await expect(card).toContainText(summary!);
+  await expect(card).not.toContainText(/Includes examples, limits, and the 1,000-byte line limit\./);
+
+  await page.goto("/docs/search");
+  await expect(page.locator('meta[name="description"]')).toHaveAttribute(
+    "content",
+    pageDescriptions.docsSearch,
+  );
 });
 
 test("0681 search and ledger_search descriptions differ on /docs/mcp and in the tool list", async ({

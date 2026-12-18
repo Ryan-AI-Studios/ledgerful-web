@@ -258,10 +258,6 @@ test("primary navigation is active and survives client navigation", async ({ pag
       name: item.label,
       exact: true,
     });
-    if (item.label === "Product") {
-      await expect(link).toHaveAttribute("aria-current", "page");
-      continue;
-    }
     await link.click();
     await expect(page).toHaveURL(new RegExp(`${item.href.replace("/", "\\/")}$`));
     await expect(

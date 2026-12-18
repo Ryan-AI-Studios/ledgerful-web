@@ -14,7 +14,7 @@ export const homeOgImage = {
 };
 
 export const mainNavigation = [
-  { href: "/#pillars", label: "Product" },
+  { href: "/product", label: "Product" },
   { href: "/architecture", label: "How it works" },
   { href: "/docs", label: "Docs" },
   { href: "/editions", label: "Editions" },

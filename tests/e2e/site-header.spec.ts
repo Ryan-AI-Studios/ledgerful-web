@@ -261,6 +261,9 @@ test("0672 menu reaches every destination and closes after a choice", async ({ p
 // 5. A same-page link still closes the menu.
 test("0672 same-page menu link closes the menu", async ({ page }) => {
   await openHome(page, 375, "dark");
+  // 0680: Product opens /product, so the same-page case starts on /product.
+  await page.goto("/product");
+  await page.locator(".theme-toggle--compact[data-theme-choice]").waitFor({ state: "attached" });
   await page.locator(controls.menu).click();
   await expect(page.locator("details.site-menu")).toHaveAttribute("open", "");
   await page
@@ -268,7 +271,7 @@ test("0672 same-page menu link closes the menu", async ({ page }) => {
     .getByRole("link", { name: "Product", exact: true })
     .click();
   await expect(page.locator("details.site-menu")).not.toHaveAttribute("open", "");
-  await expect(page).toHaveURL(/#pillars$/);
+  await expect(page).toHaveURL(/\/product$/);
 });
 
 // 6. A pointer press outside the header closes the menu.

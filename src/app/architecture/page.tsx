@@ -94,7 +94,7 @@ const stateRows: StateRow[] = [
   },
   {
     scope: "Local team sync",
-    body: "After you opt in, sync writes signed, encrypted bundles to a directory you choose. You control the transport (a shared drive, a USB stick, or any other dir://-compatible path). Nothing broadcasts.",
+    body: "After you opt in, Ledgerful writes signed, encrypted bundles to the dir:// shared folder you choose. Each device uses its own sync key.",
     maturity: "beta",
     deployment: "runs-locally",
   },
@@ -157,7 +157,7 @@ export default function ArchitecturePage() {
             <p>
               Ledgerful reads the working tree, the diff against a base ref or
               parent commit, and the local index under{" "}
-              <code>.ledgerful/index/</code>. It also reads ledger state and
+              <code>.ledgerful/search_index/</code>. It also reads ledger state and
               configuration under <code>.ledgerful/</code> and user-level keys
               or settings outside the repository.
             </p>
@@ -186,7 +186,7 @@ export default function ArchitecturePage() {
             <p>
               Impact and verify reports are JSON files under{" "}
               <code>.ledgerful/reports/</code>. Ledger entries and verification
-              history stay in <code>.ledgerful/ledger.db</code>. Signing keys
+              history stay in <code>.ledgerful/state/ledger.db</code>. Signing keys
               are stored at <code>~/.ledgerful/keys/</code>. The commit flow
               writes a signed provenance record to the ledger, and the SOC
               2-style evidence export is a ZIP generated from local data.
@@ -350,10 +350,12 @@ export default function ArchitecturePage() {
             <h3>Keys and evidence export stay on disk.</h3>
             <p>
               An Ed25519 key pair is generated on first use via OS entropy.
-              The signing key and verifying key are stored as hex-encoded
+              The ledger signing and verifying keys are stored as hex-encoded
               files at <code>~/.ledgerful/keys/private.key</code> and{" "}
               <code>~/.ledgerful/keys/public.pem</code> (Windows:{" "}
-              <code>%USERPROFILE%\.ledgerful\keys\</code>). The SOC 2-style
+              <code>%USERPROFILE%\.ledgerful\keys\</code>). Team sync uses
+              separate device keys in <code>.ledgerful/sync/</code>.
+              The SOC 2-style
               evidence ZIP is generated entirely from local data; the
               manifest, signature, hashes, ledger CSV, verification history,
               and ADR files never leave the host during export.

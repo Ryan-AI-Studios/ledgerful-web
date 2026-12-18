@@ -75,7 +75,7 @@ export const trustDataFlows: TrustDataFlow[] = [
 export const readsLocally: string[] = [
   "Git repository state — commits, diffs, file history, and blame",
   "Project file structure and symbol graph (via local index)",
-  ".ledgerful/ledger.db — local SQLite ledger state",
+  ".ledgerful/state/ledger.db — local SQLite ledger state",
   "config.toml — user configuration and feature flags",
   "~/.ledgerful/keys/ — Ed25519 signing key pair (read/write on first use)",
   "Selected configuration variables from the process environment, including model endpoints, model names, dimensions, and provider API keys",
@@ -83,10 +83,10 @@ export const readsLocally: string[] = [
 ];
 
 export const writesLocally: string[] = [
-  ".ledgerful/ledger.db — ledger transactions and verification history (project-local)",
+  ".ledgerful/state/ledger.db — ledger transactions and verification history (project-local)",
   ".ledgerful/reports/ — impact and verify reports in JSON format (project-local)",
-  ".ledgerful/index/ — local full-text search index (project-local)",
-  ".ledgerful/sync/ — signed and encrypted sync bundles when sync is enabled (project-local)",
+  ".ledgerful/search_index/ — local full-text search index (project-local)",
+  ".ledgerful/sync/ — device.key and device.pub for team sync, created by ledgerful sync init",
   "~/.ledgerful/keys/private.key and public.pem — Ed25519 key pair, generated on first use (legacy private.pem is migrated)",
   "SOC 2-style evidence ZIP — written to a local path of your choice on demand via the dashboard",
   "Platform paths: Windows uses %USERPROFILE%\\.ledgerful\\keys\\; Linux and macOS use ~/.ledgerful/keys/ resolved from $HOME. Project-local .ledgerful/ directories are always relative to your repository root.",
@@ -112,9 +112,9 @@ export const boundaryRows: BoundaryRow[] = [
   {
     surface: "Local scan / audit / ledger / verify",
     reads:
-      "Git repo state, project file structure, .ledgerful/ledger.db, config.toml",
+      "Git repo state, project file structure, .ledgerful/state/ledger.db, config.toml",
     writes:
-      ".ledgerful/ledger.db, .ledgerful/reports/, .ledgerful/index/ (project-local)",
+      ".ledgerful/state/ledger.db, .ledgerful/reports/, .ledgerful/search_index/ (project-local)",
     uploads: "None by default",
     staysLocal:
       "Repo files, ledger, reports, signing keys, and verification history",
@@ -127,7 +127,7 @@ export const boundaryRows: BoundaryRow[] = [
       "Signed, encrypted bundles to a local directory path you control",
     uploads: "None — no cloud transport is involved",
     staysLocal:
-      "Bundles and encryption keys remain on the local filesystem; transport is a directory path",
+      "Device keys stay local. Your shared folder handles distribution of encrypted bundles.",
   },
   {
     surface: "Opt-in telemetry (usage-metrics build)",

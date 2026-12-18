@@ -151,8 +151,9 @@ test("0666 /docs/coding-agents states the recorded run and its limits plainly", 
   await expect(main).toContainText("monthlyReport");
   await expect(main).toContainText('"mappingKind": "none"');
   await expect(main).toContainText(
-    'git commit -am "Apply the loyalty discount in the monthly report"',
+    'git commit -m "Apply the loyalty discount in the monthly report"',
   );
+  await expect(main).toContainText("The recorded run staged the edit with git add -A first.");
   await expect(main).toContainText(
     "The project's own commands pass, and the boundary check still fails.",
   );

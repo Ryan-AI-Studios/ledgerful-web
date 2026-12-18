@@ -1033,7 +1033,8 @@ if (!pages["github-action"].includes("Ryan-AI-Studios/ledgerful-action@")) {
     "its own model provider",
     "Tool responses are",
     "a line containing only ... marks lines omitted from a capture",
-    "git commit -am",
+    "git commit -m",
+    "staged the edit with git add -A first",
   ]) {
     const lowerPage = page.toLowerCase();
     if (!lowerPage.includes(phrase.toLowerCase())) {

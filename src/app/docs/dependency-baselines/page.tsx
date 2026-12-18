@@ -101,7 +101,12 @@ ledgerful architecture propose --from src/core/a.rs --to src/ui/b.rs --kind file
           Use the token returned in <code>observedContext</code> with identical
           inputs. Start again if the context changed. The result is advisory
           and reports permission as unknown. Commit and index the actual
-          edit, then check it before merging.
+          edit, then check it before merging. The{" "}
+          <Link href="/docs/coding-agents" className="inline-link">
+            coding agents guide
+          </Link>{" "}
+          shows a recorded <code>architecture_propose</code> call against a boundary rule and the
+          check that follows the edit.
         </p>
         <div className="doc-nav">
           <Link href="/docs/cli">← CLI guide</Link>

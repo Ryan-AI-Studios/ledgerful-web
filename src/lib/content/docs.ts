@@ -44,6 +44,16 @@ export const docTopics: DocTopic[] = [
     href: "/docs/change-review",
   },
   {
+    title: "Use Ledgerful with coding agents",
+    maturity: "available",
+    deployment: "runs-locally",
+    pillar: "assess",
+    summary:
+      "Connect Claude Code or Codex to the MCP server on a sample repository. A recorded local run, with tool calls made by a script, checks a project rule before an edit and the indexed code after it.",
+    nextAction: "Connect your coding agent and try the example prompt.",
+    href: "/docs/coding-agents",
+  },
+  {
     title: "Golden path (prove it yourself)",
     maturity: "available",
     deployment: "runs-locally",

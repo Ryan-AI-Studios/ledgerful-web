@@ -1,0 +1,6 @@
+$ codex mcp add ledgerful -- ledgerful mcp
+[exit 0]
+--- stdout
+Added global MCP server 'ledgerful'.
+
+--- stderr

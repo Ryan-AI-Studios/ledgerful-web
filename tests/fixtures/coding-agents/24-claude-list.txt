@@ -1,0 +1,8 @@
+$ claude mcp list
+[exit 0]
+--- stdout
+Checking MCP server health…
+
+ledgerful: ledgerful mcp - ✔ Connected
+
+--- stderr

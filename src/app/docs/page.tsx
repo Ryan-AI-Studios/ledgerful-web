@@ -41,6 +41,7 @@ const taskGroups = [
     description: "Connect AI assistants, CI, and team sync to the local engine.",
     topics: [
       "MCP setup",
+      "Use Ledgerful with coding agents",
       "GitHub Action setup",
       "Policy check (CI gates)",
       "Local team sync",

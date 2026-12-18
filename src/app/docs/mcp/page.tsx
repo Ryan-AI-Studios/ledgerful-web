@@ -152,7 +152,11 @@ ledgerful mcp`}</code>
         </div>
         <p className="u-space-top-20">
           The <Link href="/docs/search" className="inline-link">code search guide</Link>{" "}
-          explains code search and ledger search with examples.
+          explains code search and ledger search with examples. The{" "}
+          <Link href="/docs/coding-agents" className="inline-link">coding agents guide</Link>{" "}
+          shows how to connect Claude Code or Codex, and shows a recorded local run in which a
+          script called the MCP tools directly: check a rule before an edit, then check the
+          indexed code after it.
         </p>
       </section>
 

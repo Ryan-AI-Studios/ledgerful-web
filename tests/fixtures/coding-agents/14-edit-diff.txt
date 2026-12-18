@@ -1,0 +1,25 @@
+$ git diff -- src/report.ts
+[exit 0]
+--- stdout
+diff --git a/src/report.ts b/src/report.ts
+index 445ebbe..23a80d6 100644
+--- a/src/report.ts
++++ b/src/report.ts
+@@ -1,4 +1,5 @@
+ import { invoiceTotal, type Line } from "./invoice.ts";
++import { discountFor } from "./discount.ts";
+ 
+ export interface InvoiceRecord {
+   id: string;
+@@ -8,7 +9,8 @@ export interface InvoiceRecord {
+ export function monthlyReport(invoices: InvoiceRecord[]) {
+   let totalCents = 0;
+   for (const invoice of invoices) {
+-    totalCents += invoiceTotal(invoice.lines).totalCents;
++    const total = invoiceTotal(invoice.lines).totalCents;
++    totalCents += total - discountFor(total, 10);
+   }
+   return { invoiceCount: invoices.length, totalCents };
+ }
+
+--- stderr

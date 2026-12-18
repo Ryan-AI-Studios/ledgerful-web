@@ -43,6 +43,7 @@ function readHtml(slug) {
 
 const pages = {};
 const slugs = [
+  "index",
   "cli",
   "dashboard",
   "mcp",
@@ -54,6 +55,8 @@ const slugs = [
   "public-ledger",
   "search",
   "change-review",
+  "coding-agents",
+  "dependency-baselines",
   "golden-path",
 ];
 
@@ -992,6 +995,83 @@ if (!pages["github-action"].includes("Ryan-AI-Studios/ledgerful-action@")) {
   }
   if (!page.includes("testCasesRun") || !page.includes("not-established")) {
     failures.push("Assert 26 FAIL [docs/change-review]: capture unknown fields are not shown");
+  }
+}
+
+// ── Assert 27: /docs/coding-agents - recorded run sections and honest limits ──
+
+{
+  const page = pages["coding-agents"];
+  for (const heading of [
+    "Connect your agent",
+    "Ask before editing",
+    "Find out why",
+    "Make the edit and check it",
+    "Three kinds of answer",
+    "What leaves your machine",
+  ]) {
+    if (!page.includes(heading)) {
+      failures.push(`Assert 27 FAIL [docs/coding-agents]: section heading "${heading}" missing`);
+    }
+  }
+  for (const phrase of [
+    "sample repository",
+    "separate local run",
+    "hosted capture",
+    "A script made the tool calls below. No agent conversation was recorded.",
+    "does not test the connection",
+    "example prompt you can try",
+    "always unknown",
+    "STORAGE_UNAVAILABLE",
+    "ARCHITECTURE_STORAGE_UNAVAILABLE",
+    "no new session is needed",
+    "right before this check",
+    "Ledgerful reports that gap instead of hiding it.",
+    "boundary check still fails",
+    "No MCP tool ran the tests here",
+    "separate program",
+    "its own model provider",
+    "Tool responses are",
+    "a line containing only ... marks lines omitted from a capture",
+    "git commit -m",
+    "staged the edit with git add -A first",
+  ]) {
+    const lowerPage = page.toLowerCase();
+    if (!lowerPage.includes(phrase.toLowerCase())) {
+      failures.push(`Assert 27 FAIL [docs/coding-agents]: required statement "${phrase}" missing`);
+    }
+  }
+  if (!page.includes("mappingKind") || !page.includes("monthlyReport")) {
+    failures.push("Assert 27 FAIL [docs/coding-agents]: missing test mapping context not shown");
+  }
+  if (!page.includes("Recorded verification commands") || page.includes("durationMs")) {
+    failures.push(
+      "Assert 27 FAIL [docs/coding-agents]: verify must show the table without the JSON block",
+    );
+  }
+  if (pages["mcp"].includes("recorded local run with Claude Code and Codex")) {
+    failures.push(
+      "Assert 27 FAIL [docs/mcp]: must not claim Claude Code or Codex made the recorded tool calls",
+    );
+  }
+  for (const href of ["/docs/mcp", "/docs/change-review"]) {
+    if (!page.includes(`href="${href}"`)) {
+      failures.push(`Assert 27 FAIL [docs/coding-agents]: link to ${href} missing`);
+    }
+  }
+  for (const [slug, href] of [
+    ["mcp", "/docs/coding-agents"],
+    ["change-review", "/docs/coding-agents"],
+    ["dependency-baselines", "/docs/coding-agents"],
+    ["index", "/docs/coding-agents"],
+  ]) {
+    const pageHtml = pages[slug] ?? "";
+    if (!pageHtml.includes(`href="${href}"`)) {
+      failures.push(`Assert 27 FAIL [docs/${slug}]: link to ${href} missing`);
+    }
+  }
+  if (!pages["mcp"].includes("Predicts the verification plan for current changes and runs nothing.")) {
+    failures.push("Assert 27 FAIL [docs/mcp]: verify_plan description is not corrected");
   }
 }
 

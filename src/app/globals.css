@@ -3292,6 +3292,7 @@ code {
 .disclosure-notice p {
   color: var(--muted);
   line-height: 1.65;
+  overflow-wrap: anywhere;
 }
 
 .network-inventory {

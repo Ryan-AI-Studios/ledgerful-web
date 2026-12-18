@@ -1,0 +1,6 @@
+$ ledgerful --version
+[exit 0]
+--- stdout
+ledgerful 0.2.25 (f9ae8007a756)
+
+--- stderr

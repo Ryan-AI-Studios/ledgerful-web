@@ -65,6 +65,8 @@ export const pageDescriptions = {
     "Find code and text in the indexed repository by name, words or pattern, and search recorded decisions in the signed ledger. Includes versioned examples and known limits.",
   docsChangeReview:
     "Follow one commit in a sample invoice-service repository from the edit to the impact scan, dependency comparison, executed checks and signed record. Shows what remains unknown.",
+  docsCodingAgents:
+    "Connect Claude Code or Codex to Ledgerful's MCP server on a sample repository. See a recorded local run, with tool calls made by a script, that checks a project rule before an edit and the indexed code after it.",
   docsGoldenPath:
     "Self-guided proof loop: install, run ledgerful demo --keep, see cryptographic VALID (signatures + chain + against-export), open the DEMO evidence zip. Two clocks (T_proof vs T_first), DEMO honesty, not a compliance verdict.",
   docsSecurity:

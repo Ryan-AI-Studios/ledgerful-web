@@ -1,0 +1,15 @@
+schema_version = 1
+
+[[components]]
+name = "reporting"
+paths = ["src/report.ts"]
+
+[[components]]
+name = "pricing"
+paths = ["src/discount.ts", "src/tax.ts"]
+
+[[rules]]
+id = "reporting-to-pricing"
+effect = "forbid"
+from = "reporting"
+to = "pricing"

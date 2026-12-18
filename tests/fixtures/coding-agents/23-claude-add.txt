@@ -1,0 +1,7 @@
+$ claude mcp add ledgerful -- ledgerful mcp
+[exit 0]
+--- stdout
+Added stdio MCP server ledgerful with command: ledgerful mcp to local config
+File modified: C:\dev\temp\0666-capture-f\home\claude\.claude.json [project: C:/dev/temp/0666-capture-f/invoice-service]
+
+--- stderr

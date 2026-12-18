@@ -294,6 +294,15 @@ export const productGroups: ProductGroup[] = [
         capabilityIds: ["cli.mcp", "integration.mcp-wrapper"],
       },
       {
+        id: "coding-agents",
+        task: "Use Ledgerful with a coding agent",
+        topic: "Use Ledgerful with coding agents",
+        summary: { kind: "topic", title: "Use Ledgerful with coding agents" },
+        commands: [],
+        links: [{ href: "/docs/coding-agents", label: "Open the coding agents guide" }],
+        capabilityIds: [],
+      },
+      {
         id: "pull-request-comments",
         task: "Add risk comments to pull requests",
         topic: "GitHub Action setup",

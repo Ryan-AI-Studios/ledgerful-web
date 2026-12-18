@@ -186,6 +186,15 @@ test("displayed outputs and page sources show no local paths, keys or signatures
   }
 });
 
+test("the page names the model settings and the fields cut from the ledger record", () => {
+  const { intro } = codingAgents.codingAgentsData;
+  assert.ok(intro.includes("LEDGERFUL_MCP_ALLOW_CLOUD_EGRESS=1"));
+  assert.ok(intro.includes("LEDGERFUL_NO_NETWORK=1"));
+  const ledger = codingAgents.codingAgentsCaptures.find((capture) => capture.id === "ledger-search");
+  assert.ok(ledger, "ledger search capture not found");
+  assert.match(ledger.caption, /later fields of the record, including its signature and public key, are cut/);
+});
+
 test("the displayed diff is the captured diff verbatim", async () => {
   const parts = textCaptureParts(await fixtureText("14-edit-diff.txt"));
   const diffLines = parts.stdout.slice();
@@ -219,6 +228,7 @@ test("the page states the recorded run came from a script and carries the correc
     assert.ok(note.toLowerCase().includes(phrase.toLowerCase()), `Windows note missing ${phrase}`);
   }
   assert.ok(!note.toLowerCase().includes("starting a new session"));
+  assert.ok(!note.toLowerCase().includes("until the next tool call"));
   assert.ok(note.split(/\.\s+/).length <= 4, "Windows note must stay to three or four sentences");
 
   const reminder = codingAgents.codingAgentsCheck.check.windowsReminder;

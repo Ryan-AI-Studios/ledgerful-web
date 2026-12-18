@@ -126,7 +126,7 @@ export const codingAgentsSections = [
 export const codingAgentsConnect = {
   heading: "Connect your agent",
   intro:
-    "The server is a stdio MCP process. Run the add and list commands from the repository root so the client starts it there.",
+    "The server is a stdio MCP process. It works on the repository it is started in, so start your agent from the repository root, or set the server's working directory in the client configuration.",
   repoRootNote:
     "These commands were captured in the repository root. In the outputs below, a line containing only ... marks lines omitted from a capture.",
   versions: {
@@ -427,7 +427,7 @@ export const codingAgentsWhy = {
       kind: "mcp",
       label: `${codingAgentsToolNames.ledgerSearch} tool response`,
       output: ledgerSearchOutput,
-      caption: `MCP tool text from ${codingAgentsToolNames.ledgerSearch} for pricing, with the signature and public key lines cut.`,
+      caption: `MCP tool text from ${codingAgentsToolNames.ledgerSearch} for pricing. The later fields of the record, including its signature and public key, are cut.`,
     } satisfies CodingAgentsCapture,
   },
   decision: ledgerDecision,
@@ -703,7 +703,7 @@ export const codingAgentsAnswers = {
 export const codingAgentsData = {
   heading: "What leaves your machine",
   intro:
-    "Ledgerful's MCP server works on local data by default. Model-backed calls need an opt-in.",
+    "Ledgerful's MCP server works on local data by default. Model-backed calls cannot reach a cloud model unless the program that starts the server sets LEDGERFUL_MCP_ALLOW_CLOUD_EGRESS=1. Set LEDGERFUL_NO_NETWORK=1 to turn off model traffic completely.",
   agentNote:
     "Your agent is a separate program. What it reads from Ledgerful may be sent to its own model provider under that client's settings.",
   attributionNote:
@@ -712,7 +712,7 @@ export const codingAgentsData = {
     before: "Read the ",
     label: "MCP setup guide",
     href: "/docs/mcp",
-    after: " for the opt-in settings and the client configuration.",
+    after: " for these settings and the client configuration.",
   },
 };
 

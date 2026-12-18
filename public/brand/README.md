@@ -26,3 +26,15 @@ npm run generate:brand
 
 Input priority: `masters/*-master.jpg`, then Desktop `assets/`, then existing
 banner PNG as a last resort for re-keying.
+
+## Wordmark master edit (2026-12-18)
+
+At small sizes the final "l" of the original masters read as "i" (a short stem
+with a separate amber flag above it). Per the owner's choice (version 2 of a
+before/after comparison), `masters/banner-{light,dark}-master.jpg` were replaced
+by pixel edits of the previous masters made with the Codex CLI: the final "l" is
+a full-height stem matching the "L" and "d" ascenders, and the amber accent is a
+small tab attached to the top of that stem. Nothing else in the artwork changed;
+the icon masters are untouched. The edit brief, measurements and comparison
+sheets are kept in the coordination hub (`conductor/0672-WebDesignSystem/logo-fix/`).
+The sized outputs were regenerated with `npm run generate:brand`.

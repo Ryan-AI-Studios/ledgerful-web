@@ -201,6 +201,9 @@ export default function DocsPublicLedgerPage() {
           </p>
           <pre
             className="doc-code-block web-ledger-code-sample"
+            role="region"
+            aria-label="Commands to check a local ledger against the public head"
+            tabIndex={0}
           >
 {`curl -fsSL -o head.json https://www.ledgerful.dev/ledger/chain_head.json
 ledgerful verify --signatures --against-export .\\head.json`}

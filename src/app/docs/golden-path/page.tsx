@@ -262,7 +262,7 @@ export default function DocsGoldenPathPage() {
           <Link href="/ledger" className="button-secondary">
             Open public ledger
           </Link>{" "}
-          <Link href="/docs/public-ledger" className="inline-link">
+          <Link href="/docs/public-ledger" className="button-secondary">
             Public ledger docs
           </Link>
         </p>

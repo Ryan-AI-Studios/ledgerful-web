@@ -2,6 +2,8 @@ import { expect, type Locator, type Page } from "@playwright/test";
 
 const SETTLE_TIMEOUT_MS = 5_000;
 const ARROW_PRESS_LIMIT = 240;
+// A key press can be lost while the browser is still animating the last one.
+const ARROW_MISS_LIMIT = 3;
 const TAB_EXIT_LIMIT = 80;
 
 type WrapperSnapshot = {
@@ -205,13 +207,25 @@ async function enterWithTab(
   }
 }
 
+async function waitForScrollToStop(wrapper: Locator): Promise<WrapperSnapshot> {
+  let snapshot = await readSnapshot(wrapper);
+  for (let wait = 0; wait < 40; wait += 1) {
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    const next = await readSnapshot(wrapper);
+    if (next.scrollLeft === snapshot.scrollLeft) return next;
+    snapshot = next;
+  }
+  return snapshot;
+}
+
 async function bringLastHeaderInside(
   page: Page,
   wrapper: Locator,
   context: string,
 ): Promise<void> {
-  let snapshot = await readSnapshot(wrapper);
+  let snapshot = await waitForScrollToStop(wrapper);
   let presses = 0;
+  let misses = 0;
   while (!snapshot.lastHeaderInside && presses < ARROW_PRESS_LIMIT) {
     const previousScrollLeft = snapshot.scrollLeft;
     await page.keyboard.press("ArrowRight");
@@ -225,7 +239,9 @@ async function bringLastHeaderInside(
       await page.waitForTimeout(25);
     }
     presses += 1;
-    if (!changed) break;
+    misses = changed ? 0 : misses + 1;
+    if (misses >= ARROW_MISS_LIMIT) break;
+    if (!snapshot.lastHeaderInside) snapshot = await waitForScrollToStop(wrapper);
   }
 
   expect(

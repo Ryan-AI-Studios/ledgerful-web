@@ -109,6 +109,9 @@ export default function DocsGithubActionPage() {
         </SectionHeading>
         <div
           className="web-code-frame"
+          role="region"
+          aria-label="GitHub Action workflow YAML"
+          tabIndex={0}
         >
           <pre className="web-code-surface">
             <code>

@@ -703,7 +703,15 @@ export const codingAgentsAnswers = {
 export const codingAgentsData = {
   heading: "What leaves your machine",
   intro:
-    "Ledgerful's MCP server works on local data by default. Model-backed calls cannot reach a cloud model unless the program that starts the server sets LEDGERFUL_MCP_ALLOW_CLOUD_EGRESS=1. Set LEDGERFUL_NO_NETWORK=1 to turn off model traffic completely.",
+    "Ledgerful's MCP server works on local data by default.",
+  modelNote: {
+    before:
+      "Model-backed calls cannot reach a cloud model unless the program that starts the server sets ",
+    allowSetting: "LEDGERFUL_MCP_ALLOW_CLOUD_EGRESS=1",
+    middle: ". Set ",
+    offSetting: "LEDGERFUL_NO_NETWORK=1",
+    after: " to turn off model traffic completely.",
+  },
   agentNote:
     "Your agent is a separate program. What it reads from Ledgerful may be sent to its own model provider under that client's settings.",
   attributionNote:

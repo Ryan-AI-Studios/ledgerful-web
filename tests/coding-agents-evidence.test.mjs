@@ -187,9 +187,9 @@ test("displayed outputs and page sources show no local paths, keys or signatures
 });
 
 test("the page names the model settings and the fields cut from the ledger record", () => {
-  const { intro } = codingAgents.codingAgentsData;
-  assert.ok(intro.includes("LEDGERFUL_MCP_ALLOW_CLOUD_EGRESS=1"));
-  assert.ok(intro.includes("LEDGERFUL_NO_NETWORK=1"));
+  const { modelNote } = codingAgents.codingAgentsData;
+  assert.equal(modelNote.allowSetting, "LEDGERFUL_MCP_ALLOW_CLOUD_EGRESS=1");
+  assert.equal(modelNote.offSetting, "LEDGERFUL_NO_NETWORK=1");
   const ledger = codingAgents.codingAgentsCaptures.find((capture) => capture.id === "ledger-search");
   assert.ok(ledger, "ledger search capture not found");
   assert.match(ledger.caption, /later fields of the record, including its signature and public key, are cut/);

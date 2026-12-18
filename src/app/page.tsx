@@ -229,6 +229,9 @@ export default function Home() {
           from the July 2026 sample-soc2 export, not this capture. Follow the{" "}
           <Link href="/docs/dashboard#change-evidence" className="inline-link">
             Change Evidence walkthrough
+          </Link>. For one complete walkthrough from edit to signed record, read the{" "}
+          <Link href="/docs/change-review" className="inline-link">
+            change review worked example
           </Link>.
         </p>
       </section>

@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "kind": "changeEvidencePreparation",
+  "status": "prepared",
+  "reasonCodes": [],
+  "baselineName": "invoice-parent",
+  "repoScope": "181cba35-2181-4783-be93-c9c9fc11e2db",
+  "base": "1d2754638618c0da302a2eeb4a76883d6c0e4e49",
+  "head": "eb6e198b9b0f2af5b65e9d2a5bf9c5b07549c1c2",
+  "baselineDigest": "blake3:86c79ab6551247d02b41e2ca4bf25a47f1f36d7749493671edfe1d071d14ae38",
+  "observedAt": "2026-12-18T05:06:58.314700739Z"
+}

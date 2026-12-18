@@ -170,6 +170,15 @@ export const productGroups: ProductGroup[] = [
         ],
       },
       {
+        id: "review-one-change",
+        task: "Follow one change from edit to signed record",
+        topic: "Worked example: review one change",
+        summary: { kind: "topic", title: "Worked example: review one change" },
+        commands: [],
+        links: [{ href: "/docs/change-review", label: "Open the change review example" }],
+        capabilityIds: [],
+      },
+      {
         id: "change-packet",
         task: "Get a change packet for a reviewer or an agent",
         topic: "MCP setup",

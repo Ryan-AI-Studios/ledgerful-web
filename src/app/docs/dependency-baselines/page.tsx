@@ -65,7 +65,13 @@ effect = "forbid"
 from = "core"
 to = "ui"`}</code></pre>
         </div>
-        <p className="doc-caption">After making and committing the change, refresh and compare the same scope.</p>
+        <p className="doc-caption">
+          After making and committing the change, refresh and compare the same scope.
+          For a complete worked example from edit to signed record, see{" "}
+          <Link href="/docs/change-review" className="inline-link">
+            review one change
+          </Link>.
+        </p>
         <div className="web-code-frame" role="region" aria-label="Commands to compare the edited repository" tabIndex={0}>
           <pre className="web-code-surface"><code>{`ledgerful index --full
 ledgerful baseline compare before-edit --json

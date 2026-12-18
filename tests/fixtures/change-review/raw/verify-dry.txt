@@ -1,0 +1,11 @@
+scope: full (pre-push uses --scope fast)
+
+Verification Steps:
+  • git diff --cached --check (timeout: 400s)
+  • git diff --check (timeout: 400s)
+  • npm run build (timeout: 400s)
+  • npm run test:ci (timeout: 400s)
+
+Assurance: 0/4 command results (preview; no verification commands executed); test commands not invoked; test-case count unavailable; affected-test completeness not established; exclusions not inventoried.
+
+Dry run mode: verification plan displayed above. No commands were executed.

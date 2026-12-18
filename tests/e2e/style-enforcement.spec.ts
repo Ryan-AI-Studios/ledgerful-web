@@ -112,7 +112,8 @@ test("0636 strict interactive theme keyboard and responsive images", async ({ pa
   await expect(root).toHaveCSS("color-scheme", "dark");
   const pictures = page.locator(".evidence-frame picture");
   const pictureCount = await pictures.count();
-  expect(pictureCount).toBeGreaterThanOrEqual(3);
+  // The two dashboard screenshots. The example card replaced the hero image.
+  expect(pictureCount).toBe(2);
   for (let index = 0; index < pictureCount; index += 1) {
     const picture = pictures.nth(index);
     const formats = await picture.locator("source").evaluateAll((sources) =>

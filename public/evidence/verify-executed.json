@@ -23,7 +23,7 @@
       "command": "npm run build",
       "status": "pass",
       "exitCode": 0,
-      "durationMs": 157
+      "durationMs": 172
     },
     {
       "name": "npm run test:ci",
@@ -33,7 +33,7 @@
       "durationMs": 173
     }
   ],
-  "timestamp": "2026-12-15T17:40:52.076078969+00:00",
+  "timestamp": "2026-12-18T05:06:58.241111348+00:00",
   "executionAssurance": {
     "schemaVersion": 1,
     "planSource": "auto-policy",
@@ -106,7 +106,7 @@
   "changeEvidenceCapture": {
     "status": "recorded",
     "schemaVersion": 1,
-    "attemptId": "66fe011d-9f28-4b54-8cef-b50318c42261",
+    "attemptId": "9053de3c-6f85-460b-b1a1-ec8a9b8e3935",
     "attemptKind": "executed",
     "runId": 1
   }

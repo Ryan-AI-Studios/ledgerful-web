@@ -18,8 +18,8 @@ export function HeroProof() {
               className="evidence-frame-media"
               src="/product/dashboard-hotspots.webp"
               alt="Ledgerful local dashboard Hotspots page with file risk badges for the sample invoice-service repo"
-              width={1440}
-              height={900}
+              width={2880}
+              height={1800}
             />
           </picture>
           <figcaption className="evidence-frame-meta">

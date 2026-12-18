@@ -41,7 +41,7 @@ export const metadata: Metadata = {
         url: "/og/pricing.png",
         width: 1200,
         height: 630,
-        alt: "Editions — licenses and feature states, with Ledgerful v0.2.24 Hotspots dashboard risk table for a sample invoice-service repo.",
+        alt: "Editions — licenses and feature states, with Ledgerful v0.2.25 Hotspots dashboard risk table for a sample invoice-service repo.",
       },
     ],
   },

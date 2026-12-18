@@ -44,8 +44,8 @@ function ChangeEvidencePreview() {
           className="evidence-frame-media"
           src="/product/dashboard-change-evidence.webp"
           alt="Ledgerful Change Evidence showing the selected revision and first-parent baseline for the sample invoice-service repo"
-          width={1440}
-          height={900}
+          width={2880}
+          height={1800}
         />
       </picture>
       <figcaption className="evidence-frame-meta">
@@ -71,8 +71,8 @@ function DependencyChangesPreview() {
           className="evidence-frame-media"
           src="/product/dashboard-dependency-changes.webp"
           alt="Ledgerful Change Evidence dependency changes showing the added call from src/invoice.ts to src/discount.ts for the sample invoice-service repo"
-          width={940}
-          height={407}
+          width={1880}
+          height={814}
         />
       </picture>
       <figcaption className="evidence-frame-meta">
@@ -196,17 +196,17 @@ export default function Home() {
           an export packages evidence for offline review.
         </SectionHeading>
         <div className="produces-grid">
-          <article>
+          <article className="produces-wide">
             <h3>Change Evidence</h3>
             <ChangeEvidencePreview />
+          </article>
+          <article className="produces-wide">
+            <h3>Dependency changes</h3>
+            <DependencyChangesPreview />
           </article>
           <article>
             <h3>Verification and test results</h3>
             <ArtifactPreview id="verificationPlan" />
-          </article>
-          <article>
-            <h3>Dependency changes</h3>
-            <DependencyChangesPreview />
           </article>
           <article>
             <h3>Evidence export · July 2026 sample</h3>

@@ -725,6 +725,157 @@ test("labelled test input: totals that do not match the recorded steps are unava
   }
 });
 
+test("labelled test input: contradictory or malformed steps with matching altered assurance counts are unavailable", () => {
+  const stepMutations = [
+    [
+      "pass with a nonzero exit code",
+      (verifyExecuted) => {
+        verifyExecuted.steps[0].status = "pass";
+        verifyExecuted.steps[0].exitCode = 1;
+      },
+    ],
+    [
+      "fail with exit code 0",
+      (verifyExecuted) => {
+        verifyExecuted.steps[0].status = "fail";
+        verifyExecuted.steps[0].exitCode = 0;
+      },
+    ],
+    [
+      "non-object step",
+      (verifyExecuted) => {
+        verifyExecuted.steps[0] = null;
+      },
+    ],
+  ];
+  for (const [label, mutateStep] of stepMutations) {
+    const input = makeTestInput(`contradictory step with matching counts: ${label}`, {
+      mutateVerifyExecuted(verifyExecuted) {
+        mutateStep(verifyExecuted);
+        verifyExecuted.executionAssurance = {
+          ...verifyExecuted.executionAssurance,
+          plannedSteps: 4,
+          recordedSteps: 4,
+          passedSteps: 3,
+          failedSteps: 0,
+        };
+      },
+    });
+    const example = buildChangeExample(input.receipt, input.verifyExecuted, input.digest);
+    assertUnavailable(example.verificationTotals, /does not match its recorded steps/);
+    assert.equal(example.recordedResults.state, "unavailable", label);
+    const summaryText = htmlToText(renderSummary(components, example));
+    assert.ok(summaryText.includes("Verification totals: Unavailable."), label);
+    assert.ok(!summaryText.includes("4 planned, 4 recorded, 3 passed"), label);
+  }
+});
+
+test("labelled test input: all-zero assurance with missing or malformed steps is unavailable", () => {
+  const stepMutations = [
+    [
+      "deleted steps",
+      (verifyExecuted) => {
+        delete verifyExecuted.steps;
+      },
+    ],
+    [
+      "null steps",
+      (verifyExecuted) => {
+        verifyExecuted.steps = null;
+      },
+    ],
+    [
+      "object steps",
+      (verifyExecuted) => {
+        verifyExecuted.steps = {};
+      },
+    ],
+    [
+      "string steps",
+      (verifyExecuted) => {
+        verifyExecuted.steps = "[]";
+      },
+    ],
+  ];
+  for (const [label, mutateSteps] of stepMutations) {
+    const input = makeTestInput(`all-zero totals with ${label}`, {
+      mutateVerifyExecuted(verifyExecuted) {
+        verifyExecuted.executionAssurance = {
+          ...verifyExecuted.executionAssurance,
+          plannedSteps: 0,
+          recordedSteps: 0,
+          passedSteps: 0,
+          failedSteps: 0,
+        };
+        mutateSteps(verifyExecuted);
+      },
+    });
+    const example = buildChangeExample(input.receipt, input.verifyExecuted, input.digest);
+    assertUnavailable(example.verificationTotals, /does not match its recorded steps/);
+    assertUnavailable(example.recordedResults, /records no executed command results/);
+    const summaryText = htmlToText(renderSummary(components, example));
+    assert.ok(summaryText.includes("Verification totals: Unavailable."), label);
+    assert.ok(!summaryText.includes("0 planned, 0 recorded, 0 passed"), label);
+  }
+});
+
+test("labelled test input: explicit empty steps with zero totals stays available", () => {
+  const input = makeTestInput("explicit empty steps", {
+    mutateVerifyExecuted(verifyExecuted) {
+      verifyExecuted.steps = [];
+      verifyExecuted.executionAssurance = {
+        ...verifyExecuted.executionAssurance,
+        plannedSteps: 0,
+        recordedSteps: 0,
+        passedSteps: 0,
+        failedSteps: 0,
+      };
+    },
+  });
+  const example = buildChangeExample(input.receipt, input.verifyExecuted, input.digest);
+  assert.equal(example.verificationTotals.state, "available");
+  assert.deepEqual(
+    {
+      planned: example.verificationTotals.value.planned,
+      recorded: example.verificationTotals.value.recorded,
+      passed: example.verificationTotals.value.passed,
+      failed: example.verificationTotals.value.failed,
+    },
+    { planned: 0, recorded: 0, passed: 0, failed: 0 },
+  );
+  assertUnavailable(example.recordedResults, /records no executed command results/);
+  const summaryText = htmlToText(renderSummary(components, example));
+  assert.ok(summaryText.includes("0 planned, 0 recorded, 0 passed"));
+  assert.ok(!summaryText.includes("Verification totals: Unavailable."));
+});
+
+test("labelled test input: assurance totals must be nonnegative safe integers", () => {
+  const cases = [
+    ["fractional plannedSteps", "plannedSteps", 4.5],
+    ["fractional recordedSteps", "recordedSteps", 4.5],
+    ["fractional passedSteps", "passedSteps", 3.5],
+    ["fractional failedSteps", "failedSteps", 0.5],
+    ["negative plannedSteps", "plannedSteps", -1],
+    ["negative recordedSteps", "recordedSteps", -1],
+    ["unsafe plannedSteps", "plannedSteps", Number.MAX_SAFE_INTEGER + 1],
+  ];
+  for (const [label, field, value] of cases) {
+    const input = makeTestInput(label, {
+      mutateVerifyExecuted(verifyExecuted) {
+        verifyExecuted.executionAssurance = {
+          ...verifyExecuted.executionAssurance,
+          [field]: value,
+        };
+      },
+    });
+    const example = buildChangeExample(input.receipt, input.verifyExecuted, input.digest);
+    assertUnavailable(example.verificationTotals, /nonnegative safe integer/);
+    const summaryText = htmlToText(renderSummary(components, example));
+    assert.ok(summaryText.includes("Verification totals: Unavailable."), label);
+    assert.ok(!summaryText.includes("4 planned, 4 recorded, 4 passed"), label);
+  }
+});
+
 test("labelled test input: a malformed argv never shows a shortened command", () => {
   for (const argv of [["ledgerful", null, "--json"], "ledgerful verify", [], undefined]) {
     const input = makeTestInput("malformed argv", {
@@ -735,6 +886,56 @@ test("labelled test input: a malformed argv never shows a shortened command", ()
     const example = buildChangeExample(input.receipt, input.verifyExecuted, input.digest);
     assertUnavailable(example.recordedResults, /commands\.verify-executed is missing or not readable/);
     assertUnavailable(example.verificationTotals, /commands\.verify-executed is missing or not readable/);
+  }
+});
+
+test("labelled test input: blank argv parts never produce a command", () => {
+  const commandCases = [
+    {
+      key: "verify-executed",
+      facts: ["recordedResults", "verificationTotals"],
+      reason: /commands\.verify-executed is missing or not readable/,
+    },
+    {
+      key: "verify-dry-run",
+      facts: ["plannedCommands"],
+      reason: /commands\.verify-dry-run is missing or not readable/,
+    },
+    {
+      key: "baseline-compare",
+      facts: ["editedFiles", "addedDependency"],
+      reason: /commands\.baseline-compare is missing or not readable/,
+    },
+    {
+      key: "scan-impact",
+      facts: ["callers", "couplings"],
+      reason: /commands\.scan-impact is missing or not readable/,
+    },
+  ];
+  const blankArgvs = [
+    ["ledgerful", "", "--json"],
+    ["ledgerful", "   ", "--json"],
+    ["ledgerful", "\t", "--json"],
+    ["", "verify", "--json"],
+  ];
+  for (const commandCase of commandCases) {
+    for (const argv of blankArgvs) {
+      const label = `${commandCase.key} argv ${JSON.stringify(argv)}`;
+      const input = makeTestInput(label, {
+        mutateReceipt(receipt) {
+          receipt.commands[commandCase.key].argv = argv;
+        },
+      });
+      const example = buildChangeExample(input.receipt, input.verifyExecuted, input.digest);
+      for (const fact of commandCase.facts) {
+        assertUnavailable(example[fact], commandCase.reason);
+      }
+      if (commandCase.key === "verify-executed") {
+        const summaryText = htmlToText(renderSummary(components, example));
+        assert.ok(summaryText.includes("Verification totals: Unavailable."), label);
+        assert.ok(!summaryText.includes("4 planned, 4 recorded, 4 passed"), label);
+      }
+    }
   }
 });
 

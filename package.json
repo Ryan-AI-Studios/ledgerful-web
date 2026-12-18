@@ -8,11 +8,14 @@
     "build": "npm run check:positioning && node scripts/check-inline-styles.mjs && npm run test:policy && node scripts/build-with-csp.mjs && npm run check:positioning:rendered",
     "build:next": "next build --webpack",
     "start": "next start",
-    "start:links": "next start --port 4180",
+    "start:links": "next start --hostname 127.0.0.1 --port 4180",
     "lint": "eslint",
     "check:preview": "npm run build && npm run check:indexing",
     "check:pricing": "npm run build && node scripts/check-pricing-truth.mjs",
-    "check:links": "cross-env NEXT_PUBLIC_SITE_URL=http://127.0.0.1:4180 npm run build && start-server-and-test start:links http://127.0.0.1:4180 \"linkinator http://127.0.0.1:4180 --recurse --skip ^mailto: --skip github.com/Ryan-AI-Studios/Ledgerful\"",
+    "build:links": "cross-env NEXT_PUBLIC_SITE_URL=http://127.0.0.1:4180 npm run build",
+    "check:links": "npm run build:links && npm run check:links:run",
+    "check:links:run": "start-server-and-test start:links http://127.0.0.1:4180 \"node scripts/run-link-checks.mjs\"",
+    "check:internal-links": "node scripts/check-internal-links.mjs",
     "check:trust": "npm run build && node scripts/check-trust-truth.mjs",
     "check:docs": "npm run build && node scripts/check-docs-truth.mjs",
     "check:truth": "npm run check:indexing && npm run check:positioning && node scripts/check-pricing-truth.mjs && node scripts/check-trust-truth.mjs && node scripts/check-docs-truth.mjs && npm run check:page-metadata && node scripts/check-jsonld.mjs && node scripts/check-launch-truth.mjs && node scripts/check-proof-assets.mjs && node scripts/check-bundle-secrets.mjs && node scripts/check-capture-hygiene.mjs && node scripts/check-no-rsc-leak.mjs && node scripts/check-banned-terms.mjs && node scripts/check-allowlist-guard.mjs && node scripts/check-ledger-signatures.mjs && node scripts/check-verifier-xss.mjs && node scripts/check-soc2-mapping.mjs && node scripts/check-soc2-mapping-vendor.mjs && node scripts/check-commercial-exception-vendor.mjs && node scripts/check-security-txt.mjs && node scripts/check-sitemap.mjs && node scripts/check-page-weight.mjs && node scripts/check-feed.mjs && node scripts/check-engineering-state.mjs && npm run check:soc2-mapping:enabled",
@@ -43,8 +46,10 @@
     "test:e2e": "npm run build && playwright test",
     "test:e2e:run": "playwright test",
     "test:launch-truth": "node --test tests/launch-truth.test.mjs",
+    "test:exhibits": "node --test tests/exhibit-currency.test.mjs",
+    "test:internal-links": "node --test tests/internal-links.test.mjs",
     "test:reviewed-preview-consumer": "node --test tests/reviewed-preview-artifact.test.mjs tests/reviewed-preview-archive.test.mjs tests/reviewed-preview-source.test.mjs tests/admit-reviewed-preview-for-deploy.test.mjs tests/reviewed-preview-deploy-handoff.test.mjs tests/sealed-preview-admission.test.mjs tests/verify-retained-sealed-preview.test.mjs tests/validate-preview-attestation.test.mjs tests/validate-seal-receipt.test.mjs tests/real-website-validator-composition.test.mjs && python -B tests/test_sealed_preview_zip.py",
-    "test:policy": "node --test tests/indexing-policy.test.mjs tests/indexing-artifact.test.mjs tests/normalize-pulled-indexing-env.test.mjs tests/workflow-inline-scripts.test.mjs tests/positioning-terms.test.mjs tests/page-metadata.test.mjs tests/csp-output.test.mjs tests/vercel-check-env.test.mjs tests/deployment-smoke.test.mjs tests/deployment-artifacts.test.mjs tests/deployment-manifest.test.mjs tests/deployment-package.test.mjs tests/bypass-scope.test.mjs tests/smoke-outcome.test.mjs tests/public-ledger-verifier.test.mjs tests/golden-path-parity.test.mjs tests/dashboard-auth-copy.test.mjs tests/source-install-copy.test.mjs tests/capture-evidence-parity.test.mjs tests/search-guide-captures.test.mjs tests/illustration-assets.test.mjs tests/change-review-evidence.test.mjs tests/coding-agents-evidence.test.mjs tests/change-example.test.mjs tests/engineering.test.mjs tests/web-performance.test.mjs tests/page-weight.test.mjs \"tests/reviewed-preview-*.test.mjs\""
+    "test:policy": "node --test tests/indexing-policy.test.mjs tests/indexing-artifact.test.mjs tests/normalize-pulled-indexing-env.test.mjs tests/workflow-inline-scripts.test.mjs tests/positioning-terms.test.mjs tests/page-metadata.test.mjs tests/csp-output.test.mjs tests/vercel-check-env.test.mjs tests/deployment-smoke.test.mjs tests/deployment-artifacts.test.mjs tests/deployment-manifest.test.mjs tests/deployment-package.test.mjs tests/bypass-scope.test.mjs tests/smoke-outcome.test.mjs tests/public-ledger-verifier.test.mjs tests/golden-path-parity.test.mjs tests/dashboard-auth-copy.test.mjs tests/source-install-copy.test.mjs tests/capture-evidence-parity.test.mjs tests/exhibit-currency.test.mjs tests/internal-links.test.mjs tests/search-guide-captures.test.mjs tests/illustration-assets.test.mjs tests/change-review-evidence.test.mjs tests/coding-agents-evidence.test.mjs tests/change-example.test.mjs tests/engineering.test.mjs tests/web-performance.test.mjs tests/page-weight.test.mjs \"tests/reviewed-preview-*.test.mjs\""
   },
   "dependencies": {
     "lucide-react": "1.91.0",

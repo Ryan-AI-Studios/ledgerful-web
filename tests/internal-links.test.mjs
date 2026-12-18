@@ -1,0 +1,518 @@
+import assert from "node:assert/strict";
+import { once } from "node:events";
+import { createServer } from "node:http";
+import test from "node:test";
+import {
+  assertLoopbackBaseUrl,
+  compareSitemapRoutes,
+  extractPageDocument,
+  runInternalLinkAudit,
+} from "../scripts/lib/internal-links.mjs";
+import {
+  validateManifestCoverage,
+  validateSitemapXml,
+} from "../scripts/check-sitemap.mjs";
+
+const SITE_ORIGIN = "https://www.ledgerful.dev";
+const INDEXABLE_ROUTES = ["/", "/product", "/docs/dashboard", "/docs/cli", "/orphan", "/ledger"];
+const EXCLUDED_ROUTES = ["/docs/soc2-mapping"];
+const REQUIRED_PATHS = [
+  "/ledger/verifier.html",
+  "/ledger/verifier.js",
+  "/ledger/verifier.css",
+  "/ledger/entries.ndjson",
+  "/ledger/manifest.json",
+  "/ledger/chain_head.json",
+  "/evidence/sample-soc2/ledgerful-soc2-evidence-sample.zip",
+  "/changelog/feed.xml",
+];
+
+function document(body, head = "") {
+  return `<!doctype html><html><head>${head}</head><body>${body}</body></html>`;
+}
+
+function sitemapXml(origin, routes) {
+  return `<?xml version="1.0" encoding="UTF-8"?><urlset>${routes
+    .map((route) => `<url><loc>${origin}${route === "/" ? "/" : route}</loc></url>`)
+    .join("")}</urlset>`;
+}
+
+function sitemapHandler(routes) {
+  return (request, response) => {
+    const origin = `http://${request.headers.host}`;
+    response.writeHead(200, { "content-type": "application/xml" });
+    response.end(sitemapXml(origin, routes));
+  };
+}
+
+function fixtureRoutes(overrides = {}) {
+  const ogImage = `${SITE_ORIGIN}/og/home.png`;
+  const routes = {
+    "/": {
+      headers: { "content-type": "text/html; charset=utf-8" },
+      body: document(
+        [
+          '<a href="/product">Product</a>',
+          `<a href="${SITE_ORIGIN}/orphan#section">Orphan</a>`,
+          '<a href="https://example.com/external">External</a>',
+          '<a href="mailto:test@example.com">Mail</a>',
+          '<a href="//example.com/protocol">Protocol</a>',
+          '<a href="/ledger">Ledger</a>',
+          '<img src="/img/logo.png">',
+          '<picture><source srcset="/img/logo.webp 1x"><img src="/img/fallback.png"></picture>',
+        ].join(""),
+        [
+          '<link rel="icon" href="/icon.svg">',
+          `<meta property="og:image" content="${ogImage}">`,
+          `<meta name="twitter:image" content="${ogImage}">`,
+        ].join(""),
+      ),
+    },
+    "/product": {
+      headers: { "content-type": "text/html; charset=utf-8" },
+      body: document('<a href="/docs/dashboard#change-evidence">Change evidence</a>'),
+    },
+    "/docs/dashboard": {
+      headers: { "content-type": "text/html; charset=utf-8" },
+      body: document('<section id="change-evidence">Change evidence</section>'),
+    },
+    "/docs/cli": {
+      headers: { "content-type": "text/html; charset=utf-8" },
+      body: document('<h1 id="cli">Orphan CLI page</h1>'),
+    },
+    "/orphan": {
+      headers: { "content-type": "text/html; charset=utf-8" },
+      body: document('<h1 id="section">Orphan page</h1>'),
+    },
+    "/ledger": {
+      headers: { "content-type": "text/html; charset=utf-8" },
+      body: document(
+        [
+          '<a href="/ledger/detail-1">Entry</a>',
+          '<a href="/ledger/verifier.html">Verifier</a>',
+          '<a href="/ledger/entries.ndjson" download>Download</a>',
+          '<a href="/ledger/manifest.json">Manifest</a>',
+        ].join(""),
+      ),
+    },
+    "/ledger/detail-1": {
+      headers: { "content-type": "text/html; charset=utf-8" },
+      body: document(
+        [
+          '<h2 id="details">Details</h2>',
+          '<a href="/ledger">Back</a>',
+          '<a href="/ledger/verifier.html">Verifier</a>',
+          '<a href="/ledger/entries.ndjson" download>Download</a>',
+        ].join(""),
+      ),
+    },
+    "/ledger/verifier.html": {
+      headers: { "content-type": "text/html; charset=utf-8" },
+      body: document('<h1 id="verifier">Verifier</h1>'),
+    },
+    "/ledger/entries.ndjson": {
+      headers: { "content-type": "application/x-ndjson" },
+      body: "{}\n",
+    },
+    "/ledger/manifest.json": {
+      headers: { "content-type": "application/json" },
+      body: "{}\n",
+    },
+    "/ledger/chain_head.json": {
+      headers: { "content-type": "application/json" },
+      body: "{}\n",
+    },
+    "/ledger/verifier.js": {
+      headers: { "content-type": "text/javascript" },
+      body: "console.log(1);\n",
+    },
+    "/ledger/verifier.css": {
+      headers: { "content-type": "text/css" },
+      body: "body{}\n",
+    },
+    "/evidence/sample-soc2/ledgerful-soc2-evidence-sample.zip": {
+      headers: { "content-type": "application/zip" },
+      body: "",
+    },
+    "/changelog/feed.xml": {
+      headers: { "content-type": "application/atom+xml" },
+      body: "<feed/>",
+    },
+    "/robots.txt": {
+      headers: { "content-type": "text/plain" },
+      body: "User-agent: *\nAllow: /\n",
+    },
+    "/icon.svg": { headers: { "content-type": "image/svg+xml" }, body: "<svg></svg>" },
+    "/img/logo.png": { headers: { "content-type": "image/png" }, body: "" },
+    "/img/logo.webp": { headers: { "content-type": "image/webp" }, body: "" },
+    "/img/fallback.png": { headers: { "content-type": "image/png" }, body: "" },
+    "/og/home.png": { headers: { "content-type": "image/png" }, body: "" },
+    "/pricing": (_request, response) => {
+      response.writeHead(301, { location: "/editions" });
+      response.end();
+    },
+    "/editions": {
+      headers: { "content-type": "text/html; charset=utf-8" },
+      body: document('<h1>Editions</h1><section id="legend">Legend</section>'),
+    },
+    "/docs/soc2-mapping": {
+      status: 404,
+      headers: { "content-type": "text/html; charset=utf-8" },
+      body: document("<h1>Not found</h1>"),
+    },
+    "/sitemap.xml": sitemapHandler(INDEXABLE_ROUTES),
+  };
+  return { ...routes, ...overrides };
+}
+
+async function withFixtureServer(routes, run) {
+  const requests = [];
+  const server = createServer((request, response) => {
+    const url = new URL(request.url, "http://127.0.0.1");
+    requests.push(`${url.pathname}${url.search}`);
+    const handler = routes[url.pathname];
+    if (!handler) {
+      response.writeHead(404, { "content-type": "text/html; charset=utf-8" });
+      response.end(document("<h1>Not found</h1>"));
+      return;
+    }
+    if (typeof handler === "function") {
+      handler(request, response);
+      return;
+    }
+    response.writeHead(handler.status ?? 200, handler.headers ?? {});
+    response.end(handler.body ?? "");
+  });
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  const address = server.address();
+  const baseUrl = `http://127.0.0.1:${address.port}`;
+  try {
+    await run(baseUrl, requests);
+  } finally {
+    await new Promise((resolve) => {
+      server.close(resolve);
+      server.closeAllConnections?.();
+    });
+  }
+}
+
+function createAuditOptions(baseUrl, requested, overrides = {}) {
+  const origin = new URL(baseUrl).origin;
+  const { limits = {}, ...rest } = overrides;
+  return {
+    baseUrl,
+    indexableRoutes: INDEXABLE_ROUTES,
+    excludedRoutes: EXCLUDED_ROUTES,
+    firstPartyOrigins: [SITE_ORIGIN],
+    aliases: [{ from: "/pricing", to: "/editions", statuses: [301] }],
+    disabledRoutes: ["/docs/soc2-mapping"],
+    requiredPaths: REQUIRED_PATHS,
+    fetchImpl: async (url, init) => {
+      requested.push(String(url));
+      if (new URL(url).origin !== origin) {
+        throw new Error(`external request attempted: ${url}`);
+      }
+      return fetch(url, init);
+    },
+    limits: {
+      maxPages: 50,
+      maxRequests: 500,
+      timeoutMs: 5_000,
+      ...limits,
+    },
+    ...rest,
+  };
+}
+
+test("the loopback candidate passes and records links, fragments, downloads, images, social cards and ledger details", async () => {
+  await withFixtureServer(fixtureRoutes(), async (baseUrl) => {
+    const requested = [];
+    const report = await runInternalLinkAudit(createAuditOptions(baseUrl, requested));
+    assert.equal(report.ok, true, report.failures.join("\n"));
+    assert.deepEqual(report.failures, []);
+    assert.equal(report.schemaVersion, 1);
+    assert.ok(report.pages.includes("/docs/cli"), "orphan route must be seeded and crawled");
+    assert.ok(report.pages.includes("/orphan"));
+    assert.ok(report.pages.includes("/ledger/detail-1"), "ledger detail link must be followed");
+    assert.ok(report.pages.includes("/ledger/verifier.html"));
+    assert.ok(
+      requested.every((url) => url.startsWith(`${baseUrl}/`)),
+      "only the loopback candidate may be requested",
+    );
+
+    const absoluteFirstParty = report.records.find(
+      (record) =>
+        record.sourcePage === "/" &&
+        record.originalTarget === `${SITE_ORIGIN}/orphan#section`,
+    );
+    assert.ok(absoluteFirstParty);
+    assert.equal(absoluteFirstParty.resolvedDestination, `${baseUrl}/orphan#section`);
+    assert.equal(absoluteFirstParty.httpOutcome, 200);
+    assert.equal(absoluteFirstParty.fragmentOutcome, "present");
+    assert.equal(absoluteFirstParty.exceptionReason, null);
+    assert.deepEqual(Object.keys(absoluteFirstParty).sort(), [
+      "exceptionReason",
+      "failure",
+      "fragmentOutcome",
+      "httpOutcome",
+      "kind",
+      "ok",
+      "originalTarget",
+      "resolvedDestination",
+      "sourcePage",
+    ]);
+
+    const external = report.records.find(
+      (record) => record.originalTarget === "https://example.com/external",
+    );
+    assert.match(external.exceptionReason, /external link not requested/);
+    assert.equal(external.httpOutcome, null);
+
+    const protocolRelative = report.records.find(
+      (record) => record.originalTarget === "//example.com/protocol",
+    );
+    assert.match(protocolRelative.exceptionReason, /protocol-relative/);
+
+    const socialCard = report.records.find(
+      (record) => record.kind === "social-card" && record.sourcePage === "/",
+    );
+    assert.equal(socialCard.resolvedDestination, `${baseUrl}/og/home.png`);
+    assert.equal(socialCard.httpOutcome, 200);
+
+    const download = report.records.find(
+      (record) =>
+        record.sourcePage === "/ledger" &&
+        record.kind === "download" &&
+        record.originalTarget === "/ledger/entries.ndjson",
+    );
+    assert.equal(download.httpOutcome, 200);
+  });
+});
+
+test("removing a linked section ID fails with the stable source and target message", async () => {
+  const routes = fixtureRoutes({
+    "/docs/dashboard": {
+      headers: { "content-type": "text/html; charset=utf-8" },
+      body: document('<section id="other">Changed</section>'),
+    },
+  });
+  await withFixtureServer(routes, async (baseUrl) => {
+    const requested = [];
+    const report = await runInternalLinkAudit(createAuditOptions(baseUrl, requested));
+    assert.equal(report.ok, false);
+    assert.deepEqual(report.failures, [
+      "Source /product links to missing fragment /docs/dashboard#change-evidence.",
+    ]);
+    const record = report.records.find(
+      (entry) =>
+        entry.sourcePage === "/product" &&
+        entry.originalTarget === "/docs/dashboard#change-evidence",
+    );
+    assert.equal(record.fragmentOutcome, "missing");
+    assert.equal(record.httpOutcome, 200);
+  });
+});
+
+test("removing an internally linked download fails with source, target and status", async () => {
+  const routes = fixtureRoutes({
+    "/ledger/entries.ndjson": {
+      status: 404,
+      headers: { "content-type": "text/html; charset=utf-8" },
+      body: document("<h1>Not found</h1>"),
+    },
+  });
+  await withFixtureServer(routes, async (baseUrl) => {
+    const requested = [];
+    const report = await runInternalLinkAudit(createAuditOptions(baseUrl, requested));
+    assert.equal(report.ok, false);
+    assert.ok(
+      report.failures.includes("Source /ledger links to /ledger/entries.ndjson (HTTP 404)."),
+      report.failures.join("\n"),
+    );
+    const record = report.records.find(
+      (entry) =>
+        entry.sourcePage === "/ledger" &&
+        entry.originalTarget === "/ledger/entries.ndjson",
+    );
+    assert.equal(record.httpOutcome, 404);
+    assert.equal(record.fragmentOutcome, "not-checked");
+  });
+});
+
+test("sitemap comparison is exact and rejects missing, duplicate, unexpected and excluded routes", () => {
+  const indexable = ["/", "/docs", "/docs/cli"];
+  const excluded = ["/docs/soc2-mapping"];
+  const missingDocs = sitemapXml(SITE_ORIGIN, ["/", "/docs/cli"]);
+  const missingErrors = compareSitemapRoutes({
+    xml: missingDocs,
+    siteUrl: SITE_ORIGIN,
+    indexableRoutes: indexable,
+    excludedRoutes: excluded,
+  });
+  assert.ok(missingErrors.includes("Sitemap missing exact route /docs."));
+  assert.ok(
+    validateSitemapXml({
+      sitemapXml: missingDocs,
+      siteUrl: SITE_ORIGIN,
+      indexableRoutes: indexable,
+      excludedRoutes: excluded,
+    }).includes("Sitemap missing exact route /docs."),
+  );
+
+  const duplicateErrors = compareSitemapRoutes({
+    xml: sitemapXml(SITE_ORIGIN, ["/", "/docs", "/docs/", "/docs/cli"]),
+    siteUrl: SITE_ORIGIN,
+    indexableRoutes: indexable,
+    excludedRoutes: excluded,
+  });
+  assert.ok(duplicateErrors.includes("Sitemap includes duplicate route /docs."));
+
+  const unexpectedErrors = compareSitemapRoutes({
+    xml: sitemapXml(SITE_ORIGIN, ["/", "/docs", "/docs/cli", "/unlisted"]),
+    siteUrl: SITE_ORIGIN,
+    indexableRoutes: indexable,
+    excludedRoutes: excluded,
+  });
+  assert.ok(unexpectedErrors.includes("Sitemap includes unexpected route /unlisted."));
+
+  const excludedErrors = compareSitemapRoutes({
+    xml: sitemapXml(SITE_ORIGIN, ["/", "/docs", "/docs/cli", "/docs/soc2-mapping"]),
+    siteUrl: SITE_ORIGIN,
+    indexableRoutes: indexable,
+    excludedRoutes: excluded,
+  });
+  assert.ok(excludedErrors.includes("Sitemap includes excluded route /docs/soc2-mapping."));
+
+  const overlapErrors = compareSitemapRoutes({
+    xml: sitemapXml(SITE_ORIGIN, ["/docs"]),
+    siteUrl: SITE_ORIGIN,
+    indexableRoutes: ["/docs"],
+    excludedRoutes: ["/docs"],
+  });
+  assert.ok(overlapErrors.includes("Route /docs is simultaneously indexable and excluded."));
+
+  const manifestErrors = validateManifestCoverage({
+    manifestKeys: ["/page", "/docs/cli/page"],
+    indexableRoutes: ["/", "/docs"],
+    excludedRoutes: [],
+  });
+  assert.ok(manifestErrors.some((error) => error.includes("Registered route is missing")));
+});
+
+test("external redirects, including protocol-relative, are disabled and never requested", async () => {
+  const routes = fixtureRoutes({
+    "/": {
+      headers: { "content-type": "text/html; charset=utf-8" },
+      body: document(
+        [
+          '<a href="/escape-protocol">Protocol redirect</a>',
+          '<a href="/escape-absolute">Absolute redirect</a>',
+          '<a href="//example.com/skipped">Skipped</a>',
+        ].join(""),
+      ),
+    },
+    "/escape-protocol": (_request, response) => {
+      response.writeHead(302, { location: "//198.51.100.1/blocked" });
+      response.end();
+    },
+    "/escape-absolute": (_request, response) => {
+      response.writeHead(302, { location: "https://example.com/blocked" });
+      response.end();
+    },
+    "/sitemap.xml": sitemapHandler(["/"]),
+  });
+  await withFixtureServer(routes, async (baseUrl) => {
+    const requested = [];
+    const report = await runInternalLinkAudit(
+      createAuditOptions(baseUrl, requested, {
+        indexableRoutes: ["/"],
+        requiredPaths: [],
+      }),
+    );
+    assert.equal(report.ok, false);
+    assert.ok(
+      report.failures.some((failure) =>
+        failure.includes("external redirect to //198.51.100.1/blocked was disabled"),
+      ),
+      report.failures.join("\n"),
+    );
+    assert.ok(
+      report.failures.some((failure) =>
+        failure.includes("external redirect to https://example.com/blocked was disabled"),
+      ),
+      report.failures.join("\n"),
+    );
+    assert.ok(requested.every((url) => url.startsWith(`${baseUrl}/`)));
+    assert.ok(!requested.some((url) => /198\.51\.100\.1|example\.com/.test(url)));
+  });
+});
+
+test("audit requests and pages are bounded", async () => {
+  const page = document('<a href="/a">A</a><a href="/b">B</a><a href="/c">C</a>');
+  const routes = fixtureRoutes({
+    "/": { headers: { "content-type": "text/html; charset=utf-8" }, body: page },
+    "/a": { headers: { "content-type": "text/html; charset=utf-8" }, body: document("A") },
+    "/b": { headers: { "content-type": "text/html; charset=utf-8" }, body: document("B") },
+    "/c": { headers: { "content-type": "text/html; charset=utf-8" }, body: document("C") },
+    "/sitemap.xml": sitemapHandler(["/"]),
+  });
+  await withFixtureServer(routes, async (baseUrl) => {
+    const pageRequested = [];
+    const pageReport = await runInternalLinkAudit(
+      createAuditOptions(baseUrl, pageRequested, {
+        indexableRoutes: ["/"],
+        requiredPaths: [],
+        limits: { maxPages: 2 },
+      }),
+    );
+    assert.equal(pageReport.ok, false);
+    assert.ok(pageReport.failures.includes("Page budget of 2 exceeded."));
+    assert.ok(pageRequested.length <= 50);
+
+    const requestLimited = [];
+    const requestReport = await runInternalLinkAudit(
+      createAuditOptions(baseUrl, requestLimited, {
+        indexableRoutes: ["/"],
+        requiredPaths: [],
+        limits: { maxPages: 50, maxRequests: 2 },
+      }),
+    );
+    assert.equal(requestReport.ok, false);
+    assert.ok(requestReport.failures.includes("Request budget of 2 exceeded."));
+    assert.ok(requestLimited.length <= 2);
+  });
+});
+
+test("the candidate base URL must be loopback", () => {
+  assert.throws(() => assertLoopbackBaseUrl("https://example.com"), /loopback/);
+  assert.throws(() => assertLoopbackBaseUrl("http://192.168.1.10:4180"), /loopback/);
+  assert.equal(assertLoopbackBaseUrl("http://127.0.0.1:4180").origin, "http://127.0.0.1:4180");
+});
+
+test("parse5 extraction includes links, fragments, downloads, images and social cards", () => {
+  const parsed = extractPageDocument(
+    document(
+      [
+        '<section id="change-evidence"></section>',
+        '<a href="/docs#change-evidence">Docs</a>',
+        '<a href="/ledger/entries.ndjson" download>Download</a>',
+        '<picture><source srcset="/a.webp 1x, /b.webp 2x"><img src="/a.png" srcset="/a-2.png 2x"></picture>',
+      ].join(""),
+      `<meta property="og:image" content="${SITE_ORIGIN}/og/home.png">`,
+    ),
+  );
+  assert.ok(parsed.ids.has("change-evidence"));
+  assert.deepEqual(
+    parsed.references.map((reference) => `${reference.kind}:${reference.target}`),
+    [
+      "social-card:https://www.ledgerful.dev/og/home.png",
+      "link:/docs#change-evidence",
+      "download:/ledger/entries.ndjson",
+      "image:/a.webp",
+      "image:/b.webp",
+      "image:/a.png",
+      "image:/a-2.png",
+    ],
+  );
+});

@@ -52,6 +52,9 @@ jobs:
       - name: Test launch truth verdicts
         run: npm run test:launch-truth
 
+      - name: Test exhibit currency and internal link fixtures
+        run: npm run test:exhibits && npm run test:internal-links
+
       - name: Test reviewed Preview producer sequencing
         run: python3 -I -B -S scripts/test_build_reviewed_preview.py -v
 
@@ -129,6 +132,9 @@ jobs:
 
   test-links:
     runs-on: ubuntu-latest
+    env:
+      NEXT_PUBLIC_SITE_URL: "http://127.0.0.1:4180"
+      ENABLE_SOC2_MAPPING: "false"
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -142,11 +148,20 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Build
+      - name: Build for loopback candidate
         run: npm run build
 
       - name: Check links
-        run: npm run check:links
+        run: npm run check:links:run
+
+      - name: Upload internal link report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: internal-links-report
+          path: test-results/internal-links-report.json
+          if-no-files-found: warn
+          retention-days: 14
 
   test-browser:
     # Playwright's dependency install needs the Ubuntu package sources.

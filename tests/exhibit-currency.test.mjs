@@ -1,0 +1,370 @@
+import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import test from "node:test";
+import { fileURLToPath } from "node:url";
+import {
+  INVENTORY_PATH,
+  SEARCH_GUIDE_FIXTURE_DIGESTS,
+  loadInventory,
+  loadLaunchFacts,
+  validateExhibitInventory,
+  validateReleaseCurrency,
+  verifyExhibitCurrency,
+  verifyInvoiceDisplayedVersions,
+  verifySearchDisplayedVersions,
+  verifySearchFixtureDigests,
+  verifySocialCardFreshness,
+} from "../scripts/lib/exhibit-currency.mjs";
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+
+function sha256(bytes) {
+  return createHash("sha256").update(bytes).digest("hex");
+}
+
+async function readSocialCardState(directory) {
+  const receipt = JSON.parse(
+    await readFile(path.join(directory, "public/evidence/invoice-capture.json"), "utf8"),
+  );
+  const ogProvenance = JSON.parse(
+    await readFile(path.join(directory, "public/evidence/invoice-og.json"), "utf8"),
+  );
+  const expectedCards = ogProvenance.cards.map((card) =>
+    Object.fromEntries(Object.entries(card).filter(([key]) => key !== "sha256")),
+  );
+  return { receipt, ogProvenance, expectedCards };
+}
+
+async function copyFiles(relativePaths, destination) {
+  for (const relativePath of relativePaths) {
+    const target = path.join(destination, relativePath);
+    await mkdir(path.dirname(target), { recursive: true });
+    await cp(path.join(root, relativePath), target, { recursive: true });
+  }
+}
+
+async function withInvoiceDisplayFixture(run) {
+  const dir = await mkdtemp(path.join(tmpdir(), "ledgerful-display-currency-"));
+  try {
+    await copyFiles([
+      "src/lib/content/navigation.ts",
+      "src/lib/content/change-review.ts",
+      "src/app/page.tsx",
+      "src/app/trust/page.tsx",
+      "src/app/editions/page.tsx",
+      "src/app/install/page.tsx",
+      "src/app/architecture/page.tsx",
+      "public/evidence/invoice-capture.json",
+      "public/evidence/verify-executed.json",
+    ], dir);
+    await run(dir);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+}
+
+test("inventory covers the nine exhibit groups with bound paths and references", async () => {
+  const inventory = await loadInventory(root);
+  assert.equal(inventory.schemaVersion, 1);
+  assert.deepEqual(
+    inventory.groups.map((group) => group.id).sort(),
+    [
+      "coding-agents",
+      "distribution-facts",
+      "generated-illustration",
+      "golden-path-timings",
+      "invoice",
+      "public-ledger-sample",
+      "search-guide",
+      "soc2-zip",
+      "social-cards",
+    ],
+  );
+  assert.ok(
+    !path.resolve(root, INVENTORY_PATH).startsWith(`${path.join(root, "public")}${path.sep}`),
+    "the inventory must stay outside public assets",
+  );
+  const errors = await validateExhibitInventory(root, inventory, {
+    launchModule: await loadLaunchFacts(root),
+    requireTestFixtures: true,
+  });
+  assert.deepEqual(errors, []);
+});
+
+test("current checked-in exhibits pass displayed-version, digest and release currency checks", async () => {
+  const { receipt, ogProvenance, expectedCards } = await readSocialCardState(root);
+  const errors = await verifyExhibitCurrency(root, {
+    launchModule: await loadLaunchFacts(root),
+    receipt,
+    ogProvenance,
+    expectedCards,
+  });
+  assert.deepEqual(errors, []);
+});
+
+test("inventory validation rejects missing groups and unresolved evidence keys", async () => {
+  const inventory = await loadInventory(root);
+  const launchModule = await loadLaunchFacts(root);
+
+  const missingGroup = structuredClone(inventory);
+  missingGroup.groups = missingGroup.groups.filter((group) => group.id !== "soc2-zip");
+  const missingErrors = await validateExhibitInventory(root, missingGroup, {
+    launchModule,
+    requireTestFixtures: true,
+  });
+  assert.ok(missingErrors.includes("inventory: missing exhibit group soc2-zip."));
+
+  const badReference = structuredClone(inventory);
+  badReference.groups
+    .find((group) => group.id === "invoice")
+    .evidence.push({ path: "public/evidence/invoice-capture.json", key: "release.missing" });
+  const referenceErrors = await validateExhibitInventory(root, badReference, {
+    launchModule,
+    requireTestFixtures: true,
+  });
+  assert.ok(
+    referenceErrors.includes(
+      "inventory: evidence reference key not found: public/evidence/invoice-capture.json#release.missing",
+    ),
+  );
+});
+
+test("changing a social-card caption to v0.2.26 without changing its capture fails", async () => {
+  await withInvoiceDisplayFixture(async (dir) => {
+    assert.deepEqual(
+      await verifyInvoiceDisplayedVersions(dir, { capturedTag: "v0.2.25" }),
+      [],
+    );
+    const pagePath = path.join(dir, "src/app/install/page.tsx");
+    const page = await readFile(pagePath, "utf8");
+    assert.ok(page.includes("Ledgerful v0.2.25"));
+    await writeFile(pagePath, page.replace("Ledgerful v0.2.25", "Ledgerful v0.2.26"));
+    assert.deepEqual(
+      await verifyInvoiceDisplayedVersions(dir, { capturedTag: "v0.2.25" }),
+      ["invoice: displayed v0.2.26 differs from captured v0.2.25."],
+    );
+  });
+});
+
+test("changing a change-walkthrough caption to v0.2.26 without changing its capture fails", async () => {
+  await withInvoiceDisplayFixture(async (dir) => {
+    const dataPath = path.join(dir, "src/lib/content/change-review.ts");
+    const source = await readFile(dataPath, "utf8");
+    const original = "caption: `Output from ${captureVersion} on the sample invoice-service repo.`";
+    assert.ok(source.includes(original));
+    await writeFile(
+      dataPath,
+      source.replace(
+        original,
+        'caption: "Output from v0.2.26 on the sample invoice-service repo."',
+      ),
+    );
+    assert.deepEqual(
+      await verifyInvoiceDisplayedVersions(dir, { capturedTag: "v0.2.25" }),
+      ["invoice: displayed v0.2.26 differs from captured v0.2.25."],
+    );
+  });
+});
+
+test("advancing launch facts alone requires recapture or a compatibility review", async () => {
+  const inventory = await loadInventory(root);
+  const receiptBytes = await readFile(path.join(root, "public/evidence/invoice-capture.json"));
+  const launchTruth = structuredClone((await loadLaunchFacts(root)).launchTruth);
+  launchTruth.facts.release.tag = "v0.2.26";
+
+  const errors = validateReleaseCurrency({
+    inventory,
+    launchTruth,
+    capturedTag: "v0.2.25",
+    originalEvidenceDigest: sha256(receiptBytes),
+  });
+  assert.deepEqual(errors, [
+    "invoice: release v0.2.26 requires recapture or a compatibility review.",
+  ]);
+});
+
+test("a valid compatibility decision passes for the exact new release with original capture labels retained", async () => {
+  const inventory = await loadInventory(root);
+  const receiptBytes = await readFile(path.join(root, "public/evidence/invoice-capture.json"));
+  const digest = sha256(receiptBytes);
+  const reviewed = structuredClone(inventory);
+  const invoice = reviewed.groups.find((group) => group.id === "invoice");
+  invoice.compatibilityReview = {
+    decision: "compatible",
+    release: "v0.2.26",
+    originalEvidenceDigest: digest,
+    scope: "Invoice capture, dashboard pictures, change walkthrough, dashboard derivatives and social cards",
+    reviewer: "Synthetic fixture reviewer (not a real review)",
+    rationale: "Synthetic fixture proving the schema accepts a review tied to this exact release and digest.",
+  };
+  const launchTruth = structuredClone((await loadLaunchFacts(root)).launchTruth);
+  launchTruth.facts.release.tag = "v0.2.26";
+
+  assert.deepEqual(
+    validateReleaseCurrency({
+      inventory: reviewed,
+      launchTruth,
+      capturedTag: "v0.2.25",
+      originalEvidenceDigest: digest,
+    }),
+    [],
+  );
+  // The original displayed capture label remains v0.2.25, not the newer release tag.
+  assert.deepEqual(
+    await verifyInvoiceDisplayedVersions(root, { capturedTag: "v0.2.25" }),
+    [],
+  );
+  assert.deepEqual(
+    validateReleaseCurrency({
+      inventory: reviewed,
+      launchTruth: { facts: { release: { tag: "v0.2.26" } } },
+      capturedTag: "v0.2.26",
+      originalEvidenceDigest: digest,
+    }),
+    [],
+  );
+  // A later release triggers another review.
+  assert.deepEqual(
+    validateReleaseCurrency({
+      inventory: reviewed,
+      launchTruth: { facts: { release: { tag: "v0.2.27" } } },
+      capturedTag: "v0.2.25",
+      originalEvidenceDigest: digest,
+    }),
+    ["invoice: release v0.2.27 requires recapture or a compatibility review."],
+  );
+  // A review tied to the wrong digest or missing fields is not accepted.
+  for (const mutate of [
+    (review) => { review.originalEvidenceDigest = "0".repeat(64); },
+    (review) => { review.reviewer = ""; },
+    (review) => { review.decision = "approved"; },
+  ]) {
+    const invalid = structuredClone(reviewed);
+    mutate(invalid.groups.find((group) => group.id === "invoice").compatibilityReview);
+    assert.deepEqual(
+      validateReleaseCurrency({
+        inventory: invalid,
+        launchTruth,
+        capturedTag: "v0.2.25",
+        originalEvidenceDigest: digest,
+      }),
+      ["invoice: release v0.2.26 requires recapture or a compatibility review."],
+    );
+  }
+});
+
+test("search-guide fixture bytes are bound to retained digests", async () => {
+  assert.equal(Object.keys(SEARCH_GUIDE_FIXTURE_DIGESTS).length, 6);
+  assert.deepEqual(await verifySearchFixtureDigests(root), []);
+
+  const dir = await mkdtemp(path.join(tmpdir(), "ledgerful-search-digests-"));
+  try {
+    await copyFiles(["tests/fixtures/search-guide"], dir);
+    const fixture = path.join(dir, "tests/fixtures/search-guide/14-regex.txt");
+    await writeFile(fixture, `${await readFile(fixture, "utf8")}tampered\n`);
+    assert.deepEqual(await verifySearchFixtureDigests(dir), [
+      "search-guide: fixture 14-regex.txt digest differs from the retained digest.",
+    ]);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("changing a search-guide caption to v0.2.26 fails against its independent capture", async () => {
+  const dir = await mkdtemp(path.join(tmpdir(), "ledgerful-search-caption-"));
+  try {
+    await copyFiles(["src/lib/content/search.ts"], dir);
+    const sourcePath = path.join(dir, "src/lib/content/search.ts");
+    const source = await readFile(sourcePath, "utf8");
+    const original = 'caption: "Output from ledgerful v0.2.25 on the capture fixture.",';
+    assert.ok(source.includes(original));
+    await writeFile(
+      sourcePath,
+      source.replace(original, 'caption: "Output from ledgerful v0.2.26 on the capture fixture.",'),
+    );
+    assert.deepEqual(
+      await verifySearchDisplayedVersions(dir, { originalVersion: "v0.2.25" }),
+      ["search-guide: displayed v0.2.26 differs from captured v0.2.25."],
+    );
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("retaining an old OG PNG after changing its source fails as stale", async () => {
+  const dir = await mkdtemp(path.join(tmpdir(), "ledgerful-social-cards-"));
+  try {
+    await copyFiles([
+      "src/lib/content/navigation.ts",
+      "src/app/page.tsx",
+      "src/app/trust/page.tsx",
+      "src/app/editions/page.tsx",
+      "src/app/install/page.tsx",
+      "src/app/architecture/page.tsx",
+      "public/evidence/scan-impact.txt",
+      "public/evidence/doctor.txt",
+      "public/evidence/invoice-capture.json",
+      "public/evidence/invoice-og.json",
+      "public/og/home.png",
+      "public/og/trust.png",
+      "public/og/pricing.png",
+      "public/og/install.png",
+      "public/og/architecture.png",
+    ], dir);
+    const { receipt, ogProvenance, expectedCards } = await readSocialCardState(dir);
+    assert.deepEqual(
+      await verifySocialCardFreshness(dir, { receipt, ogProvenance, expectedCards }),
+      [],
+    );
+    const pagePath = path.join(dir, "src/app/page.tsx");
+    const page = await readFile(pagePath, "utf8");
+    const heading = "What else could this change affect?";
+    assert.ok(page.includes(heading));
+    await writeFile(pagePath, page.replace(heading, `${heading} Updated`));
+    const updatedCards = structuredClone(expectedCards);
+    updatedCards.find((card) => card.filename === "home.png").title = `${heading} Updated`;
+    assert.deepEqual(
+      await verifySocialCardFreshness(dir, {
+        receipt,
+        ogProvenance,
+        expectedCards: updatedCards,
+      }),
+      ["home.png: social card is stale for the approved source and copy."],
+    );
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("a modified raw transcript still fails the existing pinned digest", async () => {
+  const bytes = await readFile(path.join(root, "public/evidence/scan-impact.txt"));
+  const table = await readFile(path.join(root, "scripts/lib/capture-evidence.mjs"), "utf8");
+  const pinned = table.match(/"scan-impact\.txt":\s*"([0-9a-f]{64})"/)?.[1];
+  assert.ok(pinned, "RAW_FILE_DIGESTS scan-impact.txt pin not found");
+  assert.equal(sha256(bytes), pinned);
+  const tampered = Buffer.concat([bytes, Buffer.from("\ntampered\n")]);
+  assert.notEqual(sha256(tampered), pinned);
+});
+
+test("dated changelog, original ZIP and verified Action default are preserved", async () => {
+  const inventory = await loadInventory(root);
+  const errors = await validateExhibitInventory(root, inventory, {
+    launchModule: await loadLaunchFacts(root),
+    requireTestFixtures: true,
+  });
+  assert.deepEqual(errors, []);
+
+  const changelog = await readFile(path.join(root, "src/lib/content/changelog.ts"), "utf8");
+  assert.match(changelog, /date: "2026-12-18"[\s\S]*?Launch facts refreshed for v0\.2\.25/);
+  const actionPage = await readFile(
+    path.join(root, "src/app/docs/github-action/page.tsx"),
+    "utf8",
+  );
+  assert.match(actionPage, /Ryan-AI-Studios\/ledgerful-action@d8edf2bb3ab8e06d8a2b9d5c95e19298f0a30ae8/);
+  assert.match(actionPage, /ledgerful-action\/tree\/601e092f10f3b3f22480b4f483df51a8d3f9215f/);
+  const docsPages = await readFile(path.join(root, "src/lib/content/docs-pages.ts"), "utf8");
+  assert.match(docsPages, /defaultValue: "v0\.2\.20"/);
+});

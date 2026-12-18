@@ -10,6 +10,9 @@ import { SOURCE_INSTALL_COMMAND } from "../../src/lib/content/install";
 const viewportWidths = [320, 375, 768, 1280, 1440] as const;
 const expectIndexing = process.env.EXPECT_INDEXING === "true";
 const soc2MappingEnabled = process.env.ENABLE_SOC2_MAPPING === "true";
+const expectedMetadataOrigin = (
+  process.env.NEXT_PUBLIC_SITE_URL ?? "https://www.ledgerful.dev"
+).replace(/\/$/, "");
 const axeRuleTags = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 
 async function axeViolations(page: Page) {
@@ -176,17 +179,21 @@ for (const route of publicRoutes) {
       .getAttribute("content");
     expect(ogImageContent).toBeTruthy();
     const ogImageUrl = new URL(ogImageContent!); // throws if not absolute
+    expect(ogImageUrl.origin).toBe(expectedMetadataOrigin);
 
     const twitterImageContent = await page
       .locator('meta[name="twitter:image"]')
       .getAttribute("content");
     expect(twitterImageContent).toBeTruthy();
-    expect(new URL(twitterImageContent!).pathname).toBe(ogImageUrl.pathname);
+    const twitterImageUrl = new URL(twitterImageContent!);
+    expect(twitterImageUrl.origin).toBe(expectedMetadataOrigin);
+    expect(twitterImageUrl.pathname).toBe(ogImageUrl.pathname);
 
     const expectedPath = dedicatedOgImage[route] ?? "/og/home.png";
     expect(ogImageUrl.pathname).toBe(expectedPath);
 
-    const response = await page.request.get(ogImageUrl.toString());
+    const candidateOrigin = new URL(page.url()).origin;
+    const response = await page.request.get(new URL(ogImageUrl.pathname, candidateOrigin).toString());
     expect(response.ok()).toBe(true);
     expect(response.headers()["content-type"]).toContain("image/png");
   });

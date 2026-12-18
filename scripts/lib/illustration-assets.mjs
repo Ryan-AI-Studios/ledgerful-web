@@ -36,7 +36,7 @@ export const ILLUSTRATIONS = Object.freeze([
       tool: "ledgerful-web drawing script",
       version: "scripts/illustrations/draw-change-reach.mjs",
       method:
-        "drawn by a deterministic drawing script kept in this repository; no image tool or image model was used",
+        "drawn by a deterministic drawing script kept in this repository; no image-generation tool or image model was used",
     }),
     alt: "Abstract illustration of rounded blocks on a dark background. One larger outlined block has faint rings spreading toward the blocks around it.",
     captionLabel: "Conceptual illustration, not Ledgerful output.",

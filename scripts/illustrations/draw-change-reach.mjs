@@ -3,7 +3,7 @@
 //
 // The complete record of the change-reach illustration: a drawing script, and
 // nothing else. It reads no file, uses no clock, no randomness, no network, no
-// image tool and no model; every coordinate, size and colour below is a fixed
+// image-generation tool and no image model; every coordinate, size and colour below is a fixed
 // constant. drawChangeReach() returns the SVG master text; running this file
 // with --write stores exactly that text at scripts/illustrations/
 // change-reach.svg (LF, trailing newline), which is the byte-identical master

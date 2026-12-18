@@ -1125,6 +1125,6 @@ test("the manifest records the committed SVG as the master source", async () => 
   assert.deepEqual(source.crop, { left: 0, top: 0, width: 2800, height: 1400 });
 });
 
-test("the repository passes at every commit of this track", async () => {
+test("the repository passes the illustration guard", async () => {
   assert.deepEqual(await verifyIllustrations(root), []);
 });

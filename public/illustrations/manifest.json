@@ -9,7 +9,7 @@
       "generator": {
         "tool": "ledgerful-web drawing script",
         "version": "scripts/illustrations/draw-change-reach.mjs",
-        "method": "drawn by a deterministic drawing script kept in this repository; no image tool or image model was used"
+        "method": "drawn by a deterministic drawing script kept in this repository; no image-generation tool or image model was used"
       },
       "width": 1400,
       "height": 700,

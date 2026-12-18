@@ -135,8 +135,8 @@ src/invoice.rs:13: assert_eq!(invoice_total(&[100], 500), 0);
 export const searchDecisionsCopy = {
   heading: "Code and decisions are separate",
   intro:
-    "Code search and ledger search read different stores. In the capture fixture, a commit records a decision about a processing fee. The phrase does not appear in the code, so code search finds nothing. Ledger search finds the signed record.",
-  codeLabel: "Code search: no matches",
+    "Code search and ledger search read different stores. In the capture fixture, a commit records a decision about a processing fee. That exact phrase is not in the code, so an exact-pattern search finds no match. A plain word search can still return code that shares a word, such as a fee parameter, but it does not return the decision. Ledger search finds the signed record.",
+  codeLabel: "Exact-pattern code search: no match",
   ledgerLabel: "Ledger search: the signed record",
   ledgerCommandLead: "To search recorded decisions for other words, run ",
   ledgerCommand: 'ledgerful ledger search "<words>"',
@@ -152,7 +152,7 @@ No matches found.
 HINT Check your regex syntax or run ledgerful index if changes are missing.
 
 `,
-    caption: "Code search, ledgerful v0.2.25 on the capture fixture.",
+    caption: "Code search with --regex, ledgerful v0.2.25 on the capture fixture.",
     version: "v0.2.25",
   } satisfies SearchGuideCapture,
   ledgerCapture: {
@@ -190,7 +190,7 @@ export const searchHowCopy = {
       " is optional. It needs a local embedding model and an index built for it. When no model is reachable, search warns and falls back to BM25 word ranking.",
     ],
     [
-      "For a name-like query, a definition is placed first when it is found among the first 256 candidate files and on a line of at most 1,000 bytes. Other definitions appear as ordinary results.",
+      "For a name-like query, a definition is placed first when it is found among the first 256 candidate files and on a line of at most 1,000 bytes. This limit affects placement only. Other definitions still appear as ordinary results.",
     ],
   ] as Copy[],
 };

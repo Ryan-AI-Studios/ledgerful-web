@@ -69,8 +69,8 @@ export const productGroups: ProductGroup[] = [
         summary: { kind: "tool", name: "search" },
         commands: [],
         note: {
-          text: "Searching signed ledger records is a separate tool. See Remember.",
-          basis: "docs-pages.ts mcpTools: search and ledger_search descriptions",
+          text: "To search the signed provenance records alone, see Remember.",
+          basis: "docs-pages.ts mcpTools: ledger_search description (Search the signed ledger for provenance records)",
         },
         links: [
           { href: "/docs/mcp", label: "Open the MCP guide" },
@@ -149,8 +149,8 @@ export const productGroups: ProductGroup[] = [
     label: "Review",
     question: "What happened in this revision?",
     intro: {
-      text: "Read one revision at a time, or hand a bounded packet of evidence to someone else.",
-      basis: "Local dashboard and Change Evidence topic; MCP change_context description",
+      text: "Read one revision at a time, or get a capped change packet.",
+      basis: "Change Evidence topic (one revision); MCP change_context description (capped change packet)",
     },
     entries: [
       {
@@ -185,7 +185,7 @@ export const productGroups: ProductGroup[] = [
     label: "Verify",
     question: "What was checked, and what actually ran?",
     intro: {
-      text: "A suggested check is not a recorded run. Keep the two apart when you read results.",
+      text: "A suggested check is not a recorded run.",
       basis: "pillars.ts assess description; home page From change risk to evidence heading text",
     },
     entries: [

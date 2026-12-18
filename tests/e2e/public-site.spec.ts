@@ -258,10 +258,6 @@ test("primary navigation is active and survives client navigation", async ({ pag
       name: item.label,
       exact: true,
     });
-    if (item.label === "Product") {
-      await expect(link).toHaveAttribute("aria-current", "page");
-      continue;
-    }
     await link.click();
     await expect(page).toHaveURL(new RegExp(`${item.href.replace("/", "\\/")}$`));
     await expect(
@@ -886,6 +882,9 @@ test("theme controls expose visible keyboard focus", async ({ page }) => {
 test("mobile header visual order matches keyboard order", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await page.goto("/");
+  // 0672: at compact widths the theme toggle lives in the Menu panel, which is
+  // closed by default. Open it with the native summary before reading order.
+  await page.locator("summary.site-menu-toggle").click();
   // ThemeToggle hydrates client-side (it renders a placeholder until mount);
   // wait for the real control before reading DOM order so this assertion
   // doesn't race the homepage's client-side hydration under load.
@@ -918,6 +917,9 @@ test("mobile header visual order matches keyboard order", async ({ page }) => {
 test("every primary navigation link is visible at 320px", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 800 });
   await page.goto("/");
+  // 0672: at compact widths the theme toggle lives in the Menu panel, which is
+  // closed by default. Open it with the native summary before reading order.
+  await page.locator("summary.site-menu-toggle").click();
 
   const visibility = await page.locator(".site-nav a").evaluateAll((links) =>
     links.map((link) => {
@@ -926,6 +928,7 @@ test("every primary navigation link is visible at 320px", async ({ page }) => {
         label: link.textContent?.trim(),
         left: rect.left,
         right: rect.right,
+        width: rect.width,
         viewportWidth: document.documentElement.clientWidth,
       };
     }),
@@ -937,6 +940,7 @@ test("every primary navigation link is visible at 320px", async ({ page }) => {
     expect(link.right, `${link.label} ends outside the viewport`).toBeLessThanOrEqual(
       link.viewportWidth,
     );
+    expect(link.width, `${link.label} has no rendered width`).toBeGreaterThan(0);
   }
 });
 

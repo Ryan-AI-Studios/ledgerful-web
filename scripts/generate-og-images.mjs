@@ -27,9 +27,10 @@ const HOTSPOTS_SOURCE_PATH = path.join(REPO_ROOT, "public", HOTSPOTS_SOURCE_REL)
 const RECEIPT_REL = "evidence/invoice-capture.json";
 const PROVENANCE_PATH = path.join(REPO_ROOT, "public", "evidence", "invoice-og.json");
 const SIZE = { width: 1200, height: 630 };
-// Crop the Hotspots table with its risk badges from the genuine 1440x900
-// viewport screenshot (heading, description, table header, and top rows).
-const HOTSPOTS_CROP = { left: 284, top: 60, width: 1040, height: 840 };
+// Crop the Hotspots table with its risk badges from the genuine 2880x1800
+// (1440x900 CSS px at device scale factor 2) viewport screenshot (heading,
+// description, table header, and top rows).
+const HOTSPOTS_CROP = { left: 568, top: 120, width: 2080, height: 1680 };
 
 // Real dark-theme tokens, copied verbatim from `src/app/globals.css`
 // `:root` (dark is the server-rendered, no-JavaScript default per

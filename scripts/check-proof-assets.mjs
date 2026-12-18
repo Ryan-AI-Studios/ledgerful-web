@@ -83,7 +83,7 @@ if (sha256(receiptBytes) !== RAW_FILE_DIGESTS["invoice-capture.json"]) {
 
 if (receipt.schemaVersion !== 2 ||
     receipt.kind !== "generated-invoice-capture-v2" ||
-    receipt.release?.tag !== "v0.2.24" ||
+    receipt.release?.tag !== "v0.2.25" ||
     receipt.hostedRun?.id !== CAPTURE_RUN.runId ||
     receipt.hostedRun?.attempt !== CAPTURE_RUN.attempt ||
     receipt.proofRevision !== CAPTURE_RUN.commit) {
@@ -155,22 +155,22 @@ const pictures = [
     source: "src/app/page.tsx",
     asset: "dashboard-change-evidence",
     alt: "Ledgerful Change Evidence showing the selected revision and first-parent baseline for the sample invoice-service repo",
-    width: 1440,
-    height: 900,
+    width: 2880,
+    height: 1800,
   },
   {
     source: "src/app/page.tsx",
     asset: "dashboard-dependency-changes",
     alt: "Ledgerful Change Evidence dependency changes showing the added call from src/invoice.ts to src/discount.ts for the sample invoice-service repo",
-    width: 940,
-    height: 407,
+    width: 1880,
+    height: 814,
   },
   {
     source: "src/components/hero-proof.tsx",
     asset: "dashboard-hotspots",
     alt: "Ledgerful local dashboard Hotspots page with file risk badges for the sample invoice-service repo",
-    width: 1440,
-    height: 900,
+    width: 2880,
+    height: 1800,
   },
 ];
 
@@ -543,21 +543,22 @@ if (ogProvenance.schemaVersion !== 2 ||
     ogProvenance.receipt?.sha256 !== RAW_FILE_DIGESTS["invoice-capture.json"]) {
   ogErrors.push("Social card provenance does not cite the v2 receipt or 1200x630 size");
 }
+const hotspotsBytes = await readFile(path.join(root, "public/evidence/dashboard-hotspots.png"));
+const hotspotsMeta = await sharp(hotspotsBytes).metadata();
 if (ogProvenance.dashboard?.sourcePath !== "evidence/dashboard-hotspots.png" ||
     ogProvenance.dashboard?.sourceSha256 !== RAW_FILE_DIGESTS["dashboard-hotspots.png"] ||
-    ogProvenance.dashboard?.sourceWidth !== 1440 ||
-    ogProvenance.dashboard?.sourceHeight !== 900) {
+    ogProvenance.dashboard?.sourceWidth !== hotspotsMeta.width ||
+    ogProvenance.dashboard?.sourceHeight !== hotspotsMeta.height) {
   ogErrors.push("Social cards do not cite the genuine dashboard-hotspots.png screenshot");
 }
 const crop = ogProvenance.dashboard?.crop;
 if (!crop || !["left", "top", "width", "height"].every((key) => Number.isInteger(crop[key])) ||
     crop.left < 0 || crop.top < 0 ||
-    crop.left + crop.width > 1440 || crop.top + crop.height > 900 ||
+    crop.left + crop.width > hotspotsMeta.width || crop.top + crop.height > hotspotsMeta.height ||
     ogProvenance.dashboard.previewWidth !== crop.width ||
     ogProvenance.dashboard.previewHeight !== crop.height) {
   ogErrors.push("Social card hotspot crop is missing or out of bounds");
 } else {
-  const hotspotsBytes = await readFile(path.join(root, "public/evidence/dashboard-hotspots.png"));
   const cropBuffer = await sharp(hotspotsBytes).extract(crop).png().toBuffer();
   if (sha256(cropBuffer) !== ogProvenance.dashboard.previewSha256) {
     ogErrors.push("Social card hotspot crop preview digest differs from the genuine screenshot crop");

@@ -10,11 +10,11 @@ export const homeOgImage = {
   url: "/og/home.png",
   width: 1200,
   height: 630,
-  alt: "Ledgerful analyzes code changes locally. Ledgerful v0.2.24 Hotspots dashboard risk table for a sample invoice-service repo.",
+  alt: "Ledgerful analyzes code changes locally. Ledgerful v0.2.25 Hotspots dashboard risk table for a sample invoice-service repo.",
 };
 
 export const mainNavigation = [
-  { href: "/#pillars", label: "Product" },
+  { href: "/product", label: "Product" },
   { href: "/architecture", label: "How it works" },
   { href: "/docs", label: "Docs" },
   { href: "/editions", label: "Editions" },
@@ -38,6 +38,8 @@ export const publicNavigation = [...mainNavigation, ...footerNavigation];
 
 export const pageDescriptions = {
   home: "Ledgerful runs on your machine to analyze repo changes, record signed provenance, plan verification, and export audit evidence without uploading source code by default.",
+  product:
+    "Find the Ledgerful guide for your task: explore code, understand a change, review it, verify it, look up history or connect your tools.",
   install:
     "Install the Ledgerful CLI with Homebrew, Scoop, winget, prebuilt binaries, or a source build. Verify the binary and run your first scan.",
   architecture:

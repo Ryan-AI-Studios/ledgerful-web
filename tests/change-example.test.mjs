@@ -726,7 +726,7 @@ test("labelled test input: totals that do not match the recorded steps are unava
 });
 
 test("labelled test input: a malformed argv never shows a shortened command", () => {
-  for (const argv of [["ledgerful", null, "--json"], "ledgerful verify"]) {
+  for (const argv of [["ledgerful", null, "--json"], "ledgerful verify", [], undefined]) {
     const input = makeTestInput("malformed argv", {
       mutateReceipt(receipt) {
         receipt.commands["verify-executed"].argv = argv;
@@ -736,6 +736,37 @@ test("labelled test input: a malformed argv never shows a shortened command", ()
     assertUnavailable(example.recordedResults, /commands\.verify-executed is missing or not readable/);
     assertUnavailable(example.verificationTotals, /commands\.verify-executed is missing or not readable/);
   }
+});
+
+test("labelled test input: a dry-run step without a status is not shown as planned", () => {
+  const input = makeTestInput("dry-run step without a status", {
+    mutateReceipt(receipt) {
+      delete receipt.verification.dryRun.steps[0].status;
+    },
+  });
+  const example = buildChangeExample(input.receipt, input.verifyExecuted, input.digest);
+  assertUnavailable(example.plannedCommands, /steps\[0\]\.status is missing/);
+});
+
+test("labelled test input: passing totals without recorded steps are unavailable", () => {
+  const input = makeTestInput("totals without steps", {
+    mutateVerifyExecuted(verifyExecuted) {
+      delete verifyExecuted.steps;
+    },
+  });
+  const example = buildChangeExample(input.receipt, input.verifyExecuted, input.digest);
+  assertUnavailable(example.recordedResults, /records no executed command results/);
+  assertUnavailable(example.verificationTotals, /does not match its recorded steps/);
+});
+
+test("every path shown as a caller is listed as a caller in the published scan", () => {
+  const scan = readFileSync(path.join(root, "public", "evidence", "scan-impact.txt"), "utf8");
+  const listed = [...scan.matchAll(/hop1 \S+@(\S+) /g)].map((match) => match[1]);
+  const input = makeTestInput("published callers");
+  const example = buildChangeExample(input.receipt, input.verifyExecuted, input.digest);
+  assert.equal(example.callers.state, "available");
+  assert.ok(listed.length > 0);
+  assert.deepEqual(example.callers.value.map((caller) => caller.path).sort(), listed.sort());
 });
 
 test("labelled test input: success records four passed results", () => {

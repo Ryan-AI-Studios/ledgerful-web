@@ -198,15 +198,15 @@ function commandText(receipt: Record<string, unknown>, key: string): string | nu
   if (!entry) return null;
   const command = stringValue(entry.command);
   if (!command) return null;
-  const argv: unknown = entry.argv ?? [];
+  const argv: unknown = entry.argv;
   if (
     !Array.isArray(argv) ||
+    argv.length === 0 ||
     !argv.every((part): part is string => typeof part === "string")
   ) {
     return null;
   }
-  const parts = argv.length > 0 ? [command, ...argv.slice(1)] : [command];
-  const text = parts.join(" ").trim();
+  const text = [command, ...argv.slice(1)].join(" ").trim();
   return text.length > 0 ? text : null;
 }
 
@@ -715,6 +715,9 @@ function buildPlannedCommands(
       return unavailable(
         `verification.dryRun.steps[${index}] has a recorded result, so the dry run is not shown as unexecuted.`,
       );
+    }
+    if (stringValue(raw.status)?.toLowerCase() !== "planned") {
+      return unavailable(`verification.dryRun.steps[${index}].status is missing.`);
     }
     steps.push({
       command,

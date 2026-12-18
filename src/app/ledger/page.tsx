@@ -7,6 +7,7 @@ import {
   getPublicLedgerEntries,
   getPublicLedgerManifest,
   getPublicLedgerChainHead,
+  getPublicLedgerVersionCounts,
 } from "@/lib/content/public-ledger";
 import { homeOgImage, pageDescriptions } from "@/lib/content/navigation";
 
@@ -54,6 +55,7 @@ export default function LedgerPage() {
   const allEntries = getPublicLedgerEntries();
   const manifest = getPublicLedgerManifest();
   const chainHead = getPublicLedgerChainHead();
+  const counts = getPublicLedgerVersionCounts(allEntries);
 
   // Bundle is chronological (oldest → newest). Surface the newest rows first.
   const MAX_PAGE_ENTRIES = 20;
@@ -72,27 +74,34 @@ export default function LedgerPage() {
       <section className="ledger-hero page-hero compact">
         <h1>Ledgerful&apos;s development ledger, signed and verifiable.</h1>
         <p>
-          A redacted, cryptographically signed sample of the Ledgerful engine&apos;s
-          own change ledger. Historical (v1) entries can be Ed25519-verified in the
-          browser offline; v2 provenance rows fence offline entry-sig re-verify when
-          redacted fields are required (use local{" "}
-          <code>ledgerful verify --signatures</code>). No backend call.
+          A redacted, signed sample of the Ledgerful engine&apos;s own change
+          ledger. The public copy has {counts.total} entries. The browser can
+          fully check all {counts.version1} version 1 entries. The{" "}
+          {counts.version2} version 2 entries cannot be fully checked from the
+          public copy because some signed fields are removed. No backend call.
         </p>
       </section>
 
       <section className="content-band">
         <div className="ledger-honest-ceiling disclosure-notice">
           <p>
-            <strong>What this proves:</strong> for legacy v1 sample rows, each
-            entry&apos;s Ed25519 signature over the published five-field basis;
-            for v2 rows, presence of a signature plus the honesty fence (full
-            provenance re-verify requires unredacted local CLI).
+            <strong>What this proves:</strong> for each version 1 entry, the
+            Ed25519 signature over the published five fields. For version 2
+            entries, only that a signature is present. The browser cannot fully
+            check version 2 entries from the public copy because some signed
+            fields are removed.
           </p>
           <p className="u-space-top-12">
-            <strong>What this does not prove:</strong> the order or set of
-            entries (chain continuity), signer identity without out-of-band key
-            pin, or full v2 free-text provenance when fields are redacted from
-            the public bundle.
+            <strong>What this does not show:</strong> that no entry is missing,
+            the order or set of entries (chain continuity), signer identity
+            unless you compare the key through another channel, or the removed
+            version 2 signed fields. Only someone with the original ledger can
+            fully check version 2 entries.
+          </p>
+          <p className="u-space-top-12">
+            <strong>CLI check:</strong> <code>ledgerful verify --signatures</code>{" "}
+            checks the ledger of the repository you run it in. It does not check
+            the downloaded bundle.
           </p>
           <p className="u-space-top-12">
             This is the engine&apos;s development ledger published as a static
@@ -101,7 +110,7 @@ export default function LedgerPage() {
             still requires out-of-band fingerprint comparison.
           </p>
           <p className="u-space-top-12">
-            <strong>Redaction note:</strong> signed fields are published
+            <strong>Redaction note:</strong> published signed fields are
             byte-exact so verification stays valid. Author identity is replaced
             by an HMAC pseudonym. A small number of entries with third-party PII
             embedded in their signed text are excluded rather than altered.
@@ -214,9 +223,12 @@ export default function LedgerPage() {
 
       <section className="content-band">
         <SectionHeading title="Verify and download">
-          Open the offline verifier to check v1 entry signatures (and v2 honesty
-          fence status) in your
-          browser, or download the raw bundle.
+          Open the offline verifier to check version 1 entry signatures in your
+          browser. Version 2 entries cannot be fully checked from the public
+          copy because some signed fields are removed.{" "}
+          <code>ledgerful verify --signatures</code> checks the ledger of the
+          repository you run it in; it does not check the downloaded bundle. You
+          can also download the raw bundle.
         </SectionHeading>
         <div className="ledger-actions">
           <a

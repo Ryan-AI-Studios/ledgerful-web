@@ -78,7 +78,7 @@ export default function DocsPolicyCheckPage() {
         </SectionHeading>
         <div className="disclosure-notice">
           <p>
-            <strong>Bypass-proof default:</strong> {policyCheckBaseBranchConstraint}
+            <strong>Base-branch rule:</strong> {policyCheckBaseBranchConstraint}
           </p>
           <p className="u-space-top-12">
             When you run{" "}
@@ -183,9 +183,9 @@ ledgerful policy check --pr origin/main...HEAD --format json`}
                   <code>--pr</code>
                 </th>
                 <td>
-                  Committed range only — risk from the PR diff; committed ledger
-                  signatures and bound verification runs when a ledger DB is
-                  presented. Does not inspect pending DB transactions or the
+                  Committed range only: risk from the PR diff, committed ledger
+                  signatures and bound verification runs when a ledger database
+                  is supplied. Does not inspect pending DB transactions or the
                   sidecar.
                 </td>
               </tr>

@@ -5,6 +5,7 @@ import { PageShell } from "@/components/page-shell";
 import { SectionHeading } from "@/components/section-heading";
 import { launchTruth } from "@/lib/content/launch-facts";
 import { pageDescriptions } from "@/lib/content/navigation";
+import { getPublicLedgerVersionCounts } from "@/lib/content/public-ledger";
 import {
   policyCheckBaseBranchConstraint,
   policyCheckHonestLimit,
@@ -34,6 +35,7 @@ export const metadata: Metadata = {
 
 export default function TrustPage() {
   const { disclosure, license, repository } = launchTruth.facts;
+  const ledgerCounts = getPublicLedgerVersionCounts();
 
   return (
     <PageShell>
@@ -77,7 +79,12 @@ export default function TrustPage() {
               </tr>
               <tr>
                 <th scope="row">Is evidence signed?</th>
-                <td>Yes. Every ledger entry is Ed25519-signed.</td>
+                <td>
+                  Entries are signed with Ed25519 by default. If signing fails
+                  and signing is not required, the entry is recorded without a
+                  signature. <code>ledgerful verify --signatures</code> marks an
+                  entry without a signature as <code>UNSIGNED</code>.
+                </td>
               </tr>
               <tr>
                 <th scope="row">Is telemetry required?</th>
@@ -137,7 +144,7 @@ export default function TrustPage() {
           <dd>No source uploads by default. Telemetry is opt-in only.</dd>
 
           <dt>Last updated</dt>
-          <dd>July 19, 2026</dd>
+          <dd>December 18, 2026</dd>
 
           <dt>Public ledger</dt>
           <dd>
@@ -154,10 +161,11 @@ export default function TrustPage() {
       <section className="content-band trust-landing-band" id="public-ledger">
         <SectionHeading title="Public ledger">
           Ledgerful publishes its own development change ledger as a redacted,
-          signed, browser-verifiable bundle. Legacy v1 entries can be
-          Ed25519-verified offline in the browser; v2 provenance rows honesty-fence
-          offline re-verify when redacted fields are required (use local{" "}
-          <code>ledgerful verify --signatures</code>).
+          signed bundle you can inspect in the browser. The public copy has{" "}
+          {ledgerCounts.total} entries. The browser can fully check all{" "}
+          {ledgerCounts.version1} version 1 entries. The {ledgerCounts.version2}{" "}
+          version 2 entries cannot be fully checked from the public copy because
+          some signed fields are removed.
         </SectionHeading>
         <p>
           View the ledger at{" "}
@@ -172,15 +180,23 @@ export default function TrustPage() {
         </p>
         <div className="disclosure-notice disclosure-notice--follow">
           <p>
-            <strong>What this proves:</strong> for v1 sample rows, each
-            entry&apos;s Ed25519 signature over the published basis; for v2, signature
-            presence plus the honesty fence (full provenance re-verify needs unredacted
-            local CLI).
+            <strong>What this proves:</strong> for each version 1 entry, the
+            Ed25519 signature over the published five fields. For version 2
+            entries, only that a signature is present. The browser cannot fully
+            check version 2 entries from the public copy because some signed
+            fields are removed.
           </p>
           <p className="disclosure-notice-gap">
-            <strong>What this does not prove:</strong> chain continuity, signer
-            identity without an out-of-band key pin, or full v2 free-text provenance
-            when fields are redacted from the public bundle.
+            <strong>What this does not show:</strong> that no entry is missing,
+            the order of entries (chain continuity), signer identity unless you
+            compare the key through another channel, or the removed version 2
+            signed fields. Only someone with the original ledger can fully check
+            version 2 entries.
+          </p>
+          <p className="disclosure-notice-gap">
+            <strong>CLI check:</strong> <code>ledgerful verify --signatures</code>{" "}
+            checks the ledger of the repository you run it in. It does not check
+            the downloaded bundle.
           </p>
         </div>
       </section>

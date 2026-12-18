@@ -108,6 +108,11 @@ const BANNED_TERMS = Object.freeze([
   { term: "certified", pattern: /\bcertified\b/i },
   { term: "audited", pattern: /\baudited\b/i },
   { term: "compliance attestation", pattern: /\bcompliance attestation\b/i },
+
+  // 0668 plain-wording regressions: old wrong claims and internal labels must not return.
+  { term: "bypass-proof", pattern: /\bbypass[- ]proof\b/i },
+  { term: "honesty fence", pattern: /\bhonest(?:y)?[- ]fence\b/i },
+  { term: "Every ledger entry is Ed25519-signed", pattern: /every ledger entry is ed25519[- ]signed/i },
 ]);
 
 const includedExtensions = /\.(?:[cm]?[jt]sx?|mdx?|json|txt)$/i;

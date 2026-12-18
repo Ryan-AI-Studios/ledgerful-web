@@ -311,6 +311,15 @@ export const productGroups: ProductGroup[] = [
         links: [{ href: "/docs/github-action", label: "Open the GitHub Action guide" }],
         capabilityIds: ["integration.github-action"],
       },
+      {
+        id: "team-sync",
+        task: "Sync a team through a shared folder",
+        topic: "Local team sync",
+        summary: { kind: "topic", title: "Local team sync" },
+        commands: [],
+        links: [{ href: "/docs/sync", label: "Open the local team sync guide" }],
+        capabilityIds: [],
+      },
     ],
   },
 ];

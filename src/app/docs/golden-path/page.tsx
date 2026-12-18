@@ -41,15 +41,16 @@ export default function DocsGoldenPathPage() {
         <p>{goldenPathPage.lead}</p>
         <p className="hero-subhead">
           {goldenPathPage.successCriterion} Default path is{" "}
-          <strong>CLI-only</strong> — no dashboard required.
+          <strong>CLI-only</strong>: no dashboard required.
         </p>
       </section>
 
-      {/* ── Honesty (load-bearing) ───────────────────────────── */}
+      {/* ── What this demo is and is not ─────────────────────── */}
       <section className="content-band" id="honesty">
-        <SectionHeading title="Honesty (load-bearing)">
-          Same Ed25519 signature and chain mechanics as production — synthetic
-          data, disposable keys, observe mode. Not a compliance verdict.
+        <SectionHeading title="What this demo is and is not">
+          The demo uses the same Ed25519 signature and chain mechanics as
+          production, with synthetic data, disposable keys, and observe mode. It
+          is not a compliance verdict.
         </SectionHeading>
         <div className="disclosure-notice">
           <ul className="doc-step-list web-doc-bullet-list">
@@ -70,36 +71,38 @@ export default function DocsGoldenPathPage() {
       {/* ── Two clocks ───────────────────────────────────────── */}
       <section className="content-band" id="two-clocks">
         <SectionHeading title="Two clocks (never average)">
-          Ship the proof-loop time separately from cold install. Measured{" "}
-          {goldenPathTimings.measuredOn} on {goldenPathTimings.environment}.
+          The proof-loop time is reported separately from the cold install time.
+          Both timings were measured on {goldenPathTimings.measuredOn} on{" "}
+          {goldenPathTimings.environment}. Never average them.
         </SectionHeading>
         <div className="table-scroll-wrapper">
           <table className="trust-table" aria-label="Golden path two clocks">
             <thead>
               <tr>
-                <th scope="col">Clock</th>
-                <th scope="col">Meaning</th>
+                <th scope="col">Clock and what it measures</th>
                 <th scope="col">Measured (this host)</th>
                 <th scope="col">How we ship it</th>
               </tr>
             </thead>
             <tbody>
               <tr>
-                <th scope="row">{tProof.label}</th>
-                <td>{tProof.meaning}</td>
+                <th scope="row">
+                  {tProof.meaning} <strong>{tProof.label}</strong>
+                </th>
                 <td>
                   Release median <strong>{tProof.releaseMedianSeconds}s</strong>{" "}
                   (max {tProof.releaseMaxSeconds}s). Debug median{" "}
                   {tProof.debugMedianSeconds}s.
                 </td>
                 <td>
-                  Primary magic-moment claim: {tProof.shipClaim} (
-                  {tProof.note}) {tProof.remeasureNote}
+                  Main claim: {tProof.shipClaim}. {tProof.note}{" "}
+                  {tProof.remeasureNote}
                 </td>
               </tr>
               <tr>
-                <th scope="row">{tFirst.label}</th>
-                <td>{tFirst.meaning}</td>
+                <th scope="row">
+                  {tFirst.meaning} <strong>{tFirst.label}</strong>
+                </th>
                 <td>
                   cargo-binstall + demo ≈{" "}
                   <strong>{tFirst.binstallPlusDemoSeconds}s</strong> on a warm
@@ -177,8 +180,8 @@ export default function DocsGoldenPathPage() {
       {/* ── What demo already does ───────────────────────────── */}
       <section className="content-band" id="what-demo-does">
         <SectionHeading title="What automated demo already does">
-          The brand moment is the VALID beat (signatures + chain + export bind)
-          — not suite-health noise.
+          The result that matters is CRYPTO VALID, which checks signatures,
+          chain, and export binding. Optional project checks are secondary.
         </SectionHeading>
         <ol className="doc-step-list">
           {goldenPathDemoDoes.map((step) => (
@@ -187,9 +190,9 @@ export default function DocsGoldenPathPage() {
         </ol>
       </section>
 
-      {/* ── Skeptic checklist ────────────────────────────────── */}
-      <section className="content-band" id="skeptic-checklist">
-        <SectionHeading title="Skeptic exit-criteria">
+      {/* ── What you should see ──────────────────────────────── */}
+      <section className="content-band" id="what-you-should-see">
+        <SectionHeading title="What you should see">
           You should see all of the following before calling the path done.
         </SectionHeading>
         <ul className="doc-step-list web-doc-bullet-list">
@@ -204,9 +207,9 @@ export default function DocsGoldenPathPage() {
       {/* ── Real evidence asset (0021) ───────────────────────── */}
       <section className="content-band" id="evidence-preview">
         <SectionHeading title="What the retained evidence looks like">
-          Real, redacted export-manifest shape from the July 2026 sample-soc2
-          export (never fabricated, and not from the December 2026 hosted
-          capture). Your DEMO zip is generated live by{" "}
+          This preview shows the real, redacted export-manifest shape from the
+          July 2026 sample-soc2 export. It does not come from the December 2026
+          hosted capture. Your DEMO zip is generated live by{" "}
           <code>ledgerful demo --keep</code>.
         </SectionHeading>
         <ArtifactPreview id="evidenceExport" />
@@ -222,24 +225,24 @@ export default function DocsGoldenPathPage() {
       {/* ── Not in this stopwatch ────────────────────────────── */}
       <section className="content-band" id="not-in-stopwatch">
         <SectionHeading title="Not in this stopwatch">
-          Separate narratives — do not fold them into the T_proof clock.
+          These are separate from the T_proof clock. Do not fold them into it.
         </SectionHeading>
         <ul className="doc-step-list web-doc-bullet-list">
           <li>
-            <strong>Public ledger</strong> — browser WebCrypto on Ledgerful&apos;s
-            production history at{" "}
+            <strong>Public ledger</strong>: use browser WebCrypto on
+            Ledgerful&apos;s published development history at{" "}
             <Link href="/ledger" className="inline-link">
               /ledger
             </Link>
-            . Optional post-success sidebar: also verify our production history.
+            . This is an optional check after the proof loop succeeds.
           </li>
           <li>
-            <strong>Dashboard</strong> (<code>ledgerful web start</code>) —
-            optional. The default skeptic loop is CLI-only.
+            <strong>Dashboard</strong> (<code>ledgerful web start</code>):
+            optional. The default proof path is CLI-only.
           </li>
           <li>
-            <strong>Control-mapping / certification claims</strong> — not on
-            this path. The bundle is signed evidence only. This is not a
+            <strong>Control-mapping and certification claims</strong>: these are
+            not on this path. The bundle is signed evidence only. This is not a
             certification and not a compliance verdict.
           </li>
         </ul>
@@ -247,8 +250,8 @@ export default function DocsGoldenPathPage() {
 
       {/* ── Post-success: public ledger sidebar ──────────────── */}
       <section className="content-band" id="also-public-ledger">
-        <SectionHeading title="Also: verify our production history">
-          After your local DEMO path succeeds, you can separately verify
+        <SectionHeading title="Also: check our public ledger">
+          After your local DEMO path succeeds, you can separately check
           Ledgerful&apos;s published development ledger.
         </SectionHeading>
         <p>

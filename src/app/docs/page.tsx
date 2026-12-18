@@ -26,7 +26,7 @@ export const metadata: Metadata = {
 const taskGroups = [
   {
     label: "Get started",
-    description: "Install the CLI, run the golden-path proof, and launch the local dashboard.",
+    description: "Install the CLI, review a worked change, try the golden-path demo, run the local dashboard, and check dependency baselines.",
     topics: [
       "CLI install and smoke test",
       "Code search",
@@ -38,7 +38,7 @@ const taskGroups = [
   },
   {
     label: "Integrate",
-    description: "Connect AI assistants, CI, and team sync to the local engine.",
+    description: "Connect AI assistants and CI, and set up beta local team sync with the local engine.",
     topics: [
       "MCP setup",
       "Use Ledgerful with coding agents",
@@ -49,7 +49,7 @@ const taskGroups = [
   },
   {
     label: "Evidence & security",
-    description: "Export audit evidence, verify releases, review the public ledger, and review local data handling.",
+    description: "Export local evidence, verify releases, check the public ledger, and read the security architecture.",
     topics: [
       "SOC 2-style evidence export",
       "Security architecture",
@@ -107,14 +107,15 @@ export default function DocsPage() {
         <p className="hero-kicker">Documentation</p>
         <h1>Install and operate Ledgerful.</h1>
         <p>
-          These docs cover the local product surface and explicitly mark hosted
-          or planned capabilities so you can tell what ships today.
+          These guides show how to install, run, and connect Ledgerful. Each
+          guide is marked when it covers a beta or planned capability so you can
+          tell what is available today.
         </p>
       </section>
       <section className="content-band">
         <SectionHeading title="Documentation index">
-          Organized by what you need to do. Planned capabilities are
-          state-labeled so you can tell what ships today.
+          Find a guide by the task you need to do. Each guide shows whether it
+          is available, beta, or planned.
         </SectionHeading>
         {taskGroups.map((group) => {
           const groupTopics = topicsForTask(group.topics);
@@ -132,8 +133,8 @@ export default function DocsPage() {
               className="web-note-muted-large-inset"
             >
               {release.value}. Surfaces marked planned below are not
-              installable today (for example a future hosted GitHub App). The
-              public self-hosted GitHub Action is available — see Integrate.
+              installable today, for example a future hosted GitHub App. The
+              public self-hosted GitHub Action is available; see Integrate.
             </p>
             <div className="doc-grid">{pendingTopics.map(renderCard)}</div>
           </>

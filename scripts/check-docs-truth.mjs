@@ -93,10 +93,12 @@ function readTopLevelHtml(slug) {
 let installHtml;
 let architectureHtml;
 let homepageHtml;
+let ledgerHtml;
 try {
   installHtml = readTopLevelHtml("install");
   architectureHtml = readTopLevelHtml("architecture");
   homepageHtml = readTopLevelHtml("index");
+  ledgerHtml = readTopLevelHtml("ledger");
 } catch (err) {
   console.error(`FAIL: ${err.message}`);
   process.exit(1);
@@ -577,16 +579,54 @@ if (!pages["github-action"].includes("Ryan-AI-Studios/ledgerful-action@")) {
 // ── Assert 15: doctor is a report, not a generated bundle ────────────────────
 
 {
-  const lower = pages["releases"].toLowerCase();
-  if (lower.includes("support bundle") || lower.includes("generate a support")) {
+  const releasesText = getText(parseHtml(pages["releases"])).replace(/\s+/g, " ").toLowerCase();
+  const cliText = getText(parseHtml(pages["cli"])).replace(/\s+/g, " ").toLowerCase();
+  if (releasesText.includes("support bundle") || releasesText.includes("generate a support")) {
     failures.push(
       "Assert 15 FAIL [docs/releases]: ledgerful doctor must not be described as generating a bundle",
     );
   }
-  if (!lower.includes("health report")) {
+  if (!releasesText.includes("health report")) {
     failures.push(
       "Assert 15 FAIL [docs/releases]: ledgerful doctor health-report wording is missing",
     );
+  }
+  for (const [route, text] of [
+    ["docs/releases", releasesText],
+    ["docs/cli", cliText],
+  ]) {
+    for (const item of [
+      "environment",
+      "tools",
+      "paths",
+      "model backend",
+      "native graph",
+      "index health",
+      "optional accelerators",
+    ]) {
+      if (!text.includes(item)) {
+        failures.push(
+          `Assert 15 FAIL [${route}]: ledgerful doctor description is missing "${item}" from the captured report`,
+        );
+      }
+    }
+    if (!text.includes("check the output before you share it")) {
+      failures.push(
+        `Assert 15 FAIL [${route}]: ledgerful doctor must say it prints local paths and to check the output before sharing it`,
+      );
+    }
+    for (const old of [
+      "daemon reachability",
+      "key pair presence",
+      "safe to share",
+      "verifies daemon, ledger, and key state",
+    ]) {
+      if (text.includes(old)) {
+        failures.push(
+          `Assert 15 FAIL [${route}]: old wrong doctor claim "${old}" returned`,
+        );
+      }
+    }
   }
 }
 
@@ -753,6 +793,24 @@ if (!pages["github-action"].includes("Ryan-AI-Studios/ledgerful-action@")) {
       "Assert 22 FAIL [docs/policy-check]: base-branch policy constraint not documented",
     );
   }
+  if (lower.includes("bypass-proof")) {
+    failures.push(
+      'Assert 22 FAIL [docs/policy-check]: old "bypass-proof" claim returned',
+    );
+  }
+  if (!lower.includes("cannot change the policy it is checked against")) {
+    failures.push(
+      "Assert 22 FAIL [docs/policy-check]: must state that a pull request cannot change the policy it is checked against",
+    );
+  }
+  if (
+    !lower.includes("protect the workflow") ||
+    !lower.includes("make the check required")
+  ) {
+    failures.push(
+      "Assert 22 FAIL [docs/policy-check]: must say a pull request can still edit the workflow, so protect the workflow and make the check required",
+    );
+  }
 
   if (
     !lower.includes("declared") ||
@@ -864,11 +922,23 @@ if (!pages["github-action"].includes("Ryan-AI-Studios/ledgerful-action@")) {
     }
   }
 
-  // Skeptic checklist surface
-  if (!lower.includes("skeptic") || !lower.includes("crypto valid")) {
+  // What you should see checklist surface
+  if (!lower.includes("what you should see") || !lower.includes("crypto valid")) {
     failures.push(
-      "Assert 24 FAIL [docs/golden-path]: skeptic exit-criteria / CRYPTO VALID missing",
+      'Assert 24 FAIL [docs/golden-path]: "what you should see" checklist / CRYPTO VALID missing',
     );
+  }
+  for (const oldLabel of [
+    "skeptic exit-criteria",
+    "honesty (load-bearing)",
+    "brand moment",
+    "valid beat",
+  ]) {
+    if (lower.includes(oldLabel)) {
+      failures.push(
+        `Assert 24 FAIL [docs/golden-path]: old internal label "${oldLabel}" returned`,
+      );
+    }
   }
 
   // Install link (post-0068)
@@ -1077,6 +1147,57 @@ if (!pages["github-action"].includes("Ryan-AI-Studios/ledgerful-action@")) {
   }
   if (!pages["mcp"].includes("Predicts the verification plan for current changes and runs nothing.")) {
     failures.push("Assert 27 FAIL [docs/mcp]: verify_plan description is not corrected");
+  }
+  const mcpText = getText(parseHtml(pages["mcp"])).replace(/\s+/g, " ").toLowerCase();
+  if (mcpText.includes("layout.root")) {
+    failures.push(
+      'Assert 27 FAIL [docs/mcp]: "layout.root" must be described as "the repository root"',
+    );
+  }
+  if (!mcpText.includes("the repository root")) {
+    failures.push(
+      'Assert 27 FAIL [docs/mcp]: "the repository root" wording is missing',
+    );
+  }
+}
+
+// ── Assert 28: public ledger counts and limits on home, /ledger and docs ─────
+
+{
+  const ledgerEntries = readFileSync(
+    join(process.cwd(), "public", "ledger", "entries.ndjson"),
+    "utf8",
+  )
+    .split("\n")
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .map((line) => JSON.parse(line));
+  let version1 = 0;
+  let version2 = 0;
+  for (const entry of ledgerEntries) {
+    const version = entry.sig_version == null ? 1 : Number(entry.sig_version);
+    if (Number.isFinite(version) && version >= 2) version2 += 1;
+    else version1 += 1;
+  }
+  for (const [route, html] of [
+    ["home", homepageHtml],
+    ["ledger", ledgerHtml],
+    ["docs/public-ledger", pages["public-ledger"]],
+  ]) {
+    const text = getText(parseHtml(html)).replace(/\s+/g, " ").toLowerCase();
+    for (const phrase of [
+      `${ledgerEntries.length} entries`,
+      `${version1} version 1 entries`,
+      `${version2} version 2 entries`,
+      "cannot be fully checked from the public copy because some signed fields are removed",
+      ...(route === "home"
+        ? []
+        : ["checks the ledger of the repository you run it in", "does not check the downloaded bundle"]),
+    ]) {
+      if (!text.includes(phrase)) {
+        failures.push(`Assert 28 FAIL [${route}]: public ledger copy is missing "${phrase}"`);
+      }
+    }
   }
 }
 

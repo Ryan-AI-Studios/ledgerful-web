@@ -7,6 +7,8 @@ import { LedgerVerifier } from "@/components/ledger-verifier";
 import {
   getPublicLedgerEntries,
   getPublicLedgerEntryByTxId,
+  getPublicLedgerVersionCounts,
+  publicLedgerEntryVersion,
 } from "@/lib/content/public-ledger";
 import { homeOgImage } from "@/lib/content/navigation";
 
@@ -92,6 +94,9 @@ export default async function LedgerEntryPage({
     );
   }
 
+  const counts = getPublicLedgerVersionCounts();
+  const entryVersion = publicLedgerEntryVersion(entry);
+
   return (
     <PageShell>
       <section className="page-hero compact">
@@ -149,6 +154,10 @@ export default async function LedgerEntryPage({
               <dd>{entry.verification_duration_ms ?? "not recorded"}</dd>
             </div>
             <div>
+              <dt>Signature version</dt>
+              <dd>{entryVersion >= 2 ? 2 : 1}</dd>
+            </div>
+            <div>
               <dt>Signature</dt>
               <dd className="mono" title={entry.signature ?? undefined}>
                 {truncateHex(entry.signature, 16)}
@@ -179,9 +188,15 @@ export default async function LedgerEntryPage({
       <section className="content-band">
         <SectionHeading title="Verify this entry" />
         <p className="ledger-verify-hint">
-          Click below to verify this entry with WebCrypto: v1 rows run full
-          Ed25519 offline; v2 rows show the redaction honesty fence and point to
-          local <code>ledgerful verify --signatures</code>.
+          The public copy has {counts.total} entries. The browser can fully check
+          all {counts.version1} version 1 entries. The {counts.version2} version 2
+          entries cannot be fully checked from the public copy because some signed
+          fields are removed.{" "}
+          {entryVersion >= 2
+            ? "This entry is version 2, so the browser cannot fully check it from the public copy. Only someone with the original ledger can fully check it. "
+            : "This entry is version 1, so the browser runs the full Ed25519 check offline. "}
+          <code>ledgerful verify --signatures</code> checks the ledger of the
+          repository you run it in. It does not check the downloaded bundle.
         </p>
         <LedgerVerifier entries={[entry]} />
       </section>

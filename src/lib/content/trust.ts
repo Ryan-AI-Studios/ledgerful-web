@@ -461,10 +461,12 @@ export type ProveDontClaim = {
 
 export const proveClaims: ProveDontClaim[] = [
   {
-    heading: "Each ledger entry is Ed25519-signed",
+    heading: "Ledgerful signs entries with Ed25519 by default",
     body:
-      "Every new committed entry is signed over the v2 provenance payload (sig_version:2): " +
+      "By default, a new committed entry is signed over the v2 provenance payload (sig_version:2): " +
       "tx_id, category, summary, reason, committed_at, entity, change_type, entry_type, author, risk, is_breaking, related_tickets, and origin. " +
+      "If signing fails and signing is not required, the entry is recorded without a signature. " +
+      "ledgerful verify --signatures marks an entry without a signature as UNSIGNED. It fails on unsigned entries only when signing is required or --strict-signatures is set. " +
       "Historical v1 rows remain dual-verifiable until re-sign upgrades them. " +
       "When intent.trusted_public_keys is pinned, verify reports VALID (trusted) vs VALID (unknown key). " +
       "(engine signing basis v2; track 0072)",

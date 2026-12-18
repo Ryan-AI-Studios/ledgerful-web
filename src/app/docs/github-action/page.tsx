@@ -71,9 +71,9 @@ export default function DocsGithubActionPage() {
         </div>
       </section>
 
-      {/* ── Section 2: Version and pin honesty ─────────────────── */}
+      {/* ── Section 2: Pin both versions ───────────────────────── */}
       <section className="content-band">
-        <SectionHeading title="Version and pin honesty">
+        <SectionHeading title="Pin both versions">
           {githubAction.value}. Pin both the Action ref and the engine binary
           version you trust.
         </SectionHeading>

@@ -16,6 +16,14 @@ const trustHtmlRaw = readHtml("/trust");
 const securityHtmlRaw = readHtml("/docs/security");
 const trustLower = trustHtmlRaw.toLowerCase();
 const securityLower = securityHtmlRaw.toLowerCase();
+const trustText = trustHtmlRaw
+  .replace(/<script[\s\S]*?<\/script>/gi, " ")
+  .replace(/<style[\s\S]*?<\/style>/gi, " ")
+  .replace(/<!--[\s\S]*?-->/g, " ")
+  .replace(/<[^>]+>/g, " ")
+  .replace(/&[a-z#0-9]+;/gi, " ")
+  .replace(/\s+/g, " ")
+  .toLowerCase();
 const failures = [];
 
 // Assertions that must hold on the concise /trust landing page.
@@ -50,6 +58,60 @@ if (!trustLower.includes("sha-256") && !trustLower.includes("checksum")) {
 }
 if (!trustLower.includes("responsible disclosure")) {
   failures.push('Assert 6 FAIL: "responsible disclosure" not found on /trust');
+}
+
+// Assert 6b: signing is default-on Ed25519 and verify --signatures reports UNSIGNED.
+if (!trustText.includes("signed with ed25519 by default")) {
+  failures.push(
+    'Assert 6b FAIL: /trust must say entries are signed with Ed25519 by default',
+  );
+}
+if (!trustText.includes("unsigned") || !trustLower.includes("verify --signatures")) {
+  failures.push(
+    'Assert 6b FAIL: /trust must say ledgerful verify --signatures marks an unsigned entry as UNSIGNED',
+  );
+}
+for (const oldClaim of [
+  "every ledger entry is ed25519-signed",
+  "each ledger entry is ed25519-signed",
+  "honesty fence",
+  "honest fence",
+]) {
+  if (trustText.includes(oldClaim)) {
+    failures.push(`Assert 6b FAIL: old wrong claim "${oldClaim}" returned on /trust`);
+  }
+}
+
+// Assert 6c: public ledger counts come from the published entries and keep the limits.
+{
+  const ledgerEntries = readFileSync(
+    join(process.cwd(), "public", "ledger", "entries.ndjson"),
+    "utf8",
+  )
+    .split("\n")
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .map((line) => JSON.parse(line));
+  let version1 = 0;
+  let version2 = 0;
+  for (const entry of ledgerEntries) {
+    const version = entry.sig_version == null ? 1 : Number(entry.sig_version);
+    if (Number.isFinite(version) && version >= 2) version2 += 1;
+    else version1 += 1;
+  }
+  for (const phrase of [
+    `${ledgerEntries.length} entries`,
+    `${version1} version 1 entries`,
+    `${version2} version 2 entries`,
+    "cannot be fully checked from the public copy because some signed fields are removed",
+    "does not check the downloaded bundle",
+    "that no entry is missing",
+    "compare the key through another channel",
+  ]) {
+    if (!trustText.includes(phrase)) {
+      failures.push(`Assert 6c FAIL: /trust public ledger copy is missing "${phrase}"`);
+    }
+  }
 }
 
 // Assert 14: banned terms must not appear on either trust/security page.

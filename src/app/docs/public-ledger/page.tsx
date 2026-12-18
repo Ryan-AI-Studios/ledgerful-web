@@ -3,7 +3,10 @@ import Link from "next/link";
 import { PageShell } from "@/components/page-shell";
 import { SectionHeading } from "@/components/section-heading";
 import { StatusPill } from "@/components/status-pill";
-import { publicLedgerAllowlist } from "@/lib/content/public-ledger";
+import {
+  getPublicLedgerVersionCounts,
+  publicLedgerAllowlist,
+} from "@/lib/content/public-ledger";
 import { homeOgImage, pageDescriptions } from "@/lib/content/navigation";
 
 export const metadata: Metadata = {
@@ -22,6 +25,7 @@ export const metadata: Metadata = {
 };
 
 export default function DocsPublicLedgerPage() {
+  const counts = getPublicLedgerVersionCounts();
   return (
     <PageShell>
       {/* ── Hero ─────────────────────────────────────────────── */}
@@ -31,11 +35,14 @@ export default function DocsPublicLedgerPage() {
         <StatusPill maturity="available" deployment="runs-locally" />
         <p>
           Ledgerful publishes its own development change ledger as a redacted,
-          signed, browser-verifiable bundle at{" "}
+          signed static bundle at{" "}
           <Link href="/ledger" className="inline-link">
             /ledger
           </Link>
-          .
+          . The public copy has {counts.total} entries. The browser can fully
+          check all {counts.version1} version 1 entries. The {counts.version2}{" "}
+          version 2 entries cannot be fully checked from the public copy because
+          some signed fields are removed.
         </p>
       </section>
 
@@ -43,40 +50,46 @@ export default function DocsPublicLedgerPage() {
       <section className="content-band">
         <SectionHeading title="What it is">
           Ledgerful&apos;s own development change ledger, published as a
-          redacted, cryptographically verifiable static bundle at{" "}
+          redacted static bundle at{" "}
           <Link href="/ledger" className="inline-link">
             /ledger
           </Link>
           . Every entry carries a real Ed25519 signature from the engine&apos;s
-          commit hook. Offline browser re-verify works for legacy v1 payloads;
-          v2 provenance fields may be redacted, so the offline verifier fences
-          full re-verify and points to local{" "}
-          <code>ledgerful verify --signatures</code>.
+          commit hook. The browser can fully check version 1 entries over the
+          published five fields. Version 2 entries cannot be fully checked from
+          the public copy because some signed fields are removed. Only someone
+          with the original ledger can fully check version 2 entries.
         </SectionHeading>
       </section>
 
       {/* ── What it proves ─────────────────────────────────────── */}
       <section className="content-band">
         <SectionHeading title="What it proves">
-          For v1 (or missing <code>sig_version</code>) rows: Ed25519 over the
-          published five-field basis via WebCrypto — no backend call. For v2
-          rows: signature presence and an honest fence when free-text provenance
-          is redacted from the public allowlist.
+          For version 1 entries (or rows without <code>sig_version</code>), the
+          browser recomputes Ed25519 over the published five fields with
+          WebCrypto and makes no backend call. For version 2 entries, the browser
+          can confirm only that a signature is present. It cannot fully check
+          them from the public copy because some signed fields are removed.
         </SectionHeading>
       </section>
 
-      {/* ── Honest ceiling ─────────────────────────────────────── */}
+      {/* ── What this does not show ────────────────────────────── */}
       <section className="content-band">
-        <SectionHeading title="What it does not prove">
-          Chain continuity as a full walk, signer identity without an out-of-band
-          key pin, or full v2 free-text provenance when those fields are redacted.
+        <SectionHeading title="What this does not show">
+          That no entry is missing, the order or set of entries (chain
+          continuity), signer identity unless you compare the key through
+          another channel, or the removed version 2 signed fields.
         </SectionHeading>
         <div className="disclosure-notice">
           <p>
-            <strong>Honest ceiling:</strong> the public ledger proves v1 entry
-            signatures offline and publishes signed material for inspection. It
-            does not prove order/set alone, key identity without a pin, or
-            offline re-verify of redacted v2 provenance — use local CLI for that.
+            <strong>What this does not show:</strong> the public ledger lets the
+            browser fully check version 1 entry signatures. It does not show
+            that no entry is missing, the order of entries (chain continuity),
+            signer identity unless you compare the key through another channel,
+            or the removed version 2 signed fields. Only someone with the
+            original ledger can fully check version 2 entries.{" "}
+            <code>ledgerful verify --signatures</code> checks the ledger of the
+            repository you run it in. It does not check the downloaded bundle.
           </p>
         </div>
       </section>
@@ -119,15 +132,19 @@ export default function DocsPublicLedgerPage() {
       {/* ── How to verify ────────────────────────────────────── */}
       <section className="content-band">
         <SectionHeading title="How to verify">
-          You can verify entries without installing Ledgerful.
+          The browser can fully check the {counts.version1} version 1 entries in
+          the {counts.total}-entry public copy. The {counts.version2} version 2
+          entries cannot be fully checked from the public copy because some
+          signed fields are removed. You can check version 1 entries without
+          installing Ledgerful.
         </SectionHeading>
         <ol className="doc-step-list">
           <li>
-            Open the on-site verifier at{" "}
+            Open the ledger at{" "}
             <Link href="/ledger" className="inline-link">
               /ledger
             </Link>{" "}
-            and click <strong>Verify all signatures</strong>.
+            and use the offline verifier link.
           </li>
           <li>
             Open the offline verifier at{" "}
@@ -139,13 +156,14 @@ export default function DocsPublicLedgerPage() {
             >
               /ledger/verifier.html
               <span className="sr-only"> (opens in new tab)</span>
-            </a>{" "}
-            — it works from <code>file://</code> with no network.
+            </a>
+            . It works from <code>file://</code> with no network.
           </li>
           <li>
-            Or use the CLI fallback: run{" "}
-            <code>ledgerful verify --signatures</code> against a local repo
-            that has the ledger bundle.
+            To check your own repository&apos;s ledger, run{" "}
+            <code>ledgerful verify --signatures</code> in that repository. That
+            command checks the ledger of the repository you run it in. It does
+            not check the downloaded bundle.
           </li>
         </ol>
       </section>
@@ -218,7 +236,7 @@ ledgerful verify --signatures --against-export .\\head.json`}
           <p className="u-space-top-12">
             <strong>CSP dual-file verifier:</strong> production{" "}
             <code>verifier.html</code> + <code>verifier.js</code> are never
-            overwritten by the publish helper (track 0075).
+            overwritten by the publish helper.
           </p>
         </div>
       </section>

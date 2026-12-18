@@ -57,8 +57,8 @@ export default function DocsMcpPage() {
       <section className="content-band">
         <SectionHeading title="Start the MCP server">
           Run <code>ledgerful mcp</code> from inside the repository root you
-          want to analyze. The server reads <code>layout.root</code> from the
-          current working directory — there is no <code>--root</code> flag.
+          want to analyze. The server reads the repository root from the current
+          working directory. There is no <code>--root</code> flag.
         </SectionHeading>
         <div className="terminal-window">
           <div className="terminal-bar">
@@ -72,10 +72,10 @@ ledgerful mcp`}</code>
           </pre>
         </div>
         <div className="disclosure-notice u-space-top-24">
-          <strong>Working directory matters:</strong> The MCP server auto-detects
-          the project root from <code>layout.root</code> in the current working
-          directory. Your MCP client must launch the server from the repository
-          root, not from your home directory or a parent directory. The{" "}
+          <strong>Working directory matters:</strong> The MCP server finds the
+          repository root from the current working directory. Your MCP client
+          must launch the server from the repository root, not from your home
+          directory or a parent directory. The{" "}
           <code>cwd</code> field in the client configuration is how you control
           this.
         </div>

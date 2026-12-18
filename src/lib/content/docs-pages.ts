@@ -59,7 +59,7 @@ export const mcpTools: McpTool[] = [
   },
   {
     name: "verify_plan",
-    description: "Verify a proposed change plan against ledger provenance and risk data.",
+    description: "Predicts the verification plan for current changes and runs nothing.",
   },
 ];
 

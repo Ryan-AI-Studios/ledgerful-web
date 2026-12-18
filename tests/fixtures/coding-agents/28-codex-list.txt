@@ -1,0 +1,7 @@
+$ codex mcp list
+[exit 0]
+--- stdout
+Name       Command    Args  Env  Cwd  Status   Auth       
+ledgerful  ledgerful  mcp   -    -    enabled  Unsupported
+
+--- stderr

@@ -1,0 +1,69 @@
+$ ledgerful architecture check --json --fail
+[exit 1]
+--- stdout
+{
+  "schemaVersion": 1,
+  "kind": "architectureCheck",
+  "config": {
+    "path": ".ledgerful/architecture.toml",
+    "source": "local",
+    "digest": "blake3:bf64534d5c687204a9d0ad49017db91bbe1dddc9719aab3b814408245760c8b3",
+    "componentCount": 2,
+    "ruleCount": 1
+  },
+  "evidence": {
+    "state": "COMPLETE",
+    "reasons": [],
+    "edgeSources": [
+      "native"
+    ],
+    "parserVersion": "1",
+    "inputDigest": "blake3:e7f9c7be04c807b547b209684b5a3f650b63367a355fc06cfabdd99256b0a706",
+    "indexHeadHash": "e735f494242d08c4737f7e6c02382917cfc8cea5",
+    "coverage": {
+      "filesIndexed": 7,
+      "filesParseFailed": 0,
+      "edgesResolvedCrossFile": 5,
+      "edgesResolvedIntraFile": 0,
+      "edgesAmbiguous": 0,
+      "edgesUnresolved": 9,
+      "edgesCapped": 0
+    },
+    "evidenceQualification": "unqualified"
+  },
+  "status": "evaluated",
+  "statusReasons": [],
+  "observation": "findings",
+  "observationReasons": [
+    "UNRESOLVED_PRESENT"
+  ],
+  "regression": "notEvaluated",
+  "regressionReasons": [],
+  "mapping": {
+    "fileEdges": 5,
+    "selfEdges": 0,
+    "ambiguousMappingEdges": 0,
+    "unmappedEdges": 4,
+    "intraComponentEdges": 0,
+    "crossComponentEdges": 1,
+    "endpointFiles": 5,
+    "endpointFilesUnassigned": 2,
+    "endpointFilesOverlapping": 0,
+    "overlappingEndpointFiles": []
+  },
+  "unconstrainedCrossEdges": 0,
+  "violations": [
+    {
+      "ruleId": "reporting-to-pricing",
+      "srcComponent": "reporting",
+      "dstComponent": "pricing",
+      "srcPath": "src/report.ts",
+      "dstPath": "src/discount.ts",
+      "weight": 1
+    }
+  ],
+  "cycleGroups": []
+}
+
+--- stderr
+architecture check failed: observation findings

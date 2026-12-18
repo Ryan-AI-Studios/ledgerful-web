@@ -1,0 +1,81 @@
+$ ledgerful index --full --analyze-graph
+[exit 0]
+--- stdout
+Indexing complete:
+  Files indexed:   6
+  Symbols indexed: 12
+  Duration:        69ms
+
+Documentation:
+  Docs indexed:    1
+  README:          found
+
+Topology:
+  Directories classified: 2
+  SOURCE: 1
+  TEST: 1
+
+Entrypoints:
+  Entrypoints:   3
+  Handlers:      0
+  Public APIs:   9
+  Tests:         0
+  Internal:     0
+
+Call Graph:
+  Edges:          14
+  Resolved:       5
+  Unresolved:     9
+  Ambiguous:      0
+  Files processed: 7
+
+SCIP augment:
+  Status:         did not run
+
+API Routes:
+  Total routes:   3
+  Frameworks:    express
+  Files processed: 6
+
+Data Models:
+  Total models:   0
+  Files processed: 6
+
+Observability:
+  Total patterns: 1
+  Error handling patterns: 1
+  Telemetry patterns: 0
+  Files processed: 6
+
+Test Mapping:
+  Total mappings: 2
+  Import mappings: 2
+  Naming convention mappings: 0
+  Same-file mappings: 0
+  Files processed: 1
+
+CI/CD Gates:
+  Total gates: 0
+  GitHub Actions: 0
+  GitLab CI: 0
+  CircleCI: 0
+  Makefile: 0
+  Files processed: 0
+
+Env Schema:
+  Total declarations: 0
+  Total references: 0
+  Dotenv declarations: 0
+  Config declarations: 0
+  Files processed: 7
+
+Centrality:
+  Entry points:   3
+  Symbols computed: 9
+  Max reachable:  2
+
+Services:
+  Services inferred: 0
+  Files assigned:    0
+
+--- stderr

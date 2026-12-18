@@ -332,7 +332,12 @@ export default function DocsChangeReviewPage() {
           <a href={captureReceiptUrl} className="inline-link">
             capture receipt
           </a>{" "}
-          record the sample run.
+          record the sample run. For how to connect a coding agent to the same sample repository
+          and see a separate local run made by a script, read the{" "}
+          <Link href="/docs/coding-agents" className="inline-link">
+            coding agents guide
+          </Link>
+          .
         </p>
       </section>
 

@@ -1,0 +1,6 @@
+$ codex --version
+[exit 0]
+--- stdout
+codex-cli 0.177.4
+
+--- stderr

@@ -12,55 +12,55 @@ import ts from "typescript";
 
 export const CAPTURE_RUN = Object.freeze({
   repository: "Ryan-AI-Studios/ledgerful-verification",
-  runId: "49605284885",
+  runId: "50229576114",
   attempt: 1,
-  branch: "proof/0664-invoice-capture-v2",
-  commit: "b38b24ad25fecc88d6203e5223119aaae9b1040f",
-  artifactSha256: "f6a5c9ff4e82644fa89f244db295e889ee2cedac39d147778d3109b64619f1de",
-  artifactFile: "artifact-16909848484.zip",
+  branch: "proof/0664-invoice-capture-v3",
+  commit: "db41f7b2f7671364f74e6740782052cf83544ea5",
+  artifactSha256: "b3159d1764c59629a080a1a250daa2fd0ddd75e4c4a1e2f3a50b50f7d09c6e79",
+  artifactFile: "artifact-17196303696.zip",
 });
 
 export const RAW_FILE_DIGESTS = Object.freeze({
-  "invoice-capture.json": "9d1a48273f42ce77e92f3b11b169bb428c8645d23760f85896ffc23f965f8421",
+  "invoice-capture.json": "214f677838e848ad9c2923da2ef3821d85d21a9f9ab99c11a19822c54e0a2d28",
   "scan-impact.txt": "8ca580582522a19a8c58e593bfa165703063c752b78fe0090572f572bd75d7dc",
-  "verify-executed.json": "b848c60476ca22c308c5128e4c677a33c1f613a232b1d85fe2850c6fe12bb204",
+  "verify-executed.json": "807314cf2cdfd718765dcb74eeef1f20e851437b624fff88b92ccf63882f8d13",
   "verify-health.json": "8629fc13ff6c4126ca399060c3993cf98fd3b69f96b16163f0ac5185313c173e",
   "doctor.txt": "3ed1716e7dedbb162e70fe1114e8f622662c0132b940408a1536d73027e8cdf6",
-  "version.txt": "e9004ff3ec3feac9ddcbce8dc6b3585ebf514a79e9527f3bf5a52c106bb517bb",
-  "dashboard-hotspots.png": "c9e91b34ed8013e0a74c00efa554680ea291c69b61e26377751b3bff9a6fb78a",
-  "dashboard-changes.png": "df35810c77df47f32c4acd2a8f93b37f81f59487445977f63ff6e0782ba2ef75",
-  "dashboard-dependency.png": "e2de63afcf426315550825a14770ef90b3a8719509d3907aa5868a6867db50f2",
+  "version.txt": "293a8258c55bd370754630669c7e2b73d6387dc91ffeb0504e6cd7b5ba36311c",
+  "dashboard-hotspots.png": "f05d6de84eec8ff55bad6214d655aab34e41ebf5893c5e3d7229d6486f525b4e",
+  "dashboard-changes.png": "bc2d8db0e6acfe82c7af3144b3e83a4dbf93fe19d8caf83616204159b9f71080",
+  "dashboard-dependency.png": "dd6b53b302a825dfa97e1ecb732998a9ff14c0228638ac72419b07d2d227af8a",
 });
 
 export const PRODUCT_DERIVATIVE_DIGESTS = Object.freeze({
-  "dashboard-change-evidence.avif": "5f659cdc5bc14e8109a0104074db9209025e541db7a0a20e70b18cbefafb8938",
-  "dashboard-change-evidence.webp": "706ec41257db3fc114b702d5b89f385f8f3dcd43f27c60a7b7f8fd5e52791eb1",
-  "dashboard-dependency-changes.avif": "f744a015d0ca4654e7f0a08d3c1bb2c1f0cc05db51526ba614701526f31fe067",
-  "dashboard-dependency-changes.webp": "d163c4afa54620f66d535a99072d60bc6a274015cdd872f489e36683ca1aeb1a",
-  "dashboard-hotspots.avif": "4a2cadd0a0862e53416abc7a0cb2599c2af203aec991da0b2c8c2dad7fea9d7c",
-  "dashboard-hotspots.webp": "1e9f46855e0a457e51613e3048c57bb5db786179781717e75224f9d7fa42cb94",
+  "dashboard-change-evidence.avif": "3b7c75f896aad4fca8b58efd9b30d0575b6a323c245b039bc3f5cca23abf070c",
+  "dashboard-change-evidence.webp": "c3d577642579feadcd735b2666a4ebfe042a8d81787898a7ea49f65fbcb109f0",
+  "dashboard-dependency-changes.avif": "1922754d61d0aa85430fbd7764ab62c829cc175f846b550cb3ad36e61c43fde3",
+  "dashboard-dependency-changes.webp": "42dfe6af5b48052e64e0cac73241f70c8e5af5f6165049ddba6eef1a98f2c712",
+  "dashboard-hotspots.avif": "5284ec08fbbb87ee382c82612ecbaf4029a20da8533dd676900484f9a8127cec",
+  "dashboard-hotspots.webp": "6220432020450608f69d8954a83ec6ab22fff2d7d1c92cad795ed6b790b2fa42",
 });
 
 export const PRODUCT_DERIVATIVES = Object.freeze([
   {
     asset: "dashboard-hotspots",
     source: "dashboard-hotspots.png",
-    width: 1440,
-    height: 900,
+    width: 2880,
+    height: 1800,
     encoders: { avif: { quality: 55, effort: 6 }, webp: { quality: 72, effort: 6 } },
   },
   {
     asset: "dashboard-change-evidence",
     source: "dashboard-changes.png",
-    width: 1440,
-    height: 900,
+    width: 2880,
+    height: 1800,
     encoders: { avif: { quality: 55, effort: 6 }, webp: { quality: 72, effort: 6 } },
   },
   {
     asset: "dashboard-dependency-changes",
     source: "dashboard-dependency.png",
-    width: 940,
-    height: 407,
+    width: 1880,
+    height: 814,
     encoders: { avif: { quality: 55, effort: 6 }, webp: { quality: 72, effort: 6 } },
   },
 ]);

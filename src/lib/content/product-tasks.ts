@@ -1,0 +1,297 @@
+import { askCaveat } from "./pillars";
+
+/**
+ * Task grouping for /product (track 0680). This file holds task names, order,
+ * commands and links. It copies no capability sentence and no release number:
+ * the page looks descriptions up from docs.ts (docTopics), docs-pages.ts
+ * (mcpTools) and pillars.ts. A note or intro carries the place its words come
+ * from in `basis`; tests/e2e/product-tasks.spec.ts checks the structure.
+ */
+
+export type ProductSource =
+  | { kind: "topic"; title: string }
+  | { kind: "tool"; name: string }
+  | { kind: "pillar"; id: "track" | "assess" | "prove" | "ask"; sentence?: number };
+
+export type ProductNote = { text: string; basis: string };
+
+export type ProductLink = { href: string; label: string };
+
+export type ProductEntry = {
+  id: string;
+  task: string;
+  /** docTopics title that supplies the availability pill and the guide path. */
+  topic: string;
+  summary: ProductSource;
+  commands: string[];
+  note?: ProductNote;
+  links: ProductLink[];
+  /** Inventory row ids from track 0679. Never rendered. */
+  capabilityIds: string[];
+};
+
+export type ProductGroupId =
+  | "explore"
+  | "understand"
+  | "review"
+  | "verify"
+  | "remember"
+  | "integrate";
+
+export type ProductGroup = {
+  id: ProductGroupId;
+  label: string;
+  question: string;
+  intro: ProductNote;
+  entries: ProductEntry[];
+};
+
+/** Splits a pillar description into sentences, keeping each full stop. */
+export function pillarSentences(description: string): string[] {
+  const parts = description.split(". ");
+  return parts.map((part, index) => (index < parts.length - 1 ? `${part}.` : part));
+}
+
+export const productGroups: ProductGroup[] = [
+  {
+    id: "explore",
+    label: "Explore",
+    question: "Where is it, and what can I ask about it?",
+    intro: {
+      text: "Core analysis and evidence run on your machine. Model-assisted features use the endpoints you configure.",
+      basis: "src/app/page.tsx, heading text of the What Ledgerful does section",
+    },
+    entries: [
+      {
+        id: "search-index",
+        task: "Search the local index",
+        topic: "MCP setup",
+        summary: { kind: "tool", name: "search" },
+        commands: [],
+        note: {
+          text: "To search the signed provenance records alone, see Remember.",
+          basis: "docs-pages.ts mcpTools: ledger_search description (Search the signed ledger for provenance records)",
+        },
+        links: [
+          { href: "/docs/mcp", label: "Open the MCP guide" },
+          { href: "#remember", label: "Search signed records" },
+        ],
+        capabilityIds: [],
+      },
+      {
+        id: "ask-repository",
+        task: "Ask a question about the repository",
+        topic: "MCP setup",
+        summary: { kind: "pillar", id: "ask" },
+        commands: [],
+        note: { text: askCaveat, basis: "pillars.ts askCaveat" },
+        links: [{ href: "/docs/mcp", label: "Open the MCP guide" }],
+        capabilityIds: [],
+      },
+    ],
+  },
+  {
+    id: "understand",
+    label: "Understand",
+    question: "What does this change touch?",
+    intro: {
+      text: "Scan the changed files. Save a baseline before an edit when you want to compare dependencies after it.",
+      basis: "docs-pages.ts mcpTools scan description (risk scan on changed files); /docs/dependency-baselines hero: save the observed dependency graph before an edit, then compare",
+    },
+    entries: [
+      {
+        id: "scan-changes",
+        task: "Scan the changed files",
+        topic: "CLI install and smoke test",
+        summary: { kind: "pillar", id: "assess", sentence: 0 },
+        commands: ["ledgerful scan"],
+        links: [{ href: "/docs/cli", label: "First commands in the CLI guide" }],
+        capabilityIds: ["cli.scan"],
+      },
+      {
+        id: "compare-dependencies",
+        task: "Compare dependencies before and after an edit",
+        topic: "Dependency baselines and architecture checks",
+        summary: { kind: "topic", title: "Dependency baselines and architecture checks" },
+        commands: [
+          "ledgerful index",
+          "ledgerful baseline create",
+          "ledgerful baseline compare",
+          "ledgerful architecture check",
+          "ledgerful architecture propose",
+        ],
+        note: {
+          text: "architecture propose estimates one added call and is advisory. Check the actual edit after you commit and index it.",
+          basis: "/docs/dependency-baselines, section Estimate a proposed call",
+        },
+        links: [{ href: "/docs/dependency-baselines", label: "Open the dependency baseline guide" }],
+        capabilityIds: [
+          "cli.index",
+          "cli.baseline.create",
+          "cli.baseline.compare",
+          "cli.architecture.check",
+          "cli.architecture.propose",
+        ],
+      },
+      {
+        id: "find-hotspots",
+        task: "Find the files that change most",
+        topic: "MCP setup",
+        summary: { kind: "tool", name: "hotspots" },
+        commands: [],
+        links: [{ href: "/docs/mcp", label: "Open the MCP guide" }],
+        capabilityIds: [],
+      },
+    ],
+  },
+  {
+    id: "review",
+    label: "Review",
+    question: "What happened in this revision?",
+    intro: {
+      text: "Read one revision at a time, or get a capped change packet.",
+      basis: "Change Evidence topic (one revision); MCP change_context description (capped change packet)",
+    },
+    entries: [
+      {
+        id: "read-revision",
+        task: "Read one revision in the dashboard",
+        topic: "Local dashboard and Change Evidence",
+        summary: { kind: "topic", title: "Local dashboard and Change Evidence" },
+        commands: ["ledgerful web start", "ledgerful change-evidence prepare"],
+        links: [{ href: "/docs/dashboard#change-evidence", label: "Follow the Change Evidence walkthrough" }],
+        capabilityIds: [
+          "cli.web.start",
+          "cli.web.stop",
+          "cli.web.status",
+          "cli.change-evidence.prepare",
+          "cli.change-evidence.attest-baseline",
+          "dashboard.ledger",
+        ],
+      },
+      {
+        id: "change-packet",
+        task: "Get a change packet for a reviewer or an agent",
+        topic: "MCP setup",
+        summary: { kind: "tool", name: "change_context" },
+        commands: [],
+        links: [{ href: "/docs/mcp", label: "Open the MCP guide" }],
+        capabilityIds: [],
+      },
+    ],
+  },
+  {
+    id: "verify",
+    label: "Verify",
+    question: "What was checked, and what actually ran?",
+    intro: {
+      text: "A suggested check is not a recorded run.",
+      basis: "pillars.ts assess description; home page From change risk to evidence heading text",
+    },
+    entries: [
+      {
+        id: "plan-and-record-checks",
+        task: "Plan checks and record their results",
+        topic: "Local dashboard and Change Evidence",
+        summary: { kind: "pillar", id: "assess", sentence: 1 },
+        commands: ["ledgerful verify"],
+        links: [
+          { href: "/docs/dashboard#change-evidence", label: "See captured verification attempts" },
+          { href: "#review", label: "Read one revision in the dashboard" },
+        ],
+        capabilityIds: ["cli.verify"],
+      },
+      {
+        id: "gate-merges",
+        task: "Gate merges on declared rules",
+        topic: "Policy check (CI gates)",
+        summary: { kind: "topic", title: "Policy check (CI gates)" },
+        commands: ["ledgerful policy check"],
+        links: [{ href: "/docs/policy-check", label: "Open the policy check guide" }],
+        capabilityIds: ["cli.policy.check"],
+      },
+      {
+        id: "golden-path",
+        task: "Prove it yourself on a disposable repository",
+        topic: "Golden path (prove it yourself)",
+        summary: { kind: "topic", title: "Golden path (prove it yourself)" },
+        commands: ["ledgerful demo"],
+        links: [{ href: "/docs/golden-path", label: "Run the golden path" }],
+        capabilityIds: ["cli.demo"],
+      },
+    ],
+  },
+  {
+    id: "remember",
+    label: "Remember",
+    question: "What changed here before, and why?",
+    intro: {
+      text: "On commit, Ledgerful writes a signed, tamper-evident record of what changed and why.",
+      basis: "pillars.ts track description",
+    },
+    entries: [
+      {
+        id: "search-records",
+        task: "Search signed records",
+        topic: "MCP setup",
+        summary: { kind: "tool", name: "ledger_search" },
+        commands: [],
+        links: [
+          { href: "/docs/mcp", label: "Open the MCP guide" },
+          { href: "#explore", label: "Search the local index" },
+        ],
+        capabilityIds: [],
+      },
+      {
+        id: "verify-public-ledger",
+        task: "Verify a signed public ledger",
+        topic: "Public ledger",
+        summary: { kind: "topic", title: "Public ledger" },
+        commands: ["ledgerful ledger export-public"],
+        links: [
+          { href: "/docs/public-ledger", label: "Verify a public ledger export" },
+          { href: "/ledger", label: "Browse the signed sample" },
+        ],
+        capabilityIds: ["cli.ledger.export-public"],
+      },
+      {
+        id: "export-evidence",
+        task: "Export evidence for review",
+        topic: "SOC 2-style evidence export",
+        summary: { kind: "topic", title: "SOC 2-style evidence export" },
+        commands: ["ledgerful export evidence"],
+        links: [{ href: "/docs/compliance", label: "Open the evidence export guide" }],
+        capabilityIds: ["cli.export.evidence"],
+      },
+    ],
+  },
+  {
+    id: "integrate",
+    label: "Integrate",
+    question: "How do I connect it to my tools?",
+    intro: {
+      text: "Connect AI assistants and CI to the local engine.",
+      basis: "src/app/docs/page.tsx:39, Integrate group description, with its team-sync clause left out while that status is undecided",
+    },
+    entries: [
+      {
+        id: "connect-assistant",
+        task: "Connect an AI assistant",
+        topic: "MCP setup",
+        summary: { kind: "topic", title: "MCP setup" },
+        commands: ["ledgerful mcp"],
+        links: [{ href: "/docs/mcp", label: "Open the MCP guide" }],
+        capabilityIds: ["cli.mcp", "integration.mcp-wrapper"],
+      },
+      {
+        id: "pull-request-comments",
+        task: "Add risk comments to pull requests",
+        topic: "GitHub Action setup",
+        summary: { kind: "topic", title: "GitHub Action setup" },
+        commands: [],
+        links: [{ href: "/docs/github-action", label: "Open the GitHub Action guide" }],
+        capabilityIds: ["integration.github-action"],
+      },
+    ],
+  },
+];

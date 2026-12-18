@@ -21,7 +21,7 @@ export const metadata: Metadata = {
         url: "/og/architecture.png",
         width: 1200,
         height: 630,
-        alt: "How Ledgerful works locally. Ledgerful v0.2.24 with a Hotspots dashboard risk table and a Ledgerful scan command for a sample invoice-service repo.",
+        alt: "How Ledgerful works locally. Ledgerful v0.2.25 with a Hotspots dashboard risk table and a Ledgerful scan command for a sample invoice-service repo.",
       },
     ],
   },

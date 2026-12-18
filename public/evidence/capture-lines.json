@@ -4,7 +4,7 @@
   "generatedBy": "scripts/generate-capture-lines.mjs",
   "sourceFiles": {
     "version.txt": {
-      "sha256": "e9004ff3ec3feac9ddcbce8dc6b3585ebf514a79e9527f3bf5a52c106bb517bb",
+      "sha256": "293a8258c55bd370754630669c7e2b73d6387dc91ffeb0504e6cd7b5ba36311c",
       "lineCount": 1
     },
     "doctor.txt": {
@@ -17,7 +17,7 @@
     }
   },
   "version": [
-    "ledgerful 0.2.24 (f03a71ad8c9a)"
+    "ledgerful 0.2.25 (f9ae8007a756)"
   ],
   "doctor": [
     "✓ Doctor: ready for publish env · 1 optional",

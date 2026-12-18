@@ -4,7 +4,7 @@ import { indexableRoutes } from "../../src/lib/content/routes";
 export const publicRoutes = indexableRoutes;
 
 export const primaryNavigation = [
-  { href: "/#pillars", label: "Product" },
+  { href: "/product", label: "Product" },
   { href: "/architecture", label: "How it works" },
   { href: "/docs", label: "Docs" },
   { href: "/editions", label: "Editions" },

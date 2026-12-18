@@ -27,6 +27,7 @@ export const indexableRoutes = [
   "/editions",
   "/install",
   "/ledger",
+  "/product",
   "/trust",
   "/waitlist",
 ] as const;

@@ -3,8 +3,9 @@
  * publishedEngineeringArticles has approved articles.
  *
  * With no approved article: no /engineering route in the built manifest, no
- * link to it in built HTML, and no sitemap entry. With one or more: the index,
- * every article, the feed and the sitemap must exist and agree with the list.
+ * link to it in built HTML, no sitemap entry and no file for it in public/.
+ * With one or more: the index, every article, the feed and the sitemap must
+ * exist and agree with the list, and no page may link to an unlisted article.
  * In both states the synthetic test sentinel must be absent from every built
  * file. The validation functions take data so tests need no build output.
  */
@@ -13,6 +14,7 @@ import { readdir, readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { parse } from "parse5";
 import ts from "typescript";
 import { TEST_SENTINEL } from "../tests/fixtures/engineering/test-articles.mjs";
 
@@ -75,10 +77,14 @@ function hrefPathname(href) {
 
 export function extractHrefs(html) {
   const hrefs = [];
-  const pattern = /\bhref\s*=\s*(?:"([^"]*)"|'([^']*)')/gi;
-  let match;
-  while ((match = pattern.exec(String(html ?? ""))) !== null) {
-    hrefs.push(decodeXmlText(match[1] ?? match[2] ?? ""));
+  const pending = [parse(String(html ?? ""))];
+  while (pending.length > 0) {
+    const node = pending.pop();
+    for (const attribute of node.attrs ?? []) {
+      if (attribute.name === "href") hrefs.push(attribute.value);
+    }
+    pending.push(...[...(node.childNodes ?? [])].reverse());
+    if (node.content) pending.push(node.content);
   }
   return hrefs;
 }
@@ -108,6 +114,13 @@ export function engineeringSitemapPaths(xml) {
     if (isEngineeringPath(pathname)) found.push({ loc, pathname });
   }
   return found;
+}
+
+/** Files under public/ that the site would serve at an engineering address. */
+function publicEngineeringFiles(builtFiles) {
+  return [...toMap(builtFiles).keys()].filter((name) =>
+    /^public\/engineering(?:[./]|$)/i.test(name),
+  );
 }
 
 export function checkEngineeringState({
@@ -163,6 +176,9 @@ export function checkEngineeringState({
         "built engineering feed exists with no approved engineering article",
       );
     }
+    for (const name of publicEngineeringFiles(builtFiles)) {
+      errors.push(`${name} is served with no approved engineering article`);
+    }
   } else {
     for (const required of ["/engineering", "/engineering/feed.xml"]) {
       if (!manifest.has(required)) {
@@ -216,6 +232,28 @@ export function checkEngineeringState({
         errors.push(
           `built HTML for ${route} does not contain the title of ${article.slug}`,
         );
+      }
+    }
+
+    const linkable = new Set([...expectedPages, "/engineering/feed.xml"]);
+    for (const [route, html] of pageMap) {
+      if (route === "/engineering") continue;
+      for (const href of findEngineeringLinks(html)) {
+        if (!linkable.has(hrefPathname(href).replace(/\/$/, ""))) {
+          errors.push(`built HTML ${route} links to unlisted ${href}`);
+        }
+      }
+    }
+    const articleImages = new Set(
+      approved.flatMap((article) =>
+        (article.body ?? [])
+          .filter((block) => block.type === "figure")
+          .map((block) => `public${block.src}`),
+      ),
+    );
+    for (const name of publicEngineeringFiles(builtFiles)) {
+      if (!articleImages.has(name)) {
+        errors.push(`${name} is served but no approved article shows it`);
       }
     }
 

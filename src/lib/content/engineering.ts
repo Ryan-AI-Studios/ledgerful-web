@@ -62,6 +62,12 @@ const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const COMMIT_RE = /^[0-9a-f]{40}$/;
 /** Ids that the article view uses for its own sections. */
 const RESERVED_ANCHORS = ["evidence", "related-guides", "corrections"];
+/** Slugs become ids too, so they must not repeat an id of either view. */
+const RESERVED_SLUGS = new Set([
+  ...RESERVED_ANCHORS,
+  "engineering-reports",
+  "published-reports",
+]);
 const indexableGuideSet = new Set<string>(indexableRoutes);
 
 function articleLabel(article: unknown, index: number): string {
@@ -97,6 +103,19 @@ function isHttpsUrl(value: unknown): value is string {
   }
 }
 
+function isPositiveNumber(value: unknown): value is number {
+  return typeof value === "number" && Number.isFinite(value) && value > 0;
+}
+
+/** A file on this site, such as /evidence/chart.png. */
+function isSitePath(value: unknown): value is string {
+  return (
+    typeof value === "string" &&
+    /^\/(?!\/)[A-Za-z0-9._/-]+$/.test(value) &&
+    !value.split("/").includes("..")
+  );
+}
+
 export function validateEngineeringArticles(
   list: readonly EngineeringArticle[],
 ): void {
@@ -115,6 +134,9 @@ export function validateEngineeringArticles(
 
     if (typeof article.slug !== "string" || !SLUG_RE.test(article.slug)) {
       fail(slug, "slug", "must be lowercase words joined by hyphens");
+    }
+    if (RESERVED_SLUGS.has(article.slug)) {
+      fail(slug, "slug", "is used by the page itself");
     }
     if (seenSlugs.has(article.slug)) {
       fail(slug, "slug", "is repeated");
@@ -262,6 +284,9 @@ export function validateEngineeringArticles(
           if (!isNonEmptyString(block.code)) {
             fail(slug, `${field}.code`, "is missing");
           }
+          if (block.caption !== undefined && !isNonEmptyString(block.caption)) {
+            fail(slug, `${field}.caption`, "must hold text when it is given");
+          }
           break;
         }
         case "table": {
@@ -292,21 +317,17 @@ export function validateEngineeringArticles(
           if (!isNonEmptyString(block.alt)) {
             fail(slug, `${field}.alt`, "figure alternative text is missing");
           }
-          if (
-            typeof block.width !== "number" ||
-            !Number.isFinite(block.width) ||
-            block.width <= 0 ||
-            typeof block.height !== "number" ||
-            !Number.isFinite(block.height) ||
-            block.height <= 0
-          ) {
-            fail(slug, `${field}.width`, "and height must be positive numbers");
+          if (!isPositiveNumber(block.width)) {
+            fail(slug, `${field}.width`, "must be a positive number");
+          }
+          if (!isPositiveNumber(block.height)) {
+            fail(slug, `${field}.height`, "must be a positive number");
           }
           if (!isNonEmptyString(block.caption)) {
             fail(slug, `${field}.caption`, "is missing");
           }
-          if (!isNonEmptyString(block.src)) {
-            fail(slug, `${field}.src`, "is missing");
+          if (!isSitePath(block.src)) {
+            fail(slug, `${field}.src`, "must be a path on this site");
           }
           break;
         }

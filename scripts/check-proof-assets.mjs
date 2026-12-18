@@ -1,7 +1,7 @@
 // check-proof-assets.mjs
 //
 // Static, no-server truth check for the proof assets:
-// the native picture contracts on the homepage and hero-proof component,
+// the native picture contracts on the homepage,
 // v2 hosted-capture raw-file parity, derivative digests, displayed-line
 // verbatim excerpts, OG card copy/crop provenance, and the signed SOC2 sample.
 // Section 8 keeps generated illustrations separate from every capture.
@@ -166,13 +166,6 @@ const pictures = [
     alt: "Ledgerful Change Evidence dependency changes showing the added call from src/invoice.ts to src/discount.ts for the sample invoice-service repo",
     width: 1880,
     height: 814,
-  },
-  {
-    source: "src/components/hero-proof.tsx",
-    asset: "dashboard-hotspots",
-    alt: "Ledgerful local dashboard Hotspots page with file risk badges for the sample invoice-service repo",
-    width: 2880,
-    height: 1800,
   },
 ];
 

@@ -32,14 +32,14 @@
     {
       "filename": "home.png",
       "route": "/",
-      "title": "Understand code change risk before it ships. Runs locally.",
+      "title": "What else could this change affect?",
       "titleSource": "src/app/page.tsx <h1>",
-      "description": "Ledgerful runs on your machine to analyze repo changes, record signed provenance, plan verification, and export audit evidence without uploading source code by default.",
+      "description": "Ledgerful is a command-line tool for reviewing Git changes. It runs on your machine, shows which code depends on what you changed, suggests checks and records their results, and keeps a signed record of the change.",
       "descriptionSource": "src/lib/content/navigation.ts pageDescriptions.home",
       "command": "ledgerful scan --impact --base-ref HEAD^",
       "commandLabel": "OVERALL RISK HIGH · 2 callers to check · 2 co-change pairs",
       "commandSource": "commands.scan-impact in invoice-capture.json and scan-impact.txt",
-      "sha256": "73bc932ffeb4c693e7d9c4b382eded188f3092c6494299300b6760a61ae4ded2"
+      "sha256": "fd05cfc819266b695a03fd24c51af7d14f1d5aaafae3f3bc9c9ac2465625c823"
     },
     {
       "filename": "trust.png",
@@ -80,14 +80,14 @@
     {
       "filename": "architecture.png",
       "route": "/architecture",
-      "title": "How Ledgerful works locally",
+      "title": "How a diff becomes an impact report",
       "titleSource": "src/app/architecture/page.tsx metadata.title",
-      "description": "What Ledgerful reads, analyzes, and produces entirely on your machine, then the three Ledgerful surfaces: local engine and CLI, embedded loopback dashboard, public web, and the planned hosted control plane. Local-first data flow, opt-in telemetry.",
+      "description": "How Ledgerful turns a diff and a local index into an impact report, what it saves under .ledgerful/, and which optional settings send data.",
       "descriptionSource": "src/lib/content/navigation.ts pageDescriptions.architecture",
       "command": "ledgerful scan --impact --base-ref HEAD^",
       "commandLabel": "OVERALL RISK HIGH · 2 callers to check · 2 co-change pairs",
       "commandSource": "commands.scan-impact in invoice-capture.json and scan-impact.txt",
-      "sha256": "066780a83e9825c916c9dbe4f80972a3b23dbcc831d86d2fbeb079cb8c42ca55"
+      "sha256": "37538ce831beb03322180d304090ec7ea154e3e1a2bd82920c3aad9051ebb704"
     }
   ]
 }

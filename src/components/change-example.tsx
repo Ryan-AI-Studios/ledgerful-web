@@ -28,12 +28,14 @@ export function ChangeExampleSummary({
   example,
   headingLevel = 2,
   heading = "Example change at a glance",
+  label,
   linkHref = "/docs/change-review",
   linkLabel = "Open the full change review",
 }: {
   example: ChangeExample;
   headingLevel?: ChangeExampleHeadingLevel;
   heading?: string;
+  label?: string;
   linkHref?: string;
   linkLabel?: string;
 }) {
@@ -53,6 +55,7 @@ export function ChangeExampleSummary({
 
   return (
     <section className="change-example-summary" aria-labelledby={headingId}>
+      {label ? <p className="hero-visual-label change-example-summary-label">{label}</p> : null}
       <HeadingTag id={headingId} className="change-example-summary-title">
         {heading}
       </HeadingTag>

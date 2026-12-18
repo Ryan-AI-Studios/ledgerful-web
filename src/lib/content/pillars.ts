@@ -1,35 +1,35 @@
 export type Pillar = {
   id: string;
   label: string;
-  capabilities: string[];
   description: string;
 };
 
 export const pillars: Pillar[] = [
   {
-    id: "track",
-    label: "Track every change",
-    capabilities: ["Signed record on commit", "Tamper-evident audit trail", "Git-integrated workflow"],
-    description: "On commit, Ledgerful writes a signed, tamper-evident record of what changed and why — an audit trail for code inside the normal git workflow.",
+    id: "impact",
+    label: "What could this change affect?",
+    description:
+      "Ledgerful shows which functions call the code you changed and which routes may depend on it. Use those results to decide where to look next.",
   },
   {
-    id: "assess",
-    label: "Assess risk",
-    capabilities: ["Blast radius analysis", "Affected files", "Suggested verification steps", "Complexity hotspots"],
-    description: "Before a commit, Ledgerful analyzes affected files, risk level, and complexity hotspots. Verification can suggest steps or record actual command results.",
+    id: "dependencies",
+    label: "Did dependencies change?",
+    description:
+      "Compare calls between files before and after the change. See which connections appeared, disappeared or stayed the same.",
   },
   {
-    id: "prove",
-    label: "Prove what happened",
-    capabilities: ["Signed ledger", "SOC 2-style export", "Offline-verifiable chain-of-custody"],
-    description: "Ledgerful generates offline-verifiable evidence — signed ledger entries and a SOC 2-style evidence export — that an auditor can check without trusting anyone's word.",
+    id: "checks",
+    label: "What did we check?",
+    description:
+      "Preview the commands Ledgerful suggests, or run them and record their results. See which commands passed and which failed.",
   },
   {
-    id: "ask",
-    label: "Ask your codebase",
-    capabilities: ["Local knowledge graph", "Plain-English queries", "Route and function mapping"],
-    description: "Ledgerful builds a local knowledge graph of the codebase and answers plain-English questions grounded in the actual code.",
+    id: "reason",
+    label: "Why did we make this change?",
+    description:
+      "Record the reason for a change when you commit it. Ledgerful signs the record so reviewers can check whether anyone altered it afterward.",
   },
 ];
 
-export const askCaveat = "Ask supports local models. If you select a configured cloud model, Ask can send relevant context to that provider.";
+export const askCaveat =
+  "Ask supports local models. If you select a configured cloud model, Ask can send relevant context to that provider.";

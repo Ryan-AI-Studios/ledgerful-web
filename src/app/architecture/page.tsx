@@ -4,14 +4,12 @@ import { Cloud, Globe, MonitorSmartphone } from "lucide-react";
 import { PageShell } from "@/components/page-shell";
 import { SectionHeading } from "@/components/section-heading";
 import { StatusPill } from "@/components/status-pill";
-import { ArtifactPreview } from "@/components/artifact-preview";
-import { captureReceiptUrl, captureRunUrl, captureTag } from "@/components/captured-evidence";
 import { ArchitectureDiagram } from "@/components/architecture-diagram";
 import { pageDescriptions } from "@/lib/content/navigation";
 import { boundaryNote } from "@/lib/content/trust";
 
 export const metadata: Metadata = {
-  title: { absolute: "How Ledgerful works locally" },
+  title: { absolute: "How a diff becomes an impact report" },
   description: pageDescriptions.architecture,
   alternates: { canonical: "/architecture" },
   openGraph: {
@@ -21,7 +19,7 @@ export const metadata: Metadata = {
         url: "/og/architecture.png",
         width: 1200,
         height: 630,
-        alt: "How Ledgerful works locally. Ledgerful v0.2.25 with a Hotspots dashboard risk table and a Ledgerful scan command for a sample invoice-service repo.",
+        alt: "How Ledgerful turns a diff and a local index into an impact report for the sample invoice-service repo.",
       },
     ],
   },
@@ -124,29 +122,30 @@ export default function ArchitecturePage() {
   return (
     <PageShell>
       <div className="architecture-page">
-      {/* ── Hero — reframed around the workflow, not the topology
-          (WEB-0023). Route and canonical are unchanged. ────────────────── */}
+      {/* Hero: the page's one job */}
       <section className="page-hero compact">
-        <h1>How Ledgerful works locally.</h1>
+        <h1>How a diff becomes an impact report.</h1>
         <p>
-          Ledgerful analyzes your repo locally by default and writes evidence
-          to disk. The local engine, the loopback
-          dashboard, and this public site are three distinct surfaces — a
-          future hosted control plane is planned and always marked as such,
-          never shown as already live.
+          Ledgerful compares a Git diff with a local code index and a base
+          revision, then writes an impact report to disk. This page shows what
+          it reads, what it saves and where, and which optional settings send
+          data. Hosted features are planned.
         </p>
       </section>
 
-      {/* ── Workflow: input → local analysis → outputs, BEFORE the
-          component topology diagram (spec: lead with workflow). ───────── */}
+      {/* Input, analysis, storage */}
       <section className="content-band" id="workflow">
         <SectionHeading
           className="section-heading--full"
-          title="What goes in, what runs locally, what comes out."
+          title="From a diff and an index to an impact report."
         >
-          The workflow starts with your Git repository. The examples below
-          show change impact and verification from a sample invoice-service
-          repo and signed artifacts from a dated July 2026 export.
+          Ledgerful reads Git state and a local index, analyzes the change
+          against a base revision, and saves the report under .ledgerful/. For
+          one complete change from edit to signed record, read the{" "}
+          <Link href="/docs/change-review" className="inline-link">
+            change review example
+          </Link>
+          .
         </SectionHeading>
 
         <div className="surface-strip surface-strip--3">
@@ -154,81 +153,59 @@ export default function ArchitecturePage() {
             <div className="surface-head">
               <span className="surface-role">READS</span>
             </div>
-            <h3>Repository inputs and local state.</h3>
+            <h3>Git state and the local index.</h3>
             <p>
-              Ledgerful reads your local git repository: the working tree,
-              diffs against a base ref, commit history, and its own local
-              config and state under <code>.ledgerful/</code>. Signing keys
-              and user defaults can be stored outside the repo.
+              Ledgerful reads the working tree, the diff against a base ref or
+              parent commit, and the local index under{" "}
+              <code>.ledgerful/index/</code>. It also reads ledger state and
+              configuration under <code>.ledgerful/</code> and user-level keys
+              or settings outside the repository.
             </p>
           </article>
           <article className="surface-card">
             <div className="surface-head">
               <span className="surface-role">ANALYZES</span>
             </div>
-            <h3>Risk and verification.</h3>
+            <h3>Builds the impact report.</h3>
             <p>
-              <code>scan</code> reports structural impact and risk. Use{" "}
-              <code>verify</code> for a dry-run plan of suggested steps or
-              to record the outcomes of commands you execute. Use{" "}
+              <code>scan</code> and <code>scan --impact</code> combine the
+              changed files with the indexed call graph and a parent baseline.
+              The impact report names callers, affected routes, dependency
+              changes and risk. Use{" "}
               <Link href="/docs/dependency-baselines" className="inline-link">
                 a dependency baseline
               </Link>{" "}
-              to assess observed boundary and cycle changes before merging.
+              to compare boundary and cycle changes before merging.
             </p>
           </article>
           <article className="surface-card">
             <div className="surface-head">
-              <span className="surface-role">PRODUCES</span>
+              <span className="surface-role">SAVES</span>
             </div>
-            <h3>Provenance and export.</h3>
+            <h3>Reports and records stay on disk.</h3>
             <p>
-              The commit flow writes a signed provenance record to the
-              ledger. The dashboard can package ledger history as a
-              SOC 2-style evidence export. The signed record and manifest
-              below come from the July 2026 sample export.
+              Impact and verify reports are JSON files under{" "}
+              <code>.ledgerful/reports/</code>. Ledger entries and verification
+              history stay in <code>.ledgerful/ledger.db</code>. Signing keys
+              are stored at <code>~/.ledgerful/keys/</code>. The commit flow
+              writes a signed provenance record to the ledger, and the SOC
+              2-style evidence export is a ZIP generated from local data.
             </p>
           </article>
         </div>
 
-        <div className="produces-grid u-space-top-8">
-          <article>
-            <p className="artifact-why">Change impact for one commit under review.</p>
-            <h3>Change impact scan</h3>
-            <ArtifactPreview id="scanImpact" />
-          </article>
-          <article>
-            <p className="artifact-why">
-              Four commands planned by Ledgerful&apos;s verification policy, all recorded as passed.
-            </p>
-            <h3>Verification results</h3>
-            <ArtifactPreview id="verificationPlan" />
-          </article>
-          <article>
-            <p className="artifact-why">A signed receipt you can verify offline (July 2026 sample).</p>
-            <h3>Signed provenance record</h3>
-            <ArtifactPreview id="provenanceRecord" />
-          </article>
-          <article>
-            <p className="artifact-why">Hand to an auditor; no dashboard required (July 2026 sample).</p>
-            <h3>Evidence export manifest</h3>
-            <ArtifactPreview id="evidenceExport" />
-          </article>
-        </div>
-        <p className="doc-caption">
-          The {captureTag} <a href={captureReceiptUrl} className="inline-link">capture receipt</a>{" "}
-          and the <a href={captureRunUrl} className="inline-link">hosted capture run</a>{" "}
-          record the change impact scan and the verification commands for the same revision of
-          the sample invoice-service repo. The signed provenance record and evidence export
-          manifest are from the July 2026 sample-soc2 export, not this capture. Follow the{" "}
-          <Link href="/docs/dashboard#change-evidence" className="inline-link">Change Evidence walkthrough</Link>{" "}
-          to inspect a revision, or use the{" "}
-          <Link href="/docs/golden-path" className="inline-link">golden path</Link>{" "}
-          to check the signed export.
+        <p className="doc-caption u-space-top-8">
+          Follow the{" "}
+          <Link href="/docs/change-review" className="inline-link">
+            change review example
+          </Link>{" "}
+          for one commit in the sample invoice-service repo: the edit, the
+          impact scan, the dependency comparison, the commands that ran and the
+          signed record.
         </p>
       </section>
 
-      {/* ── Diagram + Surfaces — consolidated ──────────────────── */}
+      {/* Diagram + Surfaces */}
       <section className="content-band" id="diagram">
         <SectionHeading
           className="section-heading--full"
@@ -253,7 +230,7 @@ export default function ArchitecturePage() {
         </figure>
       </section>
 
-      {/* ── Surfaces strip ─────────────────────────────────── */}
+      {/* Surfaces strip */}
       <section className="split-band" id="surfaces">
         <SectionHeading className="section-heading--full" title="The three surfaces">
           Each surface has an explicit state. The hosted control plane is
@@ -289,7 +266,7 @@ export default function ArchitecturePage() {
         </div>
       </section>
 
-      {/* ── Mode state table ───────────────────────────────── */}
+      {/* Mode state table */}
       <section className="content-band" id="modes">
         <SectionHeading
           className="section-heading--full"
@@ -299,7 +276,9 @@ export default function ArchitecturePage() {
           ledger, audit, verify, dashboard, and export stay local. Sync is
           off by default. Once you opt in, it writes to the <code>dir://</code>{" "}
           folder you configure. Cloud model context and aggregate telemetry use
-          separate configured paths.
+          separate configured paths. The optional settings that can send data
+          are the sync opt-in, <code>ledgerful usage enable</code>, and a
+          configured model endpoint.
         </SectionHeading>
         <div className="table-scroll-wrapper">
           <table
@@ -347,7 +326,7 @@ export default function ArchitecturePage() {
         </p>
       </section>
 
-      {/* ── Bind address / token ───────────────────────────── */}
+      {/* Bind address / token */}
       <section className="content-band" id="bindings">
         <div className="surface-strip surface-strip--2">
           <article className="surface-card">
@@ -391,13 +370,19 @@ export default function ArchitecturePage() {
         </div>
       </section>
 
-      {/* ── Where next ────────────────────────────────────── */}
+      {/* Where next */}
       <section className="content-band">
         <SectionHeading className="section-heading--full" title="Read next">
-          Pair the architecture page with the install path, the trust posture,
-          and the release evidence.
+          Pair the architecture page with the change review example, the install
+          path, the trust posture, and the release evidence.
         </SectionHeading>
         <ul className="architecture-read-next">
+          <li>
+            <Link href="/docs/change-review" className="inline-link">
+              Change review example →
+            </Link>{" "}
+            one commit from edit to impact report, checks and signed record.
+          </li>
           <li>
             <Link href="/install" className="inline-link">
               Install →

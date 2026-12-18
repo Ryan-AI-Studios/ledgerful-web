@@ -346,8 +346,6 @@ for (const registry of [
   "public/evidence/capture-lines.json",
   "src/components/captured-evidence.ts",
   "src/components/artifact-preview.tsx",
-  "src/components/hero-proof.tsx",
-  "src/components/evidence-panel.tsx",
 ]) {
   test(`the capture registry ${registry} may not mention illustrations`, async () => {
     const errors = await verify(async (dir) => {
@@ -368,8 +366,6 @@ for (const registry of [
   "public/evidence/capture-lines.json",
   "src/components/captured-evidence.ts",
   "src/components/artifact-preview.tsx",
-  "src/components/hero-proof.tsx",
-  "src/components/evidence-panel.tsx",
 ]) {
   test(`a capture registry that is a directory instead of a file is reported as unreadable (EISDIR): ${registry}`, async () => {
     const errors = await verify(async (dir) => {

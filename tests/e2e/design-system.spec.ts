@@ -21,7 +21,7 @@ const matrix: Record<string, Row[]> = {
     { kind: "code", selector: "main code", font: /JetBrains Mono/ },
     { kind: "link", selector: ".inline-link" },
     { kind: "card", selector: ".pillar-card" },
-    { kind: "card", selector: ".problem-grid article" },
+    { kind: "card", selector: ".change-example-summary" },
     { kind: "card", selector: ".evidence-frame" },
     { kind: "control", selector: "#hero .button-primary", focus: true },
     { kind: "control", selector: "#hero .button-secondary", focus: true },
@@ -117,12 +117,19 @@ for (const width of [375, 1280] as const) {
       const expected = width === 375 ? "20px" : "28px";
 
       await openRoute(page, "/", theme, width);
-      for (const selector of [".pillar-card", ".problem-grid article"]) {
+      for (const selector of [".pillar-card"]) {
         await expect.soft(
           page.locator(selector).first(),
           `${selector} on / at ${width}px`,
         ).toHaveCSS("padding-top", expected);
       }
+      // The hero example card uses the compact padding token reserved for it.
+      await expect
+        .soft(
+          page.locator(".change-example-summary").first(),
+          `.change-example-summary on / at ${width}px`,
+        )
+        .toHaveCSS("padding-top", width === 375 ? "14px" : "20px");
 
       await openRoute(page, "/editions", theme, width);
       await expect.soft(

@@ -18,7 +18,7 @@ const selectors = {
   install: ".site-header .header-install",
   h1: "#hero h1",
   primaryCta: "#hero .button-primary",
-  proof: ".hero-proof",
+  proof: ".change-example-summary",
 };
 
 type Box = {

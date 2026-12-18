@@ -21,11 +21,11 @@ const jetBrainsMono = JetBrains_Mono({
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
   title: {
-    default: "Ledgerful — Local-First Code Change Risk Analysis",
+    default: "Ledgerful: review Git changes on your machine",
     template: "%s | Ledgerful",
   },
   description:
-    "Ledgerful analyzes your Git repositories locally to surface change risk, provenance, and SOC 2-style evidence — without uploading your source code. Install the CLI and run it on your machine.",
+    "Ledgerful is a command-line tool for reviewing Git changes. It runs on your machine, shows which code depends on what you changed, suggests checks and records their results, and keeps a signed record of the change.",
   applicationName: "Ledgerful",
   authors: [{ name: "Ryan AI Studios" }],
   robots: indexingAllowed
@@ -50,7 +50,7 @@ export const metadata: Metadata = {
   openGraph: {
     title: "Ledgerful",
     description:
-      "Local-first change intelligence, signed history, and verification evidence for programming teams.",
+      "Review Git changes on your machine. See which code depends on what you changed, which checks ran, and keep a signed record of the change.",
     url: "/",
     siteName: "Ledgerful",
     images: [homeOgImage],
@@ -63,7 +63,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: "Ledgerful",
     description:
-      "Local-first change intelligence, signed history, and verification evidence for programming teams.",
+      "Review Git changes on your machine. See which code depends on what you changed, which checks ran, and keep a signed record of the change.",
     images: [homeOgImage.url],
   },
   icons: {
@@ -100,12 +100,12 @@ const sameAs: string[] = launchTruth.facts.repository.anonymousAccess
 // actually shipped today (see launch-facts.ts / pageDescriptions) — no
 // prohibited positioning or accounting-adjacent wording.
 const knowsAbout = [
-  "Local-first code analysis",
-  "Code change risk analysis",
-  "Deterministic code review",
+  "Git change review",
+  "Code change impact analysis",
+  "Dependency comparison for code changes",
+  "Verification planning and recorded command results",
   "Signed provenance for code changes",
   "SOC 2-style evidence export for engineering teams",
-  "Multi-repository change impact",
 ];
 
 const organizationJsonLd: WithContext<Organization> = {
@@ -114,7 +114,7 @@ const organizationJsonLd: WithContext<Organization> = {
   name: "Ledgerful",
   url: siteUrl,
   description:
-    "Local-first change intelligence and signed provenance for programming teams.",
+    "Command-line tool for reviewing Git changes on your machine, with a local impact report and signed records.",
   founder: { "@type": "Organization", name: "Ryan AI Studios" },
   knowsAbout,
   ...(sameAs.length > 0 ? { sameAs } : {}),

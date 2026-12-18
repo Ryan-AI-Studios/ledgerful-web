@@ -83,7 +83,7 @@ const HISTORICAL_ALLOW =
  * currency claims. Do not re-capture in claim-currency tracks (0103 DoD-4).
  */
 const DATED_CAPTURE_PATH =
-  /(?:captured-evidence\.ts|evidence-panel\.tsx|golden-path\.ts|[\\/]public[\\/]evidence[\\/])/i;
+  /(?:captured-evidence\.ts|golden-path\.ts|[\\/]public[\\/]evidence[\\/])/i;
 
 const FORBIDDEN_PATTERNS = [
   { pattern: /C:\\Users\\RyanB/gi, label: "personal Windows path (C:\\Users\\RyanB)" },
@@ -119,8 +119,6 @@ const FORBIDDEN_PATTERNS = [
 
 const EXHIBIT_FILES = new Set([
   join(root, "src", "components", "captured-evidence.ts"),
-  join(root, "src", "components", "hero-proof.tsx"),
-  join(root, "src", "components", "evidence-panel.tsx"),
   join(root, "src", "app", "page.tsx"),
   join(root, "src", "app", "install", "page.tsx"),
   join(root, "src", "app", "architecture", "page.tsx"),

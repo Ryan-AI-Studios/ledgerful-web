@@ -3,6 +3,8 @@ import { expect, test } from "./fixtures";
 import AxeBuilder from "@axe-core/playwright";
 import { primaryNavigation, publicRoutes } from "./routes";
 import { goldenPathBash, goldenPathPowerShell } from "../../src/lib/content/golden-path";
+import { codingAgentsCheck, codingAgentsRule } from "../../src/lib/content/coding-agents";
+import { SOURCE_INSTALL_COMMAND } from "../../src/lib/content/install";
 
 const viewportWidths = [320, 375, 768, 1280, 1440] as const;
 const expectIndexing = process.env.EXPECT_INDEXING === "true";
@@ -299,54 +301,240 @@ for (const viewport of [
   { width: 1280, height: 800 },
   { width: 1440, height: 1000 },
 ]) {
-  test(`homepage install hierarchy is visible at ${viewport.width}x${viewport.height}`, async ({
+  test(`homepage review hierarchy is visible at ${viewport.width}x${viewport.height}`, async ({
     page,
   }) => {
     await page.setViewportSize(viewport);
     await page.goto("/");
 
     for (const locator of [
-      page.getByRole("heading", { level: 1 }),
-      page.getByText("without uploading source code by default", {
-        exact: false,
-      }),
-      page.locator("#hero").getByRole("link", { name: "Install Ledgerful" }),
+      page.getByRole("heading", { level: 1, name: "What else could this change affect?" }),
+      page.locator("#hero .hero-subhead"),
+      page.locator("#hero").getByRole("link", { name: "See an example change", exact: true }),
+      page.locator("#hero").getByRole("link", { name: "Install Ledgerful", exact: true }),
+      page.locator("#hero .change-example-summary"),
     ]) {
       await expect(locator).toBeInViewport();
     }
   });
 }
 
-test("homepage relocated evidence panel is visible in the 'how it stays local' section", async ({
+const firstScreenViewports = [
+  { width: 1440, height: 900, name: "desktop" },
+  { width: 375, height: 812, name: "phone" },
+] as const;
+
+function expectInsideViewport(
+  box: { x: number; y: number; width: number; height: number } | null,
+  viewport: { width: number; height: number },
+  label: string,
+) {
+  expect(box, `${label} has no bounding box`).not.toBeNull();
+  expect(box!.x, `${label} starts left of the viewport`).toBeGreaterThanOrEqual(-0.5);
+  expect(box!.y, `${label} starts above the viewport`).toBeGreaterThanOrEqual(-0.5);
+  expect(box!.x + box!.width, `${label} ends right of the viewport`).toBeLessThanOrEqual(
+    viewport.width + 0.5,
+  );
+  expect(box!.y + box!.height, `${label} ends below the viewport`).toBeLessThanOrEqual(
+    viewport.height + 0.5,
+  );
+}
+
+for (const theme of ["dark", "light"] as const) {
+  for (const viewport of firstScreenViewports) {
+    test(`homepage first screen at ${viewport.width}x${viewport.height} in ${theme} shows copy, actions and card facts`, async ({
+      page,
+    }) => {
+      await page.addInitScript((value) => localStorage.setItem("ledgerful-theme", value), theme);
+      await page.setViewportSize({ width: viewport.width, height: viewport.height });
+      await page.goto("/");
+      await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+      await page.locator(".theme-toggle--compact[data-theme-choice]").waitFor({ state: "attached" });
+      await page.evaluate(async () => {
+        await document.fonts.ready;
+      });
+
+      const hero = page.locator("#hero");
+      const editedFileRow = hero
+        .locator(".change-example-summary-grid > div")
+        .filter({ hasText: "Edited file" });
+      const callersRow = hero
+        .locator(".change-example-summary-grid > div")
+        .filter({ hasText: "Callers" });
+
+      const required: Array<[string, ReturnType<typeof page.locator>]> = [
+        ["headline", hero.getByRole("heading", { level: 1, name: "What else could this change affect?" })],
+        ["paragraph", hero.locator(".hero-subhead")],
+        ["main action", hero.getByRole("link", { name: "See an example change", exact: true })],
+        ["install path", hero.getByRole("link", { name: "Install Ledgerful", exact: true })],
+        ["card heading", hero.getByRole("heading", { level: 2, name: "Adding an optional invoice discount" })],
+        ["card label", hero.getByText("Sample invoice service, recorded run", { exact: true })],
+        ["edited file", editedFileRow.locator("code", { hasText: "src/invoice.ts" })],
+        ["caller report", callersRow.locator("code", { hasText: "src/report.ts" })],
+        ["caller server", callersRow.locator("code", { hasText: "src/server.ts" })],
+      ];
+
+      for (const [label, locator] of required) {
+        await expect(locator, label).toBeVisible();
+        expectInsideViewport(await locator.boundingBox(), viewport, label);
+      }
+
+      await expect(
+        hero.getByRole("link", { name: "See an example change", exact: true }),
+      ).toHaveAttribute("href", "/docs/change-review");
+      await expect(
+        hero.getByRole("link", { name: "Install Ledgerful", exact: true }),
+      ).toHaveAttribute("href", "/install");
+      await expect(hero.locator(".change-example-summary-link")).toHaveAttribute(
+        "href",
+        "/docs/change-review",
+      );
+
+      const copyBox = await hero.locator(".hero-copy").boundingBox();
+      const cardBox = await hero.locator(".change-example-summary").boundingBox();
+      const installBox = await hero.locator(".hero-install").boundingBox();
+      expect(copyBox).not.toBeNull();
+      expect(cardBox).not.toBeNull();
+      expect(installBox).not.toBeNull();
+
+      if (viewport.name === "desktop") {
+        expect(cardBox!.x, "card sits beside the copy on desktop").toBeGreaterThanOrEqual(
+          copyBox!.x + copyBox!.width - 1,
+        );
+        const installCommand = hero.locator(".install-command--expanded");
+        await expect(
+          installCommand.getByRole("button", { name: /Copy install command/ }),
+        ).toBeVisible();
+        expectInsideViewport(await installCommand.boundingBox(), viewport, "install command");
+      } else {
+        expect(cardBox!.y, "card sits below the copy on a phone").toBeGreaterThanOrEqual(
+          copyBox!.y + copyBox!.height - 1,
+        );
+        expect(installBox!.y, "install command directly follows the card").toBeGreaterThanOrEqual(
+          cardBox!.y + cardBox!.height - 1,
+        );
+        expect(installBox!.y - (cardBox!.y + cardBox!.height)).toBeLessThanOrEqual(24);
+      }
+    });
+  }
+}
+
+test("homepage stays-local section states the local default and model endpoint caveat once", async ({
   page,
 }) => {
   await page.goto("/");
-  const panel = page.locator("#stays-local .evidence-panel");
-  await panel.scrollIntoViewIfNeeded();
-  await expect(panel).toBeVisible();
+  const section = page.locator("#stays-local");
+  await expect(section).toContainText(
+    "Ledgerful analyzes your repository and stores records on your machine. Model features can send relevant context to the endpoint you configure.",
+  );
+  await expect(
+    section.getByRole("link", { name: "how a diff becomes an impact report" }),
+  ).toHaveAttribute("href", "/architecture");
+  await expect(section.getByRole("link", { name: "trust page" })).toHaveAttribute(
+    "href",
+    "/trust",
+  );
+  const bodyText = await page.locator("main").innerText();
+  expect(
+    bodyText.match(/Model features can send relevant context to the endpoint you configure\./g),
+  ).toHaveLength(1);
+  expect(bodyText).not.toContain("Model-assisted features use the endpoints you configure");
+  await expect(section.locator(".evidence-panel")).toHaveCount(0);
+  await expect(section.locator(".terminal-window")).toHaveCount(0);
 });
 
-test("homepage install link opens the guide before offering a source command", async ({ page }) => {
+test("homepage hero install link opens the guide and the copy command gives feedback", async ({
+  page,
+  context,
+}) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await page.goto("/");
   const hero = page.locator("#hero");
-  await expect(hero.getByRole("button", { name: "Copy install command" })).toHaveCount(0);
+  await page.locator(".theme-toggle--compact[data-theme-choice]").waitFor({ state: "attached" });
+  const copyButton = hero.getByRole("button", { name: "Copy install command" });
+  await expect(copyButton).toBeEnabled();
+  await expect(hero.locator(".install-command--expanded pre code")).toHaveText(
+    SOURCE_INSTALL_COMMAND,
+  );
+  await copyButton.click();
+  await expect(hero.getByRole("button", { name: "Install command copied" })).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(SOURCE_INSTALL_COMMAND);
   await hero.getByRole("link", { name: "Install Ledgerful" }).click();
   await expect(page).toHaveURL(/\/install$/);
   await expect(page.getByText("rustup toolchain install VERSION", { exact: true })).toBeVisible();
+});
+
+test("homepage hero example facts match the recorded sample and link to the walkthrough", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const hero = page.locator("#hero");
+  for (const fact of [
+    "Sample invoice service, recorded run",
+    "Adding an optional invoice discount",
+    "src/invoice.ts",
+    "src/report.ts",
+    "src/server.ts",
+    "src/discount.ts",
+    "4 planned, 4 recorded, 4 passed",
+  ]) {
+    await expect(hero.locator(".change-example-summary")).toContainText(fact);
+  }
+  await expect(hero.locator(".change-example-summary-link")).toHaveAttribute(
+    "href",
+    "/docs/change-review",
+  );
+  await expect(hero.locator(".change-example-summary-link")).toHaveText(
+    "Open the full change review",
+  );
+});
+
+test("homepage coding agent section uses recorded rule, exit code and command facts", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const section = page.locator("#coding-agents");
+  await expect(section).toBeVisible();
+  const text = (await section.innerText()).replace(/\s+/g, " ");
+  expect(text).toContain(
+    `${codingAgentsRule.from} code cannot call ${codingAgentsRule.to} code directly`,
+  );
+  expect(text).toContain(`Rule ${codingAgentsRule.id} forbids it`);
+  expect(text).toContain(`${codingAgentsCheck.verify.totals.passedSteps} commands passed`);
+  expect(text).toContain(`exited with code ${codingAgentsCheck.check.exitCode}`);
+  expect(text).not.toMatch(/\btests? passed\b/i);
+  await expect(section.getByRole("link", { name: "See the coding agent example" })).toHaveAttribute(
+    "href",
+    "/docs/coding-agents",
+  );
+  const order = await page.evaluate(() => {
+    const pillars = document.querySelector("#pillars");
+    const coding = document.querySelector("#coding-agents");
+    const produces = document.querySelector("#produces");
+    if (!pillars || !coding || !produces) return null;
+    return {
+      pillarsBeforeCoding: Boolean(
+        pillars.compareDocumentPosition(coding) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ),
+      codingBeforeProduces: Boolean(
+        coding.compareDocumentPosition(produces) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ),
+    };
+  });
+  expect(order).toEqual({ pillarsBeforeCoding: true, codingBeforeProduces: true });
 });
 
 // WEB-0022 — homepage narrative structure: one h1, then h2s in the exact
 // section order the rebuilt page is specified to render, plus the three
 // top-level landmarks.
 const homepageH2Order = [
+  "Adding an optional invoice discount",
   "What Ledgerful does",
-  "Proof points, linked to evidence",
-  "The volume of change has outpaced the evidence for it.",
+  "Working with a coding agent",
   "From change risk to evidence",
-  "What's available today",
   "Local by default",
-  "See the public ledger",
   "Start where you sit",
+  "See the public ledger",
   "Get launch updates",
   "Install now, or read the docs first",
 ];
@@ -366,37 +554,294 @@ test("homepage heading and landmark structure matches the specified section orde
   await expect(h2s).toHaveText(homepageH2Order);
 });
 
-// Realistic phone width x height pairs, not just one height per width — a
-// prior pass only checked 812px-tall viewports for both 320 and 375px
-// widths, which happened to be the one height where the CTA was (barely)
-// clipped into view; shorter, equally-real phone heights had it fully
-// off-screen. `toBeInViewport()`'s default intersection ratio is 0, so any
-// nonzero overlap passed — this asserts full containment (ratio: 1) and
-// cross-checks the raw bounding box, matching how the regression was
-// actually caught (a real getBoundingClientRect() measurement, not the
-// test's own assertion).
-const dod2Viewports = [
-  { width: 320, height: 568 }, // iPhone SE (1st gen) / small older Android
+// At 320px vertical scrolling is allowed; content stays readable without
+// truncation or page-wide sideways movement, and the install link is reachable.
+const narrowViewports = [
+  { width: 320, height: 568 },
   { width: 320, height: 812 },
-  { width: 375, height: 667 }, // iPhone SE (2nd/3rd gen), iPhone 8
-  { width: 375, height: 812 }, // iPhone 13 mini / iPhone X
-];
+] as const;
 
-for (const { width, height } of dod2Viewports) {
-  test(`homepage install CTA is fully visible without scrolling at ${width}x${height} (DoD-2)`, async ({
+for (const theme of ["dark", "light"] as const) {
+  for (const { width, height } of narrowViewports) {
+    test(`homepage stays readable without sideways movement at ${width}x${height} in ${theme}`, async ({
+      page,
+    }) => {
+      await page.addInitScript((value) => localStorage.setItem("ledgerful-theme", value), theme);
+      await page.setViewportSize({ width, height });
+      await page.goto("/");
+      await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+
+      const size = await page.evaluate(() => ({
+        clientWidth: document.documentElement.clientWidth,
+        scrollWidth: document.documentElement.scrollWidth,
+      }));
+      expect(size.scrollWidth, JSON.stringify(size)).toBeLessThanOrEqual(size.clientWidth);
+
+      const subhead = await page.locator(".hero-subhead").evaluate((element) => ({
+        clientHeight: element.clientHeight,
+        scrollHeight: element.scrollHeight,
+        lineClamp: getComputedStyle(element).webkitLineClamp,
+      }));
+      expect(subhead.lineClamp).toBe("none");
+      expect(subhead.scrollHeight).toBeLessThanOrEqual(subhead.clientHeight);
+
+      const install = page.locator("#hero").getByRole("link", { name: "Install Ledgerful" });
+      await install.scrollIntoViewIfNeeded();
+      const box = await install.boundingBox();
+      expect(box).not.toBeNull();
+      expect(box!.x).toBeGreaterThanOrEqual(0);
+      expect(box!.x + box!.width).toBeLessThanOrEqual(width + 0.5);
+      expect(box!.y).toBeGreaterThanOrEqual(0);
+      expect(box!.y + box!.height).toBeLessThanOrEqual(height + 0.5);
+    });
+  }
+}
+
+for (const theme of ["dark", "light"] as const) {
+  for (const route of ["/", "/architecture"] as const) {
+    test(`${route} has no document overflow at 320px in ${theme}`, async ({ page }) => {
+      await page.addInitScript((value) => localStorage.setItem("ledgerful-theme", value), theme);
+      await page.setViewportSize({ width: 320, height: 812 });
+      await page.goto(route);
+      await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+
+      const size = await page.evaluate(() => ({
+        clientWidth: document.documentElement.clientWidth,
+        scrollWidth: document.documentElement.scrollWidth,
+        main: {
+          clientWidth: document.querySelector("main")?.clientWidth ?? 0,
+          scrollWidth: document.querySelector("main")?.scrollWidth ?? 0,
+        },
+      }));
+      expect(size.scrollWidth, JSON.stringify(size)).toBeLessThanOrEqual(size.clientWidth);
+      expect(size.main.scrollWidth, JSON.stringify(size)).toBeLessThanOrEqual(size.main.clientWidth);
+    });
+  }
+}
+
+const homepageAnchors = [
+  "hero",
+  "pillars",
+  "sample-receipt",
+  "proof-points",
+  "problem",
+  "produces",
+  "capabilities",
+  "stays-local",
+  "public-ledger-proof",
+  "audience",
+  "waitlist",
+  "install-cta",
+] as const;
+
+test("homepage keeps every required anchor and the legend redirect", async ({ page }) => {
+  await page.goto("/");
+  for (const id of homepageAnchors) {
+    const target = page.locator(`#${id}`);
+    await expect(target, `#${id}`).toHaveCount(1);
+    await expect(target, `#${id}`).toBeVisible();
+  }
+  await page.goto("/#legend");
+  await expect(page).toHaveURL(/\/editions#legend$/);
+});
+
+test("homepage links to every required disclosure and security reference", async ({
+  page,
+  request,
+}) => {
+  await page.goto("/");
+  const main = page.locator("main");
+  const requiredLinks = [
+    { label: "source-available", href: "/trust#license" },
+    { label: "public repository", href: "https://github.com/Ryan-AI-Studios/Ledgerful" },
+    { label: "release verification", href: "/docs/releases" },
+    { label: "commercial licensing", href: "/editions#commercial-license" },
+    { label: "offline evidence verification", href: "/docs/golden-path" },
+    { label: "SOC 2-style export", href: "/docs/compliance" },
+    { label: "signing and key storage", href: "/docs/security#signing" },
+    { label: "telemetry", href: "/docs/security#telemetry" },
+    { label: "outbound data", href: "/docs/security#data-flow" },
+  ] as const;
+
+  for (const { label, href } of requiredLinks) {
+    const link = main.getByRole("link", { name: label, exact: true }).first();
+    await expect(link, `${label}: ${href}`).toBeVisible();
+    await expect(link, `${label} link text`).toHaveAttribute("href", href);
+    if (href.startsWith("http")) continue;
+    const [route, fragment] = href.split("#");
+    const response = await request.get(route);
+    expect(response.status(), `${label} ${route}`).toBe(200);
+    if (fragment) {
+      expect(await response.text(), `${label} #${fragment}`).toContain(`id="${fragment}"`);
+    }
+  }
+
+  const footer = page.getByRole("contentinfo");
+  await expect(footer.locator('a[href="/trust#license"]').first()).toBeVisible();
+  await expect(
+    footer.locator('a[href="https://github.com/Ryan-AI-Studios/Ledgerful"]').first(),
+  ).toBeVisible();
+});
+
+for (const viewport of [
+  { width: 1440, height: 900 },
+  { width: 375, height: 812 },
+]) {
+  test(`homepage hero keyboard order follows reading order at ${viewport.width}x${viewport.height}`, async ({
     page,
   }) => {
-    await page.setViewportSize({ width, height });
+    await page.setViewportSize(viewport);
     await page.goto("/");
-    const install = page.locator("#hero").getByRole("link", { name: "Install Ledgerful" });
-    await expect(install).toBeInViewport({ ratio: 1 });
+    await page.locator(".theme-toggle--compact[data-theme-choice]").waitFor({ state: "attached" });
+    await expect(page.locator("#hero .install-command-copy")).toBeEnabled();
 
-    const box = await install.boundingBox();
-    expect(box).not.toBeNull();
-    expect(box!.y).toBeGreaterThanOrEqual(0);
-    expect(box!.y + box!.height).toBeLessThanOrEqual(height);
+    await page
+      .locator("#hero")
+      .getByRole("link", { name: "See an example change", exact: true })
+      .focus();
+
+    const expected = [
+      { kind: "link", label: "See an example change", href: "/docs/change-review" },
+      { kind: "link", label: "Install Ledgerful", href: "/install" },
+      { kind: "link", label: "Open the full change review", href: "/docs/change-review" },
+      { kind: "button", label: "Copy install command" },
+      { kind: "link", label: "code search guide", href: "/docs/search" },
+    ] as const;
+
+    for (const [index, item] of expected.entries()) {
+      if (index > 0) await page.keyboard.press("Tab");
+      const focused = await page.evaluate(() => {
+        const element = document.activeElement as HTMLElement | null;
+        if (!element) return null;
+        return {
+          tag: element.tagName,
+          text: (element.textContent ?? "").replace(/\s+/g, " ").trim(),
+          href: element.getAttribute("href"),
+          ariaLabel: element.getAttribute("aria-label"),
+        };
+      });
+      expect(focused, item.label).not.toBeNull();
+      if (item.kind === "button") {
+        expect(focused!.tag, item.label).toBe("BUTTON");
+        expect(focused!.ariaLabel ?? focused!.text, item.label).toContain(item.label);
+      } else {
+        expect(focused!.tag, item.label).toBe("A");
+        expect(focused!.href, item.label).toBe(item.href);
+        expect(focused!.text, item.label).toContain(item.label);
+      }
+    }
   });
 }
+
+test("homepage serves the review hero, example facts and links without JavaScript", async ({
+  browser,
+}) => {
+  const context = await browser.newContext({
+    javaScriptEnabled: false,
+    viewport: { width: 375, height: 812 },
+  });
+  try {
+    const page = await context.newPage();
+    const response = await page.goto("/");
+    expect(response?.ok()).toBe(true);
+    const hero = page.locator("#hero");
+    await expect(hero.getByRole("heading", { level: 1 })).toHaveText(
+      "What else could this change affect?",
+    );
+    await expect(hero.locator(".hero-subhead")).toContainText(
+      "Ledgerful is a command-line tool for reviewing Git changes.",
+    );
+    await expect(hero.getByRole("link", { name: "See an example change" })).toHaveAttribute(
+      "href",
+      "/docs/change-review",
+    );
+    await expect(hero.getByRole("link", { name: "Install Ledgerful" })).toHaveAttribute(
+      "href",
+      "/install",
+    );
+    await expect(
+      hero.getByRole("heading", { level: 2, name: "Adding an optional invoice discount" }),
+    ).toBeVisible();
+    for (const fact of [
+      "Sample invoice service, recorded run",
+      "src/invoice.ts",
+      "src/report.ts",
+      "src/server.ts",
+    ]) {
+      await expect(hero.locator(".change-example-summary")).toContainText(fact);
+    }
+    await expect(hero.locator(".install-command--expanded pre code")).toHaveText(
+      SOURCE_INSTALL_COMMAND,
+    );
+    await expect(hero.getByRole("button", { name: /Copy install command/ })).toBeDisabled();
+    await expect(page.locator("#coding-agents")).toContainText(codingAgentsRule.id);
+    await expect(page.locator("#problem .concept-figure")).toBeVisible();
+    await expect(page.locator("#stays-local")).toContainText(
+      "Model features can send relevant context to the endpoint you configure.",
+    );
+    await expect(page.locator("#audience #capabilities")).toBeVisible();
+    await expect(page.locator("#public-ledger-proof")).toContainText(
+      "Some entries cannot be fully checked from the public copy",
+    );
+    await page.locator("#hero").getByRole("link", { name: "See an example change" }).click();
+    await expect(page).toHaveURL(/\/docs\/change-review$/);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+      "Review one change, from edit to result.",
+    );
+  } finally {
+    await context.close();
+  }
+});
+
+test("architecture page explains diff to impact report, keeps facts and links the change review example without repeated receipts", async ({
+  page,
+}) => {
+  await page.goto("/architecture");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+    "How a diff becomes an impact report.",
+  );
+  for (const id of ["workflow", "diagram", "surfaces", "modes", "bindings"] as const) {
+    await expect(page.locator(`#${id}`), `#${id}`).toHaveCount(1);
+    await expect(page.locator(`#${id}`), `#${id}`).toBeVisible();
+  }
+  await expect(page.locator("main .produces-grid")).toHaveCount(0);
+  await expect(page.locator("main .terminal-window")).toHaveCount(0);
+  await expect(page.locator("#workflow").getByRole("link", { name: "change review example" }).first()).toHaveAttribute(
+    "href",
+    "/docs/change-review",
+  );
+  await expect(page.locator("#workflow")).toContainText(".ledgerful/reports/");
+  await expect(page.locator("#workflow")).toContainText(".ledgerful/ledger.db");
+  await expect(page.locator("#modes")).toContainText("Sync is off by default.");
+  await expect(page.locator("#modes table.arch-state-table tbody tr")).toHaveCount(5);
+  await expect(page.locator("#modes table.arch-state-table")).toContainText("Planned · Hosted");
+  await expect(page.locator("#modes")).toContainText("ledgerful usage enable");
+  await expect(page.locator("#bindings")).toContainText(
+    "browser keeps the bearer token in memory",
+  );
+  await expect(page.locator("#bindings")).toContainText("daemon writes a token file by default");
+  await expect(page.locator("#bindings")).toContainText("~/.ledgerful/keys/private.key");
+});
+
+test("architecture page keeps its sections without JavaScript", async ({ browser }) => {
+  const context = await browser.newContext({ javaScriptEnabled: false });
+  try {
+    const page = await context.newPage();
+    const response = await page.goto("/architecture");
+    expect(response?.ok()).toBe(true);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+      "How a diff becomes an impact report.",
+    );
+    await expect(page.locator("#modes table.arch-state-table tbody tr")).toHaveCount(5);
+    await expect(page.locator("#workflow").getByRole("link", { name: "change review example" }).first()).toHaveAttribute(
+      "href",
+      "/docs/change-review",
+    );
+    await expect(page.locator(".arch-diagram-v2")).toBeVisible();
+  } finally {
+    await context.close();
+  }
+});
 
 test("native disclosure is keyboard operable", async ({ page }) => {
   await page.goto("/docs/security");

@@ -10,7 +10,7 @@ export const homeOgImage = {
   url: "/og/home.png",
   width: 1200,
   height: 630,
-  alt: "Ledgerful analyzes code changes locally. Ledgerful v0.2.25 Hotspots dashboard risk table for a sample invoice-service repo.",
+  alt: "Ledgerful: review Git changes on your machine. Ledgerful v0.2.25 Hotspots dashboard risk table for a sample invoice-service repo.",
 };
 
 export const mainNavigation = [
@@ -37,13 +37,13 @@ export const footerNavigation = [
 export const publicNavigation = [...mainNavigation, ...footerNavigation];
 
 export const pageDescriptions = {
-  home: "Ledgerful runs on your machine to analyze repo changes, record signed provenance, plan verification, and export audit evidence without uploading source code by default.",
+  home: "Ledgerful is a command-line tool for reviewing Git changes. It runs on your machine, shows which code depends on what you changed, suggests checks and records their results, and keeps a signed record of the change.",
   product:
     "Find the Ledgerful guide for your task: explore code, understand a change, review it, verify it, look up history or connect your tools.",
   install:
     "Install the Ledgerful CLI with Homebrew, Scoop, winget, prebuilt binaries, or a source build. Verify the binary and run your first scan.",
   architecture:
-    "What Ledgerful reads, analyzes, and produces entirely on your machine, then the three Ledgerful surfaces: local engine and CLI, embedded loopback dashboard, public web, and the planned hosted control plane. Local-first data flow, opt-in telemetry.",
+    "How Ledgerful turns a diff and a local index into an impact report, what it saves under .ledgerful/, and which optional settings send data.",
   docs: "Install, verify, and operate Ledgerful without confusing local tooling with hosted features.",
   pricing: "Ledgerful editions with explicit available, beta, and planned states.",
   trust: "Local-first data flow, telemetry, sync, SOC 2-style export, and future hosted boundaries.",

@@ -79,8 +79,8 @@ nearly imperceptible.
   buttons, the theme control and the install copy button; the header suite and component matrix
   test these. It does not cover inline text links, desktop navigation links, footer links or the
   waitlist checkbox. `--card-pad` is used by the card rules the matrix test measures:
-  `.pillar-card`, `.problem-grid article` and `.pricing-card`. `--card-pad-compact` is declared and
-  reserved for the main example card that track 0667 places; nothing uses it yet.
+  `.pillar-card` and `.pricing-card`. `--card-pad-compact` is used by
+  the example card (`.change-example-summary`), which the home page shows in its first section.
 - Product overview (`/product`): task sections are ruled `.feature-row` lists, not cards, and are
   unordered, so they carry no numbers. Names, order and links live in
   `src/lib/content/product-tasks.ts`; descriptions are looked up from `docs.ts`, `docs-pages.ts` and

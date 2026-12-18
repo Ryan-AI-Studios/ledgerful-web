@@ -6,28 +6,28 @@
   },
   "receipt": {
     "path": "evidence/invoice-capture.json",
-    "sha256": "9d1a48273f42ce77e92f3b11b169bb428c8645d23760f85896ffc23f965f8421"
+    "sha256": "214f677838e848ad9c2923da2ef3821d85d21a9f9ab99c11a19822c54e0a2d28"
   },
   "dashboard": {
     "sourcePath": "evidence/dashboard-hotspots.png",
-    "sourceSha256": "c9e91b34ed8013e0a74c00efa554680ea291c69b61e26377751b3bff9a6fb78a",
-    "sourceWidth": 1440,
-    "sourceHeight": 900,
+    "sourceSha256": "f05d6de84eec8ff55bad6214d655aab34e41ebf5893c5e3d7229d6486f525b4e",
+    "sourceWidth": 2880,
+    "sourceHeight": 1800,
     "crop": {
-      "left": 284,
-      "top": 60,
-      "width": 1040,
-      "height": 840
+      "left": 568,
+      "top": 120,
+      "width": 2080,
+      "height": 1680
     },
-    "previewWidth": 1040,
-    "previewHeight": 840,
-    "previewSha256": "b1b1844c7bc6f29551e9358f819e3e19172a60698e0d13af23f408e776f6082b"
+    "previewWidth": 2080,
+    "previewHeight": 1680,
+    "previewSha256": "fc7aff33a354aa83805a6615bf01482ba16270052a4ec7fddabaec183a89c368"
   },
   "command": "ledgerful scan --impact --base-ref HEAD^",
   "commandLabel": "OVERALL RISK HIGH · 2 callers to check · 2 co-change pairs",
   "commandSource": "commands.scan-impact in invoice-capture.json and scan-impact.txt",
   "evidenceCaption": "Sample invoice-service repo",
-  "releaseTag": "v0.2.24",
+  "releaseTag": "v0.2.25",
   "cards": [
     {
       "filename": "home.png",
@@ -39,7 +39,7 @@
       "command": "ledgerful scan --impact --base-ref HEAD^",
       "commandLabel": "OVERALL RISK HIGH · 2 callers to check · 2 co-change pairs",
       "commandSource": "commands.scan-impact in invoice-capture.json and scan-impact.txt",
-      "sha256": "25db076df4018213529444327fe029221ddd8112faf4d64b4b3d92370d978164"
+      "sha256": "73bc932ffeb4c693e7d9c4b382eded188f3092c6494299300b6760a61ae4ded2"
     },
     {
       "filename": "trust.png",
@@ -51,7 +51,7 @@
       "command": "ledgerful scan --impact --base-ref HEAD^",
       "commandLabel": "OVERALL RISK HIGH · 2 callers to check · 2 co-change pairs",
       "commandSource": "commands.scan-impact in invoice-capture.json and scan-impact.txt",
-      "sha256": "91ce3a820399ceac392fbc3ad72d139d8644491873e7fd74f86765a270c9e3ed"
+      "sha256": "c807ff29d8058ca9d4fe75797ccc6ab3480ea05065f4ee64fb77f50328e8b14d"
     },
     {
       "filename": "pricing.png",
@@ -63,7 +63,7 @@
       "command": "ledgerful scan --impact --base-ref HEAD^",
       "commandLabel": "OVERALL RISK HIGH · 2 callers to check · 2 co-change pairs",
       "commandSource": "commands.scan-impact in invoice-capture.json and scan-impact.txt",
-      "sha256": "9401a15f58ab8039c3ebabfe2cb1b9ad791fd0b18e0ce72db92432c09dd0bd93"
+      "sha256": "d3c8d0f94a5cc86b8449b5d8b3352ad074ba96973d2f880fbe9f4165dca429df"
     },
     {
       "filename": "install.png",
@@ -75,7 +75,7 @@
       "command": "ledgerful doctor",
       "commandLabel": "✓ Doctor: ready for publish env · 1 optional",
       "commandSource": "commands.doctor in invoice-capture.json and first line of doctor.txt",
-      "sha256": "d1928391046938bb47a7dc8cce1f37cf362d72619927537382215cd557db10d4"
+      "sha256": "6cf4710c0fcae26f38aaeb579a357f5579951007acef36cb300029b9c95a4486"
     },
     {
       "filename": "architecture.png",
@@ -87,7 +87,7 @@
       "command": "ledgerful scan --impact --base-ref HEAD^",
       "commandLabel": "OVERALL RISK HIGH · 2 callers to check · 2 co-change pairs",
       "commandSource": "commands.scan-impact in invoice-capture.json and scan-impact.txt",
-      "sha256": "70f008d6a5974f0df422b27db0f52a36b84695e4e8dc07921a9ad42b574bec48"
+      "sha256": "066780a83e9825c916c9dbe4f80972a3b23dbcc831d86d2fbeb079cb8c42ca55"
     }
   ]
 }

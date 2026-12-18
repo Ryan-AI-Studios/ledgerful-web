@@ -107,7 +107,7 @@ test("0680 /product states availability for every entry, taken from its docs top
   await expect(page.locator("#ask-repository")).toContainText("If you select a configured cloud model");
 });
 
-test("0680 /product metadata, sitemap and robots agree", async ({ page, request }) => {
+test("0680 /product metadata and sitemap agree and it has one robots tag", async ({ page, request }) => {
   await page.goto("/product");
   await expect(page).toHaveTitle("What Ledgerful does, by task");
   const canonical = await page.locator('link[rel="canonical"]').getAttribute("href");

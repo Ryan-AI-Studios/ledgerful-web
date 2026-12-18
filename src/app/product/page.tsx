@@ -119,8 +119,7 @@ export default function ProductPage() {
       <section className="content-band" id="get-started">
         <SectionHeading title="Install and first commands">
           {release.tag} is the current release. The CLI guide starts with the first commands. Commands
-          that no guide covers are not described on this page. Run <code>ledgerful --help</code> to
-          see the commands in the binary you installed.
+          that no guide covers are not described on this page.
         </SectionHeading>
         <div className="hero-actions">
           <Link href="/install" className="button-primary">

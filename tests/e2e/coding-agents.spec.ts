@@ -181,12 +181,31 @@ test("0666 /docs/mcp states that verify_plan predicts the plan and runs nothing"
   );
 });
 
-test("0666 /docs/coding-agents has no horizontal page overflow at 375px", async ({ page }) => {
-  await page.setViewportSize({ width: 375, height: 812 });
-  await page.goto("/docs/coding-agents");
-  const size = await page.evaluate(() => ({
-    clientWidth: document.documentElement.clientWidth,
-    scrollWidth: document.documentElement.scrollWidth,
-  }));
-  expect(size.scrollWidth, JSON.stringify(size)).toBeLessThanOrEqual(size.clientWidth);
-});
+for (const width of [320, 375] as const) {
+  test(`0666 /docs/coding-agents fits and its wide tables scroll by keyboard at ${width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 812 });
+    await page.goto("/docs/coding-agents");
+    const size = await page.evaluate(() => ({
+      clientWidth: document.documentElement.clientWidth,
+      scrollWidth: document.documentElement.scrollWidth,
+    }));
+    expect(size.scrollWidth, JSON.stringify(size)).toBeLessThanOrEqual(size.clientWidth);
+
+    const wrappers = page.locator("main .table-scroll-wrapper");
+    await expect(wrappers).toHaveCount(3);
+    for (const wrapper of await wrappers.all()) {
+      const overflow = await wrapper.evaluate(
+        (element) => element.scrollWidth - element.clientWidth,
+      );
+      if (overflow <= 0) continue;
+      await expect(wrapper).toHaveAttribute("role", "region");
+      await expect(wrapper).toHaveAttribute("aria-label", /horizontally scrollable/);
+      await expect(wrapper).toHaveAttribute("tabindex", "0");
+      await wrapper.focus();
+      await page.keyboard.press("ArrowRight");
+      await expect.poll(() => wrapper.evaluate((element) => element.scrollLeft)).toBeGreaterThan(0);
+    }
+  });
+}

@@ -84,6 +84,17 @@ export default function TrustPage() {
                 <td>No. Opt-in only, disabled by default.</td>
               </tr>
               <tr>
+                <th scope="row">Is output deterministic?</th>
+                <td>Yes. Same repository, same state, same risk score.</td>
+              </tr>
+              <tr>
+                <th scope="row">How are checks handled?</th>
+                <td>
+                  Ledgerful previews suggested build and test commands or runs
+                  them and records their results.
+                </td>
+              </tr>
+              <tr>
                 <th scope="row">Hosted control plane?</th>
                 <td>Planned. Not built.</td>
               </tr>

@@ -68,8 +68,6 @@ export const capturedEvidence = {
   },
 } as const;
 
-export const panelOrder = ["version", "doctor", "verifyHealth"] as const;
-
 export const scanImpactCommand = receiptCommand("scan-impact");
 const verifyExecutedCommand = receiptCommand("verify-executed");
 const assurance = verifyExecuted.executionAssurance;

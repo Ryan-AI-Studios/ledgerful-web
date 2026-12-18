@@ -3,6 +3,8 @@ import { expect, test } from "./fixtures";
 import AxeBuilder from "@axe-core/playwright";
 import { primaryNavigation, publicRoutes } from "./routes";
 import { goldenPathBash, goldenPathPowerShell } from "../../src/lib/content/golden-path";
+import { codingAgentsCheck, codingAgentsRule } from "../../src/lib/content/coding-agents";
+import { SOURCE_INSTALL_COMMAND, SOURCE_TOOLCHAIN_URL } from "../../src/lib/content/install";
 
 const viewportWidths = [320, 375, 768, 1280, 1440] as const;
 const expectIndexing = process.env.EXPECT_INDEXING === "true";
@@ -299,54 +301,627 @@ for (const viewport of [
   { width: 1280, height: 800 },
   { width: 1440, height: 1000 },
 ]) {
-  test(`homepage install hierarchy is visible at ${viewport.width}x${viewport.height}`, async ({
+  test(`homepage review hierarchy is visible at ${viewport.width}x${viewport.height}`, async ({
     page,
   }) => {
     await page.setViewportSize(viewport);
     await page.goto("/");
 
     for (const locator of [
-      page.getByRole("heading", { level: 1 }),
-      page.getByText("without uploading source code by default", {
-        exact: false,
-      }),
-      page.locator("#hero").getByRole("link", { name: "Install Ledgerful" }),
+      page.getByRole("heading", { level: 1, name: "What else could this change affect?" }),
+      page.locator("#hero .hero-subhead"),
+      page.locator("#hero").getByRole("link", { name: "See an example change", exact: true }),
+      page.locator("#hero").getByRole("link", { name: "Install Ledgerful", exact: true }),
+      page.locator("#hero .change-example-summary"),
     ]) {
       await expect(locator).toBeInViewport();
     }
   });
 }
 
-test("homepage relocated evidence panel is visible in the 'how it stays local' section", async ({
+const firstScreenViewports = [
+  { width: 1440, height: 900, name: "desktop" },
+  { width: 375, height: 812, name: "phone" },
+] as const;
+
+function expectInsideViewport(
+  box: { x: number; y: number; width: number; height: number } | null,
+  viewport: { width: number; height: number },
+  label: string,
+) {
+  expect(box, `${label} has no bounding box`).not.toBeNull();
+  expect(box!.x, `${label} starts left of the viewport`).toBeGreaterThanOrEqual(-0.5);
+  expect(box!.y, `${label} starts above the viewport`).toBeGreaterThanOrEqual(-0.5);
+  expect(box!.x + box!.width, `${label} ends right of the viewport`).toBeLessThanOrEqual(
+    viewport.width + 0.5,
+  );
+  expect(box!.y + box!.height, `${label} ends below the viewport`).toBeLessThanOrEqual(
+    viewport.height + 0.5,
+  );
+}
+
+for (const theme of ["dark", "light"] as const) {
+  for (const viewport of firstScreenViewports) {
+    test(`homepage first screen at ${viewport.width}x${viewport.height} in ${theme} shows copy, actions and card facts`, async ({
+      page,
+    }) => {
+      await page.addInitScript((value) => localStorage.setItem("ledgerful-theme", value), theme);
+      await page.setViewportSize({ width: viewport.width, height: viewport.height });
+      await page.goto("/");
+      await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+      await page.locator(".theme-toggle--compact[data-theme-choice]").waitFor({ state: "attached" });
+      await page.evaluate(async () => {
+        await document.fonts.ready;
+      });
+
+      const hero = page.locator("#hero");
+      const editedFileRow = hero
+        .locator(".change-example-summary-grid > div")
+        .filter({ hasText: "Edited file" });
+      const callersRow = hero
+        .locator(".change-example-summary-grid > div")
+        .filter({ hasText: "Callers" });
+
+      const required: Array<[string, ReturnType<typeof page.locator>]> = [
+        ["headline", hero.getByRole("heading", { level: 1, name: "What else could this change affect?" })],
+        ["paragraph", hero.locator(".hero-subhead")],
+        ["main action", hero.getByRole("link", { name: "See an example change", exact: true })],
+        ["install path", hero.getByRole("link", { name: "Install Ledgerful", exact: true })],
+        ["card heading", hero.getByRole("heading", { level: 2, name: "Adding an optional invoice discount" })],
+        ["card label", hero.getByText("Sample invoice service, recorded run", { exact: true })],
+        ["edited file", editedFileRow.locator("code", { hasText: "src/invoice.ts" })],
+        ["caller report", callersRow.locator("code", { hasText: "src/report.ts" })],
+        ["caller server", callersRow.locator("code", { hasText: "src/server.ts" })],
+      ];
+
+      for (const [label, locator] of required) {
+        await expect(locator, label).toBeVisible();
+        expectInsideViewport(await locator.boundingBox(), viewport, label);
+      }
+
+      await expect(
+        hero.getByRole("link", { name: "See an example change", exact: true }),
+      ).toHaveAttribute("href", "/docs/change-review");
+      await expect(
+        hero.getByRole("link", { name: "Install Ledgerful", exact: true }),
+      ).toHaveAttribute("href", "/install");
+      await expect(hero.locator(".change-example-summary-link")).toHaveAttribute(
+        "href",
+        "/docs/change-review",
+      );
+
+      const copyBox = await hero.locator(".hero-copy").boundingBox();
+      const cardBox = await hero.locator(".change-example-summary").boundingBox();
+      const installBox = await hero.locator(".hero-install").boundingBox();
+      expect(copyBox).not.toBeNull();
+      expect(cardBox).not.toBeNull();
+      expect(installBox).not.toBeNull();
+
+      if (viewport.name === "desktop") {
+        expect(cardBox!.x, "card sits beside the copy on desktop").toBeGreaterThanOrEqual(
+          copyBox!.x + copyBox!.width - 1,
+        );
+        const installCommand = hero.locator(".install-command--expanded");
+        await expect(
+          installCommand.getByRole("button", { name: /Copy install command/ }),
+        ).toBeVisible();
+        expectInsideViewport(await installCommand.boundingBox(), viewport, "install command");
+      } else {
+        expect(cardBox!.y, "card sits below the copy on a phone").toBeGreaterThanOrEqual(
+          copyBox!.y + copyBox!.height - 1,
+        );
+        expect(installBox!.y, "install command directly follows the card").toBeGreaterThanOrEqual(
+          cardBox!.y + cardBox!.height - 1,
+        );
+        expect(installBox!.y - (cardBox!.y + cardBox!.height)).toBeLessThanOrEqual(24);
+      }
+    });
+  }
+}
+
+test("homepage stays-local section states the local default and model endpoint caveat once", async ({
   page,
 }) => {
   await page.goto("/");
-  const panel = page.locator("#stays-local .evidence-panel");
-  await panel.scrollIntoViewIfNeeded();
-  await expect(panel).toBeVisible();
+  const section = page.locator("#stays-local");
+  await expect(section).toContainText(
+    "Ledgerful analyzes your repository and stores records on your machine. Model features can send relevant context to the endpoint you configure.",
+  );
+  await expect(
+    section.getByRole("link", { name: "how a diff becomes an impact report" }),
+  ).toHaveAttribute("href", "/architecture");
+  await expect(section.getByRole("link", { name: "trust page" })).toHaveAttribute(
+    "href",
+    "/trust",
+  );
+  const bodyText = await page.locator("main").innerText();
+  expect(
+    bodyText.match(/Model features can send relevant context to the endpoint you configure\./g),
+  ).toHaveLength(1);
+  expect(bodyText).not.toContain("Model-assisted features use the endpoints you configure");
+  await expect(section.locator(".evidence-panel")).toHaveCount(0);
+  await expect(section.locator(".terminal-window")).toHaveCount(0);
 });
 
-test("homepage install link opens the guide before offering a source command", async ({ page }) => {
+test("homepage hero install link opens the guide and the copy command gives feedback", async ({
+  page,
+  context,
+}) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await page.goto("/");
   const hero = page.locator("#hero");
-  await expect(hero.getByRole("button", { name: "Copy install command" })).toHaveCount(0);
+  await page.locator(".theme-toggle--compact[data-theme-choice]").waitFor({ state: "attached" });
+  const copyButton = hero.getByRole("button", { name: "Copy install command" });
+  await expect(copyButton).toBeEnabled();
+  await expect(hero.locator(".install-command--expanded pre code")).toHaveText(
+    SOURCE_INSTALL_COMMAND,
+  );
+  await copyButton.click();
+  await expect(hero.getByRole("button", { name: "Install command copied" })).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(SOURCE_INSTALL_COMMAND);
   await hero.getByRole("link", { name: "Install Ledgerful" }).click();
   await expect(page).toHaveURL(/\/install$/);
   await expect(page.getByText("rustup toolchain install VERSION", { exact: true })).toBeVisible();
+});
+
+test("homepage hero example facts match the recorded sample and link to the walkthrough", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const hero = page.locator("#hero");
+  for (const fact of [
+    "Sample invoice service, recorded run",
+    "Adding an optional invoice discount",
+    "src/invoice.ts",
+    "src/report.ts",
+    "src/server.ts",
+    "src/discount.ts",
+    "4 planned, 4 recorded, 4 passed",
+  ]) {
+    await expect(hero.locator(".change-example-summary")).toContainText(fact);
+  }
+  await expect(hero.locator(".change-example-summary-link")).toHaveAttribute(
+    "href",
+    "/docs/change-review",
+  );
+  await expect(hero.locator(".change-example-summary-link")).toHaveText(
+    "Open the full change review",
+  );
+});
+
+const heroReviewThemes = ["dark", "light"] as const;
+
+async function openHomeHero(
+  page: Page,
+  width: number,
+  height: number,
+  theme: (typeof heroReviewThemes)[number],
+) {
+  await page.addInitScript((value) => localStorage.setItem("ledgerful-theme", value), theme);
+  await page.setViewportSize({ width, height });
+  await page.goto("/");
+  await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+  await page.locator(".theme-toggle--compact[data-theme-choice]").waitFor({ state: "attached" });
+  await page.evaluate(async () => {
+    await document.fonts.ready;
+  });
+}
+
+test("0667 homepage hero diagram is decorative, derived and omitted from the docs summary", async ({
+  page,
+}) => {
+  await openHomeHero(page, 1440, 900, "dark");
+  const hero = page.locator("#hero");
+  const diagram = hero.locator(".change-example-diagram");
+  await expect(diagram).toBeVisible();
+  await expect(diagram).toHaveAttribute("aria-hidden", "true");
+  const svg = diagram.locator("svg");
+  await expect(svg).toHaveAttribute("aria-hidden", "true");
+  await expect(svg).toHaveAttribute("focusable", "false");
+  await expect(svg).toHaveAttribute("viewBox", "0 0 520 236");
+  await expect(diagram.locator("a, button, input, select, textarea, img, image, script, iframe, [tabindex], [style]")).toHaveCount(0);
+
+  await expect(diagram.locator(".change-diagram-node--caller")).toHaveCount(2);
+  await expect(diagram.locator(".change-diagram-node--edited")).toHaveCount(1);
+  await expect(diagram.locator(".change-diagram-node--target")).toHaveCount(1);
+  await expect(diagram.locator(".change-diagram-edge--caller")).toHaveCount(2);
+  await expect(diagram.locator(".change-diagram-edge--added")).toHaveCount(1);
+  await expect(diagram.locator(".change-diagram-arrowhead--caller")).toHaveCount(2);
+  await expect(diagram.locator(".change-diagram-arrowhead--added")).toHaveCount(1);
+  await expect(diagram.locator(".change-diagram-added-marker")).toHaveCount(1);
+  await expect(diagram.locator(".change-diagram-added-label")).toHaveText("added");
+  expect(
+    await diagram.locator(".change-diagram-node--caller .change-diagram-node-name").allTextContents(),
+  ).toEqual(["report.ts", "server.ts"]);
+  await expect(diagram.locator(".change-diagram-node--edited .change-diagram-node-name")).toHaveText("invoice.ts");
+  await expect(diagram.locator(".change-diagram-node--target .change-diagram-node-name")).toHaveText("discount.ts");
+  expect(
+    await diagram.locator(".change-diagram-node-dir").allTextContents(),
+  ).toEqual(["src/", "src/", "src/", "src/"]);
+
+  // The accessible text summary and its link stay intact.
+  await expect(hero.locator(".change-example-summary")).toContainText("4 planned, 4 recorded, 4 passed");
+  await expect(hero.locator(".change-example-summary-link")).toBeVisible();
+
+  await page.goto("/docs/change-review");
+  await expect(page.locator(".change-example-summary")).toBeVisible();
+  await expect(page.locator(".change-example-diagram, .change-example-summary svg")).toHaveCount(0);
+});
+
+for (const theme of heroReviewThemes) {
+  test(`0667 homepage hero diagram aligns, balances the card and keeps guidance in view at 1440x900 in ${theme}`, async ({
+    page,
+  }, testInfo) => {
+    await openHomeHero(page, 1440, 900, theme);
+    const hero = page.locator("#hero");
+    const diagram = hero.locator(".change-example-diagram");
+    await expect(diagram).toBeVisible();
+
+    const geometry = await page.evaluate(() => {
+      const heroEl = document.querySelector("#hero");
+      if (!heroEl) throw new Error("missing hero");
+      const box = (element: Element) => {
+        const rect = element.getBoundingClientRect();
+        return {
+          left: rect.left,
+          top: rect.top,
+          right: rect.right,
+          bottom: rect.bottom,
+          width: rect.width,
+          height: rect.height,
+        };
+      };
+      const overlap = (
+        a: { left: number; top: number; right: number; bottom: number },
+        b: { left: number; top: number; right: number; bottom: number },
+      ) =>
+        Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) *
+        Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
+      const nodes = [...heroEl.querySelectorAll(".change-diagram-node")].map((element) => ({
+        kind: element.classList.contains("change-diagram-node--caller")
+          ? "caller"
+          : element.classList.contains("change-diagram-node--edited")
+            ? "edited"
+            : "target",
+        rect: box(element.querySelector(".change-diagram-node-rect") as Element),
+        texts: [...element.querySelectorAll("text")].map((text) => ({
+          text: text.textContent ?? "",
+          rect: box(text),
+        })),
+      }));
+      const edges = [...heroEl.querySelectorAll(".change-diagram-edge")].map((element) => ({
+        kind: element.classList.contains("change-diagram-edge--added") ? "added" : "caller",
+        rect: box(element),
+      }));
+      const arrowheads = [...heroEl.querySelectorAll(".change-diagram-arrowhead")].map(
+        (element) => ({
+          kind: element.classList.contains("change-diagram-arrowhead--added") ? "added" : "caller",
+          rect: box(element),
+        }),
+      );
+      const copy = box(heroEl.querySelector(".hero-copy") as Element);
+      const install = box(heroEl.querySelector(".hero-install .install-command--expanded") as Element);
+      const card = box(heroEl.querySelector(".hero-example .change-example-summary") as Element);
+      const diagramRect = box(heroEl.querySelector(".change-example-diagram") as Element);
+      const cardEl = heroEl.querySelector(".hero-example .change-example-summary") as HTMLElement;
+      const copyEl = heroEl.querySelector(".hero-copy") as HTMLElement;
+      const style = (selector: string) =>
+        getComputedStyle(heroEl.querySelector(selector) as Element);
+      return {
+        nodes,
+        edges,
+        arrowheads,
+        boxes: { copy, install, card, diagram: diagramRect },
+        cardScrollHeight: cardEl.scrollHeight,
+        cardClientHeight: cardEl.clientHeight,
+        copyScrollHeight: copyEl.scrollHeight,
+        copyClientHeight: copyEl.clientHeight,
+        overlaps: {
+          nodePairs: nodes
+            .flatMap((a, i) =>
+              nodes.slice(i + 1).map((b) => ({ pair: `${a.kind}-${b.kind}`, area: overlap(a.rect, b.rect) })),
+            )
+            .filter((entry) => entry.area > 0.5),
+          edgeNode: edges.flatMap((edge) =>
+            nodes
+              .filter((node) => overlap(edge.rect, node.rect) > 0.5)
+              .map((node) => `${edge.kind}-${node.kind}`),
+          ),
+          edgePairs: edges
+            .flatMap((a, i) =>
+              edges.slice(i + 1).map((b) => ({ pair: `${a.kind}-${b.kind}`, area: overlap(a.rect, b.rect) })),
+            )
+            .filter((entry) => entry.area > 0.5),
+          markerTarget: overlap(
+            box(heroEl.querySelector(".change-diagram-added-marker") as Element),
+            nodes.find((node) => node.kind === "target")!.rect,
+          ),
+        },
+        styles: {
+          editedFill: style(".change-diagram-node--edited .change-diagram-node-rect").getPropertyValue("fill"),
+          callerFill: style(".change-diagram-node--caller .change-diagram-node-rect").getPropertyValue("fill"),
+          editedStroke: style(".change-diagram-node--edited .change-diagram-node-rect").getPropertyValue("stroke"),
+          linkColor: style(".change-example-summary-link").getPropertyValue("color"),
+          callerEdge: style(".change-diagram-edge--caller").getPropertyValue("stroke"),
+          addedEdge: style(".change-diagram-edge--added").getPropertyValue("stroke"),
+          addedArrow: style(".change-diagram-arrowhead--added").getPropertyValue("fill"),
+          editedRole: style(".change-diagram-node--edited .change-diagram-node-role").getPropertyValue("fill"),
+          editedNameFont: style(".change-diagram-node--edited .change-diagram-node-name").fontFamily,
+          roleFont: style(".change-diagram-node-role").fontFamily,
+          addedLabelFill: style(".change-diagram-added-label").getPropertyValue("fill"),
+        },
+      };
+    });
+
+    const callers = geometry.nodes.filter((node) => node.kind === "caller");
+    const edited = geometry.nodes.find((node) => node.kind === "edited")!;
+    const target = geometry.nodes.find((node) => node.kind === "target")!;
+    expect(callers).toHaveLength(2);
+    expect(Math.abs(callers[0].rect.left - callers[1].rect.left)).toBeLessThanOrEqual(0.5);
+    expect(Math.abs(callers[0].rect.width - callers[1].rect.width)).toBeLessThanOrEqual(0.5);
+    expect(callers[1].rect.top).toBeGreaterThan(callers[0].rect.bottom);
+    expect(
+      Math.abs(
+        (edited.rect.top + edited.rect.bottom) / 2 -
+          (target.rect.top + target.rect.bottom) / 2,
+      ),
+    ).toBeLessThanOrEqual(1);
+    expect(callers[0].rect.right).toBeLessThan(edited.rect.left);
+    expect(edited.rect.right).toBeLessThan(target.rect.left);
+
+    for (const node of geometry.nodes) {
+      expect(node.texts.length).toBeGreaterThanOrEqual(3);
+      for (const text of node.texts) {
+        expect(text.text.trim().length).toBeGreaterThan(0);
+        expect(text.rect.left).toBeGreaterThanOrEqual(node.rect.left - 0.5);
+        expect(text.rect.right).toBeLessThanOrEqual(node.rect.right + 0.5);
+        expect(text.rect.top).toBeGreaterThanOrEqual(node.rect.top - 0.5);
+        expect(text.rect.bottom).toBeLessThanOrEqual(node.rect.bottom + 0.5);
+      }
+      for (let i = 0; i < node.texts.length; i += 1) {
+        for (let j = i + 1; j < node.texts.length; j += 1) {
+          const a = node.texts[i].rect;
+          const b = node.texts[j].rect;
+          const area =
+            Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) *
+            Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
+          expect(area).toBeLessThanOrEqual(1);
+        }
+      }
+    }
+
+    const callerArrows = geometry.arrowheads.filter((arrow) => arrow.kind === "caller");
+    const addedArrow = geometry.arrowheads.find((arrow) => arrow.kind === "added")!;
+    expect(callerArrows).toHaveLength(2);
+    for (const arrow of callerArrows) {
+      expect(Math.abs(arrow.rect.right - edited.rect.left)).toBeLessThanOrEqual(1.5);
+    }
+    expect(Math.abs(addedArrow.rect.right - target.rect.left)).toBeLessThanOrEqual(1.5);
+
+    expect(geometry.overlaps.nodePairs).toEqual([]);
+    expect(geometry.overlaps.edgeNode).toEqual([]);
+    expect(geometry.overlaps.edgePairs).toEqual([]);
+    expect(geometry.overlaps.markerTarget).toBeLessThanOrEqual(0.5);
+
+    expect(geometry.boxes.card.left).toBeGreaterThanOrEqual(geometry.boxes.copy.right - 1);
+    expect(Math.abs(geometry.boxes.card.top - geometry.boxes.copy.top)).toBeLessThanOrEqual(1.5);
+    expect(
+      Math.abs(geometry.boxes.card.bottom - geometry.boxes.install.bottom),
+    ).toBeLessThanOrEqual(4);
+    expect(geometry.cardScrollHeight).toBeLessThanOrEqual(geometry.cardClientHeight + 1);
+    expect(geometry.copyScrollHeight).toBeLessThanOrEqual(geometry.copyClientHeight + 1);
+    expect(geometry.boxes.diagram.left).toBeGreaterThanOrEqual(geometry.boxes.card.left);
+    expect(geometry.boxes.diagram.right).toBeLessThanOrEqual(geometry.boxes.card.right);
+    expect(geometry.boxes.diagram.top).toBeGreaterThanOrEqual(geometry.boxes.card.top);
+    expect(geometry.boxes.diagram.bottom).toBeLessThanOrEqual(geometry.boxes.card.bottom);
+
+    const linkBox = await hero.locator(".change-example-summary-link").boundingBox();
+    const factsBox = await hero.locator(".change-example-summary-grid").boundingBox();
+    expect(linkBox).not.toBeNull();
+    expect(factsBox).not.toBeNull();
+    expect(linkBox!.y).toBeGreaterThanOrEqual(factsBox!.y + factsBox!.height - 1);
+    expect(linkBox!.y + linkBox!.height).toBeLessThanOrEqual(geometry.boxes.card.bottom + 0.5);
+
+    expect(geometry.styles.editedStroke).toBe(geometry.styles.linkColor);
+    expect(geometry.styles.editedFill).not.toBe(geometry.styles.callerFill);
+    expect(geometry.styles.addedEdge).not.toBe(geometry.styles.callerEdge);
+    expect(geometry.styles.addedArrow).toBe(geometry.styles.addedEdge);
+    expect(geometry.styles.editedRole).toBe(geometry.styles.editedStroke);
+    expect(geometry.styles.editedNameFont).toMatch(/JetBrains Mono/);
+    expect(geometry.styles.roleFont).toMatch(/Archivo/);
+    expect(geometry.styles.addedLabelFill).not.toBe("rgba(0, 0, 0, 0)");
+
+    const guidance = hero.locator(".install-command-guidance");
+    await expect(guidance).toBeVisible();
+    await expect(guidance.locator("code")).toHaveText("VERSION");
+    await expect(guidance).toContainText(
+      "Before running this command, replace VERSION with the Rust toolchain channel in rust-toolchain.toml.",
+    );
+    const toolchainLink = guidance.getByRole("link", { name: "rust-toolchain.toml" });
+    await expect(toolchainLink).toHaveAttribute("href", SOURCE_TOOLCHAIN_URL);
+    await expect(toolchainLink).toHaveAttribute("target", "_blank");
+    await expect(toolchainLink).toHaveAttribute("rel", "noopener noreferrer");
+
+    const viewport = { width: 1440, height: 900 };
+    expectInsideViewport(await guidance.boundingBox(), viewport, "toolchain guidance");
+    expectInsideViewport(
+      await hero.locator(".install-command--expanded pre code").boundingBox(),
+      viewport,
+      "source install command",
+    );
+    const copyButton = hero.getByRole("button", { name: /Copy install command/ });
+    await expect(copyButton).toBeVisible();
+    expectInsideViewport(await copyButton.boundingBox(), viewport, "copy install button");
+    const order = await page.evaluate(() => {
+      const guidanceEl = document.querySelector("#hero .install-command-guidance");
+      const commandEl = document.querySelector("#hero .install-command--expanded pre");
+      const buttonEl = document.querySelector("#hero .install-command-copy");
+      if (!guidanceEl || !commandEl || !buttonEl) return null;
+      return {
+        guidanceBeforeCommand: Boolean(
+          guidanceEl.compareDocumentPosition(commandEl) & Node.DOCUMENT_POSITION_FOLLOWING,
+        ),
+        guidanceBeforeButton: Boolean(
+          guidanceEl.compareDocumentPosition(buttonEl) & Node.DOCUMENT_POSITION_FOLLOWING,
+        ),
+      };
+    });
+    expect(order).toEqual({ guidanceBeforeCommand: true, guidanceBeforeButton: true });
+
+    const screenshot = await page.screenshot();
+    await testInfo.attach(`hero-1440-${theme}.png`, {
+      body: screenshot,
+      contentType: "image/png",
+    });
+  });
+}
+
+test("0667 homepage hero diagram follows the dark and light theme tokens", async ({ page }) => {
+  const collect = async (theme: (typeof heroReviewThemes)[number]) => {
+    await openHomeHero(page, 1440, 900, theme);
+    return page.evaluate(() => {
+      const style = (selector: string) =>
+        getComputedStyle(document.querySelector(selector) as Element);
+      return {
+        bodyBg: style("body").backgroundColor,
+        cardBg: style(".change-example-summary").backgroundColor,
+        callerFill: style(".change-diagram-node--caller .change-diagram-node-rect").getPropertyValue("fill"),
+        editedFill: style(".change-diagram-node--edited .change-diagram-node-rect").getPropertyValue("fill"),
+        editedStroke: style(".change-diagram-node--edited .change-diagram-node-rect").getPropertyValue("stroke"),
+        addedEdge: style(".change-diagram-edge--added").getPropertyValue("stroke"),
+        addedLabel: style(".change-diagram-added-label").getPropertyValue("fill"),
+      };
+    });
+  };
+  const dark = await collect("dark");
+  const light = await collect("light");
+  expect(light.bodyBg).not.toBe(dark.bodyBg);
+  expect(light.cardBg).not.toBe(dark.cardBg);
+  expect(light.callerFill).not.toBe(dark.callerFill);
+  expect(light.editedFill).not.toBe(dark.editedFill);
+  expect(light.editedStroke).not.toBe(dark.editedStroke);
+  expect(light.addedEdge).not.toBe(dark.addedEdge);
+  expect(light.addedLabel).not.toBe(dark.addedLabel);
+});
+
+for (const theme of heroReviewThemes) {
+  test(`0667 phone hero keeps compact facts, hides the diagram and orders guidance at 375x812 in ${theme}`, async ({
+    page,
+  }, testInfo) => {
+    await openHomeHero(page, 375, 812, theme);
+    const hero = page.locator("#hero");
+    await expect(hero.locator(".change-example-diagram")).toBeHidden();
+    await expect(hero.locator(".change-example-diagram svg")).toBeHidden();
+    const diagramDisplay = await hero
+      .locator(".change-example-diagram")
+      .evaluate((element) => getComputedStyle(element).display);
+    expect(diagramDisplay).toBe("none");
+
+    const card = hero.locator(".change-example-summary");
+    await expect(card).toBeVisible();
+    for (const fact of [
+      "Sample invoice service, recorded run",
+      "Adding an optional invoice discount",
+      "src/invoice.ts",
+      "src/report.ts",
+      "src/server.ts",
+      "src/discount.ts",
+      "4 planned, 4 recorded, 4 passed",
+    ]) {
+      await expect(card).toContainText(fact);
+    }
+    await expect(hero.locator(".change-example-summary-link")).toHaveAttribute(
+      "href",
+      "/docs/change-review",
+    );
+
+    const dimensions = await page.evaluate(() => ({
+      clientWidth: document.documentElement.clientWidth,
+      scrollWidth: document.documentElement.scrollWidth,
+    }));
+    expect(dimensions.scrollWidth, JSON.stringify(dimensions)).toBeLessThanOrEqual(
+      dimensions.clientWidth,
+    );
+
+    const copyBox = await hero.locator(".hero-copy").boundingBox();
+    const cardBox = await card.boundingBox();
+    const installBox = await hero.locator(".hero-install").boundingBox();
+    expect(copyBox).not.toBeNull();
+    expect(cardBox).not.toBeNull();
+    expect(installBox).not.toBeNull();
+    expect(cardBox!.y).toBeGreaterThanOrEqual(copyBox!.y + copyBox!.height - 1);
+    expect(installBox!.y).toBeGreaterThanOrEqual(cardBox!.y + cardBox!.height - 1);
+    expect(installBox!.y - (cardBox!.y + cardBox!.height)).toBeLessThanOrEqual(24);
+
+    const screenshot = await page.screenshot();
+    await testInfo.attach(`hero-375-${theme}.png`, {
+      body: screenshot,
+      contentType: "image/png",
+    });
+
+    const guidance = hero.locator(".install-command-guidance");
+    await guidance.scrollIntoViewIfNeeded();
+    await expect(guidance).toBeVisible();
+    await expect(guidance.locator("code")).toHaveText("VERSION");
+    await expect(guidance).toContainText(
+      "Before running this command, replace VERSION with the Rust toolchain channel in rust-toolchain.toml.",
+    );
+    const toolchainLink = guidance.getByRole("link", { name: "rust-toolchain.toml" });
+    await expect(toolchainLink).toHaveAttribute("href", SOURCE_TOOLCHAIN_URL);
+    await expect(toolchainLink).toHaveAttribute("target", "_blank");
+    await expect(toolchainLink).toHaveAttribute("rel", "noopener noreferrer");
+    const copyButton = hero.getByRole("button", { name: /Copy install command/ });
+    await copyButton.scrollIntoViewIfNeeded();
+    await expect(copyButton).toBeVisible();
+  });
+}
+
+test("homepage coding agent section uses recorded rule, exit code and command facts", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const section = page.locator("#coding-agents");
+  await expect(section).toBeVisible();
+  const text = (await section.innerText()).replace(/\s+/g, " ");
+  expect(text).toContain(
+    `${codingAgentsRule.from} code cannot call ${codingAgentsRule.to} code directly`,
+  );
+  expect(text).toContain(`Rule ${codingAgentsRule.id} forbids it`);
+  expect(text).toContain(`${codingAgentsCheck.verify.totals.passedSteps} commands passed`);
+  expect(text).toContain(`exited with code ${codingAgentsCheck.check.exitCode}`);
+  expect(text).not.toMatch(/\btests? passed\b/i);
+  await expect(section.getByRole("link", { name: "See the coding agent example" })).toHaveAttribute(
+    "href",
+    "/docs/coding-agents",
+  );
+  const order = await page.evaluate(() => {
+    const pillars = document.querySelector("#pillars");
+    const coding = document.querySelector("#coding-agents");
+    const produces = document.querySelector("#produces");
+    if (!pillars || !coding || !produces) return null;
+    return {
+      pillarsBeforeCoding: Boolean(
+        pillars.compareDocumentPosition(coding) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ),
+      codingBeforeProduces: Boolean(
+        coding.compareDocumentPosition(produces) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ),
+    };
+  });
+  expect(order).toEqual({ pillarsBeforeCoding: true, codingBeforeProduces: true });
 });
 
 // WEB-0022 — homepage narrative structure: one h1, then h2s in the exact
 // section order the rebuilt page is specified to render, plus the three
 // top-level landmarks.
 const homepageH2Order = [
+  "Adding an optional invoice discount",
   "What Ledgerful does",
-  "Proof points, linked to evidence",
-  "The volume of change has outpaced the evidence for it.",
+  "Working with a coding agent",
   "From change risk to evidence",
-  "What's available today",
   "Local by default",
-  "See the public ledger",
   "Start where you sit",
+  "See the public ledger",
   "Get launch updates",
   "Install now, or read the docs first",
 ];
@@ -366,37 +941,330 @@ test("homepage heading and landmark structure matches the specified section orde
   await expect(h2s).toHaveText(homepageH2Order);
 });
 
-// Realistic phone width x height pairs, not just one height per width — a
-// prior pass only checked 812px-tall viewports for both 320 and 375px
-// widths, which happened to be the one height where the CTA was (barely)
-// clipped into view; shorter, equally-real phone heights had it fully
-// off-screen. `toBeInViewport()`'s default intersection ratio is 0, so any
-// nonzero overlap passed — this asserts full containment (ratio: 1) and
-// cross-checks the raw bounding box, matching how the regression was
-// actually caught (a real getBoundingClientRect() measurement, not the
-// test's own assertion).
-const dod2Viewports = [
-  { width: 320, height: 568 }, // iPhone SE (1st gen) / small older Android
+// On short phones the install link must fit before scrolling, even when
+// the example card continues below the fold.
+const narrowViewports = [
+  { width: 320, height: 568 },
   { width: 320, height: 812 },
-  { width: 375, height: 667 }, // iPhone SE (2nd/3rd gen), iPhone 8
-  { width: 375, height: 812 }, // iPhone 13 mini / iPhone X
-];
+  { width: 375, height: 667 },
+] as const;
 
-for (const { width, height } of dod2Viewports) {
-  test(`homepage install CTA is fully visible without scrolling at ${width}x${height} (DoD-2)`, async ({
+for (const theme of ["dark", "light"] as const) {
+  for (const { width, height } of narrowViewports) {
+    test(`homepage stays readable without sideways movement at ${width}x${height} in ${theme}`, async ({
+      page,
+    }) => {
+      await page.addInitScript((value) => localStorage.setItem("ledgerful-theme", value), theme);
+      await page.setViewportSize({ width, height });
+      await page.goto("/");
+      await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+
+      const size = await page.evaluate(() => ({
+        clientWidth: document.documentElement.clientWidth,
+        scrollWidth: document.documentElement.scrollWidth,
+      }));
+      expect(size.scrollWidth, JSON.stringify(size)).toBeLessThanOrEqual(size.clientWidth);
+
+      const subhead = await page.locator(".hero-subhead").evaluate((element) => ({
+        clientHeight: element.clientHeight,
+        scrollHeight: element.scrollHeight,
+        lineClamp: getComputedStyle(element).webkitLineClamp,
+      }));
+      expect(subhead.lineClamp).toBe("none");
+      expect(subhead.scrollHeight).toBeLessThanOrEqual(subhead.clientHeight);
+
+      const install = page.locator("#hero").getByRole("link", { name: "Install Ledgerful" });
+      await page.evaluate(() => document.fonts.ready.then(() => undefined));
+      expect(await page.evaluate(() => window.scrollY)).toBe(0);
+      const box = await install.boundingBox();
+      expect(box).not.toBeNull();
+      expect(box!.x).toBeGreaterThanOrEqual(0);
+      expect(box!.x + box!.width).toBeLessThanOrEqual(width + 0.5);
+      expect(box!.y).toBeGreaterThanOrEqual(0);
+      expect(box!.y + box!.height).toBeLessThanOrEqual(height + 0.5);
+    });
+  }
+}
+
+for (const theme of ["dark", "light"] as const) {
+  for (const route of ["/", "/architecture"] as const) {
+    test(`${route} has no document overflow at 320px in ${theme}`, async ({ page }) => {
+      await page.addInitScript((value) => localStorage.setItem("ledgerful-theme", value), theme);
+      await page.setViewportSize({ width: 320, height: 812 });
+      await page.goto(route);
+      await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+
+      const size = await page.evaluate(() => ({
+        clientWidth: document.documentElement.clientWidth,
+        scrollWidth: document.documentElement.scrollWidth,
+        main: {
+          clientWidth: document.querySelector("main")?.clientWidth ?? 0,
+          scrollWidth: document.querySelector("main")?.scrollWidth ?? 0,
+        },
+      }));
+      expect(size.scrollWidth, JSON.stringify(size)).toBeLessThanOrEqual(size.clientWidth);
+      expect(size.main.scrollWidth, JSON.stringify(size)).toBeLessThanOrEqual(size.main.clientWidth);
+    });
+  }
+}
+
+const homepageAnchors = [
+  "hero",
+  "pillars",
+  "sample-receipt",
+  "proof-points",
+  "problem",
+  "produces",
+  "capabilities",
+  "stays-local",
+  "public-ledger-proof",
+  "audience",
+  "waitlist",
+  "install-cta",
+] as const;
+
+test("homepage keeps every required anchor and the legend redirect", async ({ page }) => {
+  await page.goto("/");
+  for (const id of homepageAnchors) {
+    const target = page.locator(`#${id}`);
+    await expect(target, `#${id}`).toHaveCount(1);
+    await expect(target, `#${id}`).toBeVisible();
+  }
+  // From "/" the hash alone is a same-document move. An old link loads the page.
+  await page.goto("about:blank");
+  await page.goto("/#legend");
+  await expect(page).toHaveURL(/\/editions#legend$/);
+});
+
+test("homepage links to every required disclosure and security reference", async ({
+  page,
+  request,
+}) => {
+  await page.goto("/");
+  const main = page.locator("main");
+  const requiredLinks = [
+    { label: "source-available", href: "/trust#license" },
+    { label: "public repository", href: "https://github.com/Ryan-AI-Studios/Ledgerful" },
+    { label: "release verification", href: "/docs/releases" },
+    { label: "commercial licensing", href: "/editions#commercial-license" },
+    { label: "offline evidence verification", href: "/docs/golden-path" },
+    { label: "SOC 2-style export", href: "/docs/compliance" },
+    { label: "signing and key storage", href: "/docs/security#signing" },
+    { label: "telemetry", href: "/docs/security#telemetry" },
+    { label: "outbound data", href: "/docs/security#data-flow" },
+  ] as const;
+
+  for (const { label, href } of requiredLinks) {
+    const link = main.getByRole("link", { name: label, exact: true }).first();
+    await expect(link, `${label}: ${href}`).toBeVisible();
+    await expect(link, `${label} link text`).toHaveAttribute("href", href);
+    if (href.startsWith("http")) continue;
+    const [route, fragment] = href.split("#");
+    const response = await request.get(route);
+    expect(response.status(), `${label} ${route}`).toBe(200);
+    if (fragment) {
+      expect(await response.text(), `${label} #${fragment}`).toContain(`id="${fragment}"`);
+    }
+  }
+
+  const footer = page.getByRole("contentinfo");
+  await expect(footer.locator('a[href="/trust#license"]').first()).toBeVisible();
+  await expect(
+    footer.locator('a[href="https://github.com/Ryan-AI-Studios/Ledgerful"]').first(),
+  ).toBeVisible();
+});
+
+for (const viewport of [
+  { width: 1440, height: 900 },
+  { width: 375, height: 812 },
+]) {
+  test(`homepage hero keyboard order follows reading order at ${viewport.width}x${viewport.height}`, async ({
     page,
   }) => {
-    await page.setViewportSize({ width, height });
+    await page.setViewportSize(viewport);
     await page.goto("/");
-    const install = page.locator("#hero").getByRole("link", { name: "Install Ledgerful" });
-    await expect(install).toBeInViewport({ ratio: 1 });
+    await page.locator(".theme-toggle--compact[data-theme-choice]").waitFor({ state: "attached" });
+    await expect(page.locator("#hero .install-command-copy")).toBeEnabled();
 
-    const box = await install.boundingBox();
-    expect(box).not.toBeNull();
-    expect(box!.y).toBeGreaterThanOrEqual(0);
-    expect(box!.y + box!.height).toBeLessThanOrEqual(height);
+    await page
+      .locator("#hero")
+      .getByRole("link", { name: "See an example change", exact: true })
+      .focus();
+
+    const expected = [
+      { kind: "link", label: "See an example change", href: "/docs/change-review" },
+      { kind: "link", label: "Install Ledgerful", href: "/install" },
+      { kind: "link", label: "Open the full change review", href: "/docs/change-review" },
+      { kind: "link", label: "rust-toolchain.toml", href: SOURCE_TOOLCHAIN_URL },
+      { kind: "button", label: "Copy install command" },
+      { kind: "link", label: "Public source on GitHub", href: "https://github.com/Ryan-AI-Studios/Ledgerful" },
+      { kind: "link", label: "release notes and verification", href: "/docs/releases" },
+      { kind: "link", label: "code search guide", href: "/docs/search" },
+    ] as const;
+
+    for (const [index, item] of expected.entries()) {
+      if (index > 0) await page.keyboard.press("Tab");
+      const focused = await page.evaluate(() => {
+        const element = document.activeElement as HTMLElement | null;
+        if (!element) return null;
+        return {
+          tag: element.tagName,
+          text: (element.textContent ?? "").replace(/\s+/g, " ").trim(),
+          href: element.getAttribute("href"),
+          ariaLabel: element.getAttribute("aria-label"),
+        };
+      });
+      expect(focused, item.label).not.toBeNull();
+      if (item.kind === "button") {
+        expect(focused!.tag, item.label).toBe("BUTTON");
+        expect(focused!.ariaLabel ?? focused!.text, item.label).toContain(item.label);
+      } else {
+        expect(focused!.tag, item.label).toBe("A");
+        expect(focused!.href, item.label).toBe(item.href);
+        expect(focused!.text, item.label).toContain(item.label);
+      }
+    }
   });
 }
+
+test("homepage serves the review hero, example facts and links without JavaScript", async ({
+  browser,
+}) => {
+  const context = await browser.newContext({
+    javaScriptEnabled: false,
+    viewport: { width: 375, height: 812 },
+  });
+  try {
+    const page = await context.newPage();
+    const response = await page.goto("/");
+    expect(response?.ok()).toBe(true);
+    const hero = page.locator("#hero");
+    await expect(hero.getByRole("heading", { level: 1 })).toHaveText(
+      "What else could this change affect?",
+    );
+    await expect(hero.locator(".hero-subhead")).toContainText(
+      "Ledgerful is a command-line tool for reviewing Git changes.",
+    );
+    await expect(hero.getByRole("link", { name: "See an example change" })).toHaveAttribute(
+      "href",
+      "/docs/change-review",
+    );
+    await expect(hero.getByRole("link", { name: "Install Ledgerful" })).toHaveAttribute(
+      "href",
+      "/install",
+    );
+    await expect(
+      hero.getByRole("heading", { level: 2, name: "Adding an optional invoice discount" }),
+    ).toBeVisible();
+    for (const fact of [
+      "Sample invoice service, recorded run",
+      "src/invoice.ts",
+      "src/report.ts",
+      "src/server.ts",
+    ]) {
+      await expect(hero.locator(".change-example-summary")).toContainText(fact);
+    }
+    await expect(hero.locator(".install-command-guidance")).toContainText(
+      "Before running this command, replace VERSION with the Rust toolchain channel in rust-toolchain.toml.",
+    );
+    await expect(hero.locator(".install-command-guidance a")).toHaveAttribute(
+      "href",
+      SOURCE_TOOLCHAIN_URL,
+    );
+    await expect(hero.locator(".install-command--expanded pre code")).toHaveText(
+      SOURCE_INSTALL_COMMAND,
+    );
+    await expect(hero.getByRole("button", { name: /Copy install command/ })).toBeDisabled();
+    await expect(page.locator("#coding-agents")).toContainText(codingAgentsRule.id);
+    await expect(page.locator("#problem .concept-figure")).toBeVisible();
+    await expect(page.locator("#stays-local")).toContainText(
+      "Model features can send relevant context to the endpoint you configure.",
+    );
+    await expect(page.locator("#audience #capabilities")).toBeVisible();
+    await expect(page.locator("#public-ledger-proof")).toContainText(
+      "Some entries cannot be fully checked from the public copy",
+    );
+    await page.locator("#hero").getByRole("link", { name: "See an example change" }).click();
+    await expect(page).toHaveURL(/\/docs\/change-review$/);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+      "Review one change, from edit to result.",
+    );
+  } finally {
+    await context.close();
+  }
+});
+
+test("architecture page explains diff to impact report, keeps facts and links the change review example without repeated receipts", async ({
+  page,
+}) => {
+  await page.goto("/architecture");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+    "How a diff becomes an impact report.",
+  );
+  for (const id of ["workflow", "diagram", "surfaces", "modes", "bindings"] as const) {
+    await expect(page.locator(`#${id}`), `#${id}`).toHaveCount(1);
+    await expect(page.locator(`#${id}`), `#${id}`).toBeVisible();
+  }
+  await expect(page.locator("main .produces-grid")).toHaveCount(0);
+  await expect(page.locator("main .terminal-window")).toHaveCount(0);
+  await expect(page.locator("#workflow").getByRole("link", { name: "change review example" }).first()).toHaveAttribute(
+    "href",
+    "/docs/change-review",
+  );
+  await expect(page.locator("#workflow")).toContainText(".ledgerful/reports/");
+  await expect(page.locator("#workflow")).toContainText(".ledgerful/state/ledger.db");
+  await expect(page.locator("#workflow")).toContainText(".ledgerful/search_index/");
+  await expect(page.locator("#surfaces")).toContainText("waitlist form");
+  await expect(page.locator("#surfaces")).toContainText("Kit");
+  await expect(page.locator("#surfaces")).toContainText("No hosted product control plane");
+  await expect(page.locator("main")).not.toContainText("no hosted backend");
+  await expect(page.locator("#diagram")).toContainText("sends waitlist signups to Kit");
+  await expect(page.locator("#diagram")).not.toContainText(/\bstatic\b/i);
+  await expect(page.locator("#modes")).toContainText("Sync is off by default.");
+  await expect(page.locator("#modes table.arch-state-table tbody tr")).toHaveCount(5);
+  await expect(page.locator("#modes table.arch-state-table")).toContainText("Planned · Hosted");
+  await expect(page.locator("#modes")).toContainText("ledgerful usage enable");
+  await expect(page.locator("#bindings")).toContainText(
+    "browser keeps the bearer token in memory",
+  );
+  await expect(page.locator("#bindings")).toContainText("daemon writes a token file by default");
+  await expect(page.locator("#bindings")).toContainText("~/.ledgerful/keys/private.key");
+});
+
+test("team sync distinguishes setup, device identity and single-bundle verification", async ({ page }) => {
+  await page.goto("/docs/sync");
+  const guide = page.locator('[data-feature="sync"]').filter({ hasText: "Initialize sync" });
+  await expect(guide).toContainText("leaves sync disabled");
+  await expect(guide).toContainText("ledgerful sync setup --enable");
+  const security = page.getByRole("table", { name: "Sync security properties" });
+  const signing = security.getByRole("row").filter({ hasText: "Signing" });
+  await expect(signing).toContainText(".ledgerful/sync/device.key");
+  await expect(signing).toContainText(".ledgerful/sync/device.pub");
+  await expect(signing).toContainText("~/.ledgerful/keys/");
+  await expect(security).toContainText("ledgerful sync verify <path>");
+  const commands = page.getByRole("table", { name: "Ledgerful sync commands" });
+  await expect(commands.getByText("ledgerful sync verify <path>", { exact: true })).toBeVisible();
+});
+
+test("architecture page keeps its sections without JavaScript", async ({ browser }) => {
+  const context = await browser.newContext({ javaScriptEnabled: false });
+  try {
+    const page = await context.newPage();
+    const response = await page.goto("/architecture");
+    expect(response?.ok()).toBe(true);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+      "How a diff becomes an impact report.",
+    );
+    await expect(page.locator("#modes table.arch-state-table tbody tr")).toHaveCount(5);
+    await expect(page.locator("#workflow").getByRole("link", { name: "change review example" }).first()).toHaveAttribute(
+      "href",
+      "/docs/change-review",
+    );
+    await expect(page.locator(".arch-diagram-v2")).toBeVisible();
+  } finally {
+    await context.close();
+  }
+});
 
 test("native disclosure is keyboard operable", async ({ page }) => {
   await page.goto("/docs/security");

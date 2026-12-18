@@ -11,7 +11,7 @@ import { askCaveat } from "./pillars";
 export type ProductSource =
   | { kind: "topic"; title: string }
   | { kind: "tool"; name: string }
-  | { kind: "pillar"; id: "track" | "assess" | "prove" | "ask"; sentence?: number };
+  | { kind: "pillar"; id: "impact" | "dependencies" | "checks" | "reason"; sentence?: number };
 
 export type ProductNote = { text: string; basis: string };
 
@@ -82,7 +82,7 @@ export const productGroups: ProductGroup[] = [
         id: "ask-repository",
         task: "Ask a question about the repository",
         topic: "MCP setup",
-        summary: { kind: "pillar", id: "ask" },
+        summary: { kind: "tool", name: "ask" },
         commands: [],
         note: { text: askCaveat, basis: "pillars.ts askCaveat" },
         links: [{ href: "/docs/mcp", label: "Open the MCP guide" }],
@@ -103,7 +103,7 @@ export const productGroups: ProductGroup[] = [
         id: "scan-changes",
         task: "Scan the changed files",
         topic: "CLI install and smoke test",
-        summary: { kind: "pillar", id: "assess", sentence: 0 },
+        summary: { kind: "pillar", id: "impact", sentence: 0 },
         commands: ["ledgerful scan"],
         links: [{ href: "/docs/cli", label: "First commands in the CLI guide" }],
         capabilityIds: ["cli.scan"],
@@ -195,14 +195,14 @@ export const productGroups: ProductGroup[] = [
     question: "What was checked, and what actually ran?",
     intro: {
       text: "A suggested check is not a recorded run.",
-      basis: "pillars.ts assess description; home page From change risk to evidence heading text",
+      basis: "pillars.ts checks description; home page From change risk to evidence heading text",
     },
     entries: [
       {
         id: "plan-and-record-checks",
         task: "Plan checks and record their results",
         topic: "Local dashboard and Change Evidence",
-        summary: { kind: "pillar", id: "assess", sentence: 1 },
+        summary: { kind: "pillar", id: "checks", sentence: 0 },
         commands: ["ledgerful verify"],
         links: [
           { href: "/docs/dashboard#change-evidence", label: "See captured verification attempts" },
@@ -235,8 +235,8 @@ export const productGroups: ProductGroup[] = [
     label: "Remember",
     question: "What changed here before, and why?",
     intro: {
-      text: "On commit, Ledgerful writes a signed, tamper-evident record of what changed and why.",
-      basis: "pillars.ts track description",
+      text: "Record the reason for a change when you commit it. Ledgerful signs the record so reviewers can check whether anyone altered it afterward.",
+      basis: "pillars.ts reason description",
     },
     entries: [
       {

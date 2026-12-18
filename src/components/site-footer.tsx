@@ -14,8 +14,8 @@ export function SiteFooter() {
           <Link href={licensePath}>PolyForm NC</Link>
         </span>
         <p>
-          Public web for a local-first change intelligence and provenance tool.
-          The Ledgerful engine is source-available under{" "}
+          Public web for Ledgerful, a command-line tool for reviewing Git
+          changes on your machine. The Ledgerful engine is source-available under{" "}
           <Link href={licensePath} className="inline-link">
             PolyForm Noncommercial
           </Link>

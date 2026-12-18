@@ -85,15 +85,15 @@ export function ArchitectureDiagram() {
         </span>
       </div>
 
-      {/* Outside the host boundary: the static public site (solid, real,
+      {/* Outside the host boundary: the public site (solid, real,
           available today) and the hosted control plane (dashed, planned,
           not live). */}
       <div className="arch-outside-nodes">
         <ArchNode
           kicker="SURFACE 03 · PUBLIC WEB"
           title="ledgerful.dev"
-          body="static · docs · pricing"
-          meta="no hosted auth"
+          body="docs · waitlist"
+          meta="Kit email relay"
         />
         <ArchNode
           kicker="PLANNED · NOT LIVE"

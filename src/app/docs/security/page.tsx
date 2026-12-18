@@ -1734,12 +1734,10 @@ export default function SecurityPage() {
               <p
                 className="web-note-muted-inset"
               >
-                Serves the static <code>www.ledgerful.dev</code> site only and
-                never receives Ledgerful project source code, ledger data,
-                or product data. Visitor traffic to the public site (e.g.
-                IP addresses) is processed by Vercel as the hosting
-                provider for the marketing site, not as a product
-                subprocessor.
+                Vercel serves <code>www.ledgerful.dev</code> and processes
+                visitor requests. Submitting the waitlist form sends your
+                details through our server to Kit. These website services
+                operate separately from local project analysis.
               </p>
               <div
                 className="table-scroll"

@@ -50,8 +50,6 @@ const CAPTURE_REGISTRIES = [
   "public/evidence/capture-lines.json",
   "src/components/captured-evidence.ts",
   "src/components/artifact-preview.tsx",
-  "src/components/hero-proof.tsx",
-  "src/components/evidence-panel.tsx",
 ];
 
 const SHARE_CARD_SCRIPTS = [

@@ -1298,6 +1298,211 @@ test("a missing fact gives an explicit unavailable state with its reason", () =>
   assert.ok(noAssuranceSummary.includes("verify-executed.json executionAssurance is missing."));
 });
 
+test("0667 diagram renders derived nodes, routed edges and arrowheads as decorative markup", () => {
+  const example = buildChangeExample(realReceipt, realVerifyExecuted, realDigest);
+  const model = components.buildChangeExampleDiagram(example);
+  assert.ok(model, "the recorded example should produce a diagram model");
+  assert.deepEqual(
+    model.callers.map((caller) => [caller.path, caller.directory, caller.name]),
+    [
+      ["src/report.ts", "src/", "report.ts"],
+      ["src/server.ts", "src/", "server.ts"],
+    ],
+  );
+  assert.deepEqual(
+    [model.edited.path, model.edited.directory, model.edited.name],
+    ["src/invoice.ts", "src/", "invoice.ts"],
+  );
+  assert.deepEqual(
+    [model.added.path, model.added.directory, model.added.name, model.addedClass],
+    ["src/discount.ts", "src/", "discount.ts", "added"],
+  );
+
+  const omittedHtml = renderSummary(components, example);
+  assert.doesNotMatch(omittedHtml, /change-example-diagram|<svg\b/);
+
+  const html = renderSummary(components, example, { showDiagram: true });
+  assert.match(html, /<div class="change-example-diagram" aria-hidden="true">/);
+  const diagramHtml = /<div class="change-example-diagram"[\s\S]*?<\/svg><\/div>/.exec(html);
+  assert.ok(diagramHtml, "diagram wrapper missing");
+  const svgTag = /<svg\b[^>]*>/.exec(diagramHtml[0]);
+  assert.ok(svgTag, "diagram svg missing");
+  assert.match(svgTag[0], /aria-hidden="true"/);
+  assert.match(svgTag[0], /focusable="false"/);
+  assert.match(svgTag[0], /viewBox="0 0 520 236"/);
+  assert.doesNotMatch(diagramHtml[0], /<a\b|<button\b|<img\b|<image\b|<foreignObject\b|<script\b|<iframe\b/i);
+  assert.doesNotMatch(html, /\sstyle="/i);
+  assert.doesNotMatch(diagramHtml[0], /\son[a-z]+="/i);
+
+  const count = (pattern) => (diagramHtml[0].match(pattern) ?? []).length;
+  assert.equal(count(/change-diagram-node--caller/g), 2);
+  assert.equal(count(/class="change-diagram-node change-diagram-node--edited"/g), 1);
+  assert.equal(count(/class="change-diagram-node change-diagram-node--target"/g), 1);
+  assert.equal(count(/change-diagram-edge--caller/g), 2);
+  assert.equal(count(/change-diagram-edge--added/g), 1);
+  assert.equal(count(/change-diagram-arrowhead--caller/g), 2);
+  assert.equal(count(/change-diagram-arrowhead--added/g), 1);
+  assert.equal(count(/<circle\b/g), 1);
+  for (const text of [
+    ">Caller<",
+    ">Edited file<",
+    ">Dependency<",
+    ">src/<",
+    ">report.ts<",
+    ">server.ts<",
+    ">invoice.ts<",
+    ">discount.ts<",
+    ">added<",
+  ]) {
+    assert.ok(diagramHtml[0].includes(text), `diagram is missing visible text ${text}`);
+  }
+
+  const componentSource = readFileSync(
+    path.join(root, "src", "components", "change-example.tsx"),
+    "utf8",
+  );
+  for (const typed of [
+    "src/invoice.ts",
+    "src/report.ts",
+    "src/server.ts",
+    "src/discount.ts",
+    "invoice.ts",
+    "report.ts",
+    "server.ts",
+    "discount.ts",
+  ]) {
+    assert.ok(
+      !componentSource.includes(typed),
+      `change-example.tsx must not type the recorded file name ${typed}`,
+    );
+  }
+
+  const renamed = structuredClone(example);
+  renamed.editedFiles.value[0].path = "lib/billing/charge.ts";
+  renamed.callers.value[0].path = "app/routes/checkout.ts";
+  renamed.callers.value[1].path = "app/routes/refund.ts";
+  renamed.addedDependency.value = {
+    ...renamed.addedDependency.value,
+    from: "lib/billing/charge.ts",
+    to: "lib/billing/proration.ts",
+    className: "added",
+  };
+  const renamedHtml = renderSummary(components, renamed, { showDiagram: true });
+  for (const derived of [
+    ">lib/billing/<",
+    ">app/routes/<",
+    ">charge.ts<",
+    ">checkout.ts<",
+    ">refund.ts<",
+    ">proration.ts<",
+  ]) {
+    assert.ok(renamedHtml.includes(derived), `renamed diagram is missing ${derived}`);
+  }
+  for (const oldName of [
+    "invoice.ts",
+    "report.ts",
+    "server.ts",
+    "discount.ts",
+    "src/",
+  ]) {
+    assert.ok(
+      !renamedHtml.includes(oldName),
+      `renamed diagram still contains typed value ${oldName}`,
+    );
+  }
+});
+
+test("0667 diagram is suppressed when facts are unavailable or disagree", () => {
+  const assertSuppressed = (label, mutate) => {
+    const example = buildChangeExample(realReceipt, realVerifyExecuted, realDigest);
+    mutate(example);
+    assert.equal(components.buildChangeExampleDiagram(example), null, label);
+    const html = renderSummary(components, example, { showDiagram: true });
+    assert.doesNotMatch(html, /change-example-diagram|<svg\b/, label);
+    assert.match(html, /class="change-example-summary"/, `${label}: summary still renders`);
+  };
+
+  assertSuppressed("edited files unavailable", (example) => {
+    example.editedFiles = {
+      state: "unavailable",
+      reason: "comparison.changedFiles is missing or empty.",
+    };
+  });
+  assertSuppressed("callers unavailable", (example) => {
+    example.callers = {
+      state: "unavailable",
+      reason: "scanImpact.mustTouchFiles is missing or empty.",
+    };
+  });
+  assertSuppressed("added dependency unavailable", (example) => {
+    example.addedDependency = {
+      state: "unavailable",
+      reason: "The comparison records no added dependency.",
+    };
+  });
+  assertSuppressed("no edited file rows", (example) => {
+    example.editedFiles.value = [];
+  });
+  assertSuppressed("only one caller", (example) => {
+    example.callers.value = example.callers.value.slice(0, 1);
+  });
+  assertSuppressed("three callers", (example) => {
+    example.callers.value.push({
+      ...example.callers.value[0],
+      path: "src/extra.ts",
+      recordedValue: '"src/extra.ts"',
+    });
+  });
+  assertSuppressed("duplicate caller paths", (example) => {
+    example.callers.value[1] = { ...example.callers.value[0] };
+  });
+  assertSuppressed("caller is the edited file", (example) => {
+    example.callers.value[0] = {
+      ...example.callers.value[0],
+      path: example.editedFiles.value[0].path,
+    };
+  });
+  assertSuppressed("added dependency is not an added class", (example) => {
+    example.addedDependency.value = {
+      ...example.addedDependency.value,
+      className: "removed",
+    };
+  });
+  assertSuppressed("added edge leaves a different file", (example) => {
+    example.addedDependency.value = {
+      ...example.addedDependency.value,
+      from: "src/other.ts",
+    };
+  });
+  assertSuppressed("added target is the edited file", (example) => {
+    example.addedDependency.value = {
+      ...example.addedDependency.value,
+      to: example.editedFiles.value[0].path,
+    };
+  });
+  assertSuppressed("added target is a caller", (example) => {
+    example.addedDependency.value = {
+      ...example.addedDependency.value,
+      to: example.callers.value[0].path,
+    };
+  });
+
+  const unavailableCallers = buildChangeExample(
+    realReceipt,
+    realVerifyExecuted,
+    realDigest,
+  );
+  unavailableCallers.callers = {
+    state: "unavailable",
+    reason: "scanImpact.mustTouchFiles is missing or empty.",
+  };
+  const summaryText = htmlToText(
+    renderSummary(components, unavailableCallers, { showDiagram: true }),
+  );
+  assert.ok(summaryText.includes("Callers: Unavailable."));
+  assert.ok(summaryText.includes("scanImpact.mustTouchFiles is missing or empty."));
+});
+
 test("test input labels never appear in shipped source", () => {
   for (const relative of [
     "src/app/docs/change-review/page.tsx",

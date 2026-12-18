@@ -3,23 +3,54 @@ import type { SoftwareApplication, WithContext } from "schema-dts";
 import Link from "next/link";
 import { ArtifactPreview } from "@/components/artifact-preview";
 import { AudienceRoutes } from "@/components/audience-routes";
+import { ChangeExampleSummary } from "@/components/change-example";
 import { ConceptIllustration } from "@/components/concept-illustration";
-import { EvidencePanel } from "@/components/evidence-panel";
-import { HeroProof } from "@/components/hero-proof";
+import { InstallCommand } from "@/components/install-command";
 import { LegendHashRedirect } from "@/components/legend-hash-redirect";
 import { PageShell } from "@/components/page-shell";
-import { ProofStrip } from "@/components/proof-strip";
 import { SectionHeading } from "@/components/section-heading";
 import { WaitlistForm } from "@/components/waitlist-form";
-import { captureDashboardUrl, captureDate, captureReceiptUrl, captureRunUrl, captureTag, invoiceChange } from "@/components/captured-evidence";
+import {
+  captureDashboardUrl,
+  captureDate,
+  captureReceiptUrl,
+  captureRunUrl,
+  captureTag,
+  invoiceChange,
+} from "@/components/captured-evidence";
+import { buildChangeExample } from "@/lib/change-example";
+import { readVerifyExecutedSha256 } from "@/lib/change-example-file";
+import { codingAgentsCheck, codingAgentsRule } from "@/lib/content/coding-agents";
 import { launchTruth } from "@/lib/content/launch-facts";
 import { pageDescriptions, siteUrl } from "@/lib/content/navigation";
-import { pillars, askCaveat } from "@/lib/content/pillars";
+import { pillars } from "@/lib/content/pillars";
+import invoiceCapture from "../../public/evidence/invoice-capture.json";
+import verifyExecuted from "../../public/evidence/verify-executed.json";
+
+const changeExample = buildChangeExample(
+  invoiceCapture,
+  verifyExecuted,
+  readVerifyExecutedSha256(),
+);
 
 export const metadata: Metadata = {
   description: pageDescriptions.home,
   alternates: { canonical: "/" },
 };
+
+const softwareFeatures = [
+  "Local CLI and engine",
+  "Change impact analysis",
+  "Dependency comparison",
+  "Verification planning and recorded command results",
+  "Signed ledger provenance",
+  "Offline evidence verification",
+  "SOC 2-style evidence export",
+  "Local code search",
+  "MCP server for coding agents",
+  "GitHub Action for pull request risk comments",
+  "Local team sync (Beta)",
+];
 
 const softwareApplicationJsonLd: WithContext<SoftwareApplication> = {
   "@context": "https://schema.org",
@@ -29,8 +60,8 @@ const softwareApplicationJsonLd: WithContext<SoftwareApplication> = {
   operatingSystem: "Linux, macOS, Windows",
   url: siteUrl,
   description:
-    "Local-first change intelligence and signed provenance for repo risk and verification evidence.",
-  featureList: pillars.map((p) => p.label),
+    "Command-line tool for reviewing Git changes on your machine, with a local impact report, recorded check results and signed records.",
+  featureList: softwareFeatures,
 };
 
 function ChangeEvidencePreview() {
@@ -88,44 +119,71 @@ function DependencyChangesPreview() {
 
 export default function Home() {
   const { release, repository } = launchTruth.facts;
+  const passedSteps = codingAgentsCheck.verify.totals.passedSteps;
+  const checkExitCode = codingAgentsCheck.check.exitCode;
 
   return (
     <PageShell>
-      {/* Hero — headline, CTAs, and release line */}
-      <div className="hero-section hero-section--stacked">
-        <section className="hero-copy" id="hero">
-          <h1>
-            Understand code change risk before it ships. Runs locally.
-          </h1>
+      {/* Hero: headline and actions, example card, install command, release line */}
+      <section
+        className="hero-section hero-section--review"
+        id="hero"
+        aria-labelledby="hero-title"
+      >
+        <div className="hero-copy">
+          <h1 id="hero-title">What else could this change affect?</h1>
           <p className="hero-subhead">
-            Ledgerful analyzes Git repositories locally and produces risk,
-            provenance, verification, and SOC 2-style evidence without
-            uploading source code by default.
+            Ledgerful is a command-line tool for reviewing Git changes. It runs on
+            your machine, shows which code depends on what you changed, suggests
+            checks and records their results. You can keep a signed record of the
+            change and why you made it.
           </p>
-          <div className="hero-actions hero-actions--primary hero-actions--with-release">
-            <Link className="button-primary" href="/install">Install Ledgerful</Link>
-            <Link className="button-secondary" href="/architecture">
-              See how it works
+          <div className="hero-actions hero-actions--primary">
+            <Link className="button-primary" href="/docs/change-review">
+              See an example change
             </Link>
-            <div className="hero-launch-line">
-              <span className="hero-launch-line-dot" aria-hidden="true" />
-              <span>
-                <strong>{release.value}.</strong> {repository.value} — see{" "}
-                <Link href="/docs/releases">release notes</Link>.
-              </span>
-            </div>
+            <Link className="button-secondary" href="/install">
+              Install Ledgerful
+            </Link>
           </div>
-        </section>
-        <section aria-label="Change impact scan and local dashboard">
-          <HeroProof />
-        </section>
-      </div>
+        </div>
+        <div className="hero-example">
+          <ChangeExampleSummary
+            example={changeExample}
+            headingLevel={2}
+            heading="Adding an optional invoice discount"
+            label="Sample invoice service, recorded run"
+            linkHref="/docs/change-review"
+            linkLabel="Open the full change review"
+            showDiagram
+          />
+        </div>
+        <div className="hero-install">
+          <InstallCommand showToolchainGuidance />
+        </div>
+        <div className="hero-release">
+          <div className="hero-launch-line">
+            <span className="hero-launch-line-dot" aria-hidden="true" />
+            <span>
+              <strong>{release.value}.</strong>{" "}
+              <a
+                href={repository.href}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Public source on GitHub
+              </a>
+              . Read the{" "}
+              <Link href="/docs/releases">release notes and verification</Link>.
+            </span>
+          </div>
+        </div>
+      </section>
 
-      {/* What Ledgerful does — above the sample receipt */}
+      {/* What Ledgerful does */}
       <section className="content-band" id="pillars">
         <SectionHeading title="What Ledgerful does">
-          Core analysis and evidence run on your machine. Model-assisted
-          features use the endpoints you configure. The{" "}
+          Four questions to ask about a change. The{" "}
           <Link href="/docs/search" className="inline-link">code search guide</Link>{" "}
           shows how to find a definition, its uses, or a recorded decision.
         </SectionHeading>
@@ -134,71 +192,45 @@ export default function Home() {
             <div className="pillar-card" key={pillar.id}>
               <h3>{pillar.label}</h3>
               <p>{pillar.description}</p>
-              <ul className="pillar-capabilities">
-                {pillar.capabilities.map((cap) => (
-                  <li key={cap}>{cap}</li>
-                ))}
-              </ul>
-              {pillar.id === "ask" && (
-                <p className="pillar-caveat">{askCaveat}</p>
-              )}
             </div>
           ))}
         </div>
       </section>
 
-      <section className="content-band" id="sample-receipt" aria-label="Sample signed provenance receipt">
-        <p className="hero-visual-label">Signed sample receipt · July 2026</p>
-        <ArtifactPreview id="provenanceRecord" className="hero-visual-frame" />
-      </section>
-
-      {/* Four-item proof strip */}
-      <section className="content-band content-band--strip" id="proof-points">
-        <h2 className="visually-hidden">Proof points, linked to evidence</h2>
-        <ProofStrip />
-      </section>
-
-      {/* Problem and stakes */}
-      <section className="split-band" id="problem">
-        <SectionHeading title="The volume of change has outpaced the evidence for it.">
-          More commits, more repositories, more evidence rebuilt after the fact.
+      {/* Working with a coding agent */}
+      <section className="content-band" id="coding-agents">
+        <SectionHeading title="Working with a coding agent">
+          Your coding agent can ask Ledgerful whether a proposed edit breaks a
+          project rule.
         </SectionHeading>
-        <div className="problem-grid">
-          <article>
-            <h3>More change, reviewed the same way</h3>
-            <p>
-              AI-assisted commits keep raising the volume of change a team
-              produces, while most of it still gets the same diff-sized
-              review it always did.
-            </p>
-          </article>
-          <article>
-            <h3>Risk spreads across repositories</h3>
-            <p>
-              Once work spans more than one repository, risk collects across
-              all of them at once — and no single diff view shows that
-              picture.
-            </p>
-          </article>
-          <article>
-            <h3>Evidence gets reconstructed after the fact</h3>
-            <p>
-              When an audit or incident review happens, evidence is usually
-              rebuilt afterward from commit messages and memory, instead of
-              captured at the time of the change.
-            </p>
-          </article>
+        <div className="coding-agent-copy">
+          <p>
+            In the sample project, <code>{codingAgentsRule.from}</code> code cannot
+            call <code>{codingAgentsRule.to}</code> code directly. Rule{" "}
+            <code>{codingAgentsRule.id}</code> forbids it. Ledgerful flags the
+            proposed call.
+          </p>
+          <p>
+            After the edit, {passedSteps} commands passed, but the boundary check
+            exited with code {checkExitCode}.
+          </p>
+          <p>
+            <Link href="/docs/coding-agents" className="inline-link">
+              See the coding agent example
+            </Link>
+          </p>
         </div>
-        <ConceptIllustration />
       </section>
 
       {/* What Ledgerful produces */}
       <section className="content-band" id="produces">
-        <SectionHeading title="From change risk to evidence">
-          Scan reports risk. Verification plans suggested steps or records
-          executed commands. The commit flow records signed provenance, and
-          an export packages evidence for offline review.
-        </SectionHeading>
+        <div id="proof-points">
+          <SectionHeading title="From change risk to evidence">
+            Scan reports risk. Verification plans suggested steps or records
+            executed commands. The commit flow records signed provenance, and
+            an export packages evidence for offline review.
+          </SectionHeading>
+        </div>
         <div className="produces-grid">
           <article className="produces-wide">
             <h3>Change Evidence</h3>
@@ -217,73 +249,108 @@ export default function Home() {
             <ArtifactPreview id="evidenceExport" />
           </article>
         </div>
-        <p className="doc-caption">
-          In the {captureTag} hosted capture of the sample invoice-service
-          repo, the change modified <code>{invoiceChange.changedFiles.join(", ")}</code>.
+        <p className="doc-caption" id="sample-receipt">
+          In the {captureTag} hosted capture of the sample invoice-service repo,
+          the change modified <code>{invoiceChange.changedFiles.join(", ")}</code>.
           Change Evidence recorded one added resolved call from{" "}
-          <code>{invoiceChange.addedEdge?.from ?? invoiceChange.callerPath}</code> to{" "}
-          <code>{invoiceChange.addedEdge?.to ?? invoiceChange.calleePath}</code> and{" "}
-          {invoiceChange.unchangedRelationships} unchanged resolved relationships.
-          The capture also planned and ran four verification commands; the{" "}
-          <a href={captureReceiptUrl} className="inline-link">capture receipt</a> and the{" "}
-          <a href={captureRunUrl} className="inline-link">hosted capture run</a> record the
-          same revision. The signed provenance record and export manifest shown above are
-          from the July 2026 sample-soc2 export, not this capture. Follow the{" "}
+          <code>{invoiceChange.addedEdge?.from ?? invoiceChange.callerPath}</code>{" "}
+          to <code>{invoiceChange.addedEdge?.to ?? invoiceChange.calleePath}</code>{" "}
+          and {invoiceChange.unchangedRelationships} unchanged resolved
+          relationships. The{" "}
+          <a href={captureReceiptUrl} className="inline-link">capture receipt</a>{" "}
+          and the{" "}
+          <a href={captureRunUrl} className="inline-link">hosted capture run</a>{" "}
+          record the same revision. The{" "}
+          <a
+            href="/evidence/sample-soc2/ledgerful-soc2-evidence-sample.zip"
+            className="inline-link"
+          >
+            July 2026 signed receipt
+          </a>{" "}
+          and the export manifest are from a separate July 2026 sample-soc2
+          export, not this capture. See the{" "}
           <Link href="/docs/dashboard#change-evidence" className="inline-link">
             Change Evidence walkthrough
-          </Link>. For one complete walkthrough from edit to signed record, read the{" "}
+          </Link>{" "}
+          or the{" "}
           <Link href="/docs/change-review" className="inline-link">
             change review worked example
-          </Link>.
+          </Link>
+          .
         </p>
       </section>
 
-      {/* Available today vs. planned */}
-      <section className="split-band" id="capabilities">
-        <SectionHeading title="What's available today">
-          Local CLI, dashboard, signed provenance, and SOC 2-style evidence
-          export are implemented now. Team sync is beta. Hosted and enterprise
-          features are planned — see the full breakdown on{" "}
-          <Link href="/editions" className="inline-link">
-            the editions page
-          </Link>
-          .
-        </SectionHeading>
+      {/* Conceptual illustration, moved below the evidence grid */}
+      <section
+        className="content-band content-band--strip"
+        id="problem"
+        aria-label="Conceptual illustration of change reach"
+      >
+        <ConceptIllustration />
       </section>
 
-      {/* 9. How it stays local */}
+      {/* Local by default */}
       <section className="content-band" id="stays-local">
         <SectionHeading title="Local by default">
-          The engine, ledger, and dashboard run on your machine. Hosted sync is{" "}
-          <em className="web-emphasis-primary">
-            planned
-          </em>
-          , not live — see{" "}
+          Ledgerful analyzes your repository and stores records on your machine.
+          Model features can send relevant context to the endpoint you configure.
+          Read{" "}
           <Link href="/architecture" className="inline-link">
-            the architecture page
+            how a diff becomes an impact report
+          </Link>{" "}
+          and the{" "}
+          <Link href="/trust" className="inline-link">
+            trust page
+          </Link>{" "}
+          for details.
+        </SectionHeading>
+        <p className="home-detail-links">
+          Security pages:{" "}
+          <Link href="/docs/security#signing" className="inline-link">
+            signing and key storage
+          </Link>
+          ,{" "}
+          <Link href="/docs/security#telemetry" className="inline-link">
+            telemetry
           </Link>{" "}
           and{" "}
-          <Link href="/trust" className="inline-link">
-            the trust page
+          <Link href="/docs/security#data-flow" className="inline-link">
+            outbound data
+          </Link>
+          . Read about{" "}
+          <Link href="/docs/golden-path" className="inline-link">
+            offline evidence verification
+          </Link>{" "}
+          and the{" "}
+          <Link href="/docs/compliance" className="inline-link">
+            SOC 2-style export
+          </Link>
+          . The engine is{" "}
+          <Link href="/trust#license" className="inline-link">
+            source-available
+          </Link>{" "}
+          on the{" "}
+          <a
+            href={repository.href}
+            className="inline-link"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            public repository
+          </a>
+          . See{" "}
+          <Link href="/docs/releases" className="inline-link">
+            release verification
+          </Link>{" "}
+          and{" "}
+          <Link href="/editions#commercial-license" className="inline-link">
+            commercial licensing
           </Link>
           .
-        </SectionHeading>
-        <EvidencePanel />
+        </p>
       </section>
 
-      {/* Public ledger proof link */}
-      <section className="content-band" id="public-ledger-proof">
-        <SectionHeading title="See the public ledger">
-          Ledgerful&apos;s own development change ledger is published at{" "}
-          <Link href="/ledger" className="inline-link">
-            /ledger
-          </Link>{" "}
-          — signed for provenance; v1 sample rows verify offline in the browser,
-          with a v2 honesty fence when redacted fields block full re-verify.
-        </SectionHeading>
-      </section>
-
-      {/* 10. Audience routing */}
+      {/* Audience routing */}
       <section className="split-band" id="audience">
         <SectionHeading title="Start where you sit">
           Pick the entry point that matches your role.
@@ -291,10 +358,22 @@ export default function Home() {
         <AudienceRoutes />
       </section>
 
-      {/* 11. Waitlist / launch updates */}
+      {/* Public ledger */}
+      <section className="content-band" id="public-ledger-proof">
+        <SectionHeading title="See the public ledger">
+          Ledgerful publishes its own development change ledger at{" "}
+          <Link href="/ledger" className="inline-link">
+            /ledger
+          </Link>
+          . Some entries cannot be fully checked from the public copy, because it
+          leaves out some signed details.
+        </SectionHeading>
+      </section>
+
+      {/* Waitlist / launch updates */}
       <section className="content-band" id="waitlist">
         <SectionHeading title="Get launch updates">
-          Ledgerful {release.tag} is installed today. If you want launch announcements
+          Ledgerful {release.tag} is available today. If you want launch announcements
           and changelog updates, leave your email.{" "}
           <Link href="/waitlist" className="inline-link">
             Open the full form
@@ -304,7 +383,7 @@ export default function Home() {
         <WaitlistForm />
       </section>
 
-      {/* 12. Final CTA */}
+      {/* Final install call */}
       <section className="content-band" id="install-cta">
         <SectionHeading title="Install now, or read the docs first">
           The full install guide has platform-specific binaries and

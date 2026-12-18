@@ -40,8 +40,7 @@
   --header-brand-height-compact: 56px;
 
   /* 0672 card tokens. --card-pad is the value the card groups already repeated.
-     --card-pad-compact is reserved for the main example card that 0667 places;
-     nothing in 0672 uses it. */
+     --card-pad-compact is used by the change example card. */
   --card-pad: clamp(20px, 3vw, 28px);
   --card-pad-compact: clamp(14px, 2.5vw, 20px);
 
@@ -609,53 +608,100 @@ html[data-theme="light"] .brand-banner-img--light {
   padding-block: clamp(10px, 1.8vw, 18px) clamp(25px, 4.2vw, 50px);
 }
 
-/* Homepage stacked hero: full content-shell width (same shell as proof strip). */
-.hero-section--stacked {
-  grid-template-columns: minmax(0, 1fr);
-  gap: clamp(14px, 2.5vw, 22px);
-  justify-items: stretch;
-  /* Tight bottom so the release line sits close to "What Ledgerful does". */
-  padding-bottom: clamp(6px, 1vw, 12px);
+/* Homepage review hero: copy and actions beside the example card on
+   desktop; copy, card, install command and release line in that order on a
+   phone. */
+.hero-section--review {
+  grid-template-columns: minmax(0, 1.06fr) minmax(0, 0.94fr);
+  grid-template-areas:
+    "copy example"
+    "install example"
+    "release release";
+  column-gap: clamp(24px, 4vw, 56px);
+  row-gap: clamp(14px, 2vw, 20px);
+  align-items: start;
+  padding-block: clamp(10px, 1.8vw, 18px) clamp(14px, 2.2vw, 26px);
 }
 
-/* First narrative section after the stacked hero — less top pad than a
-   full content-band so the gap under the release line is not doubled. */
-.hero-section--stacked + .content-band {
+.hero-section--review + .content-band {
   padding-top: clamp(12px, 1.8vw, 20px);
 }
 
-.hero-section--stacked .hero-copy {
+.hero-section--review .hero-copy {
+  grid-area: copy;
   width: 100%;
   max-width: none;
-  justify-self: stretch;
-}
-
-.hero-meta {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 12px 20px;
-  width: 100%;
   min-width: 0;
-  max-width: none;
   justify-self: stretch;
-  box-sizing: border-box;
-  padding-top: 16px;
-  border-top: 1px solid var(--rule);
 }
 
-.hero-meta .hero-actions--quiet {
-  margin-top: 0;
-  flex: 0 0 auto;
-}
-
-.hero-visual {
+.hero-section--review .hero-example {
+  grid-area: example;
   display: grid;
-  gap: 10px;
+  gap: 0;
+  min-width: 0;
+  align-self: stretch;
+}
+
+.hero-section--review .hero-example .change-example-summary {
+  height: 100%;
+}
+
+.hero-section--review .hero-example .change-example-summary-link {
+  width: 100%;
+  border-top: 1px solid var(--rule);
+  padding-top: 6px;
+}
+
+.hero-section--review .hero-install {
+  grid-area: install;
   min-width: 0;
   width: 100%;
-  max-width: none;
-  justify-self: stretch;
+  max-width: 640px;
+}
+
+.hero-section--review .install-command--expanded {
+  gap: 8px;
+}
+
+.hero-section--review .hero-install .terminal-window pre {
+  padding: 16px 18px;
+}
+
+.hero-section--review .hero-install .terminal-annotation {
+  padding: 10px 16px;
+}
+
+.hero-section--review .hero-release {
+  grid-area: release;
+  min-width: 0;
+}
+
+.hero-section--review .hero-subhead {
+  margin-top: 18px;
+  font-size: clamp(1.02rem, 1.8vw, 1.2rem);
+  line-height: 1.55;
+}
+
+.hero-section--review .hero-actions {
+  margin-top: 22px;
+}
+
+.hero-section--review .hero-launch-line {
+  margin: 0;
+  width: 100%;
+  border: 0;
+  border-radius: 0;
+  padding: 0;
+  background: transparent;
+  font-size: 0.86rem;
+  font-weight: 600;
+}
+
+@media (min-width: 901px) {
+  .hero-section--review .hero-copy h1 {
+    font-size: clamp(2.8rem, 4.4vw, 4rem);
+  }
 }
 
 .hero-visual-label {
@@ -667,38 +713,28 @@ html[data-theme="light"] .brand-banner-img--light {
   color: var(--ink-muted);
 }
 
-.hero-visual-frame {
-  width: 100%;
-  max-width: none;
-  margin: 0;
-  border-color: var(--rule);
-  box-shadow: none;
-  box-sizing: border-box;
+.change-example-summary-label {
+  margin-bottom: 2px;
 }
 
-.hero-visual-frame .terminal-bar {
-  padding: 10px 12px;
-  opacity: 0.85;
+.coding-agent-copy {
+  display: grid;
+  gap: 12px;
+  max-width: 72ch;
+  margin-bottom: 8px;
 }
 
-.hero-visual-frame pre {
-  gap: 6px;
-  padding: clamp(14px, 2.2vw, 20px);
+.coding-agent-copy p {
+  color: var(--ink-muted);
+  line-height: 1.6;
+  text-wrap: pretty;
 }
 
-.hero-visual-frame code {
-  font-size: clamp(0.72rem, 1.15vw, 0.84rem);
-  line-height: 1.45;
-  color: color-mix(in oklch, var(--terminal-text) 88%, transparent);
-}
-
-.hero-visual-frame .terminal-annotation {
-  padding: 10px 12px;
-  font-size: 0.72rem;
-}
-
-.hero-visual-frame .terminal-caption {
-  color: color-mix(in oklch, var(--ink-muted) 90%, transparent);
+.home-detail-links {
+  max-width: 78ch;
+  color: var(--ink-muted);
+  line-height: 1.7;
+  text-wrap: pretty;
 }
 
 /* Data-flow line between hero and proof strip — full content width */
@@ -789,33 +825,18 @@ h3 {
   text-align: left;
 }
 
-/* Homepage stacked hero: H1/subhead/CTAs use full content-shell width
+/* Homepage review hero: H1/subhead/CTAs use their grid column width
    (must follow the 68ch body measure above so it wins). */
-.hero-section--stacked .hero-copy h1,
-.hero-section--stacked .hero-copy .hero-subhead,
-.hero-section--stacked .hero-copy p {
+.hero-section--review .hero-copy h1,
+.hero-section--review .hero-copy .hero-subhead,
+.hero-section--review .hero-copy p {
   max-width: none;
   width: 100%;
 }
 
-.hero-section--stacked .hero-actions--primary {
+.hero-section--review .hero-actions--primary {
   width: 100%;
   max-width: none;
-}
-
-/* Release pill sits on the same row as Install / Copy / See how it works. */
-.hero-actions--with-release {
-  align-items: center;
-  row-gap: 12px;
-  column-gap: 12px;
-}
-
-.hero-actions--with-release .hero-launch-line {
-  margin: 0;
-  width: auto;
-  max-width: min(100%, 42rem);
-  flex: 1 1 16rem;
-  min-width: 0;
 }
 
 .page-hero.compact {
@@ -866,11 +887,6 @@ h3 {
 .button-secondary:hover {
   background: var(--surface-strong);
   color: var(--ink);
-}
-
-.evidence-panel {
-  display: grid;
-  gap: 16px;
 }
 
 .terminal-window {
@@ -4246,83 +4262,6 @@ code {
   color: var(--ink);
 }
 
-/* Workflow strip on homepage (Scan → Record → Verify → Export) */
-.workflow-strip {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: 0;
-  border-top: 1px solid var(--line);
-  border-bottom: 1px solid var(--line);
-  margin-block: 8px;
-}
-
-.workflow-step {
-  display: grid;
-  gap: 10px;
-  padding: clamp(20px, 3vw, 30px) clamp(18px, 2.6vw, 26px);
-  border-right: 1px solid var(--line);
-}
-
-.workflow-step:last-child {
-  border-right: none;
-}
-
-@media (max-width: 720px) {
-  .workflow-step {
-    border-right: none;
-    border-bottom: 1px solid var(--line);
-  }
-
-  .workflow-step:last-child {
-    border-bottom: none;
-  }
-}
-
-.workflow-step .workflow-step-index {
-  color: var(--muted);
-  font-family: var(--font-jetbrains-mono), ui-monospace, monospace;
-  font-size: 0.78rem;
-  font-weight: 680;
-  letter-spacing: 0.06em;
-}
-
-.workflow-step h3 {
-  font-size: 1.05rem;
-  line-height: 1.2;
-  letter-spacing: -0.01em;
-}
-
-.workflow-step p {
-  color: var(--muted);
-  font-size: 0.93rem;
-  line-height: 1.55;
-}
-
-.workflow-step p code {
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  padding: 1px 6px;
-  font-size: 0.92em;
-  color: var(--ink);
-}
-
-/* Evidence panel: terminal block + provenance caption */
-.evidence-caption {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  color: var(--muted);
-  font-size: 0.84rem;
-}
-
-.evidence-caption strong {
-  color: var(--ink);
-  font-weight: 720;
-}
-
 /* Inline launch-fact note on homepage (small, demoted) */
 .launch-inline {
   display: flex;
@@ -4562,26 +4501,6 @@ code {
   border-bottom: none;
 }
 
-/* WEB-0021 — hero-proof: action -> receipt stacked composition. Rows instead
-   of columns so each item spans full width. */
-.hero-proof {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: clamp(20px, 3.5vw, 40px);
-  align-items: start;
-}
-
-.hero-proof-action,
-.hero-proof-receipt {
-  display: flex;
-  min-width: 0;
-}
-
-.hero-proof-action .terminal-window,
-.hero-proof-receipt .evidence-frame {
-  width: 100%;
-}
-
 /* WEB-0021 — evidence frame: code-native wrapper for a real captured product
    screenshot. One structural border, raised surface, compact metadata row
    with the real captured URL/host as real text (DESIGN.md "Evidence frame").
@@ -4661,23 +4580,6 @@ code {
   font-weight: 620;
 }
 
-.hero-section--stacked .hero-visual,
-.hero-section--stacked .hero-visual-frame {
-  width: 100%;
-  max-width: none;
-}
-
-/* Match button-secondary height/padding so the release pill aligns with CTAs. */
-.hero-section--stacked .hero-actions--with-release .hero-launch-line {
-  margin-top: 0;
-  box-sizing: border-box;
-  min-height: 46px;
-  padding: 12px 18px;
-  font-size: 0.9rem;
-  font-weight: 640;
-  gap: 10px;
-}
-
 .hero-launch-line strong {
   color: var(--ink-primary);
   font-weight: 720;
@@ -4736,6 +4638,26 @@ code {
   gap: 16px;
 }
 
+.install-command-guidance {
+  margin: 0;
+  max-width: 68ch;
+  color: var(--ink-muted);
+  font-size: 0.84rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+}
+
+.install-command-guidance code {
+  color: var(--ink-primary);
+  font-size: 0.95em;
+  font-weight: 650;
+}
+
+.install-command-guidance .inline-link {
+  font-weight: 650;
+}
+
 .install-command-copy {
   display: inline-flex;
   min-height: 44px;
@@ -4786,35 +4708,6 @@ code {
   background: oklch(1 0 0 / 0.06);
 }
 
-/* Problem-and-stakes cards join the existing shared card-grid language
-   (see .evidence-map/.boundary-grid/.trust-grid/.doc-grid/.pricing-grid
-   selector groups above) rather than inventing a new visual style. */
-.problem-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-  gap: 16px;
-}
-
-.problem-grid article {
-  border: 1px solid var(--rule);
-  border-radius: var(--radius-panel);
-  background: var(--canvas);
-  padding: var(--card-pad);
-  display: grid;
-  gap: 10px;
-}
-
-.problem-grid h3 {
-  font-size: 1.1rem;
-  line-height: 1.25;
-}
-
-.problem-grid p {
-  color: var(--ink-muted);
-  line-height: 1.6;
-  text-wrap: pretty;
-}
-
 /* "What a scan produces" preview grid: a plain label above each real
    artifact preview — never an extra card wrapper around the already-bordered
    evidence-frame/terminal-window beneath it (no nested cards). */
@@ -4848,8 +4741,7 @@ code {
   letter-spacing: -0.01em;
 }
 
-/* Pillar grid — four capability cards (Track/Assess/Prove/Ask) in a 2×2
-   layout matching the problem-grid card treatment. */
+/* Pillar grid: four review question cards in a 2 x 2 layout. */
 .pillar-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -4885,35 +4777,6 @@ code {
   color: var(--ink-muted);
   line-height: 1.6;
   text-wrap: pretty;
-}
-
-.pillar-caveat {
-  font-size: 0.85rem;
-  color: var(--ink-muted);
-  background: var(--surface-raised);
-  border-radius: var(--radius-control);
-  padding: 8px 10px;
-}
-
-.pillar-capabilities {
-  list-style: none;
-  padding: 0;
-  display: grid;
-  gap: 4px;
-  font-size: 0.88rem;
-  color: var(--ink-muted);
-}
-
-.pillar-capabilities li {
-  padding-left: 14px;
-  position: relative;
-}
-
-.pillar-capabilities li::before {
-  content: "·";
-  position: absolute;
-  left: 2px;
-  color: var(--brand);
 }
 
 /* Audience routing: a ruled list (feature-row's visual language), not
@@ -4977,28 +4840,56 @@ code {
   }
 }
 
-/* Mobile install-first hero order (DoD-2): the compact launch-state line,
-   Install, and "See how it works" already come before the action -> receipt
-   proof visual in document order (sections 2 and 3), and before the quiet
-   Docs link within the hero itself, in every viewport — this query only
-   trims the vertical footprint so Install stays inside the first screen at
-   320-375px. Implemented in CSS, not by rendering different DOM. */
+/* Phone and narrow tablet hero order: copy, example card, install command,
+   release line. The card sits below the copy on a phone and directly before
+   the install command. */
+@media (max-width: 900px) {
+  .hero-section--review {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      "copy"
+      "example"
+      "install"
+      "release";
+    row-gap: clamp(12px, 2.2vw, 18px);
+  }
+
+  .hero-section--review .hero-example {
+    align-self: start;
+  }
+
+  .hero-section--review .hero-example .change-example-summary {
+    display: grid;
+    height: auto;
+  }
+
+  .hero-section--review .hero-example .change-example-summary-link {
+    width: fit-content;
+    border-top: 0;
+    padding-top: 0;
+  }
+
+  .hero-section--review .hero-install {
+    max-width: none;
+  }
+}
+
+/* Mobile install-first hero footprint at 320-375px. */
 @media (max-width: 768px) {
   .hero-section {
     padding-block: clamp(6px, 1.4vw, 12px) clamp(14px, 2.8vw, 25px);
+  }
+
+  .hero-section--review .hero-actions {
+    margin-top: 16px;
   }
 
   .page-hero.compact {
     padding-block: clamp(6px, 1.4vw, 12px) clamp(14px, 2.8vw, 25px);
   }
 
-  /* The homepage h1 carries the long adjudicated headline ("Understand code
-     change risk before it ships. Runs locally on your code.") — at the
-     shared .page-hero clamp this wrapped to 5-7 lines and ~274-320px tall
-     at 320-375px widths, alone accounting for most of the vertical space
-     that pushed the Install CTA off-screen. This tighter clamp keeps the
-     headline legible (never smaller than ~1.7rem/~27px) while cutting it to
-     3-4 lines on real phone widths. */
+  /* Keep the review headline legible and compact on phone widths so the
+     first screen retains the card facts. */
   .hero-copy h1 {
     font-size: clamp(1.7rem, 10vw, 2.75rem);
     line-height: 1.05;
@@ -5828,6 +5719,146 @@ a.web-text-accent {
   gap: 2px 10px;
 }
 
+/* 0667 homepage change schematic: a server-rendered, non-interactive plate
+   inside the example card, shown on wide layouts only so phone first screens
+   keep the compact text facts. All colours come from theme tokens. */
+.change-example-diagram {
+  display: none;
+}
+
+.change-diagram {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.change-diagram-guide {
+  fill: none;
+  stroke: var(--rule);
+  stroke-width: 1;
+  stroke-dasharray: 2 5;
+  opacity: 0.55;
+}
+
+.change-diagram-guide--axis {
+  stroke-dasharray: none;
+  opacity: 0.45;
+}
+
+.change-diagram-edge {
+  fill: none;
+  stroke: var(--ink-muted);
+  stroke-width: 1.25;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.8;
+}
+
+.change-diagram-edge--added {
+  stroke: var(--evidence);
+  stroke-width: 1.75;
+  opacity: 1;
+}
+
+.change-diagram-arrowhead {
+  fill: var(--ink-muted);
+  opacity: 0.9;
+}
+
+.change-diagram-arrowhead--added {
+  fill: var(--evidence);
+  opacity: 1;
+}
+
+.change-diagram-node-rect {
+  fill: var(--canvas);
+  stroke: var(--rule);
+  stroke-width: 1;
+}
+
+.change-diagram-node-role {
+  fill: var(--ink-muted);
+  font-family: var(--font-archivo), ui-sans-serif, system-ui, sans-serif;
+  font-size: 8.5px;
+  font-weight: 650;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.change-diagram-node-dir {
+  fill: var(--ink-muted);
+  font-family: var(--font-jetbrains-mono), ui-monospace, monospace;
+  font-size: 9.5px;
+}
+
+.change-diagram-node-name {
+  fill: var(--ink-primary);
+  font-family: var(--font-jetbrains-mono), ui-monospace, monospace;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.change-diagram-node--edited .change-diagram-node-rect {
+  fill: var(--surface-strong);
+  stroke: var(--brand-strong);
+  stroke-width: 1.5;
+}
+
+.change-diagram-node--edited .change-diagram-node-role,
+.change-diagram-node--edited .change-diagram-node-dir,
+.change-diagram-node--edited .change-diagram-node-name {
+  fill: var(--brand-strong);
+}
+
+.change-diagram-node--edited .change-diagram-node-name {
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.change-diagram-added-marker circle {
+  fill: var(--evidence-soft);
+  stroke: var(--evidence);
+  stroke-width: 1.25;
+}
+
+.change-diagram-added-marker path {
+  fill: none;
+  stroke: var(--evidence);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+}
+
+.change-diagram-added-label {
+  fill: var(--ink-primary);
+  font-family: var(--font-jetbrains-mono), ui-monospace, monospace;
+  font-size: 8.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+
+@media (min-width: 901px) {
+  .hero-section--review .hero-example {
+    grid-template-rows: minmax(0, 1fr);
+  }
+
+  .hero-section--review .hero-example .change-example-summary {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  .change-example-diagram {
+    display: grid;
+    min-height: 0;
+    flex: 1 1 auto;
+    align-items: center;
+    margin: 2px 0;
+    border-top: 1px solid var(--rule);
+    border-bottom: 1px solid var(--rule);
+    padding-block: 8px;
+  }
+}
+
 .change-example-summary-link {
   display: inline-flex;
   min-height: var(--control-min);
@@ -6061,5 +6092,9 @@ a.web-text-accent {
 @media print {
   .change-example-path > .change-example-path-panel {
     display: grid !important;
+  }
+
+  .change-example-diagram {
+    display: none !important;
   }
 }

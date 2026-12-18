@@ -112,8 +112,7 @@ test("0636 strict interactive theme keyboard and responsive images", async ({ pa
   await expect(root).toHaveCSS("color-scheme", "dark");
   const pictures = page.locator(".evidence-frame picture");
   const pictureCount = await pictures.count();
-  // Protected Preview uses the smoke suite from main. Check both approved
-  // layouts during the transition, including the two shared dashboard images.
+  // The recorded example replaces the hotspots screenshot in this layout.
   const example = page.locator("#hero .hero-example .change-example-summary");
   const sources = await pictures.locator("img").evaluateAll((images) =>
     images.map((image) => image.getAttribute("src")).sort(),
@@ -122,17 +121,13 @@ test("0636 strict interactive theme keyboard and responsive images", async ({ pa
     "/product/dashboard-change-evidence.webp",
     "/product/dashboard-dependency-changes.webp",
   ];
-  if ((await example.count()) === 0) {
-    expected.push("/product/dashboard-hotspots.webp");
-  } else {
-    await expect(example).toHaveCount(1);
-    await expect(example).toBeVisible();
-    await expect(example.getByRole("heading", { name: "Adding an optional invoice discount" })).toBeVisible();
-    await expect(example.locator(".change-example-summary-grid")).toContainText("src/invoice.ts");
-    const review = example.getByRole("link", { name: "Open the full change review" });
-    await expect(review).toBeVisible();
-    await expect(review).toHaveAttribute("href", "/docs/change-review");
-  }
+  await expect(example).toHaveCount(1);
+  await expect(example).toBeVisible();
+  await expect(example.getByRole("heading", { name: "Adding an optional invoice discount" })).toBeVisible();
+  await expect(example.locator(".change-example-summary-grid")).toContainText("src/invoice.ts");
+  const review = example.getByRole("link", { name: "Open the full change review" });
+  await expect(review).toBeVisible();
+  await expect(review).toHaveAttribute("href", "/docs/change-review");
   expect(pictureCount).toBe(expected.length);
   expect(sources).toEqual(expected);
   for (let index = 0; index < pictureCount; index += 1) {

@@ -24,7 +24,7 @@ export async function readInvoiceCardContent(root, receipt) {
     const isHome = route === "/";
     const metadata = page.split("export const metadata: Metadata = {")[1];
     const title = isHome
-      ? page.match(/<h1>\s*([^<]+?)\s*<\/h1>/)?.[1].replace(/\s+/g, " ")
+      ? page.match(/<h1\b[^>]*>\s*([^<]+?)\s*<\/h1>/)?.[1].replace(/\s+/g, " ")
       : metadata?.match(/^  title:\s*(?:\{\s*absolute:\s*)?"([^"]+)"/m)?.[1];
     const description = descriptions?.match(new RegExp(String.raw`^  ${descriptionKey}:\s*"([^"]+)"`, "m"))?.[1];
     if (!title || !description) throw new Error(`Missing literal card title or description for ${route}`);

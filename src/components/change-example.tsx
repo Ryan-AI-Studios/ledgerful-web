@@ -6,6 +6,192 @@ import type {
 
 export type ChangeExampleHeadingLevel = 2 | 3 | 4 | 5 | 6;
 
+type ChangeDiagramNodeRole = "caller" | "edited" | "target";
+
+type ChangeDiagramNode = {
+  path: string;
+  directory: string;
+  name: string;
+  role: ChangeDiagramNodeRole;
+};
+
+export type ChangeExampleDiagramModel = {
+  callers: ChangeDiagramNode[];
+  edited: ChangeDiagramNode;
+  added: ChangeDiagramNode;
+  addedClass: string;
+};
+
+function splitChangePath(path: string): { directory: string; name: string } {
+  const slash = path.lastIndexOf("/");
+  if (slash < 0) return { directory: "", name: path };
+  return { directory: path.slice(0, slash + 1), name: path.slice(slash + 1) };
+}
+
+function diagramNode(path: string, role: ChangeDiagramNodeRole): ChangeDiagramNode {
+  return { path, role, ...splitChangePath(path) };
+}
+
+/**
+ * Build the homepage change schematic only when the recorded edited file,
+ * two callers and one added dependency are all available and agree with each
+ * other: the added edge must leave the edited file, and the four paths must
+ * be distinct so the diagram never has to invent a node, merge a label or
+ * imply a relationship the capture did not record.
+ */
+export function buildChangeExampleDiagram(
+  example: ChangeExample,
+): ChangeExampleDiagramModel | null {
+  if (
+    example.editedFiles.state !== "available" ||
+    example.callers.state !== "available" ||
+    example.addedDependency.state !== "available"
+  ) {
+    return null;
+  }
+
+  const editedFile =
+    example.editedFiles.value.find((file) => file.role === "Edited file") ??
+    example.editedFiles.value[0] ??
+    null;
+  if (!editedFile || editedFile.path.length === 0) return null;
+
+  const callerPaths = example.callers.value.map((caller) => caller.path);
+  if (callerPaths.length !== 2 || callerPaths.some((path) => path.length === 0)) {
+    return null;
+  }
+
+  const dependency = example.addedDependency.value;
+  if (dependency.className !== "added" || dependency.to.length === 0) return null;
+  if (dependency.from !== editedFile.path) return null;
+
+  const distinctPaths = new Set([editedFile.path, dependency.to, ...callerPaths]);
+  if (distinctPaths.size !== 4) return null;
+
+  const nodes = [editedFile.path, dependency.to, ...callerPaths].map((path) =>
+    splitChangePath(path),
+  );
+  if (nodes.some((node) => node.name.length === 0)) return null;
+
+  return {
+    callers: callerPaths.map((path) => diagramNode(path, "caller")),
+    edited: diagramNode(editedFile.path, "edited"),
+    added: diagramNode(dependency.to, "target"),
+    addedClass: dependency.className,
+  };
+}
+
+function ChangeExampleDiagram({ model }: { model: ChangeExampleDiagramModel }) {
+  const nodes = [
+    { node: model.callers[0], x: 1, y: 22, width: 146 },
+    { node: model.callers[1], x: 1, y: 150, width: 146 },
+    { node: model.edited, x: 187, y: 86, width: 148 },
+    { node: model.added, x: 373, y: 86, width: 146 },
+  ];
+  const labels = { caller: "Caller", edited: "Edited file", target: "Dependency" };
+
+  return (
+    <div className="change-example-diagram" aria-hidden="true">
+      <svg
+        className="change-diagram"
+        viewBox="0 0 520 236"
+        role="presentation"
+        focusable="false"
+        aria-hidden="true"
+        preserveAspectRatio="xMidYMid meet"
+      >
+        <g className="change-diagram-guides">
+          <line className="change-diagram-guide" x1="74" y1="8" x2="74" y2="228" />
+          <line className="change-diagram-guide" x1="261" y1="8" x2="261" y2="228" />
+          <line className="change-diagram-guide" x1="446" y1="8" x2="446" y2="228" />
+          <line
+            className="change-diagram-guide change-diagram-guide--axis"
+            x1="0"
+            y1="112"
+            x2="520"
+            y2="112"
+          />
+        </g>
+
+        <g className="change-diagram-edges">
+          <path
+            className="change-diagram-edge change-diagram-edge--caller"
+            d="M 147 48 H 163 Q 167 48 167 52 V 99 Q 167 103 171 103 H 179"
+          />
+          <path
+            className="change-diagram-edge change-diagram-edge--caller"
+            d="M 147 176 H 163 Q 167 176 167 172 V 125 Q 167 121 171 121 H 179"
+          />
+          <path
+            className="change-diagram-edge change-diagram-edge--added"
+            d="M 335 112 H 365"
+          />
+        </g>
+
+        <g className="change-diagram-arrowheads">
+          <path
+            className="change-diagram-arrowhead change-diagram-arrowhead--caller"
+            d="M 187 103 L 179 99 L 179 107 Z"
+          />
+          <path
+            className="change-diagram-arrowhead change-diagram-arrowhead--caller"
+            d="M 187 121 L 179 117 L 179 125 Z"
+          />
+          <path
+            className="change-diagram-arrowhead change-diagram-arrowhead--added"
+            d="M 373 112 L 365 108 L 365 116 Z"
+          />
+        </g>
+
+        <g className="change-diagram-added-marker">
+          <circle cx="354" cy="112" r="8.5" />
+          <path d="M 350.5 112 H 357.5 M 354 108.5 V 115.5" />
+        </g>
+        <text
+          className="change-diagram-added-label"
+          x="354"
+          y="133"
+          textAnchor="middle"
+        >
+          {model.addedClass}
+        </text>
+
+        {nodes.map(({ node, x, y, width }) => (
+          <g
+            className={`change-diagram-node change-diagram-node--${node.role}`}
+            key={node.path}
+          >
+            <rect
+              className="change-diagram-node-rect"
+              x={x}
+              y={y}
+              width={width}
+              height="52"
+              rx="6"
+            />
+            <text className="change-diagram-node-role" x={x + 12} y={y + 16}>
+              {labels[node.role]}
+            </text>
+            {node.directory ? (
+              <text
+                className="change-diagram-node-dir"
+                x={x + width - 12}
+                y={y + 16}
+                textAnchor="end"
+              >
+                {node.directory}
+              </text>
+            ) : null}
+            <text className="change-diagram-node-name" x={x + 12} y={y + 37}>
+              {node.name}
+            </text>
+          </g>
+        ))}
+      </svg>
+    </div>
+  );
+}
+
 function Unavailable({ label, reason }: { label: string; reason: string }) {
   return (
     <p className="change-example-unavailable">
@@ -28,17 +214,22 @@ export function ChangeExampleSummary({
   example,
   headingLevel = 2,
   heading = "Example change at a glance",
+  label,
   linkHref = "/docs/change-review",
   linkLabel = "Open the full change review",
+  showDiagram = false,
 }: {
   example: ChangeExample;
   headingLevel?: ChangeExampleHeadingLevel;
   heading?: string;
+  label?: string;
   linkHref?: string;
   linkLabel?: string;
+  showDiagram?: boolean;
 }) {
   const HeadingTag = `h${headingLevel}` as "h2" | "h3" | "h4" | "h5" | "h6";
   const headingId = `change-example-summary-title-${headingLevel}`;
+  const diagram = showDiagram ? buildChangeExampleDiagram(example) : null;
   const editedFile =
     example.editedFiles.state === "available"
       ? example.editedFiles.value.find((file) => file.role === "Edited file") ??
@@ -53,9 +244,11 @@ export function ChangeExampleSummary({
 
   return (
     <section className="change-example-summary" aria-labelledby={headingId}>
+      {label ? <p className="hero-visual-label change-example-summary-label">{label}</p> : null}
       <HeadingTag id={headingId} className="change-example-summary-title">
         {heading}
       </HeadingTag>
+      {diagram ? <ChangeExampleDiagram model={diagram} /> : null}
       <dl className="change-example-summary-grid">
         <div>
           <dt>Edited file</dt>

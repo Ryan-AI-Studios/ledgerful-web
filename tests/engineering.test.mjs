@@ -474,6 +474,94 @@ test("validation rejects each malformed article with its slug and field", () => 
   );
 });
 
+test("every validation rule rejects its own malformed input", () => {
+  const slug = testArticle.slug;
+  const article = (overrides) => [makeTestArticle(overrides)];
+  const body = (block) => article({ body: [block] });
+  const figure = {
+    type: "figure",
+    src: "/evidence/test.png",
+    alt: "Test alternative",
+    width: 10,
+    height: 10,
+    caption: "Test caption",
+  };
+  const table = { type: "table", caption: "T", columns: ["A", "B"], rows: [["1", "2"]] };
+  assert.doesNotThrow(() => validateEngineeringArticles(body(figure)));
+  assert.doesNotThrow(() => validateEngineeringArticles(body(table)));
+
+  assert.throws(() => validateEngineeringArticles(null), /list must be an array/);
+  assert.throws(() => validateEngineeringArticles([null]), /"#0": slug article must be an object/);
+
+  for (const [articles, message] of [
+    [article({ title: " " }), "title is missing"],
+    [article({ summary: " " }), "summary is missing"],
+    [article({ author: " " }), "author is missing"],
+    [article({ disclosure: " " }), "disclosure is missing"],
+    [article({ corrections: "none" }), "corrections must be an array"],
+    [article({ corrections: [null] }), "corrections[0] must be an object"],
+    [
+      article({ corrections: [{ date: "2026-12-32", text: "T" }] }),
+      "corrections[0].date must be a real calendar date",
+    ],
+    [article({ evidence: [null] }), "evidence[0] must be an object"],
+    [
+      article({ evidence: [{ label: " ", url: "https://example.com/" }] }),
+      "evidence[0].label is missing",
+    ],
+    [article({ relatedGuides: "/trust" }), "relatedGuides must be an array"],
+    [article({ body: "text" }), "body must not be empty"],
+    [body(null), "body[0] must be an object"],
+    [body({ type: "heading", anchor: "", text: "T" }), "body[0].anchor is missing"],
+    [body({ type: "heading", anchor: "a", text: " " }), "body[0].text is missing"],
+    [body({ type: "paragraph", text: " " }), "body[0].text is missing"],
+    [body({ type: "list", items: "T" }), "body[0].items must be an array"],
+    [
+      body({ type: "code", code: "a", caption: " " }),
+      "body[0].caption must hold text when it is given",
+    ],
+    [body({ ...table, caption: " " }), "body[0].caption is missing"],
+    [body({ ...table, columns: "AB" }), "body[0].columns must be an array"],
+    [body({ ...table, columns: ["A", " "] }), "body[0].columns must name every column"],
+    [body({ ...table, rows: "12" }), "body[0].rows must be an array"],
+    [body({ ...table, rows: ["12"] }), "body[0].rows must have one cell for each column"],
+    [body({ ...figure, width: 0 }), "body[0].width must be a positive number"],
+    [body({ ...figure, width: Infinity }), "body[0].width must be a positive number"],
+    [body({ ...figure, height: "10" }), "body[0].height must be a positive number"],
+    [body({ ...figure, caption: " " }), "body[0].caption is missing"],
+    ...[
+      "",
+      "javascript:alert(1)",
+      "http://example.com/a.png",
+      "https://example.com/a.png",
+      "//example.com/a.png",
+      "/evidence/../a.png",
+    ].map((src) => [body({ ...figure, src }), "body[0].src must be a path on this site"]),
+    [body({ type: "video" }), "body[0].type is not a known block type"],
+  ]) {
+    assert.throws(
+      () => validateEngineeringArticles(articles),
+      (error) => {
+        assert.ok(
+          error.message.startsWith(`engineering article "${slug}": ${message}`),
+          `expected "${message}", got "${error.message}"`,
+        );
+        return true;
+      },
+    );
+  }
+
+  for (const reserved of [
+    "evidence",
+    "related-guides",
+    "corrections",
+    "engineering-reports",
+    "published-reports",
+  ]) {
+    assertValidationError(article({ slug: reserved }), reserved, /slug is used by the page/);
+  }
+});
+
 function escapingArticle() {
   return makeTestArticle({
     title: 'A & B <tag> "double" \'single\' \u0001',
@@ -839,6 +927,32 @@ test("state check: zero approved articles passes and each public leak fails", ()
     zeroState({ feedXml: "<rss></rss>" }),
   );
   assert.ok(unexpectedFeed.some((error) => error.includes("feed exists")));
+
+  const unquotedLink = checkEngineeringState(
+    zeroState({
+      pages: new Map([["/", "<html><a href=/engineering>Engineering</a></html>"]]),
+    }),
+  );
+  assert.ok(unquotedLink.some((error) => error.includes("links to /engineering")));
+
+  for (const name of [
+    "public/engineering/index.html",
+    "public/engineering/feed.xml",
+    "public/engineering.html",
+  ]) {
+    const publicFile = checkEngineeringState(
+      zeroState({ builtFiles: new Map([[name, "text"]]) }),
+    );
+    assert.deepEqual(publicFile, [
+      `${name} is served with no approved engineering article`,
+    ]);
+  }
+  assert.deepEqual(
+    checkEngineeringState(
+      zeroState({ builtFiles: new Map([["public/engineering-logo.png", "x"]]) }),
+    ),
+    [],
+  );
 });
 
 test("state check: one or more articles require matching index, articles, feed and sitemap", () => {
@@ -979,6 +1093,45 @@ test("state check: one or more articles require matching index, articles, feed a
     nonEmptyState(one, { pages: indexWithExtraLink }),
   );
   assert.ok(extraLink.some((error) => error.includes("links to unlisted article")));
+
+  const homeLinks = (href) =>
+    nonEmptyState(one, {
+      pages: new Map([...base.pages, ["/", `<html><a href="${href}">Link</a></html>`]]),
+    });
+  for (const href of [
+    "/engineering",
+    "/engineering/",
+    "/engineering/feed.xml",
+    `/engineering/${testArticle.slug}#evidence`,
+  ]) {
+    assert.deepEqual(checkEngineeringState(homeLinks(href)), [], href);
+  }
+  assert.deepEqual(checkEngineeringState(homeLinks("/engineering/stale")), [
+    "built HTML / links to unlisted /engineering/stale",
+  ]);
+
+  const shownImage = makeTestArticle({
+    body: [
+      {
+        type: "figure",
+        src: "/engineering/chart.png",
+        alt: "Test alternative",
+        width: 10,
+        height: 10,
+        caption: "Test caption",
+      },
+    ],
+  });
+  const publicImages = (names) =>
+    nonEmptyState([shownImage], { builtFiles: new Map(names.map((name) => [name, "x"])) });
+  assert.deepEqual(
+    checkEngineeringState(publicImages(["public/engineering/chart.png"])),
+    [],
+  );
+  assert.deepEqual(
+    checkEngineeringState(publicImages(["public/engineering/draft.html"])),
+    ["public/engineering/draft.html is served but no approved article shows it"],
+  );
 
   const missingFeed = checkEngineeringState(nonEmptyState(one, { feedXml: null }));
   assert.ok(missingFeed.some((error) => error.includes("feed") && error.includes("missing")));

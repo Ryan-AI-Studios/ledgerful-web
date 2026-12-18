@@ -196,17 +196,17 @@ export default function Home() {
           an export packages evidence for offline review.
         </SectionHeading>
         <div className="produces-grid">
-          <article>
+          <article className="produces-wide">
             <h3>Change Evidence</h3>
             <ChangeEvidencePreview />
+          </article>
+          <article className="produces-wide">
+            <h3>Dependency changes</h3>
+            <DependencyChangesPreview />
           </article>
           <article>
             <h3>Verification and test results</h3>
             <ArtifactPreview id="verificationPlan" />
-          </article>
-          <article>
-            <h3>Dependency changes</h3>
-            <DependencyChangesPreview />
           </article>
           <article>
             <h3>Evidence export · July 2026 sample</h3>

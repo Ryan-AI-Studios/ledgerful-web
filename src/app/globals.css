@@ -4830,7 +4830,7 @@ code {
   }
 }
 
-.produces-grid > article:first-child {
+.produces-grid > .produces-wide {
   grid-column: 1 / -1;
 }
 

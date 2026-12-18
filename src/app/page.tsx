@@ -155,10 +155,11 @@ export default function Home() {
             label="Sample invoice service, recorded run"
             linkHref="/docs/change-review"
             linkLabel="Open the full change review"
+            showDiagram
           />
         </div>
         <div className="hero-install">
-          <InstallCommand />
+          <InstallCommand showToolchainGuidance />
         </div>
         <div className="hero-release">
           <div className="hero-launch-line">

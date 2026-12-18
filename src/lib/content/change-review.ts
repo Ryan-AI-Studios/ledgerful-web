@@ -143,7 +143,6 @@ const addedItem = comparison.items[0];
 export const changeReviewDependencies = {
   heading: "What changed in the dependencies",
   intro: `Ledgerful compared resolved file-to-file calls before and after the edit. It reports ${comparison.counts.added} added dependency edge, ${comparison.counts.unchanged} unchanged resolved relationships and ${comparison.counts.removed} removed.`,
-  counts: comparison.counts,
   addedEdge: {
     from: addedItem.srcPath,
     to: addedItem.dstPath,
@@ -156,7 +155,9 @@ export const changeReviewDependencies = {
 };
 
 const dryRun = invoiceCapture.verification.dryRun;
-const dryRunRecordedSteps = dryRun.steps.filter((step) => step.status !== "planned").length;
+const dryRunUnexecuted =
+  dryRun.executed === false && dryRun.steps.every((step) => step.status === "planned");
+const executedExitZero = verifyExecuted.steps.filter((step) => step.exitCode === 0).length;
 const assurance = verifyExecuted.executionAssurance;
 const selectionSteps = verifyExecuted.selectionEvidence.steps;
 const unknownKindCommands = selectionSteps
@@ -165,45 +166,12 @@ const unknownKindCommands = selectionSteps
 
 export const changeReviewChecks = {
   heading: "What actually ran",
-  intro: `The executed attempt recorded ${verifyExecuted.steps.length} commands with exit code 0. Next to it, the dry run planned ${dryRun.plannedSteps} commands and executed none.`,
-  executedLabel: "Executed attempt",
-  tableLabel: "Executed verification commands",
+  intro: `The executed attempt recorded ${executedExitZero} commands with exit code 0. ${
+    dryRunUnexecuted
+      ? `The dry run planned ${dryRun.plannedSteps} commands and executed none.`
+      : "The dry run is unavailable."
+  } Some facts about the test run stay unknown.`,
   scope: `scope requested: ${verifyExecuted.scopeRequested}, scope executed: ${verifyExecuted.scopeExecuted}`,
-  steps: verifyExecuted.steps.map((step) => ({
-    command: step.command,
-    exitCode: step.exitCode,
-    status: step.status,
-    durationMs: step.durationMs,
-  })),
-  totals: {
-    planned: assurance.plannedSteps,
-    recorded: assurance.recordedSteps,
-    passed: assurance.passedSteps,
-    failed: assurance.failedSteps,
-  },
-  dryRun: {
-    label: "Dry run",
-    command: receiptCommand("verify-dry"),
-    executed: dryRun.executed,
-    plannedSteps: dryRun.plannedSteps,
-    recordedSteps: dryRunRecordedSteps,
-    summary: `executed: ${String(dryRun.executed)} · planned steps: ${dryRun.plannedSteps} · recorded command results: ${dryRunRecordedSteps}`,
-    capture: {
-      id: "dry-run",
-      file: "verify-dry.txt",
-      label: "Dry run command output",
-      output: `scope: full (pre-push uses --scope fast)
-
-Verification Steps:
-  • git diff --cached --check (timeout: 400s)
-  • git diff --check (timeout: 400s)
-  • npm run build (timeout: 400s)
-  • npm run test:ci (timeout: 400s)
-...
-Dry run mode: verification plan displayed above. No commands were executed.`,
-      caption: `Dry run output from ${captureVersion} on the sample invoice-service repo.`,
-    } satisfies ChangeReviewCapture,
-  },
   unknowns: {
     label: "What remains unknown",
     testCommandEvidence: assurance.testCommandEvidence,
@@ -286,7 +254,6 @@ export const changeReviewTry = {
 
 export const changeReviewCaptures: ChangeReviewCapture[] = [
   changeReviewImpact.capture,
-  changeReviewChecks.dryRun.capture,
   changeReviewChecks.unknowns.capture,
   changeReviewRecord.signaturesCapture,
   changeReviewRecord.chainCapture,

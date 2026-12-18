@@ -1,5 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import {
+  ChangeExampleCommands,
+  ChangeExamplePaths,
+  ChangeExampleSummary,
+} from "@/components/change-example";
 import { PageShell } from "@/components/page-shell";
 import { SectionHeading } from "@/components/section-heading";
 import { StatusPill } from "@/components/status-pill";
@@ -20,6 +25,16 @@ import {
   type ChangeReviewCapture,
 } from "@/lib/content/change-review";
 import { homeOgImage, pageDescriptions } from "@/lib/content/navigation";
+import { buildChangeExample } from "@/lib/change-example";
+import { readVerifyExecutedSha256 } from "@/lib/change-example-file";
+import invoiceCapture from "../../../../public/evidence/invoice-capture.json";
+import verifyExecuted from "../../../../public/evidence/verify-executed.json";
+
+const changeExample = buildChangeExample(
+  invoiceCapture,
+  verifyExecuted,
+  readVerifyExecutedSha256(),
+);
 
 export const metadata: Metadata = {
   title: { absolute: "Change review worked example | Ledgerful Docs" },
@@ -54,7 +69,6 @@ function Capture({ capture, command }: { capture: ChangeReviewCapture; command?:
 
 export default function DocsChangeReviewPage() {
   const dependencies = changeReviewDependencies;
-  const counts = dependencies.counts;
   const checks = changeReviewChecks;
   const unknowns = checks.unknowns;
   const record = changeReviewRecord;
@@ -77,6 +91,15 @@ export default function DocsChangeReviewPage() {
           </ul>
         </nav>
       </section>
+
+      <div className="content-band content-band--strip">
+        <ChangeExampleSummary
+          example={changeExample}
+          headingLevel={2}
+          linkHref="#impact"
+          linkLabel="Inspect each path"
+        />
+      </div>
 
       <section className="content-band" id="edit">
         <SectionHeading title={changeReviewEdit.heading}>{changeReviewEdit.intro}</SectionHeading>
@@ -106,6 +129,7 @@ export default function DocsChangeReviewPage() {
 
       <section className="content-band" id="impact">
         <SectionHeading title={changeReviewImpact.heading}>{changeReviewImpact.intro}</SectionHeading>
+        <ChangeExamplePaths example={changeExample} />
         <p className="web-section-heading-compact">
           <code>{changeReviewImpact.command}</code>
         </p>
@@ -168,19 +192,7 @@ export default function DocsChangeReviewPage() {
 
       <section className="content-band" id="dependencies">
         <SectionHeading title={dependencies.heading}>{dependencies.intro}</SectionHeading>
-        <ul className="web-doc-bullet-list">
-          <li>
-            <strong>Added:</strong> {counts.added} edge, <code>{dependencies.addedEdge.from}</code>{" "}
-            to <code>{dependencies.addedEdge.to}</code>.
-          </li>
-          <li>
-            <strong>Unchanged:</strong> {counts.unchanged} resolved relationships.
-          </li>
-          <li>
-            <strong>Removed:</strong> {counts.removed}.
-          </li>
-        </ul>
-        <div className="disclosure-notice u-space-top-20">
+        <div className="disclosure-notice">
           <p>{dependencies.note}</p>
         </div>
         <figure className="evidence-frame">
@@ -211,46 +223,8 @@ export default function DocsChangeReviewPage() {
 
       <section className="content-band" id="checks">
         <SectionHeading title={checks.heading}>{checks.intro}</SectionHeading>
-        <div className="produces-grid">
-          <article>
-            <h3 className="doc-subhead">{checks.executedLabel}</h3>
-            <div className="table-scroll-wrapper">
-              <table className="trust-table" aria-label={checks.tableLabel}>
-                <thead>
-                  <tr>
-                    <th scope="col">Command</th>
-                    <th scope="col">Exit code</th>
-                    <th scope="col">Status</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {checks.steps.map((step) => (
-                    <tr key={step.command}>
-                      <td>
-                        <code>{step.command}</code>
-                      </td>
-                      <td>
-                        <code>{step.exitCode}</code>
-                      </td>
-                      <td>{step.status}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            <p className="doc-caption">
-              {checks.scope}. {checks.totals.recorded} of {checks.totals.planned} planned steps
-              recorded; {checks.totals.passed} passed and {checks.totals.failed} failed.
-            </p>
-          </article>
-          <article>
-            <h3 className="doc-subhead">{checks.dryRun.label}</h3>
-            <p>
-              <code>{checks.dryRun.summary}</code>
-            </p>
-            <Capture capture={checks.dryRun.capture} command={checks.dryRun.command} />
-          </article>
-        </div>
+        <ChangeExampleCommands example={changeExample} />
+        <p className="doc-caption">{checks.scope}</p>
         <h3 className="doc-subhead">{unknowns.label}</h3>
         <div className="disclosure-notice">
           <p>

@@ -93,7 +93,7 @@ test("fixture copies match the capture digests byte for byte and keep LF", async
 });
 
 test("every displayed output line appears in order in its raw fixture copy", async () => {
-  assert.ok(changeReview.changeReviewCaptures.length >= 5);
+  assert.ok(changeReview.changeReviewCaptures.length >= 4);
   for (const capture of changeReview.changeReviewCaptures) {
     const fixturePath = path.join(rawDir, capture.file);
     const fixture = await readFile(fixturePath, "utf8");
@@ -220,7 +220,7 @@ test("quoted caller lines appear verbatim in the fixture sources", async () => {
   }
 });
 
-test("displayed commit ids, exit codes, edge, counts and unknowns match the capture files", async () => {
+test("displayed commit ids, edge and unknowns match the capture files", async () => {
   const prepare = JSON.parse(await readFile(path.join(rawDir, "prepare.json"), "utf8"));
   const edit = changeReview.changeReviewEdit;
   assert.equal(edit.parentOid, receipt.fixture.parent.oid);
@@ -236,17 +236,18 @@ test("displayed commit ids, exit codes, edge, counts and unknowns match the capt
     await readFile(path.join(rawDir, "verify-executed.json"), "utf8"),
   );
   const checks = changeReview.changeReviewChecks;
-  assert.equal(checks.steps.length, executed.steps.length);
-  assert.equal(checks.steps.length, 4);
-  for (let index = 0; index < executed.steps.length; index += 1) {
-    assert.equal(checks.steps[index].command, executed.steps[index].command);
-    assert.equal(checks.steps[index].exitCode, executed.steps[index].exitCode);
-    assert.equal(checks.steps[index].status, executed.steps[index].status);
-  }
+  assert.equal(executed.steps.length, 4);
   assert.deepEqual(
-    checks.steps.map((step) => [step.command, step.exitCode, step.status]),
+    executed.steps.map((step) => [step.command, step.exitCode, step.status]),
     receipt.verification.executed.steps.map((step) => [step.command, step.exitCode, step.status]),
   );
+  assert.equal(
+    checks.scope,
+    `scope requested: ${executed.scopeRequested}, scope executed: ${executed.scopeExecuted}`,
+  );
+  assert.ok(!checks.intro.includes("listed above"));
+  assert.ok(checks.intro.includes(`${executed.steps.length} commands with exit code 0`));
+  assert.ok(checks.intro.includes("executed none"));
 
   const assurance = executed.executionAssurance;
   assert.equal(checks.unknowns.testCommandEvidence, assurance.testCommandEvidence);
@@ -267,22 +268,22 @@ test("displayed commit ids, exit codes, edge, counts and unknowns match the capt
   const dryRun = JSON.parse(
     await readFile(path.join(rawDir, "verify-dry-run.json"), "utf8"),
   );
-  assert.equal(checks.dryRun.executed, dryRun.executed);
   assert.equal(dryRun.executed, false);
-  assert.equal(checks.dryRun.plannedSteps, dryRun.executionAssurance.plannedSteps);
-  assert.equal(checks.dryRun.recordedSteps, dryRun.executionAssurance.recordedSteps);
-  assert.equal(checks.dryRun.recordedSteps, 0);
+  assert.equal(dryRun.executionAssurance.recordedSteps, 0);
+  assert.equal(dryRun.executionAssurance.plannedSteps, receipt.verification.dryRun.plannedSteps);
   assert.ok(dryRun.steps.every((step) => step.status === "planned"));
 
   const compare = JSON.parse(
     await readFile(path.join(rawDir, "baseline-compare.json"), "utf8"),
   );
   const dependencies = changeReview.changeReviewDependencies;
-  assert.deepEqual(dependencies.counts, compare.counts);
-  assert.deepEqual(dependencies.counts, receipt.comparison.counts);
-  assert.equal(dependencies.counts.added, 1);
-  assert.equal(dependencies.counts.removed, 0);
-  assert.equal(dependencies.counts.unchanged, 4);
+  assert.deepEqual(receipt.comparison.counts, compare.counts);
+  assert.deepEqual(
+    [compare.counts.added, compare.counts.unchanged, compare.counts.removed],
+    [1, 4, 0],
+  );
+  assert.ok(dependencies.intro.includes(`${compare.counts.added} added`));
+  assert.ok(dependencies.intro.includes(`${compare.counts.unchanged} unchanged`));
   assert.equal(compare.items.length, 1);
   assert.equal(dependencies.addedEdge.from, compare.items[0].edgeKey.srcPath);
   assert.equal(dependencies.addedEdge.to, compare.items[0].edgeKey.dstPath);

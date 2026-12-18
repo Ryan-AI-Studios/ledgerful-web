@@ -1,0 +1,14 @@
+$ ledgerful ledger search "processing fee"
+[exit 0]
+--- stdout
+
+1 matching entries for 'processing fee':
+
++----------+----------------+----------+---------------+----------+----------------------------------------+
+| ID       | Committed      | Category | Entity        | Change   | Summary                                |
++==========================================================================================================+
+| 1f48d7e6 | 2026-12-18     | Feature  | src/refund.rs | ~ Modify | Keep the processing fee out of refunds |
+|          | 13:04          |          |               |          |                                        |
++----------+----------------+----------+---------------+----------+----------------------------------------+
+
+--- stderr

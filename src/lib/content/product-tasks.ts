@@ -64,16 +64,16 @@ export const productGroups: ProductGroup[] = [
     entries: [
       {
         id: "search-index",
-        task: "Search the local index",
-        topic: "MCP setup",
+        task: "Find code by name, words or pattern",
+        topic: "Code search",
         summary: { kind: "tool", name: "search" },
-        commands: [],
+        commands: ['ledgerful search <name>', 'ledgerful search --regex "<pattern>"'],
         note: {
           text: "To search the signed provenance records alone, see Remember.",
-          basis: "docs-pages.ts mcpTools: ledger_search description (Search the signed ledger for provenance records)",
+          basis: "docs-pages.ts mcpTools: ledger_search description (Search the recorded decisions in the signed ledger, not the code.)",
         },
         links: [
-          { href: "/docs/mcp", label: "Open the MCP guide" },
+          { href: "/docs/search", label: "Open the code search guide" },
           { href: "#remember", label: "Search signed records" },
         ],
         capabilityIds: [],
@@ -235,9 +235,10 @@ export const productGroups: ProductGroup[] = [
         task: "Search signed records",
         topic: "MCP setup",
         summary: { kind: "tool", name: "ledger_search" },
-        commands: [],
+        commands: ['ledgerful ledger search "<words>"'],
         links: [
           { href: "/docs/mcp", label: "Open the MCP guide" },
+          { href: "/docs/search#decisions", label: "Read how code and ledger search differ" },
           { href: "#explore", label: "Search the local index" },
         ],
         capabilityIds: [],

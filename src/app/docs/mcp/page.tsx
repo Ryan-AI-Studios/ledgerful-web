@@ -150,6 +150,10 @@ ledgerful mcp`}</code>
             </tbody>
           </table>
         </div>
+        <p className="u-space-top-20">
+          The <Link href="/docs/search" className="inline-link">code search guide</Link>{" "}
+          explains code search and ledger search with examples.
+        </p>
       </section>
 
       {/* ── Doc nav ───────────────────────────────────────────── */}

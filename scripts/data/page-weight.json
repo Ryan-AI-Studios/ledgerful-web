@@ -1,0 +1,11 @@
+{
+  "compression": "gzip-9",
+  "unit": "bytes",
+  "pages": [
+    { "route": "/", "limitBytes": null },
+    { "route": "/docs", "limitBytes": null },
+    { "route": "/install", "limitBytes": null },
+    { "route": "/architecture", "limitBytes": null },
+    { "route": "/docs/change-review", "limitBytes": null }
+  ]
+}

@@ -280,6 +280,12 @@ export default function DocsChangeReviewPage() {
           ))}
         </ol>
         <h3 className="doc-subhead">Prerequisites and limits</h3>
+        <p>
+          <Link href="/install" className="inline-link">
+            Install Ledgerful
+          </Link>{" "}
+          for platform packages, prebuilt binaries and verification steps.
+        </p>
         <ul className="web-doc-bullet-list">
           {tryIt.limits.map((limit, index) => (
             <li key={index}>{limit}</li>

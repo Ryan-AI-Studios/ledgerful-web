@@ -11,6 +11,12 @@ on:
     - cron: "27 10 * * 1-5"
       timezone: America/New_York
   workflow_dispatch:
+    inputs:
+      measure_baseline:
+        description: "Baseline commit for the manual web performance comparison (40 lowercase hex characters)"
+        required: false
+        default: ""
+        type: string
 
 permissions:
   contents: read
@@ -175,4 +181,112 @@ jobs:
         with:
           name: playwright-report
           path: playwright-report/
+          retention-days: 14
+
+  # Manual only. Runs the baseline and candidate comparison when the
+  # measure_baseline input is set. Never runs for pull requests or pushes.
+  web-performance:
+    if: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.measure_baseline != '' }}
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    timeout-minutes: 90
+    env:
+      MEASURE_BASELINE: ${{ github.event.inputs.measure_baseline }}
+      MEASURE_CANDIDATE: ${{ github.sha }}
+    steps:
+      - name: Validate baseline commit input
+        run: |
+          if ! printf '%s' "$MEASURE_BASELINE" | grep -Eq '^[0-9a-f]{40}$'; then
+            echo "measure_baseline must be 40 lowercase hex characters" >&2
+            exit 1
+          fi
+
+      - name: Checkout baseline commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.MEASURE_BASELINE }}
+          path: baseline
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Checkout candidate commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.MEASURE_CANDIDATE }}
+          path: candidate
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+
+      - name: Install baseline dependencies
+        working-directory: baseline
+        run: npm ci
+
+      - name: Build baseline
+        working-directory: baseline
+        env:
+          ENABLE_SOC2_MAPPING: "false"
+        run: npm run build
+
+      - name: Install candidate dependencies
+        working-directory: candidate
+        run: npm ci
+
+      - name: Build candidate
+        working-directory: candidate
+        env:
+          ENABLE_SOC2_MAPPING: "false"
+        run: npm run build
+
+      - name: Install candidate Playwright Chromium
+        working-directory: candidate
+        run: npx playwright install --with-deps chromium
+
+      - name: Start both sites, wait for both, and measure
+        working-directory: candidate
+        run: |
+          set -euo pipefail
+          baseline_url="http://127.0.0.1:4311"
+          candidate_url="http://127.0.0.1:4312"
+          output_dir="$RUNNER_TEMP/web-performance-results"
+          setsid bash -c 'cd ../baseline && exec npm run start -- --hostname 127.0.0.1 --port 4311' > "$RUNNER_TEMP/baseline-server.log" 2>&1 &
+          baseline_pid=$!
+          setsid bash -c 'exec npm run start -- --hostname 127.0.0.1 --port 4312' > "$RUNNER_TEMP/candidate-server.log" 2>&1 &
+          candidate_pid=$!
+          cleanup() {
+            kill -- -"$baseline_pid" -"$candidate_pid" 2>/dev/null || true
+          }
+          trap cleanup EXIT
+          wait_for() {
+            local name="$1"
+            local url="$2"
+            local attempt
+            for attempt in $(seq 1 60); do
+              if curl -fsS --max-time 5 -o /dev/null "$url"; then
+                return 0
+              fi
+              sleep 2
+            done
+            echo "$name did not answer at $url" >&2
+            return 1
+          }
+          wait_for baseline "$baseline_url/"
+          wait_for candidate "$candidate_url/"
+          node scripts/measure-web-performance.mjs \
+            "$baseline_url" "$candidate_url" \
+            "$MEASURE_BASELINE" "$MEASURE_CANDIDATE" \
+            "$output_dir"
+
+      - name: Upload web performance results
+        if: ${{ always() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: web-performance-results
+          path: ${{ runner.temp }}/web-performance-results
+          if-no-files-found: warn
           retention-days: 14

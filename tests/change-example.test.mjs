@@ -683,6 +683,61 @@ test("labelled test input: recorded failure shows Failed and its nonzero exit co
   assert.ok(summaryText.includes("4 planned, 4 recorded, 3 passed, 1 failed"));
 });
 
+test("labelled test input: results that contradict each other are unavailable", () => {
+  for (const [label, status, exitCode] of [
+    ["pass with a nonzero exit code", "pass", 1],
+    ["fail with exit code 0", "fail", 0],
+    ["planned status on an executed step", "planned", 0],
+    ["unknown status", "skipped", 0],
+  ]) {
+    const input = makeTestInput(label, {
+      mutateVerifyExecuted(verifyExecuted) {
+        verifyExecuted.steps[0].status = status;
+        verifyExecuted.steps[0].exitCode = exitCode;
+      },
+    });
+    const example = buildChangeExample(input.receipt, input.verifyExecuted, input.digest);
+    assertUnavailable(example.recordedResults, /steps\[0\].*do not agree/);
+    assertUnavailable(example.verificationTotals, /does not match its recorded steps/);
+    const recordedText = commandGroupText(renderCommands(components, example), "Recorded results");
+    assert.ok(!recordedText.includes("Passed"), `${label}: must not show Passed`);
+  }
+});
+
+test("labelled test input: totals that do not match the recorded steps are unavailable", () => {
+  for (const [field, value] of [
+    ["passedSteps", 0],
+    ["failedSteps", 1],
+    ["recordedSteps", 3],
+    ["plannedSteps", 3],
+  ]) {
+    const input = makeTestInput(`wrong ${field}`, {
+      mutateVerifyExecuted(verifyExecuted) {
+        verifyExecuted.executionAssurance = {
+          ...verifyExecuted.executionAssurance,
+          [field]: value,
+        };
+      },
+    });
+    const example = buildChangeExample(input.receipt, input.verifyExecuted, input.digest);
+    assertUnavailable(example.verificationTotals, /does not match its recorded steps/);
+    assert.equal(example.recordedResults.state, "available", `${field}: the steps still agree`);
+  }
+});
+
+test("labelled test input: a malformed argv never shows a shortened command", () => {
+  for (const argv of [["ledgerful", null, "--json"], "ledgerful verify"]) {
+    const input = makeTestInput("malformed argv", {
+      mutateReceipt(receipt) {
+        receipt.commands["verify-executed"].argv = argv;
+      },
+    });
+    const example = buildChangeExample(input.receipt, input.verifyExecuted, input.digest);
+    assertUnavailable(example.recordedResults, /commands\.verify-executed is missing or not readable/);
+    assertUnavailable(example.verificationTotals, /commands\.verify-executed is missing or not readable/);
+  }
+});
+
 test("labelled test input: success records four passed results", () => {
   const input = makeTestInput("success");
   const example = buildChangeExample(input.receipt, input.verifyExecuted, input.digest);

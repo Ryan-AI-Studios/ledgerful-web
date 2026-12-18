@@ -198,9 +198,13 @@ function commandText(receipt: Record<string, unknown>, key: string): string | nu
   if (!entry) return null;
   const command = stringValue(entry.command);
   if (!command) return null;
-  const argv = Array.isArray(entry.argv)
-    ? entry.argv.filter((part): part is string => typeof part === "string")
-    : [];
+  const argv: unknown = entry.argv ?? [];
+  if (
+    !Array.isArray(argv) ||
+    !argv.every((part): part is string => typeof part === "string")
+  ) {
+    return null;
+  }
   const parts = argv.length > 0 ? [command, ...argv.slice(1)] : [command];
   const text = parts.join(" ").trim();
   return text.length > 0 ? text : null;
@@ -209,7 +213,7 @@ function commandText(receipt: Record<string, unknown>, key: string): string | nu
 function missingCommand(commandKey: string, subject: string): ChangeExampleUnavailable {
   return {
     state: "unavailable",
-    reason: `commands.${commandKey} is missing, so ${subject} cannot be shown.`,
+    reason: `commands.${commandKey} is missing or not readable, so ${subject} cannot be shown.`,
   };
 }
 
@@ -590,6 +594,13 @@ function buildObservedPaths(
   });
 }
 
+function stepOutcome(status: unknown, exitCode: unknown): "passed" | "failed" | null {
+  const label = typeof status === "string" ? recordedStatusLabel(status) : null;
+  if (label === "Passed" && exitCode === 0) return "passed";
+  if (label === "Failed" && typeof exitCode === "number" && exitCode !== 0) return "failed";
+  return null;
+}
+
 function buildVerificationTotals(
   verifyExecuted: unknown,
   verifyExecutedCommand: string | null,
@@ -619,6 +630,19 @@ function buildVerificationTotals(
       );
     }
     values[targetName] = value;
+  }
+  const outcomes = (arrayField(verifyExecuted, "steps") ?? []).map((step) =>
+    isRecord(step) ? stepOutcome(step.status, step.exitCode) : null,
+  );
+  if (
+    values.recorded !== outcomes.length ||
+    values.passed !== outcomes.filter((outcome) => outcome === "passed").length ||
+    values.failed !== outcomes.filter((outcome) => outcome === "failed").length ||
+    values.planned < values.recorded
+  ) {
+    return unavailable(
+      "verify-executed.json executionAssurance does not match its recorded steps.",
+    );
   }
   return available(
     {
@@ -753,6 +777,11 @@ function buildRecordedResults(
     const status = stringValue(raw.status);
     if (!status) {
       return unavailable(`verify-executed.json steps[${index}].status is missing.`);
+    }
+    if (stepOutcome(status, exitCode) === null) {
+      return unavailable(
+        `verify-executed.json steps[${index}] records status ${JSON.stringify(status)} with exit code ${exitCode}, which do not agree.`,
+      );
     }
     steps.push({
       command,

@@ -300,7 +300,12 @@ export default function DocsCodingAgentsPage() {
 
       <section className="content-band" id="answers">
         <SectionHeading title={answers.heading}>{answers.intro}</SectionHeading>
-        <div className="table-scroll-wrapper">
+        <div
+          className="table-scroll-wrapper"
+          role="region"
+          aria-label={`${answers.tableLabel}, horizontally scrollable`}
+          tabIndex={0}
+        >
           <table className="trust-table" aria-label={answers.tableLabel}>
             <thead>
               <tr>

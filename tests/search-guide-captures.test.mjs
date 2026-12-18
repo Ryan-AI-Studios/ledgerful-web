@@ -45,11 +45,21 @@ test("every displayed output line appears in order in its capture fixture", () =
     );
     const fixturePath = path.join(fixtureDir, capture.file);
     const fixture = readFileSync(fixturePath, "utf8");
+    // The capture script quoted arguments as JSON, so its header doubles each backslash.
+    assert.equal(
+      fixture.split(/\r?\n/, 1)[0],
+      `$ ${capture.command.replaceAll("\\", "\\\\")}`,
+      `${capture.id}: displayed command must be the captured command`,
+    );
     const sourceLines = captureOutputLines(fixture);
     const displayedLines = capture.output
       .replace(/\r\n/g, "\n")
       .replace(/\n$/, "")
       .split("\n");
+    assert.ok(
+      displayedLines.some((line) => line !== "..." && line.trim() !== ""),
+      `${capture.id}: a capture must show at least one real output line`,
+    );
     // A line may be skipped only where the page shows a "..." cut marker.
     let cursor = 0;
     let cutAllowed = false;

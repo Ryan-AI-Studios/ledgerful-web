@@ -186,6 +186,15 @@ test("displayed outputs and page sources show no local paths, keys or signatures
   }
 });
 
+test("the page names the model settings and the fields cut from the ledger record", () => {
+  const { intro } = codingAgents.codingAgentsData;
+  assert.ok(intro.includes("LEDGERFUL_MCP_ALLOW_CLOUD_EGRESS=1"));
+  assert.ok(intro.includes("LEDGERFUL_NO_NETWORK=1"));
+  const ledger = codingAgents.codingAgentsCaptures.find((capture) => capture.id === "ledger-search");
+  assert.ok(ledger, "ledger search capture not found");
+  assert.match(ledger.caption, /later fields of the record, including its signature and public key, are cut/);
+});
+
 test("the displayed diff is the captured diff verbatim", async () => {
   const parts = textCaptureParts(await fixtureText("14-edit-diff.txt"));
   const diffLines = parts.stdout.slice();
@@ -212,12 +221,14 @@ test("the page states the recorded run came from a script and carries the correc
     "ARCHITECTURE_STORAGE_UNAVAILABLE",
     "ledgerful index --full",
     "agent session open",
+    "another tool call can bring it back",
     "right before the proposal and right before the check",
     "no new session is needed",
   ]) {
     assert.ok(note.toLowerCase().includes(phrase.toLowerCase()), `Windows note missing ${phrase}`);
   }
   assert.ok(!note.toLowerCase().includes("starting a new session"));
+  assert.ok(!note.toLowerCase().includes("until the next tool call"));
   assert.ok(note.split(/\.\s+/).length <= 4, "Windows note must stay to three or four sentences");
 
   const reminder = codingAgents.codingAgentsCheck.check.windowsReminder;
@@ -331,11 +342,13 @@ test("exit codes, commands, counts and the rule id equal the captures", async ()
   const check = codingAgents.codingAgentsCheck;
 
   assert.equal(check.edit.command, diffParts.command);
-  const commitCommandMatch = /^git commit -am "([^"]+)"$/.exec(check.commitCommand);
-  assert.ok(commitCommandMatch, "commit command must use -am and quote the message");
+  const commitCommandMatch = /^git commit -m "([^"]+)"$/.exec(check.commitCommand);
+  assert.ok(commitCommandMatch, "commit command must use -m and quote the message");
   const capturedCommitMessage = /^git commit -m (.+)$/.exec(commitParts.command)?.[1];
   assert.ok(capturedCommitMessage, "capture 16 commit message not found");
   assert.equal(commitCommandMatch[1], capturedCommitMessage);
+  assert.equal(check.commitCommand.replaceAll('"', ""), commitParts.command);
+  assert.match(check.commitNote, /staged the edit with git add -A first/);
   assert.ok(
     commitParts.stdout.some((line) => line.endsWith(`] ${capturedCommitMessage}`)),
     "commit message must match the captured commit output",

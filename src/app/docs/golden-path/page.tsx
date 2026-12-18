@@ -58,6 +58,13 @@ export default function DocsGoldenPathPage() {
             ))}
           </ul>
         </div>
+        <p className="doc-caption">
+          For a worked example from edit to signed record on the sample invoice-service
+          repository, read{" "}
+          <Link href="/docs/change-review" className="inline-link">
+            review one change
+          </Link>.
+        </p>
       </section>
 
       {/* ── Two clocks ───────────────────────────────────────── */}

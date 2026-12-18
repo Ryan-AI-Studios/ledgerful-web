@@ -34,6 +34,16 @@ export const docTopics: DocTopic[] = [
     href: "/docs/search",
   },
   {
+    title: "Worked example: review one change",
+    maturity: "available",
+    deployment: "runs-locally",
+    pillar: "assess",
+    summary:
+      "Follow one commit in a sample invoice service from the edit to the impact scan, dependency comparison, executed checks and signed record. Shows what remains unknown.",
+    nextAction: "Walk through one change from edit to signed record.",
+    href: "/docs/change-review",
+  },
+  {
     title: "Golden path (prove it yourself)",
     maturity: "available",
     deployment: "runs-locally",

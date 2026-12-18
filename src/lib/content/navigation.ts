@@ -63,6 +63,8 @@ export const pageDescriptions = {
     "Run ledgerful policy check to gate merges on declared named rules. Offline evaluation, base-branch policy in CI, JSON machine contract — not a compliance certificate.",
   docsSearch:
     "Find code and text in the indexed repository by name, words or pattern, and search recorded decisions in the signed ledger. Includes versioned examples and known limits.",
+  docsChangeReview:
+    "Follow one commit in a sample invoice-service repository from the edit to the impact scan, dependency comparison, executed checks and signed record. Shows what remains unknown.",
   docsGoldenPath:
     "Self-guided proof loop: install, run ledgerful demo --keep, see cryptographic VALID (signatures + chain + against-export), open the DEMO evidence zip. Two clocks (T_proof vs T_first), DEMO honesty, not a compliance verdict.",
   docsSecurity:

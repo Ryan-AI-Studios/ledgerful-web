@@ -53,6 +53,7 @@ const slugs = [
   "releases",
   "public-ledger",
   "search",
+  "change-review",
   "golden-path",
 ];
 
@@ -958,6 +959,39 @@ if (!pages["github-action"].includes("Ryan-AI-Studios/ledgerful-action@")) {
   }
   if (!page.includes("ledgerful --version")) {
     failures.push("Assert 25 FAIL [docs/search]: version check command missing");
+  }
+}
+
+// ── Assert 26: /docs/change-review - worked example sections and honest limits ─
+
+{
+  const page = pages["change-review"];
+  for (const heading of [
+    "The edit",
+    "What it can affect",
+    "What changed in the dependencies",
+    "What actually ran",
+    "The signed record",
+    "Try it on your own change",
+  ]) {
+    if (!page.includes(heading)) {
+      failures.push(`Assert 26 FAIL [docs/change-review]: section heading "${heading}" missing`);
+    }
+  }
+  for (const phrase of [
+    "not tool output",
+    "not by itself a defect",
+    "number of test cases",
+    "every affected test was included",
+    "not altered since it was signed",
+    "does not show that the code is right",
+  ]) {
+    if (!page.includes(phrase)) {
+      failures.push(`Assert 26 FAIL [docs/change-review]: required statement "${phrase}" missing`);
+    }
+  }
+  if (!page.includes("testCasesRun") || !page.includes("not-established")) {
+    failures.push("Assert 26 FAIL [docs/change-review]: capture unknown fields are not shown");
   }
 }
 

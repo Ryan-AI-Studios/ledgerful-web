@@ -130,7 +130,11 @@ ledgerful web stop`}
 
       <section className="content-band" id="change-evidence">
         <SectionHeading title="Walk through revision-bound Change Evidence">
-          This public example uses three small Rust files and two commits. In
+          For a short walkthrough of one commit from diff to signed record, read the{" "}
+          <Link href="/docs/change-review" className="inline-link">
+            change review worked example
+          </Link>. The example on this page is a separate one. It uses three small Rust files
+          and two commits. In
           a new PowerShell 7.4 or later session on Windows or Linux, start in a directory
           you own, using its real path. Put a published Ledgerful CLI on PATH.
           The fixture uses an isolated Git home and disables model network

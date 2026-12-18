@@ -24,6 +24,16 @@ export const docTopics: DocTopic[] = [
     href: "/docs/cli",
   },
   {
+    title: "Code search",
+    maturity: "available",
+    deployment: "runs-locally",
+    pillar: "ask",
+    summary:
+      "Find a definition, its uses, or a recorded decision. Search code by name, words or pattern, and search recorded decisions in the signed ledger.",
+    nextAction: "Run ledgerful search or ledgerful ledger search.",
+    href: "/docs/search",
+  },
+  {
     title: "Golden path (prove it yourself)",
     maturity: "available",
     deployment: "runs-locally",

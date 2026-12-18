@@ -124,7 +124,9 @@ export default function Home() {
       <section className="content-band" id="pillars">
         <SectionHeading title="What Ledgerful does">
           Core analysis and evidence run on your machine. Model-assisted
-          features use the endpoints you configure.
+          features use the endpoints you configure. The{" "}
+          <Link href="/docs/search" className="inline-link">code search guide</Link>{" "}
+          shows how to find a definition, its uses, or a recorded decision.
         </SectionHeading>
         <div className="pillar-grid">
           {pillars.map((pillar) => (

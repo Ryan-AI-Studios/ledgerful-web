@@ -1,0 +1,12 @@
+$ ledgerful search --regex "invoice_total\\("
+[exit 0]
+--- stdout
+[Search Mode: Regex]
+
+Regex Search Results:
+src/report.rs:6: .map(|(lines, discount)| invoice_total(lines, *discount))
+src/invoice.rs:2: pub fn invoice_total(lines: &[u64], discount: u64) -> u64 {
+src/invoice.rs:13: assert_eq!(invoice_total(&[100], 500), 0);
+
+
+--- stderr

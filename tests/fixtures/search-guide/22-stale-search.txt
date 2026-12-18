@@ -1,0 +1,10 @@
+$ ledgerful search refund_cents
+[exit 0]
+--- stdout
+[Search Mode: Hybrid]
+Falling back to fuzzy search...
+No matches found.
+HINT: No exact symbols found. Try --regex or ledgerful index.
+      Alternatively, try semantic search instead: ledgerful ask "refund_cents"
+
+--- stderr

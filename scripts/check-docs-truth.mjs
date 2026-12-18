@@ -52,6 +52,7 @@ const slugs = [
   "sync",
   "releases",
   "public-ledger",
+  "search",
   "golden-path",
 ];
 
@@ -932,6 +933,31 @@ if (!pages["github-action"].includes("Ryan-AI-Studios/ledgerful-action@")) {
     failures.push(
       "Assert 24 FAIL [docs/golden-path]: control-mapping compliance claim must not appear as positive claim",
     );
+  }
+}
+
+// ── Assert 25: /docs/search - task guide sections and the long-line limit ─────
+
+{
+  const page = pages["search"];
+  for (const heading of [
+    "Pick the right search",
+    "Try it",
+    "Code and decisions are separate",
+    "How results are found",
+    "Keep the index current",
+    "Limits",
+    "From an AI assistant",
+  ]) {
+    if (!page.includes(heading)) {
+      failures.push(`Assert 25 FAIL [docs/search]: section heading "${heading}" missing`);
+    }
+  }
+  if (!page.includes("1,000-byte")) {
+    failures.push("Assert 25 FAIL [docs/search]: the 1,000-byte long-line limit is not disclosed");
+  }
+  if (!page.includes("ledgerful --version")) {
+    failures.push("Assert 25 FAIL [docs/search]: version check command missing");
   }
 }
 

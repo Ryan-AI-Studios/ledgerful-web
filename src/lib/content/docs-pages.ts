@@ -25,7 +25,8 @@ export const mcpTools: McpTool[] = [
   },
   {
     name: "search",
-    description: "Full-text search over the local ledger and index.",
+    description:
+      "Find code and text in the indexed repository by name, words or pattern. Refreshes a stale local index first.",
   },
   {
     name: "ask",
@@ -37,7 +38,8 @@ export const mcpTools: McpTool[] = [
   },
   {
     name: "ledger_search",
-    description: "Search the signed ledger for provenance records matching a query.",
+    description:
+      "Search the recorded decisions in the signed ledger, not the code.",
   },
   {
     name: "hotspots",

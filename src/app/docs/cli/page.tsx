@@ -222,10 +222,17 @@ ledgerful scan --base-ref main --impact --json
 ledgerful audit
 
 # Start the local dashboard daemon
-ledgerful web start`}
+ledgerful web start
+
+# Search the indexed repository for a name
+ledgerful search <name>`}
             </code>
           </pre>
         </div>
+        <p className="doc-caption">
+          The <Link href="/docs/search" className="inline-link">code search guide</Link>{" "}
+          covers patterns, word search, and recorded decisions.
+        </p>
       </section>
 
       {/* ── Section 5: Platform notes ─────────────────────────── */}

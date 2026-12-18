@@ -1,0 +1,15 @@
+$ ledgerful search --auto-index refund_cents
+[exit 0]
+--- stdout
+INIT Indexing repository for search...
+DONE Index built successfully.
+
+[Search Mode: Hybrid]
+
+Hybrid Search Results (BM25 + Regex):
+[Regex] src/refund.rs:1 [score: 37.59] pub fn refund_cents(paid: u64, fee: u64) -> u64 {
+    paid.saturating_sub(fee
+
+
+--- stderr
+INFO Index content drift detected (1 changed/unindexed file). Running auto-index...

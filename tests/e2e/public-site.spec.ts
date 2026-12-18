@@ -595,10 +595,10 @@ test("docs card links derive unique accessible names from visible card text", as
 }) => {
   await page.goto("/docs");
 
-  // 12 of the 13 docTopics are linked; "SOC 2 control-evidence mapping" is a
+  // 13 of the 14 docTopics are linked; "SOC 2 control-evidence mapping" is a
   // static card (no href) and must stay out of the link-name set. Keep the
   // number in one place: it is asserted three times below.
-  const EXPECTED_LINKED_DOC_CARDS = 12;
+  const EXPECTED_LINKED_DOC_CARDS = 13;
   const cards = page.locator("main a.doc-card-link");
   await expect(cards).toHaveCount(EXPECTED_LINKED_DOC_CARDS);
 

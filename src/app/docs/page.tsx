@@ -29,6 +29,7 @@ const taskGroups = [
     description: "Install the CLI, run the golden-path proof, and launch the local dashboard.",
     topics: [
       "CLI install and smoke test",
+      "Code search",
       "Golden path (prove it yourself)",
       "Local dashboard and Change Evidence",
       "Dependency baselines and architecture checks",

@@ -22,6 +22,7 @@ export const indexableRoutes = [
   "/docs/policy-check",
   "/docs/public-ledger",
   "/docs/releases",
+  "/docs/search",
   "/docs/security",
   "/docs/sync",
   "/editions",

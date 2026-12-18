@@ -1,0 +1,11 @@
+$ ledgerful search --regex "processing fee"
+[exit 0]
+--- stdout
+[Search Mode: Regex]
+
+Regex Search Results:
+No matches found.
+HINT Check your regex syntax or run ledgerful index if changes are missing.
+
+
+--- stderr

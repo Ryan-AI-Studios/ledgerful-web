@@ -194,13 +194,21 @@ test("0680 the outcome record is internally consistent (a record check, not an e
   expect(new Set(all).size, "a row has two outcomes").toBe(58);
 });
 
-test("0680 every command appears on a guide the same entry links, and has its inventory row", async ({ request }) => {
+test("0680 every command appears on a guide the same entry links, and concrete commands have their inventory row", async ({ request }) => {
+  const decodeEntities = (text: string) =>
+    text
+      .replace(/&quot;/g, '"')
+      .replace(/&#x27;/g, "'")
+      .replace(/&lt;/g, "<")
+      .replace(/&gt;/g, ">")
+      .replace(/&amp;/g, "&");
   const visibleText = (html: string) =>
-    html
-      .replace(/<script[\s\S]*?<\/script>/g, "")
-      .replace(/<!--[\s\S]*?-->/g, "")
-      .replace(/<[^>]+>/g, "")
-      .replace(/\s+/g, " ");
+    decodeEntities(
+      html
+        .replace(/<script[\s\S]*?<\/script>/g, "")
+        .replace(/<!--[\s\S]*?-->/g, "")
+        .replace(/<[^>]+>/g, ""),
+    ).replace(/\s+/g, " ");
   for (const entry of entries) {
     if (entry.commands.length === 0) continue;
     const routes = [...new Set(entry.links.map((link) => link.href.split("#")[0]).filter((href) => href.startsWith("/")))];
@@ -208,6 +216,9 @@ test("0680 every command appears on a guide the same entry links, and has its in
     for (const command of entry.commands) {
       const pattern = new RegExp(`${command}(?![\\w-])`);
       expect(texts.some((text) => pattern.test(text)), `${entry.id}: "${command}" is not on ${routes.join(" or ")}`).toBe(true);
+      // Placeholder forms document a family of invocations and have no 0679
+      // inventory row. Do not invent capability ids for them.
+      if (command.includes("<")) continue;
       const row = `cli.${command.split(" ").slice(1).join(".")}`;
       expect(entry.capabilityIds, `${entry.id}: ${command} has no inventory row ${row}`).toContain(row);
     }

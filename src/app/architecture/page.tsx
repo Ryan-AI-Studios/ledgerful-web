@@ -211,9 +211,9 @@ export default function ArchitecturePage() {
           className="section-heading--full"
           title="Architecture at a glance"
         >
-          The host runs the engine and dashboard. The public web is static and
-          does not host a control plane. The hosted mode is planned and is
-          shown dashed.
+          The engine and dashboard run on your machine. The public website
+          serves the guides and sends waitlist signups to Kit. The dashed
+          outline shows the planned hosted service.
         </SectionHeading>
         <figure className="arch-diagram" aria-label="Three Ledgerful surfaces diagram">
           <ArchitectureDiagram />

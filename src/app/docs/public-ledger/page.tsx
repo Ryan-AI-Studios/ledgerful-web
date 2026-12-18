@@ -10,8 +10,10 @@ import {
 import { homeOgImage, pageDescriptions } from "@/lib/content/navigation";
 
 export const metadata: Metadata = {
-  title: "Public ledger — documentation",
-  description: pageDescriptions.ledger,
+  title: {
+    absolute: "How to check the public ledger and what it does not show | Ledgerful Docs",
+  },
+  description: pageDescriptions.docsPublicLedger,
   alternates: {
     canonical: "/docs/public-ledger",
   },

@@ -46,7 +46,8 @@ export const pageDescriptions = {
     "How Ledgerful turns a diff and a local index into an impact report, what it saves under .ledgerful/, and which optional settings send data.",
   docs: "Read the Ledgerful guides: install the CLI, review a change, use the local dashboard, connect AI assistants and CI, export evidence, and verify releases.",
   pricing: "Compare Ledgerful editions and licenses: what you can use for free, commercial license pricing, and which features are available, beta, or planned.",
-  trust: "What Ledgerful reads, writes, and sends: local data flow, opt-in telemetry, local sync, SOC 2-style export, and planned hosted boundaries.",
+  trust:
+    "Decide whether to trust Ledgerful with your repository. See what runs locally, where keys are stored, how evidence is signed, that telemetry is off by default, and how to report a security issue.",
   changelog: "Release notes for the public web site, local engine, dashboard, and planned hosted control plane.",
   waitlist: "Get product updates and changelog announcements from Ledgerful. Double opt-in, no purchase required.",
   docsCli:
@@ -70,7 +71,9 @@ export const pageDescriptions = {
   docsGoldenPath:
     "Run a disposable demo from an installed binary: ledgerful demo --keep, then check cryptographic VALID for signatures, chain, and export binding, and open the DEMO evidence zip. Reports T_proof and T_first separately. Not a compliance verdict.",
   docsSecurity:
-    "Read the security architecture for Ledgerful's local-first model: reads and writes, loopback token auth, signing and key storage, release verification, opt-in telemetry schema, threat model, and responsible disclosure.",
+    "Look up Ledgerful's security details: what each surface reads and writes, how the local dashboard token works, where signing keys live, and which fields opt-in telemetry sends.",
+  docsPublicLedger:
+    "Learn how to check Ledgerful's public ledger entries and what the checks do not show. See the published fields, the limits for version 2 entries, and how to compare the signed chain head.",
   ledger:
-    "Ledgerful's development change ledger, published as a redacted signed sample. The browser can fully check version 1 entries. Version 2 entries cannot be fully checked from the public copy because some signed fields are removed.",
+    "Browse Ledgerful's own published ledger entries. Each row shows a summary, date, recorded risk level and whether the entry is signed. Download the bundle or open the browser verifier.",
 };

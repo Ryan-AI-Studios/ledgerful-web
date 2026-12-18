@@ -787,8 +787,10 @@ function TokenModelDiagram() {
 }
 
 export const metadata: Metadata = {
-  title: "Security architecture — deep dive",
-  description: pageDescriptions.trust,
+  title: {
+    absolute: "Security architecture: file access, tokens, keys, and telemetry | Ledgerful Docs",
+  },
+  description: pageDescriptions.docsSecurity,
   alternates: {
     canonical: "/docs/security",
   },

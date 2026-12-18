@@ -72,10 +72,10 @@ const surfaces: Surface[] = [
     role: "Public web",
     title: "Public marketing and docs",
     icon: "cloud",
-    body: "This site. Static, deployable on Vercel, no hosted backend. Public docs describe the local product; they do not run a hosted control plane.",
-    meta: "Static · Vercel deployable · no authenticated state",
+    body: "Vercel hosts the public guides and the waitlist form. If you sign up, a server on this site sends your email and optional design-partner preference to Kit.",
+    meta: "Public website · No hosted product control plane",
     maturity: "available",
-    deployment: "runs-locally",
+    deployment: "hosted",
   },
 ];
 
@@ -129,7 +129,7 @@ export default function ArchitecturePage() {
           Ledgerful compares a Git diff with a local code index and a base
           revision, then writes an impact report to disk. This page shows what
           it reads, what it saves and where, and which optional settings send
-          data. Hosted features are planned.
+          data. A hosted product control plane is planned.
         </p>
       </section>
 
@@ -223,7 +223,7 @@ export default function ArchitecturePage() {
             dashboard binds by default to <code>127.0.0.1</code> and uses a session
             bearer token. Model calls, opt-in telemetry, and release
             checks have separate network behavior. Outside the
-            boundary, the public web is a static site with no hosted backend.
+            boundary, the public website runs a waitlist relay for Kit.
             The hosted control plane, shown with a dashed border and labeled
             &ldquo;planned · not live,&rdquo; does not exist yet.
           </figcaption>
@@ -233,8 +233,8 @@ export default function ArchitecturePage() {
       {/* Surfaces strip */}
       <section className="split-band" id="surfaces">
         <SectionHeading className="section-heading--full" title="The three surfaces">
-          Each surface has an explicit state. The hosted control plane is
-          planned and not shown here — see{" "}
+          The CLI and dashboard run on your machine. The public website
+          runs separately. See{" "}
           <Link href="/editions" className="inline-link">editions</Link> for
           what is coming.
         </SectionHeading>

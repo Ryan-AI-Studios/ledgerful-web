@@ -337,25 +337,22 @@ export const supplyChainGaps: { heading: string; body: string }[] = [
 
 /**
  * Public-site hosting & docs infrastructure — never touches user code.
- * Vercel hosts the static marketing/docs site; it serves only the published
- * public pages for `www.ledgerful.dev`. It does not process project source code,
- * ledger data, or user data. Reviewers should not confuse this surface with
- * the product's local-first runtime or the planned hosted control plane.
+ * The website and its waitlist relay run separately from local project analysis.
  */
 export const publicSiteInfra: Subprocessor[] = [
   {
     name: "Vercel",
     purpose:
-      "Static site hosting for this public marketing website. Hosts the public www.ledgerful.dev site only and never receives Ledgerful project source code, ledger data, or product data. Visitor traffic to the public site (e.g. IP addresses) is processed by Vercel as the hosting provider for the marketing site, not as a product subprocessor.",
+      "Hosts www.ledgerful.dev and its waitlist relay. Vercel processes web requests, including visitor IP addresses and form submissions. The CLI does not upload your repository to this site.",
     maturity: "available",
-    deployment: "runs-locally",
+    deployment: "hosted",
   },
   {
     name: "Kit (waitlist)",
     purpose:
-      "Email capture for the /waitlist interest form. Receives the email address and an opt-in timestamp via a first-party server relay. No source code, project data, or product data is sent. Double opt-in is mandatory: adding a subscriber to a double opt-in form triggers a confirmation email that must be acted on. The Kit API key stays server-side and never ships to the browser. To request deletion of your email from the waitlist, contact hello@ledgerful.dev with the subject \"Waitlist deletion request\" — your email and associated data will be removed from Kit within 5 business days.",
+      "Email capture for the /waitlist interest form. Our server sends Kit your email address and, if selected, your design-partner preference. No source code, project data, or product data is sent. Double opt-in is mandatory: adding a subscriber to a double opt-in form triggers a confirmation email that must be acted on. The Kit API key stays server-side and never ships to the browser. To request deletion of your email from the waitlist, contact hello@ledgerful.dev with the subject \"Waitlist deletion request\" — your email and associated data will be removed from Kit within 5 business days.",
     maturity: "available",
-    deployment: "runs-locally",
+    deployment: "hosted",
   },
 ];
 

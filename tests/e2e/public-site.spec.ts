@@ -1217,6 +1217,10 @@ test("architecture page explains diff to impact report, keeps facts and links th
   await expect(page.locator("#workflow")).toContainText(".ledgerful/reports/");
   await expect(page.locator("#workflow")).toContainText(".ledgerful/state/ledger.db");
   await expect(page.locator("#workflow")).toContainText(".ledgerful/search_index/");
+  await expect(page.locator("#surfaces")).toContainText("waitlist form");
+  await expect(page.locator("#surfaces")).toContainText("Kit");
+  await expect(page.locator("#surfaces")).toContainText("No hosted product control plane");
+  await expect(page.locator("main")).not.toContainText("no hosted backend");
   await expect(page.locator("#modes")).toContainText("Sync is off by default.");
   await expect(page.locator("#modes table.arch-state-table tbody tr")).toHaveCount(5);
   await expect(page.locator("#modes table.arch-state-table")).toContainText("Planned · Hosted");

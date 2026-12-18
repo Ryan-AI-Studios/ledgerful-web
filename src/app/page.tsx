@@ -3,6 +3,7 @@ import type { SoftwareApplication, WithContext } from "schema-dts";
 import Link from "next/link";
 import { ArtifactPreview } from "@/components/artifact-preview";
 import { AudienceRoutes } from "@/components/audience-routes";
+import { ConceptIllustration } from "@/components/concept-illustration";
 import { EvidencePanel } from "@/components/evidence-panel";
 import { HeroProof } from "@/components/hero-proof";
 import { LegendHashRedirect } from "@/components/legend-hash-redirect";
@@ -188,6 +189,7 @@ export default function Home() {
             </p>
           </article>
         </div>
+        <ConceptIllustration />
       </section>
 
       {/* What Ledgerful produces */}

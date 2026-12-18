@@ -63,7 +63,7 @@ export const changeReviewEdit = {
 @@ -1,4 +1,5 @@
  import { taxFor } from "./tax.ts";
 +import { discountFor } from "./discount.ts";
- 
+${" "}
  export interface Line {
    unitCents: number;
 @@ -9,10 +10,11 @@
@@ -73,7 +73,7 @@ export const changeReviewEdit = {
 +  discountCents: number;
    totalCents: number;
  }
- 
+${" "}
 -export function invoiceTotal(lines: Line[]): InvoiceTotal {
 +export function invoiceTotal(lines: Line[], discountPercent: number = 0): InvoiceTotal {
    let net = 0;

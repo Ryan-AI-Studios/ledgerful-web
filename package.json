@@ -60,7 +60,7 @@
     "@types/react-dom": "^19",
     "cross-env": "10.1.0",
     "eslint": "9.39.4",
-    "eslint-config-next": "16.5.1",
+    "eslint-config-next": "16.5.3",
     "linkinator": "7.6.1",
     "parse5": "8.1.1",
     "schema-dts": "^2.1.0",

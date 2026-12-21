@@ -155,7 +155,7 @@ export default async function LedgerEntryPage({
             </div>
             <div>
               <dt>Signature version</dt>
-              <dd>{entryVersion >= 2 ? 2 : 1}</dd>
+              <dd>{entryVersion}</dd>
             </div>
             <div>
               <dt>Signature</dt>
@@ -188,13 +188,16 @@ export default async function LedgerEntryPage({
       <section className="content-band">
         <SectionHeading title="Verify this entry" />
         <p className="ledger-verify-hint">
-          The public copy has {counts.total} entries. The browser can fully check
-          all {counts.version1} version 1 entries. The {counts.version2} version 2
-          entries cannot be fully checked from the public copy because some signed
-          fields are removed.{" "}
+          The public copy has {counts.total} entries: {counts.version1} version 1
+          entries and {counts.version2} version 2 entries. Entries are signed with
+          Ed25519 by default. If signing fails and signing is not required, the
+          entry is recorded without a signature. The browser can fully check
+          signed version 1 entries. An entry without a signature is not verified.
+          The {counts.version2} version 2 entries cannot be fully checked from
+          the public copy because some signed fields are removed.{" "}
           {entryVersion >= 2
             ? "This entry is version 2, so the browser cannot fully check it from the public copy. Only someone with the original ledger can fully check it. "
-            : "This entry is version 1, so the browser runs the full Ed25519 check offline. "}
+            : "This entry is version 1. If it carries a signature, the browser runs the full Ed25519 check offline. An entry without a signature is not verified. "}
           <code>ledgerful verify --signatures</code> checks the ledger of the
           repository you run it in. It does not check the downloaded bundle.
         </p>

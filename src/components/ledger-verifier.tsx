@@ -139,6 +139,11 @@ export function LedgerVerifier({ entries, entryCount }: { entries?: PublicLedger
   }, [entries, entryCount]);
 
   const totalEntries = entries?.length ?? entryCount ?? 0;
+  const version2Only =
+    state.status === "done" &&
+    state.valid === 0 &&
+    state.invalid === 0 &&
+    state.notReverified > 0;
 
   return (
     <div className="ledger-verifier">
@@ -159,13 +164,22 @@ export function LedgerVerifier({ entries, entryCount }: { entries?: PublicLedger
         <div className="ledger-verify-result">
           <p
             className={
-              state.invalid === 0 ? "ledger-verify-ok" : "ledger-verify-bad"
+              state.invalid === 0 && !version2Only
+                ? "ledger-verify-ok"
+                : "ledger-verify-bad"
             }
           >
             {state.invalid === 0 && state.notReverified === 0 ? (
               <>
                 <ShieldCheck size={16} aria-hidden="true" />{" "}
                 {state.valid} of {totalEntries} entries verified as valid.
+              </>
+            ) : version2Only ? (
+              <>
+                <AlertCircle size={16} aria-hidden="true" />{" "}
+                {state.notReverified === 1
+                  ? "This entry cannot be fully checked from the public copy because some signed fields are removed."
+                  : `These ${state.notReverified} entries cannot be fully checked from the public copy because some signed fields are removed.`}
               </>
             ) : state.invalid === 0 ? (
               <>

@@ -29,7 +29,7 @@ export const docTopics: DocTopic[] = [
     deployment: "runs-locally",
     pillar: "ask",
     summary:
-      "Find code by name, words, or pattern in the local index, and search recorded decisions in the signed ledger. Includes examples, limits, and the 1,000-byte line limit.",
+      "Find code by name, words, or pattern in the local index, and search recorded decisions in the signed ledger. Includes examples and version-specific limits.",
     nextAction: "Run ledgerful search or ledgerful ledger search.",
     href: "/docs/search",
   },
@@ -157,8 +157,8 @@ export const docTopics: DocTopic[] = [
     deployment: "runs-locally",
     pillar: "prove",
     summary:
-      "Browse Ledgerful's own development ledger, published as a redacted signed bundle. The browser can fully check version 1 entries. Version 2 entries cannot be fully checked from the public copy because some signed fields are removed.",
-    nextAction: "Open the public ledger page to check version 1 entries in your browser.",
+      "Browse an editorial snapshot of Ledgerful's own development ledger, published as a redacted static bundle. Entries are signed with Ed25519 by default. The browser can fully check signed version 1 entries. Version 2 entries cannot be fully checked from the public copy because some signed fields are removed.",
+    nextAction: "Open the public ledger page to check signed version 1 entries in your browser.",
     href: "/docs/public-ledger",
   },
   {

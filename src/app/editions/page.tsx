@@ -434,6 +434,9 @@ export default function EditionsPage() {
                             <CheckCircle2 size={16} aria-hidden="true" />
                             <span className="visually-hidden">included</span>
                           </span>
+                          {cell.maturity !== "available" && (
+                            <StatusPill maturity={cell.maturity} deployment={cell.deployment} />
+                          )}
                         </td>
                       ) : (
                         <td key={matrixEditionHeaders[i]}>

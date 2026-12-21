@@ -34,7 +34,7 @@ export function TrustSummary() {
         <div>
           <dt>What reads / writes / uploads</dt>
           <dd>
-            Reads: git history, project files, <code>.ledgerful/ledger.db</code>,
+            Reads: git history, project files, <code>.ledgerful/state/ledger.db</code>,
             config, and selected model settings. Writes: ledger, reports, and
             signing keys. The running dashboard daemon also writes a token file
             by default. Sync bundles are written only after opt-in using a{" "}

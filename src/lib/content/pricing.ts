@@ -219,10 +219,10 @@ export const matrixGroups: MatrixGroup[] = [
       {
         feature: "Local team sync (opt-in)",
         cells: [
-          { maturity: "available", deployment: "runs-locally" },
-          { maturity: "available", deployment: "runs-locally" },
-          { maturity: "available", deployment: "runs-locally" },
-          { maturity: "available", deployment: "runs-locally" },
+          { maturity: "beta", deployment: "runs-locally" },
+          { maturity: "beta", deployment: "runs-locally" },
+          { maturity: "beta", deployment: "runs-locally" },
+          { maturity: "beta", deployment: "runs-locally" },
         ],
       },
       {

@@ -2,13 +2,15 @@
 
 import { useEffect, useState } from "react";
 import { Check, Copy } from "lucide-react";
-import { SOURCE_INSTALL_COMMAND } from "@/lib/content/install";
+import { SOURCE_INSTALL_COMMAND, SOURCE_TOOLCHAIN_URL } from "@/lib/content/install";
 
 /**
  * The install guide renders the source command as selectable text. The copy
  * button stays disabled until the client handler is attached (WEB-0023).
  */
-export function InstallCommand() {
+export function InstallCommand({
+  showToolchainGuidance = false,
+}: { showToolchainGuidance?: boolean } = {}) {
   const [copied, setCopied] = useState(false);
   // Hydration guard: the copy button must not be clickable/focusable-as-
   // active before the client-side handler is attached. See the doc comment
@@ -42,6 +44,19 @@ export function InstallCommand() {
 
   return (
     <div className="install-command install-command--expanded">
+      {showToolchainGuidance ? (
+        <p className="install-command-guidance">
+          Before running this command, replace <code>VERSION</code> with the Rust toolchain channel in{" "}
+          <a
+            href={SOURCE_TOOLCHAIN_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-link"
+          >
+            rust-toolchain.toml
+          </a>.
+        </p>
+      ) : null}
       <div className="terminal-window annotated">
         <div className="terminal-bar" aria-hidden="true">
           <span />

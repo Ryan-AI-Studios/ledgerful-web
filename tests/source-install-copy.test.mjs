@@ -1,10 +1,49 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import path from "node:path";
 import { test } from "node:test";
+import { fileURLToPath } from "node:url";
+import ts from "typescript";
 import {
   PINNED_SOURCE_INSTALL,
   TOOLCHAIN_INSTALL,
   sourceInstallCopyFailures,
 } from "../scripts/lib/source-install-copy.mjs";
+
+const require = createRequire(import.meta.url);
+const React = require("react");
+const ReactDOMServer = require("react-dom/server");
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+
+function loadInstallCommand() {
+  const source = readFileSync(
+    path.join(root, "src", "components", "install-command.tsx"),
+    "utf8",
+  );
+  const transpiled = ts.transpileModule(source, {
+    compilerOptions: {
+      module: ts.ModuleKind.CommonJS,
+      target: ts.ScriptTarget.ES2022,
+      jsx: ts.JsxEmit.ReactJSX,
+      esModuleInterop: true,
+    },
+  }).outputText;
+  const mod = { exports: {} };
+  const Icon = () => null;
+  const localRequire = (specifier) => {
+    if (specifier === "lucide-react") return { Check: Icon, Copy: Icon };
+    if (specifier === "@/lib/content/install") {
+      return {
+        SOURCE_INSTALL_COMMAND: PINNED_SOURCE_INSTALL,
+        SOURCE_TOOLCHAIN_URL: TOOLCHAIN_URL,
+      };
+    }
+    return require(specifier);
+  };
+  new Function("require", "module", "exports", transpiled)(localRequire, mod, mod.exports);
+  return mod.exports;
+}
 
 const TOOLCHAIN_URL =
   "https://github.com/Ryan-AI-Studios/Ledgerful/blob/main/rust-toolchain.toml";
@@ -209,4 +248,38 @@ test("rejects missing rendered commands or toolchain links on required routes", 
 test("decodes HTML entities before matching commands", () => {
   const html = `<p title="cargo install --git&#x20;https://github.com/Ryan-AI-Studios/Ledgerful --bin ledgerful">Install</p>`;
   assertRouteFails("home", html, requirements.home, "entity-encoded attribute command");
+});
+
+test("homepage source install guidance explains VERSION replacement before copying", () => {
+  const { InstallCommand } = loadInstallCommand();
+  const html = ReactDOMServer.renderToStaticMarkup(
+    React.createElement(InstallCommand, { showToolchainGuidance: true }),
+  );
+  const guidanceAt = html.indexOf('class="install-command-guidance"');
+  assert.ok(guidanceAt >= 0, "guidance paragraph missing");
+  const commandAt = html.indexOf(`<pre><code>${PINNED_SOURCE_INSTALL}</code></pre>`);
+  const buttonAt = html.indexOf("<button");
+  assert.ok(commandAt > guidanceAt, "guidance must precede the source command");
+  assert.ok(buttonAt > guidanceAt, "guidance must precede the copy button");
+  assert.ok(
+    html.includes("VERSION</code> with the Rust toolchain channel in"),
+    "guidance must name VERSION and the Rust toolchain channel",
+  );
+  const anchor = /<a\b[^>]*>[\s\S]*?<\/a>/.exec(html);
+  assert.ok(anchor, "toolchain link missing");
+  assert.match(anchor[0], /href="https:\/\/github\.com\/Ryan-AI-Studios\/Ledgerful\/blob\/main\/rust-toolchain\.toml"/);
+  assert.match(anchor[0], /target="_blank"/);
+  assert.match(anchor[0], /rel="noopener noreferrer"/);
+  assert.match(anchor[0], />rust-toolchain\.toml<\/a>$/);
+  assert.ok(
+    html.includes(`<pre><code>${PINNED_SOURCE_INSTALL}</code></pre>`),
+    "the source install command must stay unchanged",
+  );
+  assert.doesNotMatch(html, /\sstyle="/i);
+
+  const withoutGuidance = ReactDOMServer.renderToStaticMarkup(
+    React.createElement(InstallCommand),
+  );
+  assert.ok(!withoutGuidance.includes("install-command-guidance"));
+  assert.ok(withoutGuidance.includes(`<pre><code>${PINNED_SOURCE_INSTALL}</code></pre>`));
 });

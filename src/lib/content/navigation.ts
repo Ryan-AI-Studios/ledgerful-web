@@ -73,7 +73,7 @@ export const pageDescriptions = {
   docsSecurity:
     "Look up Ledgerful's security details: what each surface reads and writes, how the local dashboard token works, where signing keys live, and which fields opt-in telemetry sends.",
   docsPublicLedger:
-    "Learn how to check Ledgerful's public ledger entries and what the checks do not show. See the published fields, the limits for version 2 entries, and how to compare the signed chain head.",
+    "Learn how to check Ledgerful's public ledger entries and what the checks do not show. See the published fields, the limits for version 2 entries, and how to compare the published chain head.",
   ledger:
     "Browse Ledgerful's own published ledger entries with their date, summary and recorded risk level. The browser verifier can fully check signed version 1 entries, but not version 2 entries.",
 };

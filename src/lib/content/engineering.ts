@@ -111,8 +111,8 @@ function isPositiveNumber(value: unknown): value is number {
 function isSitePath(value: unknown): value is string {
   return (
     typeof value === "string" &&
-    /^\/(?!\/)[A-Za-z0-9._/-]+$/.test(value) &&
-    !value.split("/").includes("..")
+    /^\/[A-Za-z0-9._/-]+$/.test(value) &&
+    !value.slice(1).split("/").some((part) => ["", ".", ".."].includes(part))
   );
 }
 
@@ -213,6 +213,7 @@ export function validateEngineeringArticles(
     if (!Array.isArray(article.evidence) || article.evidence.length === 0) {
       fail(slug, "evidence", "requires at least one reference");
     }
+    const seenEvidence = new Set<string>();
     for (const [evidenceIndex, reference] of article.evidence.entries()) {
       const field = `evidence[${evidenceIndex}]`;
       if (!reference || typeof reference !== "object") {
@@ -224,11 +225,16 @@ export function validateEngineeringArticles(
       if (!isHttpsUrl(reference.url)) {
         fail(slug, `${field}.url`, "must be an https: URL");
       }
+      if (seenEvidence.has(reference.url)) {
+        fail(slug, `${field}.url`, "is repeated");
+      }
+      seenEvidence.add(reference.url);
     }
 
     if (!Array.isArray(article.relatedGuides)) {
       fail(slug, "relatedGuides", "must be an array");
     }
+    const seenGuides = new Set<string>();
     for (const [guideIndex, guide] of article.relatedGuides.entries()) {
       if (typeof guide !== "string" || !indexableGuideSet.has(guide)) {
         fail(
@@ -237,6 +243,10 @@ export function validateEngineeringArticles(
           `must be an indexable route: ${String(guide)}`,
         );
       }
+      if (seenGuides.has(guide)) {
+        fail(slug, `relatedGuides[${guideIndex}]`, "is repeated");
+      }
+      seenGuides.add(guide);
     }
 
     if (!Array.isArray(article.body) || article.body.length === 0) {
@@ -310,6 +320,13 @@ export function validateEngineeringArticles(
             )
           ) {
             fail(slug, `${field}.rows`, "must have one cell for each column");
+          }
+          if (
+            !block.rows.every((row: readonly unknown[]) =>
+              row.every((cell) => typeof cell === "string"),
+            )
+          ) {
+            fail(slug, `${field}.rows`, "must hold text in every cell");
           }
           break;
         }

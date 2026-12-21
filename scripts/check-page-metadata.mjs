@@ -46,6 +46,13 @@ function walkElements(node, callback) {
   }
 }
 
+function isInHead(node) {
+  for (let parent = node.parentNode; parent; parent = parent.parentNode) {
+    if (parent.tagName === "head") return true;
+  }
+  return false;
+}
+
 /**
  * Parse one HTML document into normalized title, description, and canonical
  * values. Entity references are decoded by the HTML parser, then whitespace is
@@ -56,12 +63,14 @@ export function extractPageMetadata(html) {
   const titles = [];
   const descriptions = [];
   const canonicals = [];
+  const outsideHead = [];
 
   walkElements(document, (node) => {
     if ((node.namespaceURI ?? HTML_NAMESPACE) !== HTML_NAMESPACE) return;
 
     if (node.tagName === "title") {
       titles.push(normalizeMetadataText(textContent(node)));
+      if (!isInHead(node)) outsideHead.push("title");
       return;
     }
 
@@ -73,6 +82,7 @@ export function extractPageMetadata(html) {
       descriptions.push(
         normalizeMetadataText(getAttribute(node, "content")),
       );
+      if (!isInHead(node)) outsideHead.push("description");
       return;
     }
 
@@ -83,11 +93,12 @@ export function extractPageMetadata(html) {
         .filter(Boolean);
       if (relTokens.includes("canonical")) {
         canonicals.push((getAttribute(node, "href") ?? "").trim());
+        if (!isInHead(node)) outsideHead.push("canonical link");
       }
     }
   });
 
-  return { titles, descriptions, canonicals };
+  return { titles, descriptions, canonicals, outsideHead };
 }
 
 function formatRouteList(routes) {
@@ -143,10 +154,7 @@ function canonicalMatchesSiteRoute(href, siteUrl, route) {
   }
   if (actual.origin !== site.origin) return false;
   if (actual.search !== "" || actual.hash !== "") return false;
-  const trimTrailingSlash = (value) => value.replace(/\/+$/, "") || "/";
-  return (
-    trimTrailingSlash(actual.pathname) === trimTrailingSlash(route)
-  );
+  return actual.pathname === route;
 }
 
 function toPageMap(pages) {
@@ -178,6 +186,9 @@ export function validatePageMetadata(
     }
 
     const metadata = extractPageMetadata(pageMap.get(route));
+    for (const tag of metadata.outsideHead) {
+      errors.push(`${route}: ${tag} is outside the page head`);
+    }
 
     if (metadata.titles.length === 0) {
       errors.push(`${route}: title is missing`);

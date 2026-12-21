@@ -26,6 +26,7 @@ import {
   engineeringSitemapPaths,
   extractHrefs,
   findEngineeringLinks,
+  findSitemapXml,
   hasBuildOutput,
   normalizeManifestPath,
   runEngineeringStateCheck,
@@ -1092,7 +1093,7 @@ test("state check: one or more articles require matching index, articles, feed a
   const extraLink = checkEngineeringState(
     nonEmptyState(one, { pages: indexWithExtraLink }),
   );
-  assert.ok(extraLink.some((error) => error.includes("links to unlisted article")));
+  assert.ok(extraLink.some((error) => error.includes("built HTML /engineering links to unlisted")));
 
   const homeLinks = (href) =>
     nonEmptyState(one, {
@@ -1191,6 +1192,102 @@ test("state check: one or more articles require matching index, articles, feed a
   );
   const sentinelInPages = checkEngineeringState(defaultBuiltFiles);
   assert.ok(sentinelInPages.some((error) => error.includes("sentinel")));
+});
+
+test("state check: index links follow the same allowlist as every other page", () => {
+  const one = publishedEngineeringArticles([testArticle]);
+  const own = `/engineering/${testArticle.slug}`;
+  const errorsFor = (links) => {
+    const state = nonEmptyState(one);
+    const pages = new Map(state.pages);
+    pages.set(
+      "/engineering",
+      `<html><head><link rel="alternate" type="application/rss+xml" href="/engineering/feed.xml"></head><body>${links
+        .map((href) => `<a href="${href}">link</a>`)
+        .join("")}</body></html>`,
+    );
+    return checkEngineeringState({ ...state, pages });
+  };
+  const missing = `index page /engineering does not link to ${own}`;
+
+  for (const allowed of [
+    [own],
+    [`${own}/`],
+    [`${SITE_URL}${own}`],
+    [`https://ledgerful.dev${own}`],
+    [`//www.ledgerful.dev${own}`],
+    [own, "/engineering/feed.xml", "#top", "mailto:a@example.invalid", "https://["],
+    [own, "https://other.example/engineering/stale", "//other.example/engineering/stale"],
+  ]) {
+    assert.deepEqual(errorsFor(allowed), [], allowed.join(" "));
+  }
+  for (const unlisted of [
+    "/engineering/drafts/secret",
+    "/engineering/stale/",
+    "/engineering/stale?x=1#y",
+    `${SITE_URL}/engineering/stale`,
+    "//ledgerful.dev/engineering/stale",
+    "engineering/stale",
+  ]) {
+    assert.deepEqual(errorsFor([own, unlisted]), [
+      `built HTML /engineering links to unlisted ${unlisted}`,
+    ]);
+  }
+  assert.deepEqual(errorsFor([]), [missing]);
+  assert.deepEqual(errorsFor([`https://other.example${own}`]), [missing]);
+});
+
+test("state check: with no approved article, only links to this site count", () => {
+  const withLink = (href) =>
+    checkEngineeringState(
+      zeroState({ pages: new Map([["/", `<a href="${href}">link</a>`]]) }),
+    );
+  assert.deepEqual(withLink("https://other.example/engineering/one"), []);
+  for (const href of ["/engineering/", "//www.ledgerful.dev/engineering", `${SITE_URL}/engineering/one`]) {
+    assert.deepEqual(withLink(href), [
+      `built HTML / links to ${href} with no approved engineering article`,
+    ]);
+  }
+});
+
+test("the built sitemap is only read from a file that holds sitemap XML", async () => {
+  const tempRoot = mkdtempSync(path.join(os.tmpdir(), "engineering-sitemap-"));
+  const appDir = path.join(tempRoot, ".next", "server", "app");
+  const xml = '<?xml version="1.0"?><urlset xmlns="x"></urlset>';
+  try {
+    mkdirSync(path.join(appDir, "sitemap.xml"), { recursive: true });
+    writeFileSync(path.join(appDir, "sitemap.xml.meta"), '{"note":"<urlset>"}');
+    writeFileSync(path.join(appDir, "sitemap.xml.body"), "not a sitemap");
+    assert.equal(await findSitemapXml(tempRoot), null);
+    writeFileSync(path.join(appDir, "sitemap.xml.body"), xml);
+    assert.equal(await findSitemapXml(tempRoot), xml);
+  } finally {
+    rmSync(tempRoot, { recursive: true, force: true });
+  }
+});
+
+test("validation rejects repeated references, cells without text and loose file paths", () => {
+  const slug = testArticle.slug;
+  const check = (overrides) => () =>
+    validateEngineeringArticles([makeTestArticle(overrides)]);
+  const reference = { label: "Run", url: "https://example.invalid/run" };
+  const table = { type: "table", caption: "T", columns: ["A"], rows: [[1]] };
+  const figure = (src) => ({
+    type: "figure",
+    src,
+    alt: "Test alternative",
+    width: 10,
+    height: 10,
+    caption: "Test caption",
+  });
+
+  assert.throws(check({ evidence: [reference, { ...reference, label: "Again" }] }), /evidence\[1\]\.url is repeated/);
+  assert.throws(check({ relatedGuides: ["/docs", "/docs"] }), /relatedGuides\[1\] is repeated/);
+  assert.throws(check({ body: [table] }), /body\[0\]\.rows must hold text in every cell/);
+  assert.doesNotThrow(check({ body: [{ ...table, rows: [[""]] }] }), slug);
+  for (const src of ["/evidence/./a.png", "/evidence//a.png", "/evidence/../a.png", "//evidence/a.png", "/evidence/"]) {
+    assert.throws(check({ body: [figure(src)] }), /src must be a path on this site/, src);
+  }
 });
 
 test("state check helpers and missing build output behave as expected", async () => {

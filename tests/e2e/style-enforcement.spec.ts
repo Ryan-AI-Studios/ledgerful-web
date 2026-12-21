@@ -112,8 +112,24 @@ test("0636 strict interactive theme keyboard and responsive images", async ({ pa
   await expect(root).toHaveCSS("color-scheme", "dark");
   const pictures = page.locator(".evidence-frame picture");
   const pictureCount = await pictures.count();
-  // The two dashboard screenshots. The example card replaced the hero image.
-  expect(pictureCount).toBe(2);
+  // The recorded example replaces the hotspots screenshot in this layout.
+  const example = page.locator("#hero .hero-example .change-example-summary");
+  const sources = await pictures.locator("img").evaluateAll((images) =>
+    images.map((image) => image.getAttribute("src")).sort(),
+  );
+  const expected = [
+    "/product/dashboard-change-evidence.webp",
+    "/product/dashboard-dependency-changes.webp",
+  ];
+  await expect(example).toHaveCount(1);
+  await expect(example).toBeVisible();
+  await expect(example.getByRole("heading", { name: "Adding an optional invoice discount" })).toBeVisible();
+  await expect(example.locator(".change-example-summary-grid")).toContainText("src/invoice.ts");
+  const review = example.getByRole("link", { name: "Open the full change review" });
+  await expect(review).toBeVisible();
+  await expect(review).toHaveAttribute("href", "/docs/change-review");
+  expect(pictureCount).toBe(expected.length);
+  expect(sources).toEqual(expected);
   for (let index = 0; index < pictureCount; index += 1) {
     const picture = pictures.nth(index);
     const formats = await picture.locator("source").evaluateAll((sources) =>

@@ -640,6 +640,17 @@ html[data-theme="light"] .brand-banner-img--light {
   display: grid;
   gap: 0;
   min-width: 0;
+  align-self: stretch;
+}
+
+.hero-section--review .hero-example .change-example-summary {
+  height: 100%;
+}
+
+.hero-section--review .hero-example .change-example-summary-link {
+  width: 100%;
+  border-top: 1px solid var(--rule);
+  padding-top: 6px;
 }
 
 .hero-section--review .hero-install {
@@ -647,6 +658,18 @@ html[data-theme="light"] .brand-banner-img--light {
   min-width: 0;
   width: 100%;
   max-width: 640px;
+}
+
+.hero-section--review .install-command--expanded {
+  gap: 8px;
+}
+
+.hero-section--review .hero-install .terminal-window pre {
+  padding: 16px 18px;
+}
+
+.hero-section--review .hero-install .terminal-annotation {
+  padding: 10px 16px;
 }
 
 .hero-section--review .hero-release {
@@ -4615,6 +4638,26 @@ code {
   gap: 16px;
 }
 
+.install-command-guidance {
+  margin: 0;
+  max-width: 68ch;
+  color: var(--ink-muted);
+  font-size: 0.84rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+}
+
+.install-command-guidance code {
+  color: var(--ink-primary);
+  font-size: 0.95em;
+  font-weight: 650;
+}
+
+.install-command-guidance .inline-link {
+  font-weight: 650;
+}
+
 .install-command-copy {
   display: inline-flex;
   min-height: 44px;
@@ -4809,6 +4852,21 @@ code {
       "install"
       "release";
     row-gap: clamp(12px, 2.2vw, 18px);
+  }
+
+  .hero-section--review .hero-example {
+    align-self: start;
+  }
+
+  .hero-section--review .hero-example .change-example-summary {
+    display: grid;
+    height: auto;
+  }
+
+  .hero-section--review .hero-example .change-example-summary-link {
+    width: fit-content;
+    border-top: 0;
+    padding-top: 0;
   }
 
   .hero-section--review .hero-install {
@@ -5661,6 +5719,146 @@ a.web-text-accent {
   gap: 2px 10px;
 }
 
+/* 0667 homepage change schematic: a server-rendered, non-interactive plate
+   inside the example card, shown on wide layouts only so phone first screens
+   keep the compact text facts. All colours come from theme tokens. */
+.change-example-diagram {
+  display: none;
+}
+
+.change-diagram {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.change-diagram-guide {
+  fill: none;
+  stroke: var(--rule);
+  stroke-width: 1;
+  stroke-dasharray: 2 5;
+  opacity: 0.55;
+}
+
+.change-diagram-guide--axis {
+  stroke-dasharray: none;
+  opacity: 0.45;
+}
+
+.change-diagram-edge {
+  fill: none;
+  stroke: var(--ink-muted);
+  stroke-width: 1.25;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.8;
+}
+
+.change-diagram-edge--added {
+  stroke: var(--evidence);
+  stroke-width: 1.75;
+  opacity: 1;
+}
+
+.change-diagram-arrowhead {
+  fill: var(--ink-muted);
+  opacity: 0.9;
+}
+
+.change-diagram-arrowhead--added {
+  fill: var(--evidence);
+  opacity: 1;
+}
+
+.change-diagram-node-rect {
+  fill: var(--canvas);
+  stroke: var(--rule);
+  stroke-width: 1;
+}
+
+.change-diagram-node-role {
+  fill: var(--ink-muted);
+  font-family: var(--font-archivo), ui-sans-serif, system-ui, sans-serif;
+  font-size: 8.5px;
+  font-weight: 650;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.change-diagram-node-dir {
+  fill: var(--ink-muted);
+  font-family: var(--font-jetbrains-mono), ui-monospace, monospace;
+  font-size: 9.5px;
+}
+
+.change-diagram-node-name {
+  fill: var(--ink-primary);
+  font-family: var(--font-jetbrains-mono), ui-monospace, monospace;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.change-diagram-node--edited .change-diagram-node-rect {
+  fill: var(--surface-strong);
+  stroke: var(--brand-strong);
+  stroke-width: 1.5;
+}
+
+.change-diagram-node--edited .change-diagram-node-role,
+.change-diagram-node--edited .change-diagram-node-dir,
+.change-diagram-node--edited .change-diagram-node-name {
+  fill: var(--brand-strong);
+}
+
+.change-diagram-node--edited .change-diagram-node-name {
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.change-diagram-added-marker circle {
+  fill: var(--evidence-soft);
+  stroke: var(--evidence);
+  stroke-width: 1.25;
+}
+
+.change-diagram-added-marker path {
+  fill: none;
+  stroke: var(--evidence);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+}
+
+.change-diagram-added-label {
+  fill: var(--ink-primary);
+  font-family: var(--font-jetbrains-mono), ui-monospace, monospace;
+  font-size: 8.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+
+@media (min-width: 901px) {
+  .hero-section--review .hero-example {
+    grid-template-rows: minmax(0, 1fr);
+  }
+
+  .hero-section--review .hero-example .change-example-summary {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  .change-example-diagram {
+    display: grid;
+    min-height: 0;
+    flex: 1 1 auto;
+    align-items: center;
+    margin: 2px 0;
+    border-top: 1px solid var(--rule);
+    border-bottom: 1px solid var(--rule);
+    padding-block: 8px;
+  }
+}
+
 .change-example-summary-link {
   display: inline-flex;
   min-height: var(--control-min);
@@ -5894,5 +6092,9 @@ a.web-text-accent {
 @media print {
   .change-example-path > .change-example-path-panel {
     display: grid !important;
+  }
+
+  .change-example-diagram {
+    display: none !important;
   }
 }

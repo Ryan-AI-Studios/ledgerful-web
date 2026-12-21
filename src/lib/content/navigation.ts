@@ -63,7 +63,7 @@ export const pageDescriptions = {
   docsPolicyCheck:
     "Run ledgerful policy check to gate merges on declared named rules. Read the rule set, CI permissions, base-branch policy behavior, and JSON output. Not a compliance certificate.",
   docsSearch:
-    "Find code by name, words, or pattern in the local index, and search recorded decisions in the signed ledger. Includes examples, limits, and the 1,000-byte line limit.",
+    "Find code by name, words, or pattern in the local index, and search recorded decisions in the signed ledger. Includes examples and version-specific limits.",
   docsChangeReview:
     "Follow one commit in a sample invoice-service repository from the edit to the impact scan, dependency comparison, recorded checks, and signed record. Shows what remains unknown.",
   docsCodingAgents:
@@ -73,7 +73,7 @@ export const pageDescriptions = {
   docsSecurity:
     "Look up Ledgerful's security details: what each surface reads and writes, how the local dashboard token works, where signing keys live, and which fields opt-in telemetry sends.",
   docsPublicLedger:
-    "Learn how to check Ledgerful's public ledger entries and what the checks do not show. See the published fields, the limits for version 2 entries, and how to compare the signed chain head.",
+    "Learn how to check Ledgerful's public ledger entries and what the checks do not show. See the published fields, the limits for version 2 entries, and how to compare the published chain head.",
   ledger:
-    "Browse Ledgerful's own published ledger entries. Each row shows a summary, date, recorded risk level and whether the entry is signed. Download the bundle or open the browser verifier.",
+    "Browse Ledgerful's own published ledger entries with their date, summary and recorded risk level. The browser verifier can fully check signed version 1 entries, but not version 2 entries.",
 };

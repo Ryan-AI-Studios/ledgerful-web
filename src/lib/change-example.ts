@@ -197,12 +197,14 @@ function commandText(receipt: Record<string, unknown>, key: string): string | nu
   const entry = commands ? recordField(commands, key) : null;
   if (!entry) return null;
   const command = stringValue(entry.command);
-  if (!command) return null;
+  if (!command || command.trim().length === 0) return null;
   const argv: unknown = entry.argv;
   if (
     !Array.isArray(argv) ||
     argv.length === 0 ||
-    !argv.every((part): part is string => typeof part === "string")
+    !argv.every(
+      (part): part is string => typeof part === "string" && part.trim().length > 0,
+    )
   ) {
     return null;
   }
@@ -623,21 +625,38 @@ function buildVerificationTotals(
   ] as const;
   const values: Record<string, number> = {};
   for (const [sourceName, targetName] of fields) {
-    const value = numberValue(assurance[sourceName]);
-    if (value === null) {
+    const raw = assurance[sourceName];
+    if (typeof raw !== "number" || !Number.isFinite(raw)) {
       return unavailable(
         `verify-executed.json executionAssurance.${sourceName} is missing or not a number.`,
       );
     }
-    values[targetName] = value;
+    if (!Number.isSafeInteger(raw) || raw < 0) {
+      return unavailable(
+        `verify-executed.json executionAssurance.${sourceName} is not a nonnegative safe integer.`,
+      );
+    }
+    values[targetName] = raw;
   }
-  const outcomes = (arrayField(verifyExecuted, "steps") ?? []).map((step) =>
+  const rawSteps = arrayField(verifyExecuted, "steps");
+  if (!rawSteps) {
+    return unavailable(
+      "verify-executed.json steps is missing or not an array, so executionAssurance does not match its recorded steps.",
+    );
+  }
+  const outcomes = rawSteps.map((step) =>
     isRecord(step) ? stepOutcome(step.status, step.exitCode) : null,
   );
+  if (outcomes.some((outcome) => outcome === null)) {
+    return unavailable(
+      "verify-executed.json executionAssurance does not match its recorded steps.",
+    );
+  }
   if (
     values.recorded !== outcomes.length ||
     values.passed !== outcomes.filter((outcome) => outcome === "passed").length ||
     values.failed !== outcomes.filter((outcome) => outcome === "failed").length ||
+    values.passed + values.failed !== values.recorded ||
     values.planned < values.recorded
   ) {
     return unavailable(

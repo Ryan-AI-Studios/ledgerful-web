@@ -9,7 +9,7 @@
  * In both states the synthetic test sentinel must be absent from every built
  * file. The validation functions take data so tests need no build output.
  */
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import { readdir, readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import path from "node:path";
@@ -19,6 +19,7 @@ import ts from "typescript";
 import { TEST_SENTINEL } from "../tests/fixtures/engineering/test-articles.mjs";
 
 const require = createRequire(import.meta.url);
+const PRODUCTION_SITE_URL = "https://www.ledgerful.dev";
 const DEFAULT_ROOT = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
   "..",
@@ -63,16 +64,28 @@ function isEngineeringPath(pathname) {
   return clean === "/engineering" || clean.startsWith("/engineering/");
 }
 
-function hrefPathname(href) {
-  const trimmed = href.trim();
-  if (/^[a-z][a-z0-9+.-]*:\/\//i.test(trimmed)) {
-    try {
-      return new URL(trimmed).pathname;
-    } catch {
-      return "";
-    }
+function siteHost(url) {
+  return url.host.replace(/^www\./, "");
+}
+
+/**
+ * The path a link opens on this site, or null when it leaves the site or is
+ * not a web address. Relative links resolve against the page they are on.
+ */
+export function sitePathname(href, { route = "/", siteUrl = PRODUCTION_SITE_URL } = {}) {
+  let url;
+  try {
+    url = new URL(String(href).trim(), new URL(route, siteUrl));
+  } catch {
+    return null;
   }
-  return trimmed.split(/[?#]/)[0];
+  if (url.protocol !== "https:" && url.protocol !== "http:") return null;
+  const ownHosts = [siteUrl, PRODUCTION_SITE_URL].map((site) => siteHost(new URL(site)));
+  return ownHosts.includes(siteHost(url)) ? url.pathname : null;
+}
+
+function withoutTrailingSlash(pathname) {
+  return pathname.replace(/(.)\/$/, "$1");
 }
 
 export function extractHrefs(html) {
@@ -89,29 +102,21 @@ export function extractHrefs(html) {
   return hrefs;
 }
 
-export function findEngineeringLinks(html) {
-  return extractHrefs(html).filter((href) =>
-    isEngineeringPath(hrefPathname(href)),
-  );
+export function findEngineeringLinks(html, options) {
+  return extractHrefs(html).filter((href) => {
+    const pathname = sitePathname(href, options);
+    return pathname !== null && isEngineeringPath(pathname);
+  });
 }
 
-function engineeringSlugFromHref(href) {
-  const pathname = hrefPathname(href);
-  const prefix = "/engineering/";
-  if (!pathname.startsWith(prefix)) return null;
-  const rest = pathname.slice(prefix.length);
-  if (!rest || rest.includes("/")) return null;
-  return rest;
-}
-
-export function engineeringSitemapPaths(xml) {
+export function engineeringSitemapPaths(xml, siteUrl = PRODUCTION_SITE_URL) {
   const found = [];
   const pattern = /<loc>\s*([\s\S]*?)\s*<\/loc>/gi;
   let match;
   while ((match = pattern.exec(String(xml ?? ""))) !== null) {
     const loc = decodeXmlText(match[1].trim());
-    const pathname = hrefPathname(loc);
-    if (isEngineeringPath(pathname)) found.push({ loc, pathname });
+    const pathname = sitePathname(loc, { siteUrl });
+    if (pathname !== null && isEngineeringPath(pathname)) found.push({ loc, pathname });
   }
   return found;
 }
@@ -132,6 +137,7 @@ export function checkEngineeringState({
   expectedFeedXml = null,
   sentinel = TEST_SENTINEL,
   builtFiles,
+  siteUrl = PRODUCTION_SITE_URL,
 } = {}) {
   const errors = [];
   const approved = Array.isArray(articles) ? articles : [];
@@ -144,7 +150,7 @@ export function checkEngineeringState({
     errors.push("built sitemap is missing");
   }
   const sitemap = typeof sitemapXml === "string" ? sitemapXml : "";
-  const sitemapEngineering = engineeringSitemapPaths(sitemap);
+  const sitemapEngineering = engineeringSitemapPaths(sitemap, siteUrl);
 
   if (approved.length === 0) {
     for (const route of manifest) {
@@ -160,7 +166,7 @@ export function checkEngineeringState({
           `built HTML contains ${route} with no approved engineering article`,
         );
       }
-      for (const href of findEngineeringLinks(html)) {
+      for (const href of findEngineeringLinks(html, { route, siteUrl })) {
         errors.push(
           `built HTML ${route} links to ${href} with no approved engineering article`,
         );
@@ -237,9 +243,9 @@ export function checkEngineeringState({
 
     const linkable = new Set([...expectedPages, "/engineering/feed.xml"]);
     for (const [route, html] of pageMap) {
-      if (route === "/engineering") continue;
-      for (const href of findEngineeringLinks(html)) {
-        if (!linkable.has(hrefPathname(href).replace(/\/$/, ""))) {
+      for (const href of findEngineeringLinks(html, { route, siteUrl })) {
+        const pathname = sitePathname(href, { route, siteUrl });
+        if (!linkable.has(withoutTrailingSlash(pathname))) {
           errors.push(`built HTML ${route} links to unlisted ${href}`);
         }
       }
@@ -259,22 +265,15 @@ export function checkEngineeringState({
 
     const indexHtml = pageMap.get("/engineering");
     if (typeof indexHtml === "string") {
-      const linkedSlugs = new Set();
-      for (const href of extractHrefs(indexHtml)) {
-        const slug = engineeringSlugFromHref(href);
-        if (slug) linkedSlugs.add(slug);
-      }
+      const linked = new Set(
+        findEngineeringLinks(indexHtml, { route: "/engineering", siteUrl }).map((href) =>
+          withoutTrailingSlash(sitePathname(href, { route: "/engineering", siteUrl })),
+        ),
+      );
       for (const slug of approvedSlugs) {
-        if (!linkedSlugs.has(slug)) {
+        if (!linked.has(`/engineering/${slug}`)) {
           errors.push(
             `index page /engineering does not link to /engineering/${slug}`,
-          );
-        }
-      }
-      for (const slug of linkedSlugs) {
-        if (!approvedSlugSet.has(slug)) {
-          errors.push(
-            `index page /engineering links to unlisted article /engineering/${slug}`,
           );
         }
       }
@@ -443,18 +442,21 @@ async function collectBuiltPages(serverAppDir) {
   return pages;
 }
 
-async function findSitemapXml(root) {
+/** The built sitemap, or null when no candidate is a file that holds sitemap XML. */
+export async function findSitemapXml(root) {
+  const appDir = path.join(root, ".next", "server", "app");
+  const names = ["sitemap.xml.body", "sitemap.xml"];
   const candidates = [
-    path.join(root, ".next", "server", "app", "sitemap.xml.body"),
-    path.join(root, ".next", "server", "app", "sitemap.xml"),
+    ...names.map((name) => path.join(appDir, name)),
     path.join(root, ".next", "static", "sitemap.xml"),
+    ...(await walkFiles(appDir, (name) => names.includes(name))),
   ];
   for (const candidate of candidates) {
-    if (existsSync(candidate)) return readFile(candidate, "utf8");
+    if (!statSync(candidate, { throwIfNoEntry: false })?.isFile()) continue;
+    const xml = await readFile(candidate, "utf8");
+    if (/<(?:urlset|sitemapindex)[\s>]/.test(xml)) return xml;
   }
-  const appDir = path.join(root, ".next", "server", "app");
-  const files = await walkFiles(appDir, (name) => name.startsWith("sitemap.xml"));
-  return files.length > 0 ? readFile(files[0], "utf8") : null;
+  return null;
 }
 
 async function readBuiltEngineeringFeed(root) {
@@ -548,6 +550,7 @@ export async function runEngineeringStateCheck(root = DEFAULT_ROOT) {
     expectedFeedXml,
     sentinel: TEST_SENTINEL,
     builtFiles,
+    siteUrl,
   });
 }
 

@@ -258,6 +258,39 @@ test("a canonical link to another page fails", () => {
   assert.match(errors[0], /https:\/\/www\.ledgerful\.dev\/product/);
 });
 
+test("a canonical link with an extra trailing slash fails, and the home page passes either way", () => {
+  const page = (canonical) =>
+    pageHtml({ title: "A page", description: "A description.", canonical });
+  const errorsFor = (route, canonical) =>
+    validatePageMetadata(new Map([[route, page(canonical)]]), {
+      routes: [route],
+      siteUrl: SITE_URL,
+    });
+
+  assert.equal(errorsFor("/trust", `${SITE_URL}/trust/`).length, 1);
+  assert.deepEqual(errorsFor("/trust", `${SITE_URL}/trust`), []);
+  assert.deepEqual(errorsFor("/", SITE_URL), []);
+  assert.deepEqual(errorsFor("/", `${SITE_URL}/`), []);
+});
+
+test("metadata tags outside the page head fail", () => {
+  const html = pageHtml({
+    body: `<title>A page</title><meta name="description" content="A description."><link rel="canonical" href="${SITE_URL}/trust">`,
+  });
+
+  assert.deepEqual(
+    validatePageMetadata(new Map([["/trust", html]]), {
+      routes: ["/trust"],
+      siteUrl: SITE_URL,
+    }),
+    [
+      "/trust: title is outside the page head",
+      "/trust: description is outside the page head",
+      "/trust: canonical link is outside the page head",
+    ],
+  );
+});
+
 test("a missing page fails and names the route", () => {
   const pages = new Map([
     [

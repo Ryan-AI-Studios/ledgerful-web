@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 
 type FormStatus =
   | { kind: "idle" }
@@ -13,9 +13,20 @@ const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 export function WaitlistForm() {
   const [status, setStatus] = useState<FormStatus>({ kind: "idle" });
   const emailInputRef = useRef<HTMLInputElement>(null);
+  const successRef = useRef<HTMLParagraphElement>(null);
+  const isSending = useRef(false);
+
+  // The confirmation replaces the form, which drops focus from its button.
+  // Move focus only when nothing else holds it.
+  useEffect(() => {
+    if (status.kind !== "success") return;
+    if (document.activeElement && document.activeElement !== document.body) return;
+    successRef.current?.focus();
+  }, [status.kind]);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (isSending.current) return;
     const form = event.currentTarget;
     const formData = new FormData(form);
     const email = String(formData.get("email") ?? "").trim();
@@ -41,6 +52,7 @@ export function WaitlistForm() {
       return;
     }
 
+    isSending.current = true;
     setStatus({ kind: "submitting" });
 
     try {
@@ -74,6 +86,8 @@ export function WaitlistForm() {
         message: "We could not submit your request. Please try again.",
         invalidField: false,
       });
+    } finally {
+      isSending.current = false;
     }
   }
 
@@ -86,7 +100,7 @@ export function WaitlistForm() {
   return (
     <div>
       {status.kind === "success" ? (
-        <p className="waitlist-message" role="status">
+        <p ref={successRef} className="waitlist-message" role="status" tabIndex={-1}>
           {status.message}
         </p>
       ) : (
@@ -131,13 +145,13 @@ export function WaitlistForm() {
           <button
             type="submit"
             className="waitlist-submit"
-            disabled={status.kind === "submitting"}
+            aria-disabled={status.kind === "submitting" ? true : undefined}
           >
             {status.kind === "submitting" ? "Submitting…" : "Get updates"}
           </button>
 
           <p className="waitlist-caveat">
-            Launch announcements and changelog updates. Double opt-in — you
+            Product updates and changelog announcements. Double opt-in: you
             confirm from your inbox.
           </p>
         </form>

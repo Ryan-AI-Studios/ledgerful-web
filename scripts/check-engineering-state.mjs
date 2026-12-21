@@ -144,7 +144,6 @@ export function checkEngineeringState({
   const manifest = new Set(manifestPaths);
   const pageMap = toMap(pages);
   const approvedSlugs = approved.map((article) => article.slug);
-  const approvedSlugSet = new Set(approvedSlugs);
 
   if (typeof sitemapXml !== "string") {
     errors.push("built sitemap is missing");

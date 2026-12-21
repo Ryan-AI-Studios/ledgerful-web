@@ -144,10 +144,18 @@ ledgerful doctor`}
         </div>
         <div className="disclosure-notice u-space-top-24">
           <p>
-            <strong>What doctor checks:</strong> Daemon reachability, ledger
-            integrity, key pair presence, and project configuration validity.
-            Output is safe to share — it does not include source code, diff
-            content, commit messages, or private key material.
+            <strong>What doctor reports:</strong> The environment and active
+            shell, the tools it finds such as git, the current path, work root
+            and state directory, the active Ask model backend, the native graph
+            status, index health (gate mode, search index, graph state and
+            impact report), and optional accelerators such as embedding and
+            completion models.
+          </p>
+          <p className="u-space-top-12">
+            <strong>Check before sharing:</strong> The report prints local
+            paths, including the current path, work root and state directory.
+            Check the output before you share it. It does not check the daemon,
+            ledger integrity, or signing keys.
           </p>
           <p className="u-space-top-12">
             <strong>Reporting issues:</strong> General (non-security) bugs

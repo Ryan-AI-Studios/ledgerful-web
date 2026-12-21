@@ -3,7 +3,10 @@ import Link from "next/link";
 import { PageShell } from "@/components/page-shell";
 import { SectionHeading } from "@/components/section-heading";
 import { StatusPill } from "@/components/status-pill";
-import { publicLedgerAllowlist } from "@/lib/content/public-ledger";
+import {
+  getPublicLedgerVersionCounts,
+  publicLedgerAllowlist,
+} from "@/lib/content/public-ledger";
 import { homeOgImage, pageDescriptions } from "@/lib/content/navigation";
 
 export const metadata: Metadata = {
@@ -22,6 +25,7 @@ export const metadata: Metadata = {
 };
 
 export default function DocsPublicLedgerPage() {
+  const counts = getPublicLedgerVersionCounts();
   return (
     <PageShell>
       {/* ── Hero ─────────────────────────────────────────────── */}
@@ -30,53 +34,58 @@ export default function DocsPublicLedgerPage() {
         <h1>Public ledger.</h1>
         <StatusPill maturity="available" deployment="runs-locally" />
         <p>
-          Ledgerful publishes its own development change ledger as a redacted,
-          signed, browser-verifiable bundle at{" "}
+          Ledgerful publishes an editorial snapshot of its own development
+          change ledger as a redacted static bundle at{" "}
           <Link href="/ledger" className="inline-link">
             /ledger
           </Link>
-          .
+          . Entries are signed with Ed25519 by default. If signing fails and
+          signing is not required, the entry is recorded without a signature.
+          The public copy has {counts.total} entries: {counts.version1} version
+          1 entries and {counts.version2} version 2 entries. The browser can
+          fully check signed version 1 entries over the published five fields.
+          The {counts.version2} version 2 entries cannot be fully checked from
+          the public copy because some signed fields are removed. An entry
+          without a signature is not verified.
         </p>
       </section>
 
       {/* ── What it is ───────────────────────────────────────── */}
       <section className="content-band">
         <SectionHeading title="What it is">
-          Ledgerful&apos;s own development change ledger, published as a
-          redacted, cryptographically verifiable static bundle at{" "}
-          <Link href="/ledger" className="inline-link">
-            /ledger
-          </Link>
-          . Every entry carries a real Ed25519 signature from the engine&apos;s
-          commit hook. Offline browser re-verify works for legacy v1 payloads;
-          v2 provenance fields may be redacted, so the offline verifier fences
-          full re-verify and points to local{" "}
-          <code>ledgerful verify --signatures</code>.
+          This snapshot is exported locally and published as a redacted static
+          bundle. It is refreshed by export, not streamed live.
         </SectionHeading>
       </section>
 
       {/* ── What it proves ─────────────────────────────────────── */}
       <section className="content-band">
         <SectionHeading title="What it proves">
-          For v1 (or missing <code>sig_version</code>) rows: Ed25519 over the
-          published five-field basis via WebCrypto — no backend call. For v2
-          rows: signature presence and an honest fence when free-text provenance
-          is redacted from the public allowlist.
+          For signed version 1 entries (or signed rows without{" "}
+          <code>sig_version</code>), the browser recomputes Ed25519 over the
+          published five fields with WebCrypto and makes no backend call. An
+          entry without a signature is not verified. For version 2 entries, the
+          browser can confirm only that a signature is present. It cannot fully
+          check them from the public copy because some signed fields are removed.
         </SectionHeading>
       </section>
 
-      {/* ── Honest ceiling ─────────────────────────────────────── */}
+      {/* ── What this does not show ────────────────────────────── */}
       <section className="content-band">
-        <SectionHeading title="What it does not prove">
-          Chain continuity as a full walk, signer identity without an out-of-band
-          key pin, or full v2 free-text provenance when those fields are redacted.
+        <SectionHeading title="What this does not show">
+          The snapshot does not establish completeness, chain continuity, or
+          signer identity.
         </SectionHeading>
         <div className="disclosure-notice">
           <p>
-            <strong>Honest ceiling:</strong> the public ledger proves v1 entry
-            signatures offline and publishes signed material for inspection. It
-            does not prove order/set alone, key identity without a pin, or
-            offline re-verify of redacted v2 provenance — use local CLI for that.
+            <strong>What this does not show:</strong> the public ledger lets the
+            browser fully check signed version 1 entry signatures. It does not
+            show that no entry is missing, the order of entries (chain
+            continuity), signer identity unless you compare the key through
+            another channel, or the removed version 2 signed fields. Only
+            someone with the original ledger can fully check version 2 entries.{" "}
+            <code>ledgerful verify --signatures</code> checks the ledger of the
+            repository you run it in. It does not check the downloaded bundle.
           </p>
         </div>
       </section>
@@ -119,16 +128,9 @@ export default function DocsPublicLedgerPage() {
       {/* ── How to verify ────────────────────────────────────── */}
       <section className="content-band">
         <SectionHeading title="How to verify">
-          You can verify entries without installing Ledgerful.
+          Use the offline verifier to check signatures in the public bundle.
         </SectionHeading>
         <ol className="doc-step-list">
-          <li>
-            Open the on-site verifier at{" "}
-            <Link href="/ledger" className="inline-link">
-              /ledger
-            </Link>{" "}
-            and click <strong>Verify all signatures</strong>.
-          </li>
           <li>
             Open the offline verifier at{" "}
             <a
@@ -139,13 +141,18 @@ export default function DocsPublicLedgerPage() {
             >
               /ledger/verifier.html
               <span className="sr-only"> (opens in new tab)</span>
-            </a>{" "}
-            — it works from <code>file://</code> with no network.
+            </a>
+            , which is also linked from the{" "}
+            <Link href="/ledger" className="inline-link">
+              /ledger
+            </Link>{" "}
+            page. It works from <code>file://</code> with no network.
           </li>
           <li>
-            Or use the CLI fallback: run{" "}
-            <code>ledgerful verify --signatures</code> against a local repo
-            that has the ledger bundle.
+            To check your own repository&apos;s ledger, run{" "}
+            <code>ledgerful verify --signatures</code> in that repository. That
+            command checks the ledger of the repository you run it in. It does
+            not check the downloaded bundle.
           </li>
         </ol>
       </section>
@@ -218,7 +225,7 @@ ledgerful verify --signatures --against-export .\\head.json`}
           <p className="u-space-top-12">
             <strong>CSP dual-file verifier:</strong> production{" "}
             <code>verifier.html</code> + <code>verifier.js</code> are never
-            overwritten by the publish helper (track 0075).
+            overwritten by the publish helper.
           </p>
         </div>
       </section>
@@ -247,7 +254,7 @@ ledgerful verify --signatures --against-export .\\head.json`}
       {/* ── Trust model warning ──────────────────────────────── */}
       <section className="content-band">
         <SectionHeading title="Trust model warning">
-          Treat the public ledger as a signed sample, not a trust anchor.
+          Treat the public ledger as an editorial snapshot, not a trust anchor.
         </SectionHeading>
         <div className="disclosure-notice">
           <p>

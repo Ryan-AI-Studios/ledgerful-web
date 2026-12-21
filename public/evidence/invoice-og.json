@@ -46,24 +46,24 @@
       "route": "/trust",
       "title": "Trust and security — local-first data flow and SOC 2-style evidence",
       "titleSource": "src/app/trust/page.tsx metadata.title",
-      "description": "Local-first data flow, telemetry, sync, SOC 2-style export, and future hosted boundaries.",
+      "description": "What Ledgerful reads, writes, and sends: local data flow, opt-in telemetry, local sync, SOC 2-style export, and planned hosted boundaries.",
       "descriptionSource": "src/lib/content/navigation.ts pageDescriptions.trust",
       "command": "ledgerful scan --impact --base-ref HEAD^",
       "commandLabel": "OVERALL RISK HIGH · 2 callers to check · 2 co-change pairs",
       "commandSource": "commands.scan-impact in invoice-capture.json and scan-impact.txt",
-      "sha256": "c807ff29d8058ca9d4fe75797ccc6ab3480ea05065f4ee64fb77f50328e8b14d"
+      "sha256": "ca09c3a09d53f2eada93bbbac123b8b3ef2c516246cfa4c920a58718bd9d3a03"
     },
     {
       "filename": "pricing.png",
       "route": "/editions",
       "title": "Editions — licenses and feature states",
       "titleSource": "src/app/editions/page.tsx metadata.title",
-      "description": "Ledgerful editions with explicit available, beta, and planned states.",
+      "description": "Compare Ledgerful editions and licenses: what you can use for free, commercial license pricing, and which features are available, beta, or planned.",
       "descriptionSource": "src/lib/content/navigation.ts pageDescriptions.pricing",
       "command": "ledgerful scan --impact --base-ref HEAD^",
       "commandLabel": "OVERALL RISK HIGH · 2 callers to check · 2 co-change pairs",
       "commandSource": "commands.scan-impact in invoice-capture.json and scan-impact.txt",
-      "sha256": "d3c8d0f94a5cc86b8449b5d8b3352ad074ba96973d2f880fbe9f4165dca429df"
+      "sha256": "2b9f0a7c5f02de8d907e0d85c1365fd7de3e4e2d97b731859e16efec3f61ee66"
     },
     {
       "filename": "install.png",

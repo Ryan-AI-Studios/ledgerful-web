@@ -83,9 +83,9 @@ export default function DocsSoc2MappingPage() {
         </SectionHeading>
       </section>
 
-      {/* ── Honest ceiling ───────────────────────────────────── */}
+      {/* ── What this does not show ───────────────────────────── */}
       <section className="content-band">
-        <SectionHeading title="Honest ceiling">
+        <SectionHeading title="What this does not show">
           The tool produces audit-ready evidence. The customer&apos;s auditor maps
           that evidence to controls and renders an opinion.
         </SectionHeading>

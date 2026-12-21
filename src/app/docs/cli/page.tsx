@@ -209,7 +209,7 @@ export default function DocsCliPage() {
           </div>
           <pre>
             <code>
-              {`# Health check — verifies daemon, ledger, and key state
+              {`# Health report: environment, tools, paths, model backend, native graph, index health, optional accelerators
 ledgerful doctor
 
 # Scan changed files for risk (compare HEAD to main)
@@ -218,7 +218,7 @@ ledgerful scan --base-ref main
 # Scan with JSON output and an impact flag
 ledgerful scan --base-ref main --impact --json
 
-# Run a full audit of the ledger
+# See how often changes are recorded and which files change most
 ledgerful audit
 
 # Start the local dashboard daemon
@@ -229,6 +229,14 @@ ledgerful search <name>`}
             </code>
           </pre>
         </div>
+        <p className="doc-caption">
+          <code>ledgerful doctor</code> prints a local environment and dependency
+          health report. It covers the environment, tools, paths, model backend,
+          native graph, index health, and optional accelerators. It prints local
+          paths such as the current path, work root, and state directory, so
+          check the output before you share it. It does not check the daemon,
+          ledger integrity, or signing keys.
+        </p>
         <p className="doc-caption">
           The <Link href="/docs/search" className="inline-link">code search guide</Link>{" "}
           covers patterns, word search, and recorded decisions.

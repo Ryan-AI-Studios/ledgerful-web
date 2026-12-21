@@ -108,7 +108,7 @@ export function WaitlistForm() {
           </button>
 
           <p className="waitlist-caveat">
-            Launch announcements and changelog updates. Double opt-in — you
+            Product updates and changelog announcements. Double opt-in: you
             confirm from your inbox.
           </p>
         </form>

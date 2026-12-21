@@ -224,7 +224,7 @@ ledgerful web stop`}
           in the comparison. The capture acknowledgements distinguish a{" "}
           <strong>dry-run</strong> attempt with suggested steps from an{" "}
           <strong>executed</strong> attempt with a run ID and the actual result
-          of <code>git --version</code>. That command is an example witness.
+          of <code>git --version</code>. That command is a placeholder command.
           It does not verify the behavior of the Rust code.
         </p>
         <p className="doc-caption">

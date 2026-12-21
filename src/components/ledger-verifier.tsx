@@ -4,9 +4,9 @@ import { useCallback, useState } from "react";
 import { ShieldCheck, AlertCircle } from "lucide-react";
 import type { PublicLedgerEntry } from "@/lib/content/public-ledger";
 
-/** Offline status for one public entry (0072 dual-path honesty). */
-const V2_FENCE_LABEL =
-  "SIGNATURE: not re-verified offline (v2 provenance fields redacted; verify with local ledgerful verify --signatures)";
+/** Offline status for one public entry whose signed fields are partly removed. */
+const V2_NOT_FULLY_CHECKABLE_LABEL =
+  "SIGNATURE: version 2 entry, not fully checked because some signed fields are removed from the public copy";
 
 type VerifyState =
   | { status: "idle" }
@@ -15,7 +15,7 @@ type VerifyState =
       status: "done";
       valid: number;
       invalid: number;
-      /** v2 rows: signed but provenance redacted — not claimed offline. */
+      /** Version 2 rows: signed, but some signed fields are removed from the public copy. */
       notReverified: number;
       errors: string[];
     };
@@ -82,7 +82,7 @@ export function LedgerVerifier({ entries, entryCount }: { entries?: PublicLedger
         invalid: entriesToVerify.length,
         notReverified: 0,
         errors: [
-          "WebCrypto is not available in this browser. Use the CLI verifier or open the offline verifier in a modern browser (Chrome 113+, Firefox 130+, Safari 17+).",
+          "WebCrypto is not available in this browser. Open the offline verifier in a modern browser (Chrome 113+, Firefox 130+, Safari 17+).",
         ],
       });
       return;
@@ -104,10 +104,10 @@ export function LedgerVerifier({ entries, entryCount }: { entries?: PublicLedger
 
         const sigVersion = entrySigVersion(entry);
         if (sigVersion >= 2) {
-          // Honesty fence (mirrors engine public_export verifier): do not
-          // Ed25519-verify five-field payload for v2 — provenance is redacted.
+          // Version 2 entries cannot be fully checked from the public copy
+          // because some signed fields are removed.
           notReverified++;
-          errors.push(`${entry.tx_id}: ${V2_FENCE_LABEL}`);
+          errors.push(`${entry.tx_id}: ${V2_NOT_FULLY_CHECKABLE_LABEL}`);
           continue;
         }
 
@@ -139,6 +139,11 @@ export function LedgerVerifier({ entries, entryCount }: { entries?: PublicLedger
   }, [entries, entryCount]);
 
   const totalEntries = entries?.length ?? entryCount ?? 0;
+  const version2Only =
+    state.status === "done" &&
+    state.valid === 0 &&
+    state.invalid === 0 &&
+    state.notReverified > 0;
 
   return (
     <div className="ledger-verifier">
@@ -159,7 +164,9 @@ export function LedgerVerifier({ entries, entryCount }: { entries?: PublicLedger
         <div className="ledger-verify-result">
           <p
             className={
-              state.invalid === 0 ? "ledger-verify-ok" : "ledger-verify-bad"
+              state.invalid === 0 && !version2Only
+                ? "ledger-verify-ok"
+                : "ledger-verify-bad"
             }
           >
             {state.invalid === 0 && state.notReverified === 0 ? (
@@ -167,13 +174,20 @@ export function LedgerVerifier({ entries, entryCount }: { entries?: PublicLedger
                 <ShieldCheck size={16} aria-hidden="true" />{" "}
                 {state.valid} of {totalEntries} entries verified as valid.
               </>
+            ) : version2Only ? (
+              <>
+                <AlertCircle size={16} aria-hidden="true" />{" "}
+                {state.notReverified === 1
+                  ? "This entry cannot be fully checked from the public copy because some signed fields are removed."
+                  : `These ${state.notReverified} entries cannot be fully checked from the public copy because some signed fields are removed.`}
+              </>
             ) : state.invalid === 0 ? (
               <>
                 <ShieldCheck size={16} aria-hidden="true" />{" "}
-                {state.valid} of {totalEntries} entries verified as valid offline
-                (v1 five-field). {state.notReverified} not re-verified offline
-                (v2 provenance redacted; use local{" "}
-                <code>ledgerful verify --signatures</code>).
+                {state.valid} of {totalEntries} entries verified as valid in the
+                browser (version 1 entries). {state.notReverified} version 2
+                entries cannot be fully checked from the public copy because some
+                signed fields are removed.
               </>
             ) : (
               <>
@@ -181,7 +195,7 @@ export function LedgerVerifier({ entries, entryCount }: { entries?: PublicLedger
                 {state.valid} of {totalEntries} entries valid,{" "}
                 {state.invalid} invalid
                 {state.notReverified > 0
-                  ? `, ${state.notReverified} not re-verified offline (v2)`
+                  ? `, ${state.notReverified} version 2 entries not fully checked from the public copy because some signed fields are removed`
                   : ""}
                 .
               </>

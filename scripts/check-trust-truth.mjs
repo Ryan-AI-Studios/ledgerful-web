@@ -14,8 +14,22 @@ function readHtml(route) {
 
 const trustHtmlRaw = readHtml("/trust");
 const securityHtmlRaw = readHtml("/docs/security");
+const publicLedgerHtmlRaw = readHtml("/docs/public-ledger");
 const trustLower = trustHtmlRaw.toLowerCase();
 const securityLower = securityHtmlRaw.toLowerCase();
+function plainText(html) {
+  return html
+    .replace(/<script[\s\S]*?<\/script>/gi, " ")
+    .replace(/<style[\s\S]*?<\/style>/gi, " ")
+    .replace(/<!--[\s\S]*?-->/g, " ")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/&[a-z#0-9]+;/gi, " ")
+    .replace(/\s+/g, " ")
+    .toLowerCase();
+}
+const trustText = plainText(trustHtmlRaw);
+const publicLedgerText = plainText(publicLedgerHtmlRaw);
+const securityText = plainText(securityHtmlRaw);
 const failures = [];
 
 // Assertions that must hold on the concise /trust landing page.
@@ -50,6 +64,100 @@ if (!trustLower.includes("sha-256") && !trustLower.includes("checksum")) {
 }
 if (!trustLower.includes("responsible disclosure")) {
   failures.push('Assert 6 FAIL: "responsible disclosure" not found on /trust');
+}
+
+// Assert 6b: signing is default-on Ed25519 and verify --signatures reports UNSIGNED.
+// proveClaims renders on /docs/security, so guard all three routes against the
+// same shared old-claim list.
+const oldSigningClaims = [
+  "every ledger entry is ed25519-signed",
+  "each ledger entry is ed25519-signed",
+  "every entry carries",
+  "every entry is signed",
+  "honesty fence",
+  "honest fence",
+];
+const unsignedPhrase =
+  "verify --signatures marks an entry without a signature as unsigned";
+const signingClaimChecks = [
+  {
+    route: "/trust",
+    text: trustText,
+    required: [
+      "signed with ed25519 by default",
+      "if signing fails and signing is not required",
+      "recorded without a signature",
+      "signed version 1 entries",
+      "entry without a signature is not verified",
+      unsignedPhrase,
+    ],
+  },
+  {
+    route: "/docs/public-ledger",
+    text: publicLedgerText,
+    required: [
+      "signed with ed25519 by default",
+      "if signing fails and signing is not required",
+      "recorded without a signature",
+      "signed version 1 entries",
+      "entry without a signature is not verified",
+    ],
+  },
+  {
+    route: "/docs/security",
+    text: securityText,
+    required: [
+      "signs entries with ed25519 by default",
+      "if signing fails and signing is not required",
+      "unsigned",
+      unsignedPhrase,
+    ],
+  },
+];
+for (const { route, text, required } of signingClaimChecks) {
+  for (const phrase of required) {
+    if (!text.includes(phrase)) {
+      failures.push(`Assert 6b FAIL [${route}]: signing qualification "${phrase}" missing`);
+    }
+  }
+  for (const oldClaim of oldSigningClaims) {
+    if (text.includes(oldClaim)) {
+      failures.push(`Assert 6b FAIL [${route}]: old wrong claim "${oldClaim}" returned`);
+    }
+  }
+}
+
+// Assert 6c: public ledger counts come from the published entries and keep the limits.
+{
+  const ledgerEntries = readFileSync(
+    join(process.cwd(), "public", "ledger", "entries.ndjson"),
+    "utf8",
+  )
+    .split("\n")
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .map((line) => JSON.parse(line));
+  let version1 = 0;
+  let version2 = 0;
+  for (const entry of ledgerEntries) {
+    const version = entry.sig_version == null ? 1 : Number(entry.sig_version);
+    if (Number.isFinite(version) && version >= 2) version2 += 1;
+    else version1 += 1;
+  }
+  for (const phrase of [
+    `${ledgerEntries.length} entries`,
+    `${version1} version 1 entries`,
+    `${version2} version 2 entries`,
+    "editorial snapshot",
+    "cannot be fully checked from the public copy because some signed fields are removed",
+    "does not check the downloaded bundle",
+    "that no entry is missing",
+    "compare the key through another channel",
+  ]) {
+    if (!trustText.includes(phrase)) {
+      failures.push(`Assert 6c FAIL: /trust public ledger copy is missing "${phrase}"`);
+    }
+  }
 }
 
 // Assert 14: banned terms must not appear on either trust/security page.

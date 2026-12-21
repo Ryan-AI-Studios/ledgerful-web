@@ -3030,3 +3030,47 @@ test("/docs/soc2-mapping is noindex, draft-labeled, and renders the control map 
   expect(bodyText).not.toMatch(/\btamper-proof\b/i);
   expect(bodyText).not.toMatch(/\bis audited\b/i);
 });
+
+test("waitlist form keeps keyboard focus while sending, after a rejection and on success", async ({
+  page,
+}) => {
+  let requests = 0;
+  let respond: (() => void) | undefined;
+  let accept = false;
+  await page.route("**/api/waitlist", async (route) => {
+    requests += 1;
+    await new Promise<void>((resolve) => {
+      respond = resolve;
+    });
+    await route.fulfill({
+      status: accept ? 200 : 503,
+      contentType: "application/json",
+      body: JSON.stringify({ ok: accept, message: accept ? "Check your email." : "Try again later." }),
+    });
+  });
+
+  await page.goto("/waitlist");
+  await page.getByLabel("Email address").fill("reader@example.com");
+  await page.keyboard.press("Tab");
+  const submit = page.locator(".waitlist-submit");
+  await expect(submit).toBeFocused();
+
+  await page.keyboard.press("Enter");
+  await expect.poll(() => requests).toBe(1);
+  await expect(submit).toHaveAttribute("aria-disabled", "true");
+  await expect(submit).toBeFocused();
+  await page.keyboard.press("Enter");
+  respond?.();
+  await expect(page.locator('.waitlist-form [role="alert"]')).toHaveText("Try again later.");
+  await expect(submit).toBeFocused();
+  expect(await submit.getAttribute("aria-disabled")).toBeNull();
+  expect(requests).toBe(1);
+
+  accept = true;
+  await page.keyboard.press("Enter");
+  await expect.poll(() => requests).toBe(2);
+  respond?.();
+  const confirmation = page.locator('[role="status"]');
+  await expect(confirmation).toHaveText("Check your email.");
+  await expect(confirmation).toBeFocused();
+});

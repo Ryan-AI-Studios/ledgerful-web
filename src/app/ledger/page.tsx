@@ -73,24 +73,29 @@ export default function LedgerPage() {
     <PageShell>
       <div className="ledger-page">
       <section className="ledger-hero page-hero compact">
-        <h1>Ledgerful&apos;s development ledger, signed and verifiable.</h1>
+        <h1>Ledgerful&apos;s development ledger, an editorial snapshot.</h1>
         <p>
-          A redacted, signed sample of the Ledgerful engine&apos;s own change
-          ledger. The public copy has {counts.total} entries. The browser can
-          fully check all {counts.version1} version 1 entries. The{" "}
-          {counts.version2} version 2 entries cannot be fully checked from the
-          public copy because some signed fields are removed. No backend call.
+          An editorial snapshot of the Ledgerful engine&apos;s own change
+          ledger, published as a redacted static sample. The public copy has{" "}
+          {counts.total} entries: {counts.version1} version 1 entries and{" "}
+          {counts.version2} version 2 entries. Entries are signed with Ed25519
+          by default. If signing fails and signing is not required, the entry is
+          recorded without a signature. The browser can fully check signed
+          version 1 entries over the published five fields. The {counts.version2}{" "}
+          version 2 entries cannot be fully checked from the public copy because
+          some signed fields are removed. An entry without a signature is not
+          verified. No backend call.
         </p>
       </section>
 
       <section className="content-band">
         <div className="ledger-honest-ceiling disclosure-notice">
           <p>
-            <strong>What this proves:</strong> for each version 1 entry, the
-            Ed25519 signature over the published five fields. For version 2
-            entries, only that a signature is present. The browser cannot fully
-            check version 2 entries from the public copy because some signed
-            fields are removed.
+            <strong>What this proves:</strong> for each signed version 1 entry,
+            the Ed25519 signature over the published five fields. An entry
+            without a signature is not verified. For version 2 entries, only
+            that a signature is present. The browser cannot fully check version 2
+            entries from the public copy because some signed fields are removed.
           </p>
           <p className="u-space-top-12">
             <strong>What this does not show:</strong> that no entry is missing,
@@ -227,11 +232,12 @@ export default function LedgerPage() {
 
       <section className="content-band">
         <SectionHeading title="Verify and download">
-          Open the offline verifier to check version 1 entry signatures in your
-          browser. Version 2 entries cannot be fully checked from the public
-          copy because some signed fields are removed.{" "}
+          Open the offline verifier to check signed version 1 entry signatures
+          in your browser. An entry without a signature is not verified. Version
+          2 entries cannot be fully checked from the public copy because some
+          signed fields are removed.{" "}
           <code>ledgerful verify --signatures</code> checks the ledger of the
-          repository you run it in; it does not check the downloaded bundle. You
+          repository you run it in. It does not check the downloaded bundle. You
           can also download the raw bundle.
         </SectionHeading>
         <div className="ledger-actions">

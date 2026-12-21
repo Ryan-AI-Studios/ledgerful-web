@@ -1250,6 +1250,37 @@ test("state check: with no approved article, only links to this site count", () 
   }
 });
 
+test("state check: links in static HTML files under public are checked too", () => {
+  const one = publishedEngineeringArticles([testArticle]);
+  const withFile = (state, href) =>
+    checkEngineeringState({
+      ...state,
+      builtFiles: new Map([
+        ...state.builtFiles,
+        ["public/ledger/about.html", `<a href="${href}">link</a>`],
+      ]),
+    });
+  const empty = { builtFiles: new Map(), ...zeroState() };
+
+  assert.deepEqual(withFile(empty, "/docs"), []);
+  assert.deepEqual(withFile(empty, "../engineering/stale"), [
+    "built HTML /ledger/about.html links to ../engineering/stale with no approved engineering article",
+  ]);
+  assert.deepEqual(withFile(nonEmptyState(one), `/engineering/${testArticle.slug}`), []);
+  assert.deepEqual(withFile(nonEmptyState(one), "/engineering/stale"), [
+    "built HTML /ledger/about.html links to unlisted /engineering/stale",
+  ]);
+});
+
+test("sitemap entries inside an XML comment do not count", () => {
+  assert.deepEqual(
+    engineeringSitemapPaths(
+      `<urlset><!-- <loc>${SITE_URL}/engineering/one</loc> --><loc>${SITE_URL}/engineering</loc></urlset>`,
+    ).map((entry) => entry.pathname),
+    ["/engineering"],
+  );
+});
+
 test("the built sitemap is only read from a file that holds sitemap XML", async () => {
   const tempRoot = mkdtempSync(path.join(os.tmpdir(), "engineering-sitemap-"));
   const appDir = path.join(tempRoot, ".next", "server", "app");

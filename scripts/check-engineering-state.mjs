@@ -113,7 +113,8 @@ export function engineeringSitemapPaths(xml, siteUrl = PRODUCTION_SITE_URL) {
   const found = [];
   const pattern = /<loc>\s*([\s\S]*?)\s*<\/loc>/gi;
   let match;
-  while ((match = pattern.exec(String(xml ?? ""))) !== null) {
+  const text = String(xml ?? "").replace(/<!--[\s\S]*?-->/g, "");
+  while ((match = pattern.exec(text)) !== null) {
     const loc = decodeXmlText(match[1].trim());
     const pathname = sitePathname(loc, { siteUrl });
     if (pathname !== null && isEngineeringPath(pathname)) found.push({ loc, pathname });
@@ -126,6 +127,13 @@ function publicEngineeringFiles(builtFiles) {
   return [...toMap(builtFiles).keys()].filter((name) =>
     /^public\/engineering(?:[./]|$)/i.test(name),
   );
+}
+
+/** HTML files under public/, keyed by the address the site serves them at. */
+function publicHtmlPages(builtFiles) {
+  return [...toMap(builtFiles)]
+    .filter(([name]) => /^public\/.+\.html?$/i.test(name))
+    .map(([name, html]) => [name.slice("public".length), html]);
 }
 
 export function checkEngineeringState({
@@ -143,6 +151,7 @@ export function checkEngineeringState({
   const approved = Array.isArray(articles) ? articles : [];
   const manifest = new Set(manifestPaths);
   const pageMap = toMap(pages);
+  const linkPages = [...pageMap, ...publicHtmlPages(builtFiles)];
   const approvedSlugs = approved.map((article) => article.slug);
 
   if (typeof sitemapXml !== "string") {
@@ -159,12 +168,14 @@ export function checkEngineeringState({
         );
       }
     }
-    for (const [route, html] of pageMap) {
+    for (const route of pageMap.keys()) {
       if (isEngineeringPath(route)) {
         errors.push(
           `built HTML contains ${route} with no approved engineering article`,
         );
       }
+    }
+    for (const [route, html] of linkPages) {
       for (const href of findEngineeringLinks(html, { route, siteUrl })) {
         errors.push(
           `built HTML ${route} links to ${href} with no approved engineering article`,
@@ -241,7 +252,7 @@ export function checkEngineeringState({
     }
 
     const linkable = new Set([...expectedPages, "/engineering/feed.xml"]);
-    for (const [route, html] of pageMap) {
+    for (const [route, html] of linkPages) {
       for (const href of findEngineeringLinks(html, { route, siteUrl })) {
         const pathname = sitePathname(href, { route, siteUrl });
         if (!linkable.has(withoutTrailingSlash(pathname))) {

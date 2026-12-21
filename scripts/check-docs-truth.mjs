@@ -1046,9 +1046,13 @@ if (!pages["github-action"].includes("Ryan-AI-Studios/ledgerful-action@")) {
   if (!page.includes("1,000-byte")) {
     failures.push("Assert 25 FAIL [docs/search]: the 1,000-byte long-line limit is not disclosed");
   }
-  if (!page.includes("v0.2.24") || !page.includes("v0.2.25 fixes this")) {
+  const pageText = getText(parseHtml(page)).replace(/\s+/g, " ").toLowerCase();
+  if (
+    !pageText.includes("older releases, v0.2.24 and earlier") ||
+    !pageText.includes("v0.2.25 fixes this")
+  ) {
     failures.push(
-      "Assert 25 FAIL [docs/search]: the long-line limit must name v0.2.24 and earlier and say v0.2.25 fixes it",
+      'Assert 25 FAIL [docs/search]: the long-line limit must say "Older releases, v0.2.24 and earlier" and say v0.2.25 fixes it',
     );
   }
   if (!page.includes("ledgerful --version")) {

@@ -2596,6 +2596,35 @@ test("public ledger verifier rejects tampered signed data", async ({ page }) => 
   await expect(page.locator(".ledger-verify-ok")).toContainText(/1 of 1 entries verified as valid/);
 });
 
+test("public ledger version 2 entry page explains the public-copy limit and verifier result", async ({ page }) => {
+  await page.goto("/ledger/5428c35d-b4ad-4ba3-94f5-e2f6278e554e");
+
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  const versionRow = page
+    .locator(".ledger-detail-list div")
+    .filter({ hasText: "Signature version" });
+  await expect(versionRow.locator("dd")).toHaveText("2");
+  const body = page.locator("body");
+  await expect(body).toContainText(
+    "This entry is version 2, so the browser cannot fully check it from the public copy. Only someone with the original ledger can fully check it.",
+  );
+  await expect(body).toContainText("Entries are signed with Ed25519 by default");
+  await expect(body).toContainText(
+    "version 2 entries cannot be fully checked from the public copy because some signed fields are removed",
+  );
+
+  const verifyButton = page.getByRole("button", { name: /verify all entries/i });
+  await verifyButton.click();
+  const result = page.locator(".ledger-verify-result");
+  await expect(result).toBeVisible({ timeout: 15000 });
+  await expect(page.locator(".ledger-verify-ok")).toHaveCount(0);
+  await expect(page.locator(".ledger-verify-bad")).toBeVisible();
+  await expect(result).toContainText(
+    "This entry cannot be fully checked from the public copy because some signed fields are removed.",
+  );
+  await expect(result).not.toContainText("0 of 1 entries verified as valid");
+});
+
 test("public ledger offline verifier page loads and has verify controls", async ({
   page,
 }) => {

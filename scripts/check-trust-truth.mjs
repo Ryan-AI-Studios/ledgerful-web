@@ -29,6 +29,7 @@ function plainText(html) {
 }
 const trustText = plainText(trustHtmlRaw);
 const publicLedgerText = plainText(publicLedgerHtmlRaw);
+const securityText = plainText(securityHtmlRaw);
 const failures = [];
 
 // Assertions that must hold on the concise /trust landing page.
@@ -66,49 +67,60 @@ if (!trustLower.includes("responsible disclosure")) {
 }
 
 // Assert 6b: signing is default-on Ed25519 and verify --signatures reports UNSIGNED.
-if (!trustText.includes("signed with ed25519 by default")) {
-  failures.push(
-    'Assert 6b FAIL: /trust must say entries are signed with Ed25519 by default',
-  );
-}
-if (!trustText.includes("unsigned") || !trustLower.includes("verify --signatures")) {
-  failures.push(
-    'Assert 6b FAIL: /trust must say ledgerful verify --signatures marks an unsigned entry as UNSIGNED',
-  );
-}
-for (const oldClaim of [
+// proveClaims renders on /docs/security, so guard all three routes against the
+// same shared old-claim list.
+const oldSigningClaims = [
   "every ledger entry is ed25519-signed",
   "each ledger entry is ed25519-signed",
   "every entry carries",
   "every entry is signed",
   "honesty fence",
   "honest fence",
-]) {
-  if (trustText.includes(oldClaim)) {
-    failures.push(`Assert 6b FAIL: old wrong claim "${oldClaim}" returned on /trust`);
-  }
-}
-for (const [route, text] of [
-  ["/trust", trustText],
-  ["/docs/public-ledger", publicLedgerText],
-]) {
-  for (const phrase of [
-    "signed with ed25519 by default",
-    "if signing fails and signing is not required",
-    "recorded without a signature",
-    "signed version 1 entries",
-    "entry without a signature is not verified",
-  ]) {
+];
+const unsignedPhrase =
+  "verify --signatures marks an entry without a signature as unsigned";
+const signingClaimChecks = [
+  {
+    route: "/trust",
+    text: trustText,
+    required: [
+      "signed with ed25519 by default",
+      "if signing fails and signing is not required",
+      "recorded without a signature",
+      "signed version 1 entries",
+      "entry without a signature is not verified",
+      unsignedPhrase,
+    ],
+  },
+  {
+    route: "/docs/public-ledger",
+    text: publicLedgerText,
+    required: [
+      "signed with ed25519 by default",
+      "if signing fails and signing is not required",
+      "recorded without a signature",
+      "signed version 1 entries",
+      "entry without a signature is not verified",
+    ],
+  },
+  {
+    route: "/docs/security",
+    text: securityText,
+    required: [
+      "signs entries with ed25519 by default",
+      "if signing fails and signing is not required",
+      "unsigned",
+      unsignedPhrase,
+    ],
+  },
+];
+for (const { route, text, required } of signingClaimChecks) {
+  for (const phrase of required) {
     if (!text.includes(phrase)) {
       failures.push(`Assert 6b FAIL [${route}]: signing qualification "${phrase}" missing`);
     }
   }
-  for (const oldClaim of [
-    "every entry carries",
-    "every entry is signed",
-    "every ledger entry is ed25519-signed",
-    "each ledger entry is ed25519-signed",
-  ]) {
+  for (const oldClaim of oldSigningClaims) {
     if (text.includes(oldClaim)) {
       failures.push(`Assert 6b FAIL [${route}]: old wrong claim "${oldClaim}" returned`);
     }

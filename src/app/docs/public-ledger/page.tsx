@@ -132,13 +132,6 @@ export default function DocsPublicLedgerPage() {
         </SectionHeading>
         <ol className="doc-step-list">
           <li>
-            Open the ledger at{" "}
-            <Link href="/ledger" className="inline-link">
-              /ledger
-            </Link>{" "}
-            and use the offline verifier link.
-          </li>
-          <li>
             Open the offline verifier at{" "}
             <a
               href="/ledger/verifier.html"
@@ -149,7 +142,11 @@ export default function DocsPublicLedgerPage() {
               /ledger/verifier.html
               <span className="sr-only"> (opens in new tab)</span>
             </a>
-            . It works from <code>file://</code> with no network.
+            , which is also linked from the{" "}
+            <Link href="/ledger" className="inline-link">
+              /ledger
+            </Link>{" "}
+            page. It works from <code>file://</code> with no network.
           </li>
           <li>
             To check your own repository&apos;s ledger, run{" "}

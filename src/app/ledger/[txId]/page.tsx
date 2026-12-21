@@ -155,7 +155,7 @@ export default async function LedgerEntryPage({
             </div>
             <div>
               <dt>Signature version</dt>
-              <dd>{entryVersion >= 2 ? 2 : 1}</dd>
+              <dd>{entryVersion}</dd>
             </div>
             <div>
               <dt>Signature</dt>

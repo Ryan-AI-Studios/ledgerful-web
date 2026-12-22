@@ -120,7 +120,7 @@ const organizationJsonLd: WithContext<Organization> = {
   ...(sameAs.length > 0 ? { sameAs } : {}),
 };
 
-const themeScript = `(function(){var r=document.documentElement;try{var p=localStorage.getItem("ledgerful-theme")||"system";if(!/^(system|dark|light)$/.test(p))p="system";var t=p==="system"?(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"):p;r.dataset.theme=t;r.dataset.themePreference=p;r.style.colorScheme=t}catch(e){r.dataset.theme="dark";r.dataset.themePreference="system";r.style.colorScheme="dark"}})();`;
+const themeScript = `(function(){var r=document.documentElement,p;try{p=localStorage.getItem("ledgerful-theme")}catch(e){}if(p!=="dark"&&p!=="light")p="system";var t=p==="system"?(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"):p;r.dataset.theme=t;r.dataset.themePreference=p;r.style.colorScheme=t})();`;
 
 export default function RootLayout({
   children,
@@ -142,7 +142,8 @@ export default function RootLayout({
         {/* The header wordmarks are lazy, so that the hidden theme's file is not
             fetched, and lazy images wait for the stylesheets. Request the file
             for the system theme and the width at once. A saved choice that
-            differs from the system costs one extra small file. The names and the
+            differs from the system costs one extra small file, and its own file
+            is requested when the stylesheets are in. The names and the
             width must match src/components/brand-mark.tsx. */}
         {(["dark", "light"] as const).flatMap((theme) =>
           (

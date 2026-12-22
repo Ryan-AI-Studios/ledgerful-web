@@ -445,6 +445,29 @@ test("0714 a saved theme against the system fetches its own header wordmark", as
   ]);
 });
 
+// 4d. A browser that refuses storage gets the system theme and one header file.
+for (const theme of themes) {
+  test(`0714 blocked storage follows the ${theme} system theme`, async ({ page }) => {
+    const requests = trackBannerRequests(page);
+    await page.emulateMedia({ colorScheme: theme });
+    await page.addInitScript(() => {
+      Object.defineProperty(window, "localStorage", {
+        get() {
+          throw new DOMException("denied", "SecurityError");
+        },
+      });
+    });
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.goto("/", { waitUntil: "load" });
+    const root = page.locator("html");
+    await expect(root).toHaveAttribute("data-theme", theme);
+    await expect(root).toHaveAttribute("data-theme-preference", "system");
+    expect(await root.evaluate((element) => element.style.colorScheme)).toBe(theme);
+    await expect.poll(async () => (await visibleHeaderMark(page))?.naturalWidth ?? 0).toBeGreaterThan(0);
+    expect(requests).toEqual([headerAsset(theme, 375)]);
+  });
+}
+
 // 5. A deliberate theme or width change fetches and paints the newly selected file.
 test("0672b theme and width changes fetch and paint the newly selected header wordmark", async ({ page }) => {
   const requests = trackBannerRequests(page);
@@ -755,6 +778,14 @@ for (const forcedColors of ["none", "active"] as const) {
     }
   });
 }
+
+test("0714 a dark page prints with the light color scheme", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("ledgerful-theme", "dark"));
+  await page.goto("/");
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await page.emulateMedia({ media: "print" });
+  expect(await page.evaluate(() => getComputedStyle(document.documentElement).colorScheme)).toBe("light");
+});
 
 // 11. A saved explicit choice opposite the system scheme paints before hydration.
 for (const saved of themes) {

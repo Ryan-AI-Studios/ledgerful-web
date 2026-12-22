@@ -1554,7 +1554,8 @@ code {
   :root:not([data-theme]),
   [data-theme="dark"],
   [data-theme="light"] {
-    color-scheme: light;
+    /* The theme script sets color-scheme inline. */
+    color-scheme: light !important;
     --canvas: oklch(1 0 0);
     --surface-raised: oklch(0.97 0 0);
     --surface-strong: oklch(0.92 0 0);

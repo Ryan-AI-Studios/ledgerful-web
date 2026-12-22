@@ -34,6 +34,11 @@ import {
 } from "./lib/capture-evidence.mjs";
 import { buildCaptureLines } from "./generate-capture-lines.mjs";
 import { verifyIllustrations } from "./lib/illustration-assets.mjs";
+import {
+  loadLaunchFacts,
+  verifyExhibitCurrency,
+  verifySocialCardFreshness,
+} from "./lib/exhibit-currency.mjs";
 import { existsSync } from "node:fs";
 import { readdir, readFile } from "node:fs/promises";
 import { spawnSync } from "node:child_process";
@@ -41,7 +46,13 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const root = process.argv[2] ? path.resolve(process.argv[2]) : path.join(__dirname, "..");
+const withoutTestFixtures = process.argv.includes("--without-test-fixtures");
+const rootArgument = process.argv.slice(2).find((arg) => arg !== "--without-test-fixtures");
+const root = rootArgument ? path.resolve(rootArgument) : path.join(__dirname, "..");
+if (withoutTestFixtures && existsSync(path.join(root, "tests"))) {
+  console.error("--without-test-fixtures is only for a tree without tests/.");
+  process.exit(1);
+}
 
 const hardErrors = [];
 const notes = [];
@@ -588,17 +599,27 @@ if (JSON.stringify(ogProvenance.cards.map(({ filename }) => filename).sort()) !=
     JSON.stringify(actualOgFiles) !== JSON.stringify(expectedCards)) {
   ogErrors.push("Social card PNGs and provenance must match the five route cards");
 }
-for (const expected of cards) {
-  const { filename } = expected;
-  const card = ogProvenance.cards.find((entry) => entry.filename === filename);
-  const bytes = await readFile(path.join(ogDir, filename));
-  if (Object.entries(expected).some(([key, value]) => card?.[key] !== value)) {
-    ogErrors.push(`${filename}: social card copy or citations differ from the page sources`);
-  } else if (sha256(bytes) !== card.sha256) {
-    ogErrors.push(`${filename}: social card bytes differ from generation provenance`);
-  }
-}
+ogErrors.push(...(await verifySocialCardFreshness(root, { receipt, expectedCards: cards, ogProvenance })));
 failIf(ogErrors, "OG social cards verified against hotspot crop, captured values, and generation digests");
+
+// ---------------------------------------------------------------------------
+// 7b. Exhibit inventory, displayed capture versions, and release currency.
+// ---------------------------------------------------------------------------
+console.log("\n== 7b. Exhibit inventory and release currency ==");
+
+const launchFactsModule = await loadLaunchFacts(root);
+const hasTestFixtures = !withoutTestFixtures;
+if (!hasTestFixtures) console.log("  [SKIP] --without-test-fixtures: retained fixture digests were not checked");
+const exhibitCurrencyErrors = await verifyExhibitCurrency(root, {
+  launchModule: launchFactsModule,
+  requireTestFixtures: hasTestFixtures,
+  expectedCards: cards,
+  ogProvenance,
+});
+failIf(
+  exhibitCurrencyErrors,
+  `Exhibit inventory, displayed capture labels,${hasTestFixtures ? " retained fixture digests," : ""} and release currency are source-bound`,
+);
 
 // ---------------------------------------------------------------------------
 // 8. Generated illustrations are never evidence.

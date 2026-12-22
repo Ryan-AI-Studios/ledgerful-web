@@ -5,29 +5,17 @@
  * Fail closed if the manifest is missing — never fall back to a page.tsx glob.
  * Requires `npm run build` first (CI already orders build → check:truth).
  */
-import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import ts from "typescript";
+import { loadTsModule } from "./check-engineering-state.mjs";
+import { compareSitemapRoutes } from "./lib/internal-links.mjs";
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const manifestPath = path.join(root, ".next", "server", "app-paths-manifest.json");
-
-async function loadTsModule(relativeFromRoot) {
-  const sourceUrl = path.join(root, relativeFromRoot);
-  const source = await readFile(sourceUrl, "utf8");
-  const compiled = ts.transpileModule(source, {
-    compilerOptions: {
-      module: ts.ModuleKind.ESNext,
-      target: ts.ScriptTarget.ES2022,
-    },
-  });
-  return import(
-    `data:text/javascript;base64,${Buffer.from(compiled.outputText).toString("base64")}`
-  );
-}
+const DEFAULT_ROOT = path.resolve(
+  path.dirname(fileURLToPath(import.meta.url)),
+  "..",
+);
 
 /**
  * Normalize app-paths-manifest keys to URL paths.
@@ -48,87 +36,152 @@ export function normalizeManifestPath(key) {
   return p;
 }
 
-async function findSitemapXml() {
+export function validateManifestCoverage({
+  manifestKeys,
+  indexableRoutes,
+  excludedRoutes,
+}) {
+  const errors = [];
+  const indexable = new Set(indexableRoutes);
+  const excluded = new Set(
+    excludedRoutes.map((entry) => (typeof entry === "string" ? entry : entry.route)),
+  );
+  const covered = new Set([...indexable, ...excluded]);
+  const manifestRoutes = new Set();
+  for (const key of manifestKeys) {
+    const route = normalizeManifestPath(key);
+    manifestRoutes.add(route);
+    if (!covered.has(route)) {
+      errors.push(
+        `Routes present in app-paths-manifest but in neither indexableRoutes nor excludedRoutes: ${route} (manifest key: ${key})`,
+      );
+    }
+  }
+  for (const route of indexable) {
+    if (excluded.has(route)) {
+      errors.push(`Route ${route} is simultaneously indexable and excluded.`);
+    }
+  }
+  for (const route of covered) {
+    if (!manifestRoutes.has(route)) {
+      errors.push(`Registered route is missing from app-paths-manifest: ${route}`);
+    }
+  }
+  return errors;
+}
+
+export function validateSitemapXml({
+  sitemapXml,
+  siteUrl,
+  indexableRoutes,
+  excludedRoutes,
+}) {
+  // excludedRoutes names the disabled pages, compared as whole paths.
+  return compareSitemapRoutes({ xml: sitemapXml, siteUrl, indexableRoutes, excludedRoutes });
+}
+
+async function findSitemapXml(root) {
   const candidates = [
     path.join(root, ".next", "server", "app", "sitemap.xml.body"),
     path.join(root, ".next", "server", "app", "sitemap.xml"),
     path.join(root, ".next", "static", "sitemap.xml"),
   ];
-  for (const c of candidates) {
-    if (existsSync(c)) return c;
+  for (const candidate of candidates) {
+    if (existsSync(candidate)) return candidate;
   }
-  // Next may place it under .next/server/app with different extensions
   const appDir = path.join(root, ".next", "server", "app");
   if (!existsSync(appDir)) return null;
   const stack = [appDir];
   while (stack.length) {
     const dir = stack.pop();
     const entries = await readdir(dir, { withFileTypes: true });
-    for (const ent of entries) {
-      const full = path.join(dir, ent.name);
-      if (ent.isDirectory()) stack.push(full);
-      else if (ent.name.startsWith("sitemap.xml")) return full;
+    for (const entry of entries) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) stack.push(full);
+      else if (entry.name.startsWith("sitemap.xml")) return full;
     }
   }
   return null;
 }
 
-if (!existsSync(manifestPath)) {
-  console.error(
-    "check-sitemap: missing .next/server/app-paths-manifest.json — run `npm run build` first",
-  );
-  process.exit(1);
-}
-
-const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
-const { indexableRoutes, excludedRoutes } = await loadTsModule(
-  "src/lib/content/routes.ts",
-);
-
-const indexable = new Set(indexableRoutes);
-const excluded = new Set(excludedRoutes.map((e) => e.route));
-const covered = new Set([...indexable, ...excluded]);
-
-const missing = [];
-for (const key of Object.keys(manifest)) {
-  const route = normalizeManifestPath(key);
-  if (!covered.has(route)) {
-    missing.push({ key, route });
+export async function checkSitemap(root = DEFAULT_ROOT) {
+  const manifestPath = path.join(root, ".next", "server", "app-paths-manifest.json");
+  if (!existsSync(manifestPath)) {
+    return {
+      manifestCount: 0,
+      indexableCount: 0,
+      errors: ["check-sitemap: missing .next/server/app-paths-manifest.json — run `npm run build` first"],
+    };
   }
+  const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
+  const { indexableRoutes, excludedRoutes } = loadTsModule(root, "src/lib/content/routes.ts");
+  const { engineeringArticles, publishedEngineeringArticles } = loadTsModule(
+    root,
+    "src/lib/content/engineering.ts",
+  );
+  const published = publishedEngineeringArticles(engineeringArticles);
+  const conditionalIndexable =
+    published.length === 0
+      ? []
+      : ["/engineering", ...published.map((article) => `/engineering/${article.slug}`)];
+  const expectedIndexable = [...indexableRoutes, ...conditionalIndexable];
+  const expectedExcluded = excludedRoutes.map((entry) => entry.route);
+  if (published.length > 0) {
+    for (const route of ["/engineering/[slug]", "/engineering/feed.xml"]) {
+      if (!expectedExcluded.includes(route)) expectedExcluded.push(route);
+    }
+  }
+
+  const manifestRoutes = new Set(Object.keys(manifest).map(normalizeManifestPath));
+  const dynamicEngineering = published.length > 0 && manifestRoutes.has("/engineering/[slug]");
+  const manifestIndexable = dynamicEngineering
+    ? expectedIndexable.filter(
+        (route) => !published.some((article) => route === `/engineering/${article.slug}`),
+      )
+    : expectedIndexable;
+  const errors = validateManifestCoverage({
+    manifestKeys: Object.keys(manifest),
+    indexableRoutes: manifestIndexable,
+    excludedRoutes: expectedExcluded,
+  });
+
+  const sitemapFile = await findSitemapXml(root);
+  if (!sitemapFile) {
+    errors.push("Built sitemap.xml not found under .next — run `npm run build` first");
+    return { manifestCount: Object.keys(manifest).length, indexableCount: expectedIndexable.length, errors };
+  }
+  const sitemapXml = await readFile(sitemapFile, "utf8");
+  const { siteUrl } = loadTsModule(root, "src/lib/content/navigation.ts");
+  errors.push(
+    ...validateSitemapXml({
+      sitemapXml,
+      siteUrl,
+      indexableRoutes: expectedIndexable,
+      excludedRoutes: expectedExcluded,
+    }),
+  );
+  return {
+    manifestCount: Object.keys(manifest).length,
+    indexableCount: expectedIndexable.length,
+    errors,
+  };
 }
 
-assert.equal(
-  missing.length,
-  0,
-  `Routes present in app-paths-manifest but in neither indexableRoutes nor excludedRoutes:\n${missing
-    .map((m) => `  ${m.route} (manifest key: ${m.key})`)
-    .join("\n")}`,
-);
-
-// Built sitemap hygiene
-const sitemapFile = await findSitemapXml();
-assert.ok(sitemapFile, "Built sitemap.xml not found under .next — run `npm run build` first");
-const sitemapXml = await readFile(sitemapFile, "utf8");
-
-assert.ok(!sitemapXml.includes("#"), "sitemap must not contain fragment URLs");
-assert.ok(
-  !sitemapXml.includes("/docs/soc2-mapping"),
-  "sitemap must not include /docs/soc2-mapping (404 by design)",
-);
-assert.ok(
-  !/<lastmod[\s>]/i.test(sitemapXml),
-  "sitemap must not include <lastmod> (intentionally omitted — wrong dates are worse than none)",
-);
-
-const { siteUrl } = await loadTsModule("src/lib/content/navigation.ts");
-for (const route of indexableRoutes) {
-  const url = route === "/" ? siteUrl : `${siteUrl}${route}`;
-  assert.ok(
-    sitemapXml.includes(`<loc>${url}</loc>`) || sitemapXml.includes(url),
-    `sitemap missing indexable route: ${route} (${url})`,
+async function main() {
+  const result = await checkSitemap();
+  if (result.errors.length > 0) {
+    console.error("check-sitemap: failed");
+    for (const error of result.errors) console.error(`  - ${error}`);
+    process.exit(1);
+  }
+  console.log(
+    `check-sitemap: all assertions passed ✓ (${result.manifestCount} manifest paths, ${result.indexableCount} indexable)`,
   );
 }
 
-console.log(
-  `check-sitemap: all assertions passed ✓ (${Object.keys(manifest).length} manifest paths, ${indexableRoutes.length} indexable)`,
-);
+if (
+  process.argv[1] &&
+  path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)
+) {
+  await main();
+}

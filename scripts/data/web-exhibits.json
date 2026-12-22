@@ -1,0 +1,236 @@
+{
+  "schemaVersion": 1,
+  "description": "Offline inventory of public website exhibits and their currency rules. This file is outside public/ and is never served.",
+  "groups": [
+    {
+      "id": "invoice",
+      "title": "Invoice capture, dashboard pictures and change walkthrough",
+      "owner": "Ledgerful website maintainers",
+      "classification": "current-demonstration",
+      "source": [
+        "public/evidence/invoice-capture.json",
+        "public/evidence/invoice-capture-provenance.json",
+        "public/evidence/capture-lines.json",
+        "public/evidence/scan-impact.txt",
+        "public/evidence/verify-executed.json",
+        "public/evidence/verify-health.json",
+        "public/evidence/doctor.txt",
+        "public/evidence/version.txt",
+        "public/evidence/dashboard-hotspots.png",
+        "public/evidence/dashboard-changes.png",
+        "public/evidence/dashboard-dependency.png",
+        "src/components/captured-evidence.ts",
+        "src/lib/content/change-review.ts",
+        "tests/fixtures/change-review"
+      ],
+      "originalVersion": "v0.2.25",
+      "consumingPages": ["/", "/install", "/docs/change-review", "/docs/golden-path"],
+      "evidence": [
+        { "path": "public/evidence/invoice-capture.json", "key": "release.tag" },
+        { "path": "public/evidence/invoice-capture-provenance.json", "key": "hostedRun" },
+        { "path": "scripts/lib/capture-evidence.mjs", "key": "RAW_FILE_DIGESTS" },
+        { "path": "scripts/lib/capture-evidence.mjs", "key": "PRODUCT_DERIVATIVE_DIGESTS" },
+        { "path": "tests/fixtures/change-review/raw/scan-impact.txt" }
+      ],
+      "refreshTrigger": "Refresh the hosted invoice capture together with its receipt, provenance, displayed excerpts, dashboard pictures, change walkthrough and social-card descriptions; a newer release tag requires refreshed evidence or a reviewed compatibility record for that exact release and the original receipt digest.",
+      "compatibilityReview": null
+    },
+    {
+      "id": "search-guide",
+      "title": "Search-guide captures",
+      "owner": "Ledgerful website maintainers",
+      "classification": "independent-fixture",
+      "source": [
+        "src/lib/content/search.ts",
+        "tests/fixtures/search-guide"
+      ],
+      "originalVersion": "v0.2.25",
+      "consumingPages": ["/docs/search"],
+      "evidence": [
+        { "path": "src/lib/content/search.ts", "key": "searchCaptures" },
+        { "path": "scripts/lib/exhibit-currency.mjs", "key": "SEARCH_GUIDE_FIXTURE_DIGESTS" }
+      ],
+      "refreshTrigger": "Recapture the search-guide fixture files, update the displayed captures and captions, and replace the retained fixture digests in scripts/lib/exhibit-currency.mjs together.",
+      "compatibilityReview": null
+    },
+    {
+      "id": "coding-agents",
+      "title": "Coding-agent captures",
+      "owner": "Ledgerful website maintainers",
+      "classification": "scripted-capture",
+      "source": [
+        "src/lib/content/coding-agents.ts",
+        "tests/fixtures/coding-agents"
+      ],
+      "originalVersion": {
+        "engine": "ledgerful 0.2.25 (f9ae8007a756)",
+        "engineVersion": "0.2.25",
+        "engineBuild": "f9ae8007a756",
+        "claudeCode": "2.1.352",
+        "codexCli": "0.177.4"
+      },
+      "consumingPages": ["/docs/coding-agents"],
+      "evidence": [
+        { "path": "src/lib/content/coding-agents.ts", "key": "codingAgentsCaptures" },
+        { "path": "tests/coding-agents-evidence.test.mjs", "key": "CAPTURE_SHA256" }
+      ],
+      "refreshTrigger": "Re-run the scripted local capture, replace the fixture copies and their retained digests, and regenerate the displayed version values from the captures.",
+      "compatibilityReview": null
+    },
+    {
+      "id": "social-cards",
+      "title": "Dashboard derivatives and social cards",
+      "owner": "Ledgerful website maintainers",
+      "classification": "derived-artifact",
+      "source": [
+        "public/evidence/invoice-og.json",
+        "public/og",
+        "public/product",
+        "scripts/generate-og-images.mjs",
+        "scripts/generate-proof-derivatives.mjs",
+        "scripts/lib/invoice-proof-cards.mjs"
+      ],
+      "originalVersion": "v0.2.25",
+      "consumingPages": ["/", "/trust", "/editions", "/install", "/architecture"],
+      "evidence": [
+        { "path": "public/evidence/invoice-og.json", "key": "cards" },
+        { "path": "public/evidence/invoice-og.json", "key": "dashboard.crop" },
+        { "path": "public/evidence/invoice-capture-provenance.json", "key": "derivatives" },
+        { "path": "scripts/lib/capture-evidence.mjs", "key": "PRODUCT_DERIVATIVE_DIGESTS" },
+        { "path": "scripts/lib/invoice-proof-cards.mjs", "key": "readInvoiceCardContent" }
+      ],
+      "refreshTrigger": "Regenerate dashboard derivatives and all five social cards after any change to the source invoice capture, approved page copy, crop or generation script; keep the original captured release label.",
+      "compatibilityReview": null
+    },
+    {
+      "id": "soc2-zip",
+      "title": "July signed evidence ZIP",
+      "owner": "Ledgerful website maintainers",
+      "classification": "historical-byte-preserved",
+      "source": [
+        "public/evidence/sample-soc2/ledgerful-soc2-evidence-sample.zip",
+        "public/evidence/sample-soc2/index.md",
+        "public/evidence/sample-soc2/verify-soc2-sample.mjs"
+      ],
+      "originalVersion": "ledgerful 0.1.9",
+      "originalDate": "2026-07-13",
+      "consumingPages": ["/", "/docs/golden-path"],
+      "evidence": [
+        { "path": "public/evidence/sample-soc2/index.md" },
+        { "path": "scripts/check-proof-assets.mjs", "key": "historicalSha256" }
+      ],
+      "refreshTrigger": "Do not refresh or relabel this historical sample; replace it only through a separate reviewed evidence track that updates the pinned digest and provenance copy together.",
+      "compatibilityReview": null
+    },
+    {
+      "id": "golden-path-timings",
+      "title": "Golden-path timings",
+      "owner": "Ledgerful website maintainers",
+      "classification": "historical-measurement",
+      "source": [
+        "src/lib/content/golden-path.ts"
+      ],
+      "originalVersion": "0.1.9",
+      "originalDate": "2026-07-21",
+      "environment": "Windows x64 (host with Scoop + cargo-binstall)",
+      "consumingPages": ["/docs/golden-path"],
+      "evidence": [
+        { "path": "src/lib/content/golden-path.ts", "key": "goldenPathTimings" }
+      ],
+      "refreshTrigger": "Re-measure on a recorded host, date and binary version and update the pinned values deliberately; never average T_proof with T_first or rewrite old measurements in place.",
+      "compatibilityReview": null
+    },
+    {
+      "id": "public-ledger-sample",
+      "title": "Public ledger sample",
+      "owner": "Ledgerful website maintainers",
+      "classification": "separately-versioned-sample",
+      "source": [
+        "public/ledger/manifest.json",
+        "public/ledger/chain_head.json",
+        "public/ledger/entries.ndjson",
+        "public/ledger/README.md",
+        "public/ledger/verifier.html",
+        "public/ledger/verifier.js",
+        "public/ledger/verifier.css",
+        "scripts/generate-public-ledger-sample.mjs",
+        "scripts/publish-public-ledger.mjs",
+        "scripts/check-ledger-signatures.mjs",
+        "src/lib/content/public-ledger.ts"
+      ],
+      "originalVersion": {
+        "allowlistVersion": 2
+      },
+      "generatedAt": "2026-08-02T05:35:39.170977800+00:00",
+      "consumingPages": ["/ledger", "/ledger/[txId]", "/docs/public-ledger"],
+      "limitations": "The bundle proves the manifest signature and the integrity of entries.ndjson. Version 1 entry signatures can be re-verified offline over the five published fields; version 2 entry signatures bind redacted provenance fields and are not re-verified offline from the public copy. Key identity requires out-of-band fingerprint comparison.",
+      "evidence": [
+        { "path": "public/ledger/manifest.json", "key": "allowlistVersion" },
+        { "path": "public/ledger/manifest.json", "key": "entriesSha256" },
+        { "path": "public/ledger/manifest.json", "key": "honestCeiling" },
+        { "path": "scripts/check-ledger-signatures.mjs" }
+      ],
+      "refreshTrigger": "Refresh only through the public-ledger export and publish workflow, updating the manifest, entries, chain head and verifier assets together and keeping the stated v2 signature limitations.",
+      "compatibilityReview": null
+    },
+    {
+      "id": "distribution-facts",
+      "title": "GitHub Action default, engine override, MCP package and winget observation",
+      "owner": "Ledgerful website maintainers",
+      "classification": "distribution-fact",
+      "source": [
+        "src/lib/content/launch-facts.ts",
+        "src/lib/content/docs-pages.ts",
+        "src/app/docs/github-action/page.tsx"
+      ],
+      "originalVersion": {
+        "actionDefault": "v0.2.20",
+        "engineOverride": "launchTruth.facts.release.tag",
+        "mcpPackage": "0.1.34",
+        "mcpEngineTag": "v0.2.25",
+        "wingetObserved": "0.2.25"
+      },
+      "facts": {
+        "actionUsagePin": "d8edf2bb3ab8e06d8a2b9d5c95e19298f0a30ae8",
+        "actionGuideLinkPin": "601e092f10f3b3f22480b4f483df51a8d3f9215f",
+        "mcpPackageName": "@ledgerful/mcp-server",
+        "wingetPackage": "Ledgerful.Ledgerful",
+        "wingetObservedAt": "2026-12-18"
+      },
+      "consumingPages": ["/trust", "/install", "/docs/cli", "/docs/github-action", "/docs/mcp", "/docs/releases"],
+      "evidence": [
+        { "path": "src/lib/content/launch-facts.ts", "key": "launchTruth" },
+        { "path": "src/lib/content/launch-facts.ts", "key": "wingetCatalogNote" },
+        { "path": "src/lib/content/docs-pages.ts", "key": "githubActionInputs" },
+        { "path": "src/app/docs/github-action/page.tsx", "key": "ACTION_USES_PIN" }
+      ],
+      "refreshTrigger": "Refresh independently from launch facts and the Action guide when the Action default, Action pins, npm package, engine override example or winget catalog observation changes; never force historical captures to match these facts.",
+      "compatibilityReview": null
+    },
+    {
+      "id": "generated-illustration",
+      "title": "Generated illustration",
+      "owner": "Ledgerful website maintainers",
+      "classification": "editorial-artwork",
+      "source": [
+        "public/illustrations/manifest.json",
+        "public/illustrations/change-reach.avif",
+        "public/illustrations/change-reach.webp",
+        "docs/generated-artwork-provenance.md",
+        "scripts/illustrations/change-reach.svg",
+        "scripts/illustrations/draw-change-reach.mjs",
+        "scripts/generate-illustrations.mjs"
+      ],
+      "originalVersion": null,
+      "originalDate": "2026-12-18",
+      "consumingPages": ["/"],
+      "evidence": [
+        { "path": "public/illustrations/manifest.json", "key": "assets.0.files" },
+        { "path": "docs/generated-artwork-provenance.md" },
+        { "path": "scripts/lib/illustration-assets.mjs", "key": "verifyIllustrations" }
+      ],
+      "refreshTrigger": "Replace only through the deterministic drawing script and illustration generator, then review the pixels and update the manifest, provenance document and pinned alt and caption together; never register it as captured evidence.",
+      "compatibilityReview": null
+    }
+  ]
+}

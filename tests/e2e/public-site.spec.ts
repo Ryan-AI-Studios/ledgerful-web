@@ -1,3 +1,5 @@
+import { readFile } from "node:fs/promises";
+import path from "node:path";
 import type { ConsoleMessage, Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import AxeBuilder from "@axe-core/playwright";
@@ -11,6 +13,9 @@ import { expectReadableCopyFailure } from "./copy-status";
 const viewportWidths = [320, 375, 768, 1280, 1440] as const;
 const expectIndexing = process.env.EXPECT_INDEXING === "true";
 const soc2MappingEnabled = process.env.ENABLE_SOC2_MAPPING === "true";
+const expectedMetadataOrigin = (
+  process.env.NEXT_PUBLIC_SITE_URL ?? "https://www.ledgerful.dev"
+).replace(/\/$/, "");
 const axeRuleTags = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 
 async function axeViolations(page: Page) {
@@ -177,19 +182,31 @@ for (const route of publicRoutes) {
       .getAttribute("content");
     expect(ogImageContent).toBeTruthy();
     const ogImageUrl = new URL(ogImageContent!); // throws if not absolute
+    expect(ogImageUrl.origin).toBe(expectedMetadataOrigin);
 
     const twitterImageContent = await page
       .locator('meta[name="twitter:image"]')
       .getAttribute("content");
     expect(twitterImageContent).toBeTruthy();
-    expect(new URL(twitterImageContent!).pathname).toBe(ogImageUrl.pathname);
+    const twitterImageUrl = new URL(twitterImageContent!);
+    expect(twitterImageUrl.origin).toBe(expectedMetadataOrigin);
+    expect(twitterImageUrl.href).toBe(ogImageUrl.href);
 
     const expectedPath = dedicatedOgImage[route] ?? "/og/home.png";
     expect(ogImageUrl.pathname).toBe(expectedPath);
 
-    const response = await page.request.get(ogImageUrl.toString());
+    const candidateOrigin = new URL(page.url()).origin;
+    const response = await page.request.get(
+      new URL(`${ogImageUrl.pathname}${ogImageUrl.search}`, candidateOrigin).toString(),
+    );
     expect(response.ok()).toBe(true);
     expect(response.headers()["content-type"]).toContain("image/png");
+    // The address can be right while the server sends another card. A deployed
+    // site may be built from another commit, so compare only the local build.
+    if (!process.env.PLAYWRIGHT_BASE_URL) {
+      const checkedIn = await readFile(path.join(process.cwd(), "public", ...expectedPath.split("/")));
+      expect((await response.body()).equals(checkedIn)).toBe(true);
+    }
   });
 }
 

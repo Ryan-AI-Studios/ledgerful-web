@@ -26,7 +26,7 @@
 // comes from how you capture, not from editing.
 
 import { readFile, readdir } from "node:fs/promises";
-import { basename, join } from "node:path";
+import { basename, join, relative } from "node:path";
 import {
   PRODUCT_DERIVATIVE_DIGESTS,
   RAW_FILE_DIGESTS,
@@ -43,6 +43,7 @@ import {
   verifyScanImpactSelection,
   verifyVerbatimExcerpt,
 } from "./lib/capture-evidence.mjs";
+import { readCapturedLabels } from "./lib/exhibit-currency.mjs";
 import { buildCaptureLines } from "./generate-capture-lines.mjs";
 
 const root = process.cwd();
@@ -76,7 +77,7 @@ function isOlderThanCurrent(version) {
 
 /** Historical / dated-capture mentions that may still cite an older release honestly. */
 const HISTORICAL_ALLOW =
-  /\b(since|shipped with|shipped since|continues? in|older(?: archives?)?|predate|before|captured from|captured artifact|real v?\d+\.\d+\.\d+ run|measured on|through v?\d+\.\d+\.\d+|era|sample-repo capture|dual-number|ledgerful-mcp-server-|mcp-server@|@ledgerful\/mcp-server|engine pin|package version|action-repo residual|action default|defaultValue|default ledgerful-version|residual default is still|ledgerful-action@)\b[\s\S]{0,120}v?0\.\d+\.\d+/gi;
+  /\b(since|shipped with|shipped since|continues? in|older(?: archives?)?|predate|before|captured from|captured artifact|real v?\d+\.\d+\.\d+ run|measured on|through v?\d+\.\d+\.\d+|era|sample-repo capture|dual-number|ledgerful-mcp-server-|mcp-server@|@ledgerful\/mcp-server|engine pin|package version|action-repo residual|action default|defaultValue|default ledgerful-version|residual default is still|ledgerful-action@)\b[\s\S]{0,120}?\bv?0\.\d+\.\d+/gi;
 
 /**
  * Paths whose version tokens are dated capture provenance, not present-tense
@@ -85,10 +86,16 @@ const HISTORICAL_ALLOW =
 const DATED_CAPTURE_PATH =
   /(?:captured-evidence\.ts|golden-path\.ts|[\\/]public[\\/]evidence[\\/])/i;
 
-const FORBIDDEN_PATTERNS = [
+/** True of a past release for good: a fix it brought, or the folder of a capture. */
+const RELEASE_HISTORY = /\bv\d+\.\d+\.\d+ fixes this\b|\bevidence\/captures-v\d+\.\d+\.\d+/g;
+
+const PERSONAL_PATTERNS = [
   { pattern: /C:\\Users\\RyanB/gi, label: "personal Windows path (C:\\Users\\RyanB)" },
   { pattern: /RyanB/gi, label: "personal username (RyanB)" },
   { pattern: /gemini\.cmd/gi, label: "local toolchain filename (gemini.cmd)" },
+];
+
+const FORBIDDEN_PATTERNS = [
   {
     pattern: /GPU VRAM.*(Driver limitation|Intel Arc|NVIDIA|AMD|Radeon|\d+\.\d+\s*GB)/gi,
     label: "machine-specific GPU noise",
@@ -148,6 +155,44 @@ const SCAN_EXTENSIONS = new Set([".ts", ".tsx", ".js", ".mjs", ".txt", ".md", ".
 let scanned = 0;
 const violations = [];
 
+// Labels that name the release an exhibit was captured with keep that release
+// when launch-facts moves on. exhibit-currency reads and checks exactly these
+// strings, so they are skipped here and the rest of the file is scanned.
+let capturedLabels = new Map();
+try {
+  capturedLabels = await readCapturedLabels(root);
+} catch (error) {
+  violations.push(`captured labels could not be read (${error.message})`);
+}
+
+function withoutCapturedLabels(filePath, text) {
+  const labels = capturedLabels.get(relative(root, filePath).replaceAll("\\", "/")) ?? [];
+  let rest = text;
+  for (const label of new Set(labels)) {
+    const parts = rest.split(label);
+    const listed = labels.filter((entry) => entry === label).length;
+    if (parts.length - 1 !== listed) {
+      violations.push(`${filePath}: captured label occurs ${parts.length - 1} times, expected ${listed}: ${label}`);
+    }
+    rest = parts.join(" ");
+  }
+  return rest;
+}
+
+/**
+ * The text whose wording and versions are checked. In the exhibit inventory
+ * that leaves out a reviewer's own words in a compatibility review: they are
+ * not public copy and may name the captured release or a retired claim.
+ */
+function checkedText(filePath, content) {
+  if (filePath !== join(root, "scripts", "data", "web-exhibits.json")) return content;
+  const inventory = JSON.parse(content);
+  for (const group of inventory.groups) {
+    for (const field of ["scope", "reviewer", "rationale"]) delete group.compatibilityReview?.[field];
+  }
+  return JSON.stringify(inventory);
+}
+
 /**
  * @param {string} filePath
  * @param {string} content
@@ -160,7 +205,7 @@ function findStaleVersionHits(filePath, content) {
   // Only the newest entry speaks in the present tense, so only it must agree
   // with launch-facts. Scanning the whole array forced a per-release special
   // case for every retired entry.
-  let historicalText = content;
+  let historicalText = withoutCapturedLabels(filePath, content).replace(RELEASE_HISTORY, " ");
   if (filePath === join(root, "src", "lib", "content", "launch-facts.ts")) {
     // The indexed catalog version can lag the current engine release. Exempt
     // only its quoted numeric version field; scan every other claim normally.
@@ -169,6 +214,13 @@ function findStaleVersionHits(filePath, content) {
       '$1""',
     );
   }
+  if (filePath === join(root, "scripts", "data", "web-exhibits.json")) {
+    // An exhibit keeps the version it was captured with, and check-proof-assets
+    // binds each one to its source. Exempt that field.
+    const inventory = JSON.parse(content);
+    for (const group of inventory.groups) delete group.originalVersion;
+    historicalText = JSON.stringify(inventory);
+  }
   if (filePath === join(root, "src", "lib", "content", "changelog.ts")) {
     const arrStart = content.indexOf("const rawEntries");
     const firstOpen = arrStart === -1 ? -1 : content.indexOf("  {", arrStart);
@@ -176,34 +228,16 @@ function findStaleVersionHits(filePath, content) {
     if (firstClose !== -1) historicalText = content.slice(0, firstClose + 6);
   }
   const scrubbed = historicalText.replace(HISTORICAL_ALLOW, " ");
-  const re = /\bv?0\.\d+\.\d+\b/g;
+  // Not part of a network address such as 127.0.0.1.
+  const re = /(?<![\d.])\bv?0\.\d+\.\d+\b(?!\.\d)/g;
   /** @type {string[]} */
   const hits = [];
   let m;
-  // Engine is 0.2.x (localSourceVersion). MCP package stays on 0.1.x dual-number —
-  // do not treat every 0.1.x token as a stale engine claim.
-  const engineMajorMinor = `${currentParts[0]}.${currentParts[1]}.`;
   while ((m = re.exec(scrubbed)) !== null) {
     const token = m[0].replace(/^v/, "");
-    // Only engine-line majors matching current series (e.g. 0.2.x when current is 0.2.3).
-    // Older major/minor series in remaining text are treated as non-engine or residual
-    // after HISTORICAL_ALLOW; explicit present-tense stale minors still flag.
-    if (!token.startsWith(engineMajorMinor) && !token.startsWith("0.1.")) {
-      // other series (future-proof)
-    }
-    // Flag 0.1.x only when they look like bare present-tense engine claims
-    // (e.g. "v0.1.9 is installed") — after HISTORICAL_ALLOW scrubbing.
-    // Prefer engine series match when current is 0.2+:
-    const isEngineSeries = token.startsWith(engineMajorMinor);
-    const isLegacyEngineSeries = token.startsWith("0.1.");
-    if (!isEngineSeries && !isLegacyEngineSeries) continue;
-    // MCP 0.1.1x package numbers: skip when clearly package-shaped (>= 0.1.10)
-    // while engine has moved to 0.2.x.
-    if (isLegacyEngineSeries && currentParts[1] >= 2) {
-      const patch = Number.parseInt(token.split(".")[2] ?? "", 10);
-      // 0.1.10+ are MCP package line; 0.1.0–0.1.9 may still be bare engine claims
-      if (!Number.isNaN(patch) && patch >= 10) continue;
-    }
+    // The MCP package had its own versions, 0.1.10 and up. Every other version
+    // is read as an engine release, from any earlier series.
+    if (/^0\.1\.\d{2,}$/.test(token)) continue;
     if (isOlderThanCurrent(token)) {
       hits.push(m[0]);
     }
@@ -225,9 +259,13 @@ async function scanFile(filePath) {
     return;
   }
   scanned++;
-  for (const { pattern, label } of FORBIDDEN_PATTERNS) {
+  const checked = checkedText(filePath, content);
+  for (const [text, { pattern, label }] of [
+    ...PERSONAL_PATTERNS.map((entry) => [content, entry]),
+    ...FORBIDDEN_PATTERNS.map((entry) => [checked, entry]),
+  ]) {
     pattern.lastIndex = 0;
-    const matches = content.match(pattern);
+    const matches = text.match(pattern);
     if (matches) {
       violations.push(
         `${filePath}: ${label} (${matches.length} hit${matches.length > 1 ? "s" : ""})`,
@@ -245,7 +283,7 @@ async function scanFile(filePath) {
       }
     }
   }
-  findStaleVersionHits(filePath, content);
+  findStaleVersionHits(filePath, checked);
 }
 
 async function scanDir(dir) {

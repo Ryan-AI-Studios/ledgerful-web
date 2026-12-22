@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { spawnSync } from "node:child_process";
 import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -28,6 +29,12 @@ import {
   verifyScanImpactSelection,
   verifyVerbatimExcerpt,
 } from "../scripts/lib/capture-evidence.mjs";
+import { searchCaptures } from "../src/lib/content/search.ts";
+import {
+  SEARCH_GUIDE_CAPTURE_VERSION,
+  stringProperties,
+  verifySearchDisplayedVersions,
+} from "../scripts/lib/exhibit-currency.mjs";
 import { buildCaptureLines } from "../scripts/generate-capture-lines.mjs";
 import { readInvoiceCardContent } from "../scripts/lib/invoice-proof-cards.mjs";
 
@@ -52,7 +59,7 @@ async function copyGateRepo() {
 function runCaptureGates(dir) {
   const options = { cwd: dir, encoding: "utf8", maxBuffer: 10 * 1024 * 1024 };
   const hygiene = spawnSync(process.execPath, [captureHygieneScript], options);
-  const proofAssets = spawnSync(process.execPath, [proofAssetsScript, dir], options);
+  const proofAssets = spawnSync(process.execPath, [proofAssetsScript, dir, "--without-test-fixtures"], options);
   return { hygiene, proofAssets };
 }
 
@@ -527,6 +534,191 @@ test("loadCapturedEvidence preserves dollar replacement patterns from imported J
     const loaded = await loadCapturedEvidence(dir);
     assert.equal(loaded.value, tricky.value);
     assert.equal(loaded.matchedIsUntouched, "const tricky = ");
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("later releases pass both gates with a compatibility review and no relabelling", async () => {
+  const dir = await copyGateRepo();
+  const edit = async (file, change) => {
+    const target = path.join(dir, ...file.split("/"));
+    const before = await readFile(target, "utf8");
+    const after = change(before);
+    assert.notEqual(after, before, `${file} must change`);
+    await writeFile(target, after);
+    return () => writeFile(target, before);
+  };
+  const output = ({ hygiene, proofAssets }) => ({
+    hygiene: `${hygiene.status}\n${hygiene.stdout}${hygiene.stderr}`,
+    proof: `${proofAssets.status}\n${proofAssets.stdout}${proofAssets.stderr}`,
+  });
+  try {
+    const receipt = await readFile(path.join(dir, "public/evidence/invoice-capture.json"));
+    const captured = JSON.parse(receipt).release.tag;
+    const setReview = (review, change = (inventory) => inventory) =>
+      edit("scripts/data/web-exhibits.json", (text) => {
+        const inventory = change(JSON.parse(text));
+        inventory.groups.find((group) => group.id === "invoice").compatibilityReview = review;
+        // Another indent on purpose, so that clearing an empty review is a change.
+        return JSON.stringify(inventory, null, review ? 2 : 1);
+      });
+    const advance = async (current, next) => {
+      await edit("src/lib/content/launch-facts.ts", (text) => text.replaceAll(current, next));
+      await edit("src/lib/content/changelog.ts", (text) =>
+        text.replace(
+          /const rawEntries: [^\n]*\[\r?\n/,
+          (start) =>
+            `${start}  {\n    date: "2099-01-01",\n    area: "Public web",\n    title: "Launch facts refreshed for v${next}",\n    state: "completed",\n    details: "Rehearsal",\n  },\n`,
+        ),
+      );
+      // A review counts for one release. The refresh guide says to replace or clear it.
+      await setReview(null);
+      const unreviewed = output(runCaptureGates(dir));
+      assert.match(unreviewed.hygiene, /^0\n/, unreviewed.hygiene);
+      assert.match(unreviewed.proof, /^1\n/);
+      assert.match(unreviewed.proof, /requires recapture or a compatibility review/);
+
+      const review = {
+        decision: "compatible",
+        release: `v${next}`,
+        originalEvidenceDigest: createHash("sha256").update(receipt).digest("hex"),
+        scope: `Invoice ${captured} on /install`,
+        reviewer: "test",
+        rationale: "The walkthrough shows ledgerful verify and does not claim a separate cargo test.",
+      };
+      // The recorded package and catalog facts move with launch-facts.
+      await setReview(review, (inventory) => ({
+        ...inventory,
+        groups: inventory.groups.map((group) =>
+          group.id === "distribution-facts"
+            ? {
+                ...group,
+                originalVersion: {
+                  ...JSON.parse(JSON.stringify(group.originalVersion).replaceAll(current, next)),
+                  actionDefault: group.originalVersion.actionDefault,
+                },
+              }
+            : group,
+        ),
+      }));
+      const reviewed = output(runCaptureGates(dir));
+      assert.match(reviewed.hygiene, /^0\n/, reviewed.hygiene);
+      assert.match(reviewed.proof, /^0\n/, reviewed.proof);
+    };
+    const facts = await readFile(path.join(dir, "src/lib/content/launch-facts.ts"), "utf8");
+    const current = facts.match(/localSourceVersion:\s*"([^"]+)"/)[1];
+    const [major, minor, patch] = current.split(".").map(Number);
+    const nextPatch = [major, minor, patch + 1].join(".");
+    const next = [major, minor + 1, 0].join(".");
+    // The published Action moves on its own. Start with it at the engine's
+    // release, the case in which a careless replacement would move it too.
+    await edit("scripts/data/web-exhibits.json", (text) =>
+      text.replace(/"actionDefault":\s*"[^"]*"/, `"actionDefault":  "v${current}"`),
+    );
+    const actionDefault = /(defaultValue:\s*)["'`]v\d+\.\d+\.\d+["'`]/;
+    await edit("src/lib/content/docs-pages.ts", (text) => {
+      assert.match(text, actionDefault);
+      return `${text.replace(actionDefault, `$1"v${current}"`)}\n`;
+    });
+    // Two releases in a row, the second a new minor series.
+    await advance(current, nextPatch);
+    await advance(nextPatch, next);
+
+    // Relabelling a card without a new capture still fails.
+    let undo = await edit("src/app/trust/page.tsx", (text) => text.replace(captured, `v${next}`));
+    assert.match(output(runCaptureGates(dir)).proof, /^1\n/);
+    await undo();
+    // An old release anywhere else in the same files still fails.
+    // That includes a picture or caption that the currency check does not read.
+    for (const [file, claim] of [
+      ["src/app/trust/page.tsx", `"Install ${captured} today"`],
+      ["src/app/install/page.tsx", `{ alt: "Ledgerful ${captured} dashboard" }`],
+      ["src/lib/content/navigation.ts", `{ alt: "Ledgerful ${captured} dashboard" }`],
+      ["src/lib/content/search.ts", `{ caption: "Output from ledgerful ${captured}.", version: "${captured}" }`],
+      ["src/lib/content/coding-agents.ts", `"ledgerful ${captured.slice(1)} (0123abc)"`],
+    ]) {
+      undo = await edit(file, (text) => `${text}\nexport const claim = ${claim};\n`);
+      const { hygiene } = output(runCaptureGates(dir));
+      assert.match(hygiene, /^1\n/, file);
+      assert.ok(hygiene.includes(path.join(...file.split("/"))), hygiene);
+      await undo();
+    }
+    // So does a second version inside any label that names the capture.
+    const captions = searchCaptures.map((capture) => capture.caption);
+    // Rewrites the captured captions and versions where the source has them.
+    const editCaptures = async (names, change, write = (name, value) => `${name}: ${JSON.stringify(value)}`) => {
+      const file = path.join(dir, "src/lib/content/search.ts");
+      const before = await readFile(file, "utf8");
+      const targets = [];
+      for (const name of names) {
+        const values = name === "caption" ? captions : searchCaptures.map((capture) => capture.version);
+        const found = (await stringProperties(before, name)).filter(({ value }) => values.includes(value));
+        assert.equal(found.length, searchCaptures.length, name);
+        targets.push(...found.map((target) => ({ ...target, name })));
+      }
+      let after = before;
+      for (const { name, value, start, end } of targets.toSorted((left, right) => right.start - left.start)) {
+        after = after.slice(0, start) + write(name, change(value, start, name)) + after.slice(end);
+      }
+      await writeFile(file, after);
+      const starts = new Set(targets.map(({ start }) => start));
+      for (const name of names) {
+        const expected = (await stringProperties(before, name)).map(({ value, start }) =>
+          starts.has(start) ? change(value, start, name) : value,
+        );
+        assert.deepEqual((await stringProperties(after, name)).map(({ value }) => value), expected, name);
+      }
+      return { targets, undo: () => writeFile(file, before) };
+    };
+    const { targets, undo: restore } = await editCaptures(["caption"], (value) => value);
+    await restore();
+    for (const target of targets) {
+      ({ undo } = await editCaptures(["caption"], (value, start) =>
+        start === target.start ? `${value} Latest version is ${SEARCH_GUIDE_CAPTURE_VERSION}.` : value,
+      ));
+      assert.match(output(runCaptureGates(dir)).proof, /names v[\d.]+ more than once/, target.value);
+      await undo();
+    }
+
+    // Spacing, line breaks and quotes in the source do not matter.
+    const singleQuoted = (value) => `'${JSON.stringify(value).slice(1, -1).replaceAll("'", "\\'")}'`;
+    const twoLines = (value, _start, name) => (name === "caption" ? `${value}\nIt's one "result" in C:\\src.` : value);
+    ({ undo } = await editCaptures(["caption", "version"], twoLines, (name, value) =>
+      name === "caption" ? `${name}:\n\n      ${singleQuoted(value)}` : `${name}:  ${singleQuoted(value)}`,
+    ));
+    const reformatted = output(runCaptureGates(dir));
+    assert.match(reformatted.hygiene, /^0\n/, reformatted.hygiene);
+    assert.match(reformatted.proof, /^0\n/, reformatted.proof);
+    await undo();
+    // An old release after a sentence about history is still an old release.
+    undo = await edit("src/lib/content/navigation.ts", (text) =>
+      `${text}\nexport const claim = "Since v0.2.20 we support Windows. Install Ledgerful ${captured} today.";\n`,
+    );
+    assert.match(output(runCaptureGates(dir)).hygiene, /^1\n/);
+    await undo();
+
+    // Recapturing the search guide later: the sentence that names the release
+    // with the long-line fix stays true and stays allowed.
+    // Every caption is worded anew too, one with quotes and two the same.
+    await editCaptures(["caption", "version"], (value) =>
+      value === SEARCH_GUIDE_CAPTURE_VERSION
+        ? `v${next}`
+        : value === captions[0] ? `Search for "processing fee", ledgerful v${next}.` : `Captured with v${next}.`,
+    );
+    const recapturedSource = await readFile(path.join(dir, "src/lib/content/search.ts"), "utf8");
+    assert.ok(recapturedSource.includes(" fixes this."), "expected the long-line sentence");
+    assert.deepEqual(await verifySearchDisplayedVersions(dir, { originalVersion: `v${next}` }), []);
+    await edit("scripts/lib/exhibit-currency.mjs", (text) =>
+      text.replace(/SEARCH_GUIDE_CAPTURE_VERSION = "[^"]*"/, `SEARCH_GUIDE_CAPTURE_VERSION = "v${next}"`),
+    );
+    await edit("scripts/data/web-exhibits.json", (text) => {
+      const inventory = JSON.parse(text);
+      inventory.groups.find((group) => group.id === "search-guide").originalVersion = `v${next}`;
+      return JSON.stringify(inventory, null, 2);
+    });
+    const recaptured = output(runCaptureGates(dir)).hygiene;
+    assert.match(recaptured, /^0\n/, recaptured);
   } finally {
     await rm(dir, { recursive: true, force: true });
   }

@@ -37,8 +37,9 @@ test("search guide fixture copies contain no local absolute paths or email addre
 
 test("every displayed output line appears in order in its capture fixture", () => {
   assert.ok(searchCaptures.length > 0, "no search captures exported for the guide");
+  const release = readFileSync(path.join(fixtureDir, "captured-release.txt"), "utf8").trim();
   for (const capture of searchCaptures) {
-    assert.equal(capture.version, "v0.2.25", capture.id);
+    assert.equal(`ledgerful ${capture.version}`, release, capture.id);
     assert.ok(
       capture.caption.includes(capture.version),
       `${capture.id}: caption must name the capture version ${capture.version}`,

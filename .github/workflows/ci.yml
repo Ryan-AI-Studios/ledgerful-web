@@ -17,13 +17,18 @@ on:
         required: false
         default: ""
         type: string
+      check_external_links:
+        description: "Also check links to other sites (never gates a merge)"
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: read
 
 concurrency:
   # A manual comparison takes long, so it gets its own group.
-  group: ${{ github.workflow }}-${{ github.ref }}${{ github.event.inputs.measure_baseline && '-comparison' || '' }}
+  group: ${{ github.workflow }}-${{ github.ref }}${{ github.event.inputs.measure_baseline && '-comparison' || '' }}${{ github.event.inputs.check_external_links == 'true' && '-external' || '' }}
   cancel-in-progress: true
 
 jobs:
@@ -52,6 +57,9 @@ jobs:
 
       - name: Test launch truth verdicts
         run: npm run test:launch-truth
+
+      - name: Test exhibit currency and internal link fixtures
+        run: npm run test:exhibits && npm run test:internal-links
 
       - name: Test reviewed Preview producer sequencing
         run: python3 -I -B -S scripts/test_build_reviewed_preview.py -v
@@ -130,6 +138,9 @@ jobs:
 
   test-links:
     runs-on: ubuntu-latest
+    env:
+      NEXT_PUBLIC_SITE_URL: "http://127.0.0.1:4180"
+      ENABLE_SOC2_MAPPING: "false"
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -143,11 +154,41 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Build
+      - name: Build for loopback candidate
         run: npm run build
 
       - name: Check links
-        run: npm run check:links
+        run: npm run check:links:run
+
+      - name: Upload internal link report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: internal-links-report
+          path: test-results/internal-links-report.json
+          if-no-files-found: warn
+          retention-days: 14
+
+  external-links:
+    # Other sites may block or fail, so this runs only when a person asks for it.
+    if: ${{ github.event.inputs.check_external_links == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Check links to other sites
+        run: npm run check:links:external
 
   test-browser:
     # Playwright's dependency install needs the Ubuntu package sources.

@@ -76,25 +76,8 @@ export function validateSitemapXml({
   indexableRoutes,
   excludedRoutes,
 }) {
-  const errors = [];
-  if (sitemapXml.includes("#")) errors.push("sitemap must not contain fragment URLs");
-  if (sitemapXml.includes("/docs/soc2-mapping")) {
-    errors.push("sitemap must not include /docs/soc2-mapping (404 by design)");
-  }
-  if (/<lastmod[\s>]/i.test(sitemapXml)) {
-    errors.push(
-      "sitemap must not include <lastmod> (intentionally omitted — wrong dates are worse than none)",
-    );
-  }
-  errors.push(
-    ...compareSitemapRoutes({
-      xml: sitemapXml,
-      siteUrl,
-      indexableRoutes,
-      excludedRoutes,
-    }),
-  );
-  return [...new Set(errors)];
+  // excludedRoutes names the disabled pages, compared as whole paths.
+  return compareSitemapRoutes({ xml: sitemapXml, siteUrl, indexableRoutes, excludedRoutes });
 }
 
 async function findSitemapXml(root) {

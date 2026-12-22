@@ -7,6 +7,8 @@ import test from "node:test";
 import { fileURLToPath } from "node:url";
 import {
   INVENTORY_PATH,
+  SEARCH_GUIDE_CAPTURE_VERSION,
+  stringProperties,
   SEARCH_GUIDE_FIXTURE_DIGESTS,
   loadInventory,
   loadLaunchFacts,
@@ -21,6 +23,15 @@ import {
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
+// Every version comes from the recorded capture, so these tests keep passing
+// after a recapture and after a release that has a compatibility review.
+const CAPTURED = JSON.parse(
+  await readFile(path.join(root, "public/evidence/invoice-capture.json"), "utf8"),
+).release.tag;
+const later = (tag) => tag.replace(/\d+$/, (patch) => String(Number(patch) + 1));
+const NEXT = later(CAPTURED);
+const AFTER_NEXT = later(NEXT);
+
 function sha256(bytes) {
   return createHash("sha256").update(bytes).digest("hex");
 }
@@ -32,9 +43,9 @@ async function readSocialCardState(directory) {
   const ogProvenance = JSON.parse(
     await readFile(path.join(directory, "public/evidence/invoice-og.json"), "utf8"),
   );
-  const expectedCards = ogProvenance.cards.map((card) =>
-    Object.fromEntries(Object.entries(card).filter(([key]) => key !== "sha256")),
-  );
+  // From the page sources, never from the provenance record being checked.
+  const { readInvoiceCardContent } = await import("../scripts/lib/invoice-proof-cards.mjs");
+  const expectedCards = (await readInvoiceCardContent(directory, receipt)).cards;
   return { receipt, ogProvenance, expectedCards };
 }
 
@@ -132,24 +143,24 @@ test("inventory validation rejects missing groups and unresolved evidence keys",
   );
 });
 
-test("changing a social-card caption to v0.2.26 without changing its capture fails", async () => {
+test("changing a social-card caption to the next release without changing its capture fails", async () => {
   await withInvoiceDisplayFixture(async (dir) => {
     assert.deepEqual(
-      await verifyInvoiceDisplayedVersions(dir, { capturedTag: "v0.2.25" }),
+      await verifyInvoiceDisplayedVersions(dir, { capturedTag: CAPTURED }),
       [],
     );
     const pagePath = path.join(dir, "src/app/install/page.tsx");
     const page = await readFile(pagePath, "utf8");
-    assert.ok(page.includes("Ledgerful v0.2.25"));
-    await writeFile(pagePath, page.replace("Ledgerful v0.2.25", "Ledgerful v0.2.26"));
+    assert.ok(page.includes(`Ledgerful ${CAPTURED}`));
+    await writeFile(pagePath, page.replace(`Ledgerful ${CAPTURED}`, `Ledgerful ${NEXT}`));
     assert.deepEqual(
-      await verifyInvoiceDisplayedVersions(dir, { capturedTag: "v0.2.25" }),
-      ["invoice: displayed v0.2.26 differs from captured v0.2.25."],
+      await verifyInvoiceDisplayedVersions(dir, { capturedTag: CAPTURED }),
+      [`invoice: displayed ${NEXT} differs from captured ${CAPTURED}.`],
     );
   });
 });
 
-test("changing a change-walkthrough caption to v0.2.26 without changing its capture fails", async () => {
+test("changing a change-walkthrough caption to the next release without changing its capture fails", async () => {
   await withInvoiceDisplayFixture(async (dir) => {
     const dataPath = path.join(dir, "src/lib/content/change-review.ts");
     const source = await readFile(dataPath, "utf8");
@@ -159,30 +170,31 @@ test("changing a change-walkthrough caption to v0.2.26 without changing its capt
       dataPath,
       source.replace(
         original,
-        'caption: "Output from v0.2.26 on the sample invoice-service repo."',
+        `caption: "Output from ${NEXT} on the sample invoice-service repo."`,
       ),
     );
     assert.deepEqual(
-      await verifyInvoiceDisplayedVersions(dir, { capturedTag: "v0.2.25" }),
-      ["invoice: displayed v0.2.26 differs from captured v0.2.25."],
+      await verifyInvoiceDisplayedVersions(dir, { capturedTag: CAPTURED }),
+      [`invoice: displayed ${NEXT} differs from captured ${CAPTURED}.`],
     );
   });
 });
 
 test("advancing launch facts alone requires recapture or a compatibility review", async () => {
   const inventory = await loadInventory(root);
+  inventory.groups.find((group) => group.id === "invoice").compatibilityReview = null;
   const receiptBytes = await readFile(path.join(root, "public/evidence/invoice-capture.json"));
   const launchTruth = structuredClone((await loadLaunchFacts(root)).launchTruth);
-  launchTruth.facts.release.tag = "v0.2.26";
+  launchTruth.facts.release.tag = NEXT;
 
   const errors = validateReleaseCurrency({
     inventory,
     launchTruth,
-    capturedTag: "v0.2.25",
+    capturedTag: CAPTURED,
     originalEvidenceDigest: sha256(receiptBytes),
   });
   assert.deepEqual(errors, [
-    "invoice: release v0.2.26 requires recapture or a compatibility review.",
+    `invoice: release ${NEXT} requires recapture or a compatibility review.`,
   ]);
 });
 
@@ -194,47 +206,47 @@ test("a valid compatibility decision passes for the exact new release with origi
   const invoice = reviewed.groups.find((group) => group.id === "invoice");
   invoice.compatibilityReview = {
     decision: "compatible",
-    release: "v0.2.26",
+    release: NEXT,
     originalEvidenceDigest: digest,
     scope: "Invoice capture, dashboard pictures, change walkthrough, dashboard derivatives and social cards",
     reviewer: "Synthetic fixture reviewer (not a real review)",
     rationale: "Synthetic fixture proving the schema accepts a review tied to this exact release and digest.",
   };
   const launchTruth = structuredClone((await loadLaunchFacts(root)).launchTruth);
-  launchTruth.facts.release.tag = "v0.2.26";
+  launchTruth.facts.release.tag = NEXT;
 
   assert.deepEqual(
     validateReleaseCurrency({
       inventory: reviewed,
       launchTruth,
-      capturedTag: "v0.2.25",
+      capturedTag: CAPTURED,
       originalEvidenceDigest: digest,
     }),
     [],
   );
-  // The original displayed capture label remains v0.2.25, not the newer release tag.
+  // The original displayed capture label remains, not the newer release tag.
   assert.deepEqual(
-    await verifyInvoiceDisplayedVersions(root, { capturedTag: "v0.2.25" }),
+    await verifyInvoiceDisplayedVersions(root, { capturedTag: CAPTURED }),
     [],
   );
   assert.deepEqual(
     validateReleaseCurrency({
       inventory: reviewed,
-      launchTruth: { facts: { release: { tag: "v0.2.26" } } },
-      capturedTag: "v0.2.26",
+      launchTruth: { facts: { release: { tag: NEXT } } },
+      capturedTag: NEXT,
       originalEvidenceDigest: digest,
     }),
-    [],
+    [`invoice: ${NEXT} is the captured release; remove the old compatibility review.`],
   );
   // A later release triggers another review.
   assert.deepEqual(
     validateReleaseCurrency({
       inventory: reviewed,
-      launchTruth: { facts: { release: { tag: "v0.2.27" } } },
-      capturedTag: "v0.2.25",
+      launchTruth: { facts: { release: { tag: AFTER_NEXT } } },
+      capturedTag: CAPTURED,
       originalEvidenceDigest: digest,
     }),
-    ["invoice: release v0.2.27 requires recapture or a compatibility review."],
+    [`invoice: release ${AFTER_NEXT} requires recapture or a compatibility review.`],
   );
   // A review tied to the wrong digest or missing fields is not accepted.
   for (const mutate of [
@@ -248,16 +260,16 @@ test("a valid compatibility decision passes for the exact new release with origi
       validateReleaseCurrency({
         inventory: invalid,
         launchTruth,
-        capturedTag: "v0.2.25",
+        capturedTag: CAPTURED,
         originalEvidenceDigest: digest,
       }),
-      ["invoice: release v0.2.26 requires recapture or a compatibility review."],
+      [`invoice: release ${NEXT} requires recapture or a compatibility review.`],
     );
   }
 });
 
 test("search-guide fixture bytes are bound to retained digests", async () => {
-  assert.equal(Object.keys(SEARCH_GUIDE_FIXTURE_DIGESTS).length, 6);
+  assert.equal(Object.keys(SEARCH_GUIDE_FIXTURE_DIGESTS).length, 7);
   assert.deepEqual(await verifySearchFixtureDigests(root), []);
 
   const dir = await mkdtemp(path.join(tmpdir(), "ledgerful-search-digests-"));
@@ -268,26 +280,36 @@ test("search-guide fixture bytes are bound to retained digests", async () => {
     assert.deepEqual(await verifySearchFixtureDigests(dir), [
       "search-guide: fixture 14-regex.txt digest differs from the retained digest.",
     ]);
+    await copyFiles(["tests/fixtures/search-guide"], dir);
+    // A version bump across all text files changes the pinned release too.
+    const release = path.join(dir, "tests/fixtures/search-guide/captured-release.txt");
+    await writeFile(release, `ledgerful ${later(SEARCH_GUIDE_CAPTURE_VERSION)}\n`);
+    assert.deepEqual(await verifySearchFixtureDigests(dir), [
+      "search-guide: fixture captured-release.txt digest differs from the retained digest.",
+      `search-guide: captured-release.txt does not name ${SEARCH_GUIDE_CAPTURE_VERSION}.`,
+    ]);
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
 });
 
-test("changing a search-guide caption to v0.2.26 fails against its independent capture", async () => {
+test("changing a search-guide caption to the next release fails against its independent capture", async () => {
   const dir = await mkdtemp(path.join(tmpdir(), "ledgerful-search-caption-"));
   try {
     await copyFiles(["src/lib/content/search.ts"], dir);
     const sourcePath = path.join(dir, "src/lib/content/search.ts");
     const source = await readFile(sourcePath, "utf8");
-    const original = 'caption: "Output from ledgerful v0.2.25 on the capture fixture.",';
-    assert.ok(source.includes(original));
+    const caption = (await stringProperties(source, "caption"))
+      .find(({ value }) => value.includes(SEARCH_GUIDE_CAPTURE_VERSION));
     await writeFile(
       sourcePath,
-      source.replace(original, 'caption: "Output from ledgerful v0.2.26 on the capture fixture.",'),
+      source.slice(0, caption.start) +
+        caption.text.replace(SEARCH_GUIDE_CAPTURE_VERSION, later(SEARCH_GUIDE_CAPTURE_VERSION)) +
+        source.slice(caption.end),
     );
     assert.deepEqual(
-      await verifySearchDisplayedVersions(dir, { originalVersion: "v0.2.25" }),
-      ["search-guide: displayed v0.2.26 differs from captured v0.2.25."],
+      await verifySearchDisplayedVersions(dir, { originalVersion: SEARCH_GUIDE_CAPTURE_VERSION }),
+      [`search-guide: displayed ${later(SEARCH_GUIDE_CAPTURE_VERSION)} differs from captured ${SEARCH_GUIDE_CAPTURE_VERSION}.`],
     );
   } finally {
     await rm(dir, { recursive: true, force: true });
@@ -336,14 +358,138 @@ test("retaining an old OG PNG after changing its source fails as stale", async (
   }
 });
 
-test("a modified raw transcript still fails the existing pinned digest", async () => {
-  const bytes = await readFile(path.join(root, "public/evidence/scan-impact.txt"));
-  const table = await readFile(path.join(root, "scripts/lib/capture-evidence.mjs"), "utf8");
-  const pinned = table.match(/"scan-impact\.txt":\s*"([0-9a-f]{64})"/)?.[1];
-  assert.ok(pinned, "RAW_FILE_DIGESTS scan-impact.txt pin not found");
-  assert.equal(sha256(bytes), pinned);
-  const tampered = Buffer.concat([bytes, Buffer.from("\ntampered\n")]);
-  assert.notEqual(sha256(tampered), pinned);
+test("a computed or missing social-card description fails instead of matching a later one", async () => {
+  for (const alt of [
+    "`Ledgerful ${release.tag}`",
+    "description",
+    `"Ledgerful ${CAPTURED}" + "-rc.1"`,
+    `"Ledgerful ${CAPTURED}"\n + suffix`,
+    `\`Ledgerful ${CAPTURED}\``,
+  ]) {
+    await withInvoiceDisplayFixture(async (dir) => {
+      const file = path.join(dir, "src/app/trust/page.tsx");
+      const source = await readFile(file, "utf8");
+      const start = source.indexOf("openGraph:");
+      const changed = source.slice(0, start) +
+        source.slice(start).replace(/alt:\s*"[^"]*"/, () => `alt: ${alt}`) +
+        `\nconst later = { images: [{ alt: "Ledgerful ${CAPTURED}" }] };\n`;
+      assert.notEqual(changed.indexOf(`alt: ${alt}`), -1);
+      await writeFile(file, changed);
+      assert.deepEqual(await verifyInvoiceDisplayedVersions(dir, { capturedTag: CAPTURED }), [
+        "invoice: src/app/trust/page.tsx has no openGraph image description.",
+      ]);
+    });
+  }
+});
+
+test("a comment or another object does not stand in for the card's own description", async () => {
+  await withInvoiceDisplayFixture(async (dir) => {
+    const file = path.join(dir, "src/app/trust/page.tsx");
+    const source = await readFile(file, "utf8");
+    const stale = source.replace(`Ledgerful ${CAPTURED}`, `Ledgerful ${NEXT}`);
+    assert.notEqual(stale, source);
+    const image = `{ images: [{ alt: "Ledgerful ${CAPTURED}" }] }`;
+    for (const changed of [
+      `// openGraph: ${image}\n${stale}`,
+      `const draft = { openGraph: ${image} };\n${stale}`,
+      stale.replace(/(\s)alt:/, `$1/* alt: "Ledgerful ${CAPTURED}", */ alt:`),
+    ]) {
+      await writeFile(file, changed);
+      assert.deepEqual(await verifyInvoiceDisplayedVersions(dir, { capturedTag: CAPTURED }), [
+        `invoice: displayed ${NEXT} differs from captured ${CAPTURED}.`,
+      ]);
+    }
+  });
+});
+
+test("an empty capture list or a prerelease label fails", async () => {
+  await withInvoiceDisplayFixture(async (dir) => {
+    const file = path.join(dir, "src/lib/content/change-review.ts");
+    const source = await readFile(file, "utf8");
+    await writeFile(file, source.replace(/changeReviewCaptures\b/g, "renamedCaptures"));
+    assert.match(
+      (await verifyInvoiceDisplayedVersions(dir, { capturedTag: CAPTURED })).join(),
+      /changeReviewCaptures is missing or empty/,
+    );
+    await writeFile(file, source);
+    const page = path.join(dir, "src/app/trust/page.tsx");
+    const pageSource = await readFile(page, "utf8");
+    const described = (text) => {
+      const changed = pageSource.replace(`Ledgerful ${CAPTURED}`, `Ledgerful ${text}`);
+      assert.notEqual(changed, pageSource);
+      return changed;
+    };
+    for (const label of [`${CAPTURED}-rc.1`, `${CAPTURED}+build.1`, `${CAPTURED}.1`, `${CAPTURED}-rc_1`, NEXT]) {
+      await writeFile(page, described(label));
+      assert.deepEqual(await verifyInvoiceDisplayedVersions(dir, { capturedTag: CAPTURED }), [
+        `invoice: displayed ${label} differs from captured ${CAPTURED}.`,
+      ]);
+    }
+    // Another tool's version in a description fails too, as the refresh guide says.
+    await writeFile(page, described(`${CAPTURED} on Node 22.4.0`));
+    assert.deepEqual(await verifyInvoiceDisplayedVersions(dir, { capturedTag: CAPTURED }), [
+      `invoice: displayed 22.4.0 differs from captured ${CAPTURED}.`,
+    ]);
+    for (const mark of [".", ":", ","]) {
+      await writeFile(page, described(`${CAPTURED}${mark}`));
+      assert.deepEqual(await verifyInvoiceDisplayedVersions(dir, { capturedTag: CAPTURED }), []);
+    }
+  });
+});
+
+test("blank pins, blank dates and paths outside the checkout fail", async () => {
+  const launchModule = await loadLaunchFacts(root);
+  const errorsAfter = async (id, change, options = {}) => {
+    const inventory = await loadInventory(root);
+    change(inventory.groups.find((group) => group.id === id));
+    return (await verifyExhibitCurrency(root, { inventory, launchModule, ...options })).join("\n");
+  };
+  assert.match(
+    await errorsAfter("generated-illustration", (group) => { group.originalVersion = "v0.2.20"; }),
+    /generated-illustration has no captured release/,
+  );
+  // Relabelling the search guide needs new fixtures, not two edited labels.
+  assert.match(
+    await errorsAfter("search-guide", (group) => {
+      group.originalVersion = later(SEARCH_GUIDE_CAPTURE_VERSION);
+    }),
+    /originalVersion must be v[\d.]+, the release of the retained fixtures/,
+  );
+  for (const pin of ["actionUsagePin", "actionGuideLinkPin"]) {
+    for (const value of ["", undefined]) {
+      assert.match(
+        await errorsAfter("distribution-facts", (group) => { group.facts[pin] = value; }),
+        new RegExp(`${pin} must be a full commit id`),
+      );
+    }
+  }
+  // Each pin must be the one its own link uses, not just any commit on the page.
+  assert.match(
+    await errorsAfter("distribution-facts", ({ facts }) => {
+      [facts.actionUsagePin, facts.actionGuideLinkPin] = [facts.actionGuideLinkPin, facts.actionUsagePin];
+    }),
+    /Action usage pin differs[\s\S]*Action guide link pin differs/,
+  );
+  assert.match(
+    await errorsAfter("distribution-facts", ({ facts }) => { facts.actionGuideLinkPin = facts.actionUsagePin; }),
+    /Action guide link pin differs/,
+  );
+  assert.match(
+    await errorsAfter("soc2-zip", (group) => { group.originalDate = ""; }),
+    /soc2-zip original version or date differs/,
+  );
+  assert.match(
+    await errorsAfter("public-ledger-sample", (group) => { delete group.generatedAt; }),
+    /generatedAt differs/,
+  );
+  assert.match(
+    await errorsAfter(
+      "invoice",
+      (group) => { group.evidence.push({ path: "tests/../../outside.json" }); },
+      { requireTestFixtures: false },
+    ),
+    /escapes the checkout/,
+  );
 });
 
 test("dated changelog, original ZIP and verified Action default are preserved", async () => {

@@ -75,7 +75,9 @@ version without changing its capture fails with:
 
 The four social-card descriptions that name a capture version (home,
 `/editions`, `/install`, `/trust`) are checked against the actual invoice
-capture release tag; any other version token in those descriptions also fails.
+capture release tag; any other version number in those descriptions, or in the change-walkthrough
+and search-guide captions, also fails. Name another tool's version in the page
+text instead.
 The five card PNGs must match the approved source and copy from the page
 sources and capture files. Retaining an old PNG after changing its source
 fails with:
@@ -87,6 +89,11 @@ because fonts differ between machines. Editing a fingerprint by hand to fit an
 old PNG would therefore pass. Never do that, and treat a changed fingerprint
 without a changed PNG, or a changed PNG nobody looked at, as a review failure.
 
+The link check knows from the extension what each file must be answered with
+(`FILE_TYPES` in `scripts/lib/internal-links.mjs`). For a download, the file
+name in the `download` attribute counts first, so give a download without an
+extension in its address one there, for example `download="report.html"`.
+
 Regenerate cards with `npm run generate:og` and derivatives with the existing
 derivative generator only after the capture and page copy are settled.
 
@@ -94,9 +101,19 @@ The search-guide fixture copies in `tests/fixtures/search-guide/` are checked
 against the retained SHA-256 table in
 `scripts/lib/exhibit-currency.mjs#SEARCH_GUIDE_FIXTURE_DIGESTS`, in addition to
 the existing line-selection tests in `tests/search-guide-captures.test.mjs`.
-When recapturing the search guide, replace the fixture files, update
+When recapturing the search guide, replace the fixture files, name the release
+in `captured-release.txt`, update
 `searchCaptures` and its captions in `src/lib/content/search.ts`, and replace
-the retained digest table together.
+the retained digest table and `SEARCH_GUIDE_CAPTURE_VERSION` together. Never
+change the version on its own.
+
+`scripts/check-capture-hygiene.mjs` rejects any release older than the current
+one, except in the exact labels that
+`readCapturedLabels` in `scripts/lib/exhibit-currency.mjs` returns. A new page
+that names a captured version needs an entry there and a check of that version
+in the same module. Its other exceptions are listed at the top of the script:
+wording that dates a claim, raw capture files, older changelog entries and the
+former package versions 0.1.10 and up.
 
 ## Refresh workflow
 
@@ -106,6 +123,13 @@ the retained digest table together.
    Keep historical labels and dates separate from current-release claims.
 3. Update the inventory's `originalVersion` (or structured version fields),
    source paths and evidence references.
+   When `launch-facts.ts` moves to a new release, update the
+   `distribution-facts` group in the same change, replace or clear an older
+   `compatibilityReview`, and update the release pinned in
+   `tests/launch-truth.test.mjs`.
+   A new invoice capture also has a release, run and digests pinned in
+   `scripts/check-proof-assets.mjs` and `tests/capture-evidence-parity.test.mjs`.
+   Update those only after the new capture has been checked on its own.
 4. For a newer release without recapture, add a human-reviewed
    `compatibilityReview` with the exact release, receipt digest, scope,
    reviewer and rationale.
@@ -114,13 +138,23 @@ the retained digest table together.
    truth check in CI. Do not use the checks to infer pixel accuracy from a
    matching hash.
 
+Links to other sites do not gate a merge, because a site may block automated
+visitors. Before a release, start the CI workflow by hand with
+`check_external_links` and read the result: an HTTP 403 or 429 usually means
+the visitor was blocked, a 404 means the link is broken.
+
 ## What needs a person
 
 A reviewer must inspect the actual pixels and cropped social cards, confirm
 that excerpts convey the same meaning as their sources, and approve any
-compatibility decision. Records should include the reviewed artifact digest,
-pages inspected, decision and any limitations. Public readback remains a
+compatibility decision. A record's `scope` should name the pages inspected and
+its `rationale` any limitations. Public readback remains a
 separate, authorized step.
+
+These checks catch honest mistakes: a version changed without a new capture, a
+card not regenerated, a route or link that broke. They do not detect somebody
+who disguises a change on purpose, for example by rewriting a file together
+with its recorded digest. A reviewer must read the difference for that.
 
 These offline checks do not add a screenshot generator, rewrite evidence
 storage, expire captures by age, relabel captures automatically, compare
@@ -151,7 +185,8 @@ after the page-weight check.
    pin in `src/lib/content/docs-pages.ts` and the GitHub Action guide. These
    must agree with `launch-facts.ts`, `public/evidence/invoice-capture.json`
    (when that capture is for the same release; an older capture is history)
-   and the Action guide pin.
+   and the Action guide pin. With an older capture, the check refuses that
+   capture's engine commit, and step 6 compares both commits with the tag.
 2. Replace the `capabilities` list from the released engine surfaces (CLI and
    CLI modes, dashboard routes and API, MCP tools and integrations). Keep ids
    unique and sorted, keep statuses to `available`, `beta` or `gated`, and keep
@@ -172,9 +207,11 @@ after the page-weight check.
      `{ "by": "<name>", "date": "YYYY-MM-DD" }` with a real calendar date once
      a reviewer has compared it with the page or source. Name the reviewer as
      it is, including an AI agent. Unreviewed decisions fail the check.
+   - A CLI mode with a page decision needs its flags in `shows`, so a renamed
+     flag cannot keep its old example.
    - `beta` capabilities with a page decision need the word "Beta" in that
      page's visible main text. `gated` capabilities cannot be `product` or
-     `guide`.
+     `guide`, and no product entry may name one.
 5. If a page gained a new heading anchor, keep the section id in the page
    source (for example `<section className="content-band" id="available-tools">`)
    and point the decision's `page` at it. The MCP tool table in
@@ -182,9 +219,10 @@ after the page-weight check.
 6. Run `node --test tests/capability-coverage.test.mjs` and, after a build,
    `npm run check:capability-coverage` (or the full `check:truth`). For a
    manual refresh against an engine checkout, run
-   `node scripts/check-capability-coverage.mjs --sources ../ledgerful`. That
-   option reads each `source` with `git show <engineCommit>:<path>` using an
-   argument array (no shell) and checks that `shows` is on the recorded lines,
+   `node scripts/check-capability-coverage.mjs --sources ../ledgerful` (fetch
+   its tags first). That option checks that `engineCommit` is the commit of
+   `engineTag` and `frontendCommit` its dashboard pin, reads each `source` with `git show <engineCommit>:<path>` using an
+   argument array (no shell), and checks that `shows` is on the recorded lines,
    or in the whole file when the source has no line anchor. It is not part of
    the normal check.
 

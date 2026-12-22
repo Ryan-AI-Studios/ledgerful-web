@@ -16,8 +16,12 @@ export const INVENTORY_PATH = "scripts/data/web-exhibits.json";
 
 // Retained digests for the checked-in search-guide fixture copies. The
 // original capture set (evidence/captures-v0.2.25) is not part of this
-// checkout, so these digests pin the bytes retained here.
+// checkout, so these digests pin the bytes retained here, together with the
+// release they were captured with. Change both only when recapturing.
+export const SEARCH_GUIDE_CAPTURE_VERSION = "v0.2.25";
 export const SEARCH_GUIDE_FIXTURE_DIGESTS = Object.freeze({
+  // Names the release in the pinned files too, so new labels need new files.
+  "captured-release.txt": "fa5643ee9ce05d0d7ef29584c6edc8309cbfbcb06b72acc674ab8763352065e1",
   "08-first-search-empty-index.txt":
     "3856103e44129ab60cc04842d92745398b02039107e55a3c547d0da7b84c92af",
   "14-regex.txt": "8e29b643d67d2f7bbea913ea56f37b62656dcba84fd02c93009e6495c65748b0",
@@ -64,7 +68,7 @@ function resolvesInsideRoot(root, relativePath) {
 
 function isSkippableTestPath(relativePath, requireTestFixtures) {
   if (requireTestFixtures) return false;
-  const normalized = String(relativePath).replaceAll("\\", "/");
+  const normalized = path.posix.normalize(String(relativePath).replaceAll("\\", "/"));
   return normalized === "tests" || normalized.startsWith("tests/");
 }
 
@@ -152,10 +156,10 @@ async function validateEvidenceReference(root, reference, requireTestFixtures) {
   if (!isObject(reference) || !nonEmptyString(reference.path)) {
     return ["inventory: evidence reference must have a path."];
   }
-  if (isSkippableTestPath(reference.path, requireTestFixtures)) return [];
   if (!resolvesInsideRoot(root, reference.path)) {
     return [`inventory: evidence reference escapes the checkout: ${reference.path}`];
   }
+  if (isSkippableTestPath(reference.path, requireTestFixtures)) return [];
   let text;
   try {
     text = await readFile(path.join(root, reference.path), "utf8");
@@ -239,6 +243,10 @@ export async function validateExhibitInventory(root, inventory, options = {}) {
     }
     if (!Object.prototype.hasOwnProperty.call(group, "originalVersion")) {
       errors.push(`inventory: ${group.id} must identify its original version or null.`);
+    } else if (group.id === "generated-illustration") {
+      if (group.originalVersion !== null) {
+        errors.push("inventory: generated-illustration has no captured release; originalVersion must be null.");
+      }
     } else if (group.originalVersion !== null) {
       const validVersion =
         nonEmptyString(group.originalVersion) ||
@@ -246,7 +254,7 @@ export async function validateExhibitInventory(root, inventory, options = {}) {
       if (!validVersion) {
         errors.push(`inventory: ${group.id} originalVersion must be a non-empty string, object or null.`);
       }
-    } else if (group.id !== "generated-illustration") {
+    } else {
       errors.push(`inventory: ${group.id} must record its known original version.`);
     }
 
@@ -289,23 +297,126 @@ export async function validateExhibitInventory(root, inventory, options = {}) {
   return errors;
 }
 
-function extractOpenGraphImageAlt(source) {
-  const match = source.match(
-    /openGraph:\s*\{[\s\S]*?images:\s*\[\s*\{[\s\S]*?\balt:\s*"([^"]*)"/,
-  );
-  return match?.[1] ?? null;
+async function parsePage(source) {
+  const { default: ts } = await import("typescript");
+  return { ts, file: ts.createSourceFile("page.tsx", source, ts.ScriptTarget.ESNext, true, ts.ScriptKind.TSX) };
+}
+
+/**
+ * The properties called `name` that hold a plain string, in source order:
+ * the string, the text of the whole property and where that text is.
+ */
+export async function stringProperties(source, name) {
+  const { ts, file } = await parsePage(source);
+  const found = [];
+  const visit = (node) => {
+    if (ts.isPropertyAssignment(node) && node.name.text === name && ts.isStringLiteralLike(node.initializer)) {
+      found.push({ value: node.initializer.text, text: node.getText(), start: node.getStart(), end: node.end });
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(file);
+  return found;
+}
+
+/** The source text of at most `values.length` properties `name` that hold one of `values`. */
+async function propertyTexts(source, name, values) {
+  const found = (await stringProperties(source, name)).filter(({ value }) => values.includes(value));
+  return found.map(({ text }) => text).slice(0, values.length);
+}
+
+/**
+ * The first openGraph image description of `export const metadata`, from the
+ * syntax tree: `text` is the value and `literal` its source text. Null unless
+ * it is one plain string.
+ */
+async function openGraphImageAlt(source) {
+  const { ts, file } = await parsePage(source);
+  const property = (node, name) => {
+    if (!node || !ts.isObjectLiteralExpression(node) || node.properties.some(ts.isSpreadAssignment)) return null;
+    const found = node.properties.filter((entry) => entry.name?.text === name);
+    return found.length === 1 && ts.isPropertyAssignment(found[0]) ? found[0].initializer : null;
+  };
+  const metadata = file.statements
+    .filter(ts.isVariableStatement)
+    .flatMap((statement) => [...statement.declarationList.declarations])
+    .find((declaration) => declaration.name.getText() === "metadata")?.initializer;
+  const images = property(property(metadata && ts.skipOuterExpressions(metadata), "openGraph"), "images");
+  const alt = images && ts.isArrayLiteralExpression(images) ? property(images.elements[0], "alt") : null;
+  return alt && ts.isStringLiteral(alt) ? { text: alt.text, literal: alt.getText() } : null;
+}
+
+function requireCaptures(captures, name) {
+  if (!Array.isArray(captures) || captures.length === 0) {
+    throw new Error(`${name} is missing or empty`);
+  }
+  return captures;
 }
 
 function displayedVersionErrors(groupId, label, text, capturedTag, required) {
   const expected = capturedTag.replace(/^v/, "");
-  const tokens = [...String(text).matchAll(/\bv?(\d+\.\d+\.\d+)\b/g)]
-    .map((match) => ({ displayed: match[0], version: match[1] }));
+  // Take the whole word, so a build suffix or a fourth part is not cut off.
+  const tokens = [...String(text).matchAll(/\bv?\d+\.\d+\.\d+[\w.+-]*/g)]
+    .map((match) => match[0].replace(/[.-]+$/, ""))
+    .map((displayed) => ({ displayed, version: displayed.replace(/^v/, "") }));
   if (required && tokens.length === 0) {
     return [`${groupId}: displayed description for ${label} does not name captured ${capturedTag}.`];
   }
-  return tokens
+  const errors = tokens
     .filter((token) => token.version !== expected)
     .map((token) => `${groupId}: displayed ${token.displayed} differs from captured ${capturedTag}.`);
+  // A second one is a claim of its own, such as "Latest version is ...".
+  if (errors.length === 0 && tokens.length > 1) {
+    errors.push(`${groupId}: displayed description for ${label} names ${capturedTag} more than once.`);
+  }
+  return errors;
+}
+
+const CARD_PAGES = [
+  ["src/app/editions/page.tsx", "editions social-card description", true],
+  ["src/app/install/page.tsx", "install social-card description", true],
+  ["src/app/trust/page.tsx", "trust social-card description", true],
+  ["src/app/architecture/page.tsx", "architecture social-card description", false],
+];
+
+/**
+ * The exact source text of every label below that must keep its captured
+ * release, by file. scripts/check-capture-hygiene.mjs skips these and nothing
+ * else, so list a label here only if this module also checks its version. Each
+ * must occur in the file exactly as often as it is listed.
+ */
+export async function readCapturedLabels(root) {
+  const labels = new Map();
+  // The isolated launch-truth fixture has no inventory and no exhibits.
+  if (!existsSync(path.join(root, INVENTORY_PATH))) return labels;
+
+  const navigation = await loadContentModule(root, "src/lib/content/navigation.ts");
+  const sourceOf = (file) => readFile(path.join(root, file), "utf8");
+  labels.set(
+    "src/lib/content/navigation.ts",
+    await propertyTexts(await sourceOf("src/lib/content/navigation.ts"), "alt", [navigation.homeOgImage?.alt]),
+  );
+  for (const [file] of CARD_PAGES) {
+    const alt = await openGraphImageAlt(await sourceOf(file));
+    if (alt) labels.set(file, [alt.literal]);
+  }
+  const search = await loadContentModule(root, "src/lib/content/search.ts");
+  const captures = search.searchCaptures ?? [];
+  const searchSource = await sourceOf("src/lib/content/search.ts");
+  labels.set("src/lib/content/search.ts", [
+    ...(await propertyTexts(searchSource, "caption", captures.map(({ caption }) => caption))),
+    ...(await propertyTexts(searchSource, "version", captures.map(({ version }) => version))),
+  ]);
+  const agents = await loadContentModule(root, "src/lib/content/coding-agents.ts");
+  labels.set("src/lib/content/coding-agents.ts", [
+    `ledgerful ${agents.codingAgentsEngineVersion} (${agents.codingAgentsEngineBuild})`,
+  ]);
+  const receipt = await readJson(root, "public/evidence/invoice-capture.json");
+  labels.set("scripts/check-proof-assets.mjs", [`receipt.release?.tag !== "${receipt.release?.tag}"`]);
+  labels.set("scripts/lib/exhibit-currency.mjs", [
+    `SEARCH_GUIDE_CAPTURE_VERSION = "${groupById(await loadInventory(root), "search-guide")?.originalVersion}"`,
+  ]);
+  return labels;
 }
 
 export async function verifyInvoiceDisplayedVersions(root, options = {}) {
@@ -334,16 +445,10 @@ export async function verifyInvoiceDisplayedVersions(root, options = {}) {
     errors.push(`invoice: could not read home social-card description (${error.message}).`);
   }
 
-  const pageSites = [
-    ["src/app/editions/page.tsx", "editions social-card description", true],
-    ["src/app/install/page.tsx", "install social-card description", true],
-    ["src/app/trust/page.tsx", "trust social-card description", true],
-    ["src/app/architecture/page.tsx", "architecture social-card description", false],
-  ];
-  for (const [relativePath, label, required] of pageSites) {
+  for (const [relativePath, label, required] of CARD_PAGES) {
     try {
       const source = await readFile(path.join(root, relativePath), "utf8");
-      const alt = extractOpenGraphImageAlt(source);
+      const alt = (await openGraphImageAlt(source))?.text ?? null;
       if (alt === null) {
         errors.push(`invoice: ${relativePath} has no openGraph image description.`);
         continue;
@@ -356,7 +461,7 @@ export async function verifyInvoiceDisplayedVersions(root, options = {}) {
 
   try {
     const changeReview = await loadContentModule(root, "src/lib/content/change-review.ts");
-    for (const capture of changeReview.changeReviewCaptures ?? []) {
+    for (const capture of requireCaptures(changeReview.changeReviewCaptures, "changeReviewCaptures")) {
       errors.push(
         ...displayedVersionErrors(
           "invoice",
@@ -381,7 +486,10 @@ export async function verifySearchDisplayedVersions(root, options = {}) {
     return ["search-guide: original capture version is missing."];
   }
   const search = await loadContentModule(root, "src/lib/content/search.ts");
-  for (const capture of search.searchCaptures ?? []) {
+  if (!Array.isArray(search.searchCaptures) || search.searchCaptures.length === 0) {
+    return ["search-guide: searchCaptures is missing or empty."];
+  }
+  for (const capture of search.searchCaptures) {
     if (capture.version !== originalVersion) {
       errors.push(
         `search-guide: capture ${capture.id} declares ${capture.version}, expected ${originalVersion}.`,
@@ -423,6 +531,12 @@ export async function verifySearchFixtureDigests(root) {
       errors.push(`search-guide: fixture ${name} digest differs from the retained digest.`);
     }
   }
+  if (files.includes("captured-release.txt")) {
+    const release = await readFile(path.join(fixtureDir, "captured-release.txt"), "utf8");
+    if (release.trim() !== `ledgerful ${SEARCH_GUIDE_CAPTURE_VERSION}`) {
+      errors.push(`search-guide: captured-release.txt does not name ${SEARCH_GUIDE_CAPTURE_VERSION}.`);
+    }
+  }
   return errors;
 }
 
@@ -452,8 +566,12 @@ export function validateReleaseCurrency({
   const releaseTag = launchTruth?.facts?.release?.tag;
   if (!nonEmptyString(releaseTag)) return ["invoice: launch-facts release tag is missing."];
   if (!nonEmptyString(capturedTag)) return ["invoice: captured release tag is missing."];
-  if (releaseTag === capturedTag) return [];
   const group = groupById(inventory, "invoice");
+  if (releaseTag === capturedTag) {
+    return (group?.compatibilityReview ?? null) === null
+      ? []
+      : [`invoice: ${capturedTag} is the captured release; remove the old compatibility review.`];
+  }
   const problems = compatibilityReviewProblems(group?.compatibilityReview ?? null, {
     release: releaseTag,
     originalEvidenceDigest,
@@ -533,6 +651,11 @@ async function validateGroupBindings(root, inventory, options = {}) {
 
   const searchGuide = groupById(inventory, "search-guide");
   if (searchGuide) {
+    if (searchGuide.originalVersion !== SEARCH_GUIDE_CAPTURE_VERSION) {
+      errors.push(
+        `inventory: search-guide originalVersion must be ${SEARCH_GUIDE_CAPTURE_VERSION}, the release of the retained fixtures.`,
+      );
+    }
     const search = await loadContentModule(root, "src/lib/content/search.ts");
     for (const capture of search.searchCaptures ?? []) {
       if (capture.version !== searchGuide.originalVersion) {
@@ -559,7 +682,11 @@ async function validateGroupBindings(root, inventory, options = {}) {
       errors.push("inventory: coding-agents client versions differ from the scripted capture.");
     }
     if (requireTestFixtures) {
-      for (const capture of codingAgentsModule.codingAgentsCaptures ?? []) {
+      const captures = codingAgentsModule.codingAgentsCaptures;
+      if (!Array.isArray(captures) || captures.length === 0) {
+        errors.push("inventory: codingAgentsCaptures is missing or empty.");
+      }
+      for (const capture of captures ?? []) {
         const fixturePath = path.join(root, "tests/fixtures/coding-agents", capture.file);
         if (!existsSync(fixturePath)) {
           errors.push(`inventory: coding-agents fixture is missing: ${capture.file}`);
@@ -574,7 +701,8 @@ async function validateGroupBindings(root, inventory, options = {}) {
       path.join(root, "public/evidence/sample-soc2/index.md"),
       "utf8",
     );
-    if (!indexText.includes(soc2Zip.originalVersion) ||
+    if (!nonEmptyString(soc2Zip.originalVersion) || !nonEmptyString(soc2Zip.originalDate) ||
+        !indexText.includes(soc2Zip.originalVersion) ||
         !indexText.includes(soc2Zip.originalDate)) {
       errors.push("inventory: soc2-zip original version or date differs from sample-soc2/index.md.");
     }
@@ -605,7 +733,7 @@ async function validateGroupBindings(root, inventory, options = {}) {
     if (manifest.allowlistVersion !== publicLedger.originalVersion?.allowlistVersion) {
       errors.push("inventory: public-ledger-sample allowlist version differs from manifest.json.");
     }
-    if (publicLedger.generatedAt && manifest.generatedAt !== publicLedger.generatedAt) {
+    if (!nonEmptyString(publicLedger.generatedAt) || manifest.generatedAt !== publicLedger.generatedAt) {
       errors.push("inventory: public-ledger-sample generatedAt differs from manifest.json.");
     }
     const ceiling = String(manifest.honestCeiling ?? "");
@@ -632,10 +760,16 @@ async function validateGroupBindings(root, inventory, options = {}) {
     );
     const docsSource = await readFile(path.join(root, "src/lib/content/docs-pages.ts"), "utf8");
     const pins = distribution.facts ?? {};
-    if (!actionPage.includes(pins.actionUsagePin) || !docsSource.includes(pins.actionUsagePin)) {
+    for (const name of ["actionUsagePin", "actionGuideLinkPin"]) {
+      if (!/^[0-9a-f]{40}$/.test(pins[name] ?? "")) {
+        errors.push(`inventory: distribution-facts ${name} must be a full commit id.`);
+      }
+    }
+    if (!actionPage.includes(`"Ryan-AI-Studios/ledgerful-action@${pins.actionUsagePin}"`) ||
+        !docsSource.includes(`action.yml at ${pins.actionUsagePin}.`)) {
       errors.push("inventory: distribution-facts Action usage pin differs from the Action guide source.");
     }
-    if (!actionPage.includes(pins.actionGuideLinkPin)) {
+    if (!actionPage.includes(`/ledgerful-action/tree/${pins.actionGuideLinkPin}#`)) {
       errors.push("inventory: distribution-facts Action guide link pin differs from the Action guide source.");
     }
     if (!/ledgerful-version:\s*\$\{release\.tag\}/.test(actionPage)) {
@@ -672,8 +806,7 @@ export async function verifyExhibitCurrency(root, options = {}) {
   const errors = [];
   const inventory = options.inventory ?? (await loadInventory(root));
   const launchModule = options.launchModule ?? (await loadLaunchFacts(root));
-  const requireTestFixtures =
-    options.requireTestFixtures ?? existsSync(path.join(root, "tests"));
+  const requireTestFixtures = options.requireTestFixtures ?? true;
 
   errors.push(
     ...(await validateExhibitInventory(root, inventory, { launchModule, requireTestFixtures })),

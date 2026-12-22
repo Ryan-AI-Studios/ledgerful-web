@@ -122,12 +122,13 @@ export function parseSitemapLocations(xml, options = {}) {
       "sitemap must not include <lastmod> (intentionally omitted — wrong dates are worse than none)",
     );
   }
-  for (const loc of locations) {
+  for (const [index, loc] of locations.entries()) {
     let url;
     try {
       url = new URL(loc);
     } catch {
-      errors.push(`Sitemap location is not an absolute URL: ${loc}`);
+      // Not repeated here: an address that cannot be read cannot be redacted.
+      errors.push(`Sitemap location ${index + 1} is not an absolute URL.`);
       continue;
     }
     if (url.username || url.password) {
@@ -363,6 +364,18 @@ function isHtmlContentType(contentType) {
   return /text\/html|application\/xhtml\+xml/i.test(String(contentType ?? ""));
 }
 
+/**
+ * True when a destination was answered with something else than the file that
+ * the reference is for, such as a fallback page or an error body.
+ */
+function isWrongType(kind, pathname, contentType) {
+  const html = isHtmlContentType(contentType);
+  if (["image", "icon", "social-card"].includes(kind)) return html || /\bjson\b/i.test(contentType);
+  if (kind !== "download" && kind !== "required") return false;
+  if (/\.zip$/i.test(pathname)) return !/zip|octet-stream/i.test(contentType);
+  return html && !/\.html?$/i.test(pathname);
+}
+
 function isTextContentType(url, contentType) {
   return (
     isHtmlContentType(contentType) ||
@@ -388,12 +401,7 @@ export async function runInternalLinkAudit(options = {}) {
   const requiredPaths = [...new Set((options.requiredPaths ?? []).map((entry) => String(entry)))];
   const firstPartyOrigins = options.firstPartyOrigins ?? [];
   const resolve = createReferenceResolver({ baseUrl: origin, firstPartyOrigins });
-  const isDisabledRoute = (pathname) => {
-    const route = normalizeRoute(pathname);
-    return disabledRoutes.some(
-      (disabled) => route === disabled || route.startsWith(`${disabled}/`),
-    );
-  };
+  const isDisabledRoute = (pathname) => disabledRoutes.includes(normalizeRoute(pathname));
 
   // "/pricing/" and "/%70ricing" are the old address "/pricing" too.
   const aliasFor = (pathname) => {
@@ -675,16 +683,12 @@ export async function runInternalLinkAudit(options = {}) {
     if (result.error) {
       failure = `Source ${sourcePage} links to ${displayTarget} (${result.error}).`;
       fragmentOutcome = "not-checked";
-    } else if (result.status < 200 || result.status >= 300) {
+    } else if (result.status < 200 || result.status >= 300 || [204, 205].includes(result.status)) {
       failure = `Source ${sourcePage} links to ${displayTarget} (HTTP ${result.status}).`;
       fragmentOutcome = "not-checked";
     } else {
-      if (
-        ref.kind === "download" &&
-        DOWNLOAD_EXTENSION_RE.test(resolution.url.pathname) &&
-        isHtmlContentType(result.contentType)
-      ) {
-        failure = `Source ${sourcePage} links to ${displayTarget}, which returned an HTML page instead of the file.`;
+      if (isWrongType(ref.kind, resolution.url.pathname, result.contentType)) {
+        failure = `Source ${sourcePage} links to ${displayTarget}, which returned ${result.contentType} instead of the file.`;
       }
       const fragment = checkFragment(result, hash);
       fragmentOutcome = fragment.outcome;
@@ -873,8 +877,8 @@ export async function runInternalLinkAudit(options = {}) {
         failure = `Required destination ${requiredPath} redirects to ${requiredResult.chain.at(-1).destination}.`;
       } else if (requiredResult.status !== 200) {
         failure = `Required destination ${requiredPath} returned HTTP ${requiredResult.status}.`;
-      } else if (isHtmlContentType(requiredResult.contentType) && !requiredPath.endsWith(".html")) {
-        failure = `Required destination ${requiredPath} returned an HTML page instead of the file.`;
+      } else if (isWrongType("required", requiredPath, requiredResult.contentType)) {
+        failure = `Required destination ${requiredPath} returned ${requiredResult.contentType} instead of the file.`;
       }
       if (failure) addFailure(failure);
       addRecord({

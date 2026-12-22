@@ -557,13 +557,43 @@ test("an indexable route or required file that redirects fails", async () => {
   ]);
 });
 
+test("a page below a disabled route is a page of its own", async () => {
+  const faq = "/docs/soc2-mapping/faq";
+  const page = { headers: { "content-type": "text/html; charset=utf-8" }, body: document("<h1>Questions</h1>") };
+  const notFound = { status: 404, headers: { "content-type": "text/html; charset=utf-8" }, body: document("<h1>Not found</h1>") };
+  const options = { disabledRoutes: ["/docs/soc2-mapping"] };
+  const report = await auditPage(`<a href="${faq}">Questions</a>`, { [faq]: page, "/docs/soc2-mapping": notFound }, options);
+  assert.deepEqual(report.failures, []);
+  const parent = await auditPage('<a href="/docs/soc2-mapping">Mapping</a>', { "/docs/soc2-mapping": notFound }, options);
+  assert.deepEqual(parent.failures, ["Source / links to disabled route /docs/soc2-mapping."]);
+});
+
+test("a link to a page that answers without content fails", async () => {
+  const report = await auditPage('<a href="/detail#more">More</a>', { "/detail": { status: 204, headers: {}, body: "" } });
+  assert.deepEqual(report.failures, ["Source / links to /detail#more (HTTP 204)."]);
+});
+
+test("an image or download that is answered with something else fails", async () => {
+  const page = { headers: { "content-type": "text/html" }, body: document("<h1>Home</h1>") };
+  const json = { headers: { "content-type": "application/json" }, body: "{}" };
+  const report = await auditPage(
+    '<img src="/page"><a href="/page" download="entries.ndjson">Entries</a><a href="/sample.zip">Sample</a><a href="/list.json">List</a>',
+    { "/page": page, "/sample.zip": json, "/list.json": json },
+  );
+  assert.deepEqual(report.failures.toSorted(), [
+    "Source / links to /page, which returned text/html instead of the file.",
+    "Source / links to /sample.zip, which returned application/json instead of the file.",
+  ]);
+  assert.equal(report.records.filter((record) => record.originalTarget === "/page" && !record.ok).length, 2);
+});
+
 test("a file that is answered with an HTML page fails", async () => {
   const zip = "/evidence/sample-soc2/ledgerful-soc2-evidence-sample.zip";
   const page = { headers: { "content-type": "text/html; charset=utf-8" }, body: document("<h1>Home</h1>") };
   const report = await auditPage(`<a href="${zip}" download>Sample</a>`, { [zip]: page }, { requiredPaths: [zip] });
   assert.deepEqual(report.failures.toSorted(), [
-    `Required destination ${zip} returned an HTML page instead of the file.`,
-    `Source / links to ${zip}, which returned an HTML page instead of the file.`,
+    `Required destination ${zip} returned text/html; charset=utf-8 instead of the file.`,
+    `Source / links to ${zip}, which returned text/html; charset=utf-8 instead of the file.`,
   ]);
 });
 
@@ -621,6 +651,8 @@ test("sitemap entries may not hide a fragment, a query, credentials or a bad cha
   assert.match(compare(`${SITE_ORIGIN}/docs?`), /query or fragment/);
   assert.match(compare("https://user:pass@www.ledgerful.dev/docs"), /credentials/);
   assert.doesNotMatch(compare("https://user:pass@example.com/docs"), /pass/);
+  assert.equal(compare("https://user:pass@bad host/docs").includes("pass"), false);
+  assert.match(compare("https://user:pass@bad host/docs"), /location 1 is not an absolute URL/);
   assert.match(compare(`${SITE_ORIGIN}/docs&#x110000;`), /must be plain, without &/);
   for (const path of ["\\docs", "/old/../docs", "/do\tcs"]) {
     assert.match(compare(`${SITE_ORIGIN}${path}`), /not the canonical path \/docs/, path);

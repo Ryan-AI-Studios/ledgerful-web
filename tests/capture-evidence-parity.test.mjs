@@ -29,6 +29,7 @@ import {
   verifyScanImpactSelection,
   verifyVerbatimExcerpt,
 } from "../scripts/lib/capture-evidence.mjs";
+import { searchCaptures } from "../src/lib/content/search.ts";
 import { SEARCH_GUIDE_CAPTURE_VERSION } from "../scripts/lib/exhibit-currency.mjs";
 import { buildCaptureLines } from "../scripts/generate-capture-lines.mjs";
 import { readInvoiceCardContent } from "../scripts/lib/invoice-proof-cards.mjs";
@@ -587,7 +588,13 @@ test("later releases pass both gates with a compatibility review and no relabell
         ...inventory,
         groups: inventory.groups.map((group) =>
           group.id === "distribution-facts"
-            ? JSON.parse(JSON.stringify(group).replaceAll(current, next))
+            ? {
+                ...group,
+                originalVersion: {
+                  ...JSON.parse(JSON.stringify(group.originalVersion).replaceAll(current, next)),
+                  actionDefault: group.originalVersion.actionDefault,
+                },
+              }
             : group,
         ),
       }));
@@ -600,6 +607,14 @@ test("later releases pass both gates with a compatibility review and no relabell
     const [major, minor, patch] = current.split(".").map(Number);
     const nextPatch = [major, minor, patch + 1].join(".");
     const next = [major, minor + 1, 0].join(".");
+    // The published Action moves on its own. Start with it at the engine's
+    // release, the case in which a careless replacement would move it too.
+    await edit("scripts/data/web-exhibits.json", (text) =>
+      text.replace(/"actionDefault": "[^"]*"/, `"actionDefault":  "v${current}"`),
+    );
+    await edit("src/lib/content/docs-pages.ts", (text) =>
+      `${text.replace(/defaultValue: "v\d+\.\d+\.\d+"/, `defaultValue: "v${current}"`)}\n`,
+    );
     // Two releases in a row, the second a new minor series.
     await advance(current, nextPatch);
     await advance(nextPatch, next);
@@ -625,8 +640,9 @@ test("later releases pass both gates with a compatibility review and no relabell
     }
     // So does a second version inside any label that names the capture.
     const search = await readFile(path.join(dir, "src/lib/content/search.ts"), "utf8");
-    const captions = [...search.matchAll(/caption:\s*"[^"]*/g)].map(([text]) => text);
+    const captions = searchCaptures.map((capture) => capture.caption);
     assert.ok(captions.length > 1);
+    for (const caption of captions) assert.equal(search.split(caption).length, 2, caption);
     for (const caption of captions) {
       undo = await edit("src/lib/content/search.ts", (text) =>
         text.replace(caption, `${caption} Latest version is ${SEARCH_GUIDE_CAPTURE_VERSION}.`),
@@ -638,9 +654,9 @@ test("later releases pass both gates with a compatibility review and no relabell
     // Spacing, line breaks and quotes in the source do not matter.
     undo = await edit("src/lib/content/search.ts", (text) =>
       text
-        .replace(/version: ("[^"]*")/, "version:  $1")
-        .replace(/version: "([^"]*)"/, "version: '$1'")
-        .replace(/caption:\s*"/, 'caption:\n\n      "'),
+        .replace(/version:\s*["'](v[^"']*)["']/, 'version:  "$1"')
+        .replace(/version: ["'](v[^"']*)["']/g, "version: '$1'")
+        .replace(/caption:\s*"([^"'\n]*)"/g, "caption:\n\n      '$1'"),
     );
     const reformatted = output(runCaptureGates(dir));
     assert.match(reformatted.hygiene, /^0\n/, reformatted.hygiene);
@@ -657,7 +673,7 @@ test("later releases pass both gates with a compatibility review and no relabell
     // with the long-line fix stays true and stays allowed.
     await edit("src/lib/content/search.ts", (text) => {
       const recaptured = text
-        .replaceAll(`version: "${SEARCH_GUIDE_CAPTURE_VERSION}"`, `version: "v${next}"`)
+        .replace(/(version:\s*["'])v[\d.]+(["'])/g, `$1v${next}$2`)
         .replaceAll(`ledgerful ${SEARCH_GUIDE_CAPTURE_VERSION} on`, `ledgerful v${next} on`);
       assert.ok(recaptured.includes(" fixes this."), "expected the long-line sentence");
       return recaptured;

@@ -298,7 +298,7 @@ test("changing a search-guide caption to the next release fails against its inde
     await copyFiles(["src/lib/content/search.ts"], dir);
     const sourcePath = path.join(dir, "src/lib/content/search.ts");
     const source = await readFile(sourcePath, "utf8");
-    const original = `caption: "Output from ledgerful ${SEARCH_GUIDE_CAPTURE_VERSION} on the capture fixture.",`;
+    const original = `Output from ledgerful ${SEARCH_GUIDE_CAPTURE_VERSION} on the capture fixture.`;
     assert.ok(source.includes(original));
     await writeFile(
       sourcePath,

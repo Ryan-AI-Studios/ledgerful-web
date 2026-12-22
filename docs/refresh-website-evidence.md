@@ -116,6 +116,11 @@ the retained digest table together.
    truth check in CI. Do not use the checks to infer pixel accuracy from a
    matching hash.
 
+Links to other sites do not gate a merge, because a site may block automated
+visitors. Before a release, start the CI workflow by hand with
+`check_external_links` and read the result: an HTTP 403 or 429 usually means
+the visitor was blocked, a 404 means the link is broken.
+
 ## What needs a person
 
 A reviewer must inspect the actual pixels and cropped social cards, confirm

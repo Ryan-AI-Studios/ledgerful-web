@@ -1,6 +1,8 @@
 /**
- * Runs the internal link audit and the existing Linkinator crawl against the
- * same already-built loopback candidate server.
+ * Runs the internal link audit and a Linkinator crawl against the same
+ * already-built loopback candidate server. Both stay on the candidate: other
+ * sites may block or fail, so `npm run check:links:external` checks those
+ * separately and never gates a merge.
  */
 import path from "node:path";
 import { fileURLToPath } from "node:url";

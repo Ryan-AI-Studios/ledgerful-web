@@ -518,6 +518,33 @@ test("#top needs no element, and an id inside a template does not count", async 
   assert.deepEqual(inert.failures, ["Source / links to missing fragment /#later."]);
 });
 
+test("old addresses and non-canonical redirects fail; own protocol-relative links are checked", async () => {
+  assert.deepEqual((await auditPage('<a href="/pricing">Pricing</a>')).failures, [
+    "Source / links to the old address /pricing; link to /editions.",
+  ]);
+  for (const origin of ["http://www.ledgerful.dev", "https://ledgerful.dev"]) {
+    const report = await auditPage('<a href="/moved">Moved</a>', { "/moved": redirectTo(`${origin}/product`) });
+    assert.match(report.failures.join(), /external redirect to .* was disabled/, origin);
+  }
+  assert.deepEqual(
+    (await auditPage('<a href="/moved">Moved</a>', { "/moved": redirectTo(`${SITE_ORIGIN}/product`) })).failures,
+    [],
+  );
+  const own = await auditPage('<a href="//www.ledgerful.dev/missing">Own</a>');
+  assert.match(own.failures.join(), /\/missing \(HTTP 404\)/);
+});
+
+test("sitemap entries may not hide a fragment, a query, credentials or a bad character", () => {
+  const compare = (loc) => compareSitemapRoutes({
+    xml: `<urlset><url><loc>${loc}</loc></url></urlset>`, siteUrl: SITE_ORIGIN, indexableRoutes: ["/docs"],
+  }).join("\n");
+  assert.equal(compare(`${SITE_ORIGIN}/docs`), "");
+  assert.match(compare(`${SITE_ORIGIN}/docs#`), /query or fragment/);
+  assert.match(compare(`${SITE_ORIGIN}/docs?`), /query or fragment/);
+  assert.match(compare("https://user:pass@www.ledgerful.dev/docs"), /credentials/);
+  assert.match(compare(`${SITE_ORIGIN}/docs&#x110000;`), /unexpected route/);
+});
+
 test("srcset addresses may contain commas", () => {
   const { references } = extractPageDocument(
     '<img srcset="data:image/png;base64,AAAA 1x, /b,c.png 2x,/d.png"><img srcset="/e.png, /f.png 2x">',

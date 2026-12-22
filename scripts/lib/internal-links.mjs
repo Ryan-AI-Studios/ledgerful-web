@@ -12,6 +12,7 @@ const DEFAULT_FIRST_PARTY_ORIGINS = [
   "https://ledgerful.dev",
   "http://ledgerful.dev",
 ];
+const CANONICAL_ORIGIN = DEFAULT_FIRST_PARTY_ORIGINS[0];
 const DEFAULT_LIMITS = Object.freeze({
   maxPages: 200,
   maxRequests: 2000,
@@ -25,10 +26,14 @@ const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
 
 class BudgetExceededError extends Error {}
 
+function characterFor(code) {
+  return code <= 0x10ffff ? String.fromCodePoint(code) : "\ufffd";
+}
+
 function decodeXml(value) {
   return value
-    .replace(/&#x([0-9a-f]+);/gi, (_, hex) => String.fromCodePoint(Number.parseInt(hex, 16)))
-    .replace(/&#(\d+);/g, (_, dec) => String.fromCodePoint(Number.parseInt(dec, 10)))
+    .replace(/&#x([0-9a-f]+);/gi, (_, hex) => characterFor(Number.parseInt(hex, 16)))
+    .replace(/&#(\d+);/g, (_, dec) => characterFor(Number.parseInt(dec, 10)))
     .replace(/&lt;/g, "<")
     .replace(/&gt;/g, ">")
     .replace(/&quot;/g, '"')
@@ -117,7 +122,12 @@ export function parseSitemapLocations(xml, options = {}) {
       errors.push(`Sitemap location is not on ${siteOrigin}: ${loc}`);
       continue;
     }
-    if (url.search || url.hash) {
+    if (url.username || url.password) {
+      errors.push(`Sitemap location must not contain credentials: ${siteOrigin}${url.pathname}`);
+      continue;
+    }
+    // A bare "#" or "?" leaves the parsed parts empty, so look at the text.
+    if (/[?#]/.test(loc)) {
       errors.push(`Sitemap location must not include a query or fragment: ${loc}`);
       continue;
     }
@@ -283,14 +293,23 @@ export function createReferenceResolver({ baseUrl, firstPartyOrigins = [] }) {
   });
 
   return function resolveReference(originalTarget, sourceRoute) {
-    const raw = String(originalTarget ?? "").trim();
+    let raw = String(originalTarget ?? "").trim();
     if (!raw) return { internal: false, exceptionReason: "empty target" };
     if (/^(?:mailto|tel|sms|javascript|data|blob|ftp):/i.test(raw)) {
       const scheme = raw.slice(0, raw.indexOf(":")).toLowerCase();
       return { internal: false, exceptionReason: `non-HTTP scheme ${scheme}` };
     }
     if (raw.startsWith("//")) {
-      return { internal: false, exceptionReason: "protocol-relative external reference not requested" };
+      let url;
+      try {
+        url = new URL(`https:${raw}`);
+      } catch {
+        return { internal: false, error: "invalid protocol-relative URL" };
+      }
+      if (!firstParty.has(url.origin)) {
+        return { internal: false, exceptionReason: "protocol-relative external reference not requested" };
+      }
+      raw = url.href;
     }
     if (/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(raw)) {
       let url;
@@ -499,7 +518,8 @@ export async function runInternalLinkAudit(options = {}) {
           result = { ...result, error: `invalid redirect location ${location}` };
           break;
         }
-        const firstParty = new Set([origin, ...firstPartyOrigins, ...DEFAULT_FIRST_PARTY_ORIGINS]);
+        // Only the canonical address: a redirect to http or the bare domain is a mistake.
+        const firstParty = new Set([origin, CANONICAL_ORIGIN]);
         if ((next.protocol !== "http:" && next.protocol !== "https:") || !firstParty.has(next.origin)) {
           result = {
             ...result,
@@ -589,6 +609,22 @@ export async function runInternalLinkAudit(options = {}) {
         resolvedDestination: resolution.url.href,
         fragmentOutcome: "not-checked",
         exceptionReason: "disabled route must not be linked",
+        kind: ref.kind,
+        ok: false,
+        failure,
+      });
+      return;
+    }
+
+    const alias = aliases.find((entry) => entry.from === resolution.pathname);
+    if (alias) {
+      const failure = `Source ${sourcePage} links to the old address ${alias.from}; link to ${alias.to}.`;
+      addFailure(failure);
+      addRecord({
+        sourcePage,
+        originalTarget: ref.target,
+        resolvedDestination: resolution.url.href,
+        fragmentOutcome: "not-checked",
         kind: ref.kind,
         ok: false,
         failure,

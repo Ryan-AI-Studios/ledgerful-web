@@ -124,6 +124,9 @@ function parseArgs(argv) {
   };
   for (let index = 0; index < argv.length; index += 1) {
     const arg = argv[index];
+    if (["--base-url", "--report", "--root"].includes(arg) && !argv[index + 1]) {
+      throw new Error(`${arg} needs a value`);
+    }
     if (arg === "--base-url") options.baseUrl = argv[++index];
     else if (arg === "--report") options.reportPath = argv[++index];
     else if (arg === "--root") options.root = path.resolve(argv[++index]);

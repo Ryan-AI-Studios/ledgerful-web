@@ -52,7 +52,7 @@ async function copyGateRepo() {
 function runCaptureGates(dir) {
   const options = { cwd: dir, encoding: "utf8", maxBuffer: 10 * 1024 * 1024 };
   const hygiene = spawnSync(process.execPath, [captureHygieneScript], options);
-  const proofAssets = spawnSync(process.execPath, [proofAssetsScript, dir], options);
+  const proofAssets = spawnSync(process.execPath, [proofAssetsScript, dir, "--without-test-fixtures"], options);
   return { hygiene, proofAssets };
 }
 

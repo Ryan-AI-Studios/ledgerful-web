@@ -365,11 +365,15 @@ test("an empty capture list or a prerelease label fails", async () => {
     );
     await writeFile(file, source);
     const page = path.join(dir, "src/app/trust/page.tsx");
-    await writeFile(page, (await readFile(page, "utf8")).replace("Ledgerful v0.2.25 ", "Ledgerful v0.2.25-rc.1 "));
-    assert.match(
-      (await verifyInvoiceDisplayedVersions(dir, { capturedTag: "v0.2.25" })).join(),
-      /displayed v0\.2\.25-rc\.1 differs/,
-    );
+    const pageSource = await readFile(page, "utf8");
+    for (const label of ["v0.2.25-rc.1", "v0.2.25+build.1", "v0.2.25.1", "v0.2.25-rc_1", "v0.2.26"]) {
+      await writeFile(page, pageSource.replace("Ledgerful v0.2.25 ", `Ledgerful ${label} `));
+      assert.deepEqual(await verifyInvoiceDisplayedVersions(dir, { capturedTag: "v0.2.25" }), [
+        `invoice: displayed ${label} differs from captured v0.2.25.`,
+      ]);
+    }
+    await writeFile(page, pageSource.replace("Ledgerful v0.2.25 ", "Ledgerful v0.2.25. "));
+    assert.deepEqual(await verifyInvoiceDisplayedVersions(dir, { capturedTag: "v0.2.25" }), []);
   });
 });
 
@@ -380,6 +384,11 @@ test("blank pins, blank dates and paths outside the checkout fail", async () => 
     change(inventory.groups.find((group) => group.id === id));
     return (await verifyExhibitCurrency(root, { inventory, launchModule, ...options })).join("\n");
   };
+  // Relabelling the search guide needs new fixtures, not two edited labels.
+  assert.match(
+    await errorsAfter("search-guide", (group) => { group.originalVersion = "v0.2.26"; }),
+    /originalVersion must be v0\.2\.25, the release of the retained fixtures/,
+  );
   for (const pin of ["actionUsagePin", "actionGuideLinkPin"]) {
     for (const value of ["", undefined]) {
       assert.match(

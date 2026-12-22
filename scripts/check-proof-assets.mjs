@@ -602,9 +602,9 @@ failIf(ogErrors, "OG social cards verified against hotspot crop, captured values
 console.log("\n== 7b. Exhibit inventory and release currency ==");
 
 const launchFactsModule = await loadLaunchFacts(root);
-// A deployment upload may leave out tests/. Say so instead of claiming the fixtures were checked.
-const hasTestFixtures = existsSync(path.join(root, "tests"));
-if (!hasTestFixtures) console.log("  [SKIP] tests/ is not in this tree: retained fixture digests were not checked");
+// Only a copy of the tree without tests/ may ask for this.
+const hasTestFixtures = !process.argv.includes("--without-test-fixtures");
+if (!hasTestFixtures) console.log("  [SKIP] --without-test-fixtures: retained fixture digests were not checked");
 const exhibitCurrencyErrors = await verifyExhibitCurrency(root, {
   launchModule: launchFactsModule,
   requireTestFixtures: hasTestFixtures,

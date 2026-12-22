@@ -16,7 +16,9 @@ export const INVENTORY_PATH = "scripts/data/web-exhibits.json";
 
 // Retained digests for the checked-in search-guide fixture copies. The
 // original capture set (evidence/captures-v0.2.25) is not part of this
-// checkout, so these digests pin the bytes retained here.
+// checkout, so these digests pin the bytes retained here, together with the
+// release they were captured with. Change both only when recapturing.
+export const SEARCH_GUIDE_CAPTURE_VERSION = "v0.2.25";
 export const SEARCH_GUIDE_FIXTURE_DIGESTS = Object.freeze({
   "08-first-search-empty-index.txt":
     "3856103e44129ab60cc04842d92745398b02039107e55a3c547d0da7b84c92af",
@@ -308,8 +310,10 @@ function requireCaptures(captures, name) {
 
 function displayedVersionErrors(groupId, label, text, capturedTag, required) {
   const expected = capturedTag.replace(/^v/, "");
-  const tokens = [...String(text).matchAll(/\bv?(\d+\.\d+\.\d+(?:-[0-9A-Za-z]+(?:\.[0-9A-Za-z]+)*)?)\b/g)]
-    .map((match) => ({ displayed: match[0], version: match[1] }));
+  // Take the whole word, so 0.2.25+build.1 or 0.2.25.1 is not read as 0.2.25.
+  const tokens = [...String(text).matchAll(/\bv?\d+\.\d+\.\d+[\w.+-]*/g)]
+    .map((match) => match[0].replace(/[.-]+$/, ""))
+    .map((displayed) => ({ displayed, version: displayed.replace(/^v/, "") }));
   if (required && tokens.length === 0) {
     return [`${groupId}: displayed description for ${label} does not name captured ${capturedTag}.`];
   }
@@ -550,6 +554,11 @@ async function validateGroupBindings(root, inventory, options = {}) {
 
   const searchGuide = groupById(inventory, "search-guide");
   if (searchGuide) {
+    if (searchGuide.originalVersion !== SEARCH_GUIDE_CAPTURE_VERSION) {
+      errors.push(
+        `inventory: search-guide originalVersion must be ${SEARCH_GUIDE_CAPTURE_VERSION}, the release of the retained fixtures.`,
+      );
+    }
     const search = await loadContentModule(root, "src/lib/content/search.ts");
     for (const capture of search.searchCaptures ?? []) {
       if (capture.version !== searchGuide.originalVersion) {
@@ -699,8 +708,7 @@ export async function verifyExhibitCurrency(root, options = {}) {
   const errors = [];
   const inventory = options.inventory ?? (await loadInventory(root));
   const launchModule = options.launchModule ?? (await loadLaunchFacts(root));
-  const requireTestFixtures =
-    options.requireTestFixtures ?? existsSync(path.join(root, "tests"));
+  const requireTestFixtures = options.requireTestFixtures ?? true;
 
   errors.push(
     ...(await validateExhibitInventory(root, inventory, { launchModule, requireTestFixtures })),

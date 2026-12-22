@@ -378,7 +378,8 @@ const FILE_TYPES = {
   js: /^(?:application|text)\/javascript$/,
   json: /^application\/json$/,
   ndjson: /^application\/(?:x-ndjson|ndjson|octet-stream)$/,
-  xml: /^(?:application|text)\/(?:(?:atom|rss)\+)?xml$/,
+  // Any XML format, such as Atom or RDF, but not an error description.
+  xml: /^(?:application|text)\/(?:(?!problem\+)[\w.-]+\+)?xml$/,
   zip: /^application\/(?:zip|x-zip-compressed|octet-stream)$/,
   pdf: /^application\/(?:pdf|octet-stream)$/,
   txt: /^text\/plain$/,
@@ -401,9 +402,10 @@ export function isWrongType(kind, name, contentType) {
   const extension = name.match(/\.([a-z0-9]+)$/i)?.[1].toLowerCase() ?? "";
   if (Object.hasOwn(FILE_TYPES, extension)) return !FILE_TYPES[extension].test(type);
   if (kind === "download" || kind === "required") return HTML_TYPE.test(type) || JSON_TYPE.test(type);
-  if (kind !== "link" && kind !== "canonical") return false;
-  // The slug of a page may hold a dot, as in /releases/v1.2.
-  return extension === "" ? !HTML_TYPE.test(type) : JSON_TYPE.test(type);
+  if (kind === "canonical") return !HTML_TYPE.test(type);
+  // The address does not say what a link leads to: a page such as /releases/v1.2
+  // or a file such as /apple-icon. Refuse what an error answer looks like.
+  return kind === "link" && (type === "" || type === "text/plain" || JSON_TYPE.test(type));
 }
 
 /** Reads until the first byte. A streamed answer does not declare its length. */

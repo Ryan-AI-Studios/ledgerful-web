@@ -414,19 +414,26 @@ test("an empty capture list or a prerelease label fails", async () => {
     await writeFile(file, source);
     const page = path.join(dir, "src/app/trust/page.tsx");
     const pageSource = await readFile(page, "utf8");
+    const described = (text) => {
+      const changed = pageSource.replace(`Ledgerful ${CAPTURED}`, `Ledgerful ${text}`);
+      assert.notEqual(changed, pageSource);
+      return changed;
+    };
     for (const label of [`${CAPTURED}-rc.1`, `${CAPTURED}+build.1`, `${CAPTURED}.1`, `${CAPTURED}-rc_1`, NEXT]) {
-      await writeFile(page, pageSource.replace(`Ledgerful ${CAPTURED} `, `Ledgerful ${label} `));
+      await writeFile(page, described(label));
       assert.deepEqual(await verifyInvoiceDisplayedVersions(dir, { capturedTag: CAPTURED }), [
         `invoice: displayed ${label} differs from captured ${CAPTURED}.`,
       ]);
     }
     // Another tool's version in a description fails too, as the refresh guide says.
-    await writeFile(page, pageSource.replace(`Ledgerful ${CAPTURED} `, `Ledgerful ${CAPTURED} on Node 22.4.0 `));
+    await writeFile(page, described(`${CAPTURED} on Node 22.4.0`));
     assert.deepEqual(await verifyInvoiceDisplayedVersions(dir, { capturedTag: CAPTURED }), [
       `invoice: displayed 22.4.0 differs from captured ${CAPTURED}.`,
     ]);
-    await writeFile(page, pageSource.replace(`Ledgerful ${CAPTURED} `, `Ledgerful ${CAPTURED}. `));
-    assert.deepEqual(await verifyInvoiceDisplayedVersions(dir, { capturedTag: CAPTURED }), []);
+    for (const mark of [".", ":", ","]) {
+      await writeFile(page, described(`${CAPTURED}${mark}`));
+      assert.deepEqual(await verifyInvoiceDisplayedVersions(dir, { capturedTag: CAPTURED }), []);
+    }
   });
 });
 

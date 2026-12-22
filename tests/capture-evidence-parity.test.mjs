@@ -659,13 +659,13 @@ test("later releases pass both gates with a compatibility review and no relabell
       }
       let after = before;
       for (const { name, value, start, end } of targets.toSorted((left, right) => right.start - left.start)) {
-        after = after.slice(0, start) + write(name, change(value, start)) + after.slice(end);
+        after = after.slice(0, start) + write(name, change(value, start, name)) + after.slice(end);
       }
       await writeFile(file, after);
       const starts = new Set(targets.map(({ start }) => start));
       for (const name of names) {
         const expected = (await stringProperties(before, name)).map(({ value, start }) =>
-          starts.has(start) ? change(value, start) : value,
+          starts.has(start) ? change(value, start, name) : value,
         );
         assert.deepEqual((await stringProperties(after, name)).map(({ value }) => value), expected, name);
       }
@@ -683,7 +683,7 @@ test("later releases pass both gates with a compatibility review and no relabell
 
     // Spacing, line breaks and quotes in the source do not matter.
     const singleQuoted = (value) => `'${JSON.stringify(value).slice(1, -1).replaceAll("'", "\\'")}'`;
-    const twoLines = (value) => (captions.includes(value) ? `${value}\nIt's one "result" in C:\\src.` : value);
+    const twoLines = (value, _start, name) => (name === "caption" ? `${value}\nIt's one "result" in C:\\src.` : value);
     ({ undo } = await editCaptures(["caption", "version"], twoLines, (name, value) =>
       name === "caption" ? `${name}:\n\n      ${singleQuoted(value)}` : `${name}:  ${singleQuoted(value)}`,
     ));

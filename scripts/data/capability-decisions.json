@@ -1,0 +1,2739 @@
+{
+  "schemaVersion": 1,
+  "engineTag": "v0.2.25",
+  "decisions": [
+    {
+      "id": "api.api.change-evidence",
+      "decision": "reference",
+      "owner": "engine daemon API owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "dashboard-api: /api/change-evidence (available)"
+      },
+      "source": "docs/api/openapi.json",
+      "shows": "/api/change-evidence"
+    },
+    {
+      "id": "api.api.changes",
+      "decision": "reference",
+      "owner": "engine daemon API owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "dashboard-api: /api/changes (available)"
+      },
+      "source": "docs/api/openapi.json",
+      "shows": "/api/changes"
+    },
+    {
+      "id": "api.api.compliance.export",
+      "decision": "reference",
+      "owner": "engine daemon API owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "dashboard-api: /api/compliance/export (available)"
+      },
+      "source": "docs/api/openapi.json",
+      "shows": "/api/compliance/export"
+    },
+    {
+      "id": "api.api.compliance.signatures",
+      "decision": "reference",
+      "owner": "engine daemon API owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "dashboard-api: /api/compliance/signatures (available)"
+      },
+      "source": "docs/api/openapi.json",
+      "shows": "/api/compliance/signatures"
+    },
+    {
+      "id": "api.api.compliance.summary",
+      "decision": "reference",
+      "owner": "engine daemon API owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "dashboard-api: /api/compliance/summary (available)"
+      },
+      "source": "docs/api/openapi.json",
+      "shows": "/api/compliance/summary"
+    },
+    {
+      "id": "api.api.config",
+      "decision": "reference",
+      "owner": "engine daemon API owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "dashboard-api: /api/config (available)"
+      },
+      "source": "docs/api/openapi.json",
+      "shows": "/api/config"
+    },
+    {
+      "id": "api.api.endpoints.changed",
+      "decision": "reference",
+      "owner": "engine daemon API owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "dashboard-api: /api/endpoints/changed (available)"
+      },
+      "source": "docs/api/openapi.json",
+      "shows": "/api/endpoints/changed"
+    },
+    {
+      "id": "api.api.events",
+      "decision": "reference",
+      "owner": "engine daemon API owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "dashboard-api: /api/events (available)"
+      },
+      "source": "docs/api/openapi.json",
+      "shows": "/api/events"
+    },
+    {
+      "id": "api.api.hotspots",
+      "decision": "reference",
+      "owner": "engine daemon API owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "dashboard-api: /api/hotspots (available)"
+      },
+      "source": "docs/api/openapi.json",
+      "shows": "/api/hotspots"
+    },
+    {
+      "id": "api.api.hotspots.trend",
+      "decision": "reference",
+      "owner": "engine daemon API owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "dashboard-api: /api/hotspots/trend (available)"
+      },
+      "source": "docs/api/openapi.json",
+      "shows": "/api/hotspots/trend"
+    },
+    {
+      "id": "api.api.knowledge-graph",
+      "decision": "reference",
+      "owner": "engine daemon API owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "dashboard-api: /api/knowledge-graph (available)"
+      },
+      "source": "docs/api/openapi.json",
+      "shows": "/api/knowledge-graph"
+    },
+    {
+      "id": "api.api.ledger",
+      "decision": "reference",
+      "owner": "engine daemon API owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "dashboard-api: /api/ledger (available)"
+      },
+      "source": "docs/api/openapi.json",
+      "shows": "/api/ledger"
+    },
+    {
+      "id": "api.api.ledger.search",
+      "decision": "reference",
+      "owner": "engine daemon API owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "dashboard-api: /api/ledger/search (available)"
+      },
+      "source": "docs/api/openapi.json",
+      "shows": "/api/ledger/search"
+    },
+    {
+      "id": "api.api.ledger.{tx_id}",
+      "decision": "reference",
+      "owner": "engine daemon API owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "dashboard-api: /api/ledger/{tx_id} (available)"
+      },
+      "source": "docs/api/openapi.json",
+      "shows": "/api/ledger/{tx_id}"
+    },
+    {
+      "id": "api.api.projects",
+      "decision": "reference",
+      "owner": "engine daemon API owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "dashboard-api: /api/projects (available)"
+      },
+      "source": "docs/api/openapi.json",
+      "shows": "/api/projects"
+    },
+    {
+      "id": "api.api.reports.latest-impact.json",
+      "decision": "reference",
+      "owner": "engine daemon API owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "dashboard-api: /api/reports/latest-impact.json (available)"
+      },
+      "source": "docs/api/openapi.json",
+      "shows": "/api/reports/latest-impact.json"
+    },
+    {
+      "id": "api.api.reports.latest-verify.json",
+      "decision": "reference",
+      "owner": "engine daemon API owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "dashboard-api: /api/reports/latest-verify.json (available)"
+      },
+      "source": "docs/api/openapi.json",
+      "shows": "/api/reports/latest-verify.json"
+    },
+    {
+      "id": "api.api.security.boundaries",
+      "decision": "reference",
+      "owner": "engine daemon API owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "dashboard-api: /api/security/boundaries (available)"
+      },
+      "source": "docs/api/openapi.json",
+      "shows": "/api/security/boundaries"
+    },
+    {
+      "id": "api.api.session",
+      "decision": "reference",
+      "owner": "engine daemon API owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "dashboard-api: /api/session (available)"
+      },
+      "source": "docs/api/openapi.json",
+      "shows": "/api/session"
+    },
+    {
+      "id": "api.api.session.exchange",
+      "decision": "reference",
+      "owner": "engine daemon API owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "dashboard-api: /api/session/exchange (available)"
+      },
+      "source": "docs/api/openapi.json",
+      "shows": "/api/session/exchange"
+    },
+    {
+      "id": "api.api.snapshot",
+      "decision": "reference",
+      "owner": "engine daemon API owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "dashboard-api: /api/snapshot (available)"
+      },
+      "source": "docs/api/openapi.json",
+      "shows": "/api/snapshot"
+    },
+    {
+      "id": "api.api.status",
+      "decision": "reference",
+      "owner": "engine daemon API owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "dashboard-api: /api/status (available)"
+      },
+      "source": "docs/api/openapi.json",
+      "shows": "/api/status"
+    },
+    {
+      "id": "api.api.sync.status",
+      "decision": "reference",
+      "owner": "engine daemon API owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "dashboard-api: /api/sync/status (available)"
+      },
+      "source": "docs/api/openapi.json",
+      "shows": "/api/sync/status"
+    },
+    {
+      "id": "api.api.trends",
+      "decision": "reference",
+      "owner": "engine daemon API owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "dashboard-api: /api/trends (available)"
+      },
+      "source": "docs/api/openapi.json",
+      "shows": "/api/trends"
+    },
+    {
+      "id": "api.api.verify.health",
+      "decision": "reference",
+      "owner": "engine daemon API owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "dashboard-api: /api/verify/health (available)"
+      },
+      "source": "docs/api/openapi.json",
+      "shows": "/api/verify/health"
+    },
+    {
+      "id": "api.api.verify.history",
+      "decision": "reference",
+      "owner": "engine daemon API owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "dashboard-api: /api/verify/history (available)"
+      },
+      "source": "docs/api/openapi.json",
+      "shows": "/api/verify/history"
+    },
+    {
+      "id": "api.api.verify.steps",
+      "decision": "reference",
+      "owner": "engine daemon API owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "dashboard-api: /api/verify/steps (available)"
+      },
+      "source": "docs/api/openapi.json",
+      "shows": "/api/verify/steps"
+    },
+    {
+      "id": "api.health",
+      "decision": "reference",
+      "owner": "engine daemon API owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "dashboard-api: /health (available)"
+      },
+      "source": "docs/api/openapi.json",
+      "shows": "/health"
+    },
+    {
+      "id": "cli-mode.endpoints.changed",
+      "decision": "reference",
+      "owner": "engine CLI owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "cli-mode: ledgerful endpoints --changed (available)"
+      },
+      "source": "docs/Features.md#L93",
+      "shows": "`endpoints --changed` (shared match library; report samples cap at 20,"
+    },
+    {
+      "id": "cli-mode.endpoints.include-fixtures",
+      "decision": "deferred",
+      "owner": "website docs lead + engine CLI owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "cli-mode: ledgerful endpoints --include-fixtures (available)"
+      },
+      "reason": "Its setup needs are not confirmed by a public reference or a worked example.",
+      "reconsider": "Confirm the setup and publish an example."
+    },
+    {
+      "id": "cli-mode.graph.export.cypher",
+      "decision": "reference",
+      "owner": "engine CLI owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "cli-mode: ledgerful graph export --format cypher (available)"
+      },
+      "source": "docs/Ledgerful/references/commands.md#L40",
+      "shows": "`ledgerful graph export --format graphml\\|cypher"
+    },
+    {
+      "id": "cli-mode.graph.export.graphml",
+      "decision": "reference",
+      "owner": "engine CLI owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "cli-mode: ledgerful graph export --format graphml (available)"
+      },
+      "source": "docs/Ledgerful/references/commands.md#L40",
+      "shows": "`ledgerful graph export --format graphml\\|cypher"
+    },
+    {
+      "id": "cli-mode.index.auto-scip",
+      "decision": "reference",
+      "owner": "engine CLI owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "cli-mode: ledgerful index --auto-scip (available)"
+      },
+      "source": "docs/Features.md#L127",
+      "shows": "`index --auto-scip` / `index --scip <path>` run **after** the native"
+    },
+    {
+      "id": "cli-mode.index.contracts",
+      "decision": "deferred",
+      "owner": "website docs lead + engine CLI owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "cli-mode: ledgerful index --contracts (available)"
+      },
+      "reason": "Its setup needs are not confirmed by a public reference or a worked example.",
+      "reconsider": "Confirm the setup and publish an example."
+    },
+    {
+      "id": "cli-mode.index.dependency-evidence",
+      "decision": "guide",
+      "owner": "website docs lead",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "cli-mode: ledgerful index --check --dependency-evidence (available)"
+      },
+      "page": "/docs/dependency-baselines",
+      "shows": "ledgerful index --check --dependency-evidence --json"
+    },
+    {
+      "id": "cli-mode.index.docs",
+      "decision": "deferred",
+      "owner": "website docs lead + engine CLI owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "cli-mode: ledgerful index --docs (available)"
+      },
+      "reason": "Its setup needs are not confirmed by a public reference or a worked example.",
+      "reconsider": "Confirm the setup and publish an example."
+    },
+    {
+      "id": "cli-mode.index.graph",
+      "decision": "guide",
+      "owner": "website docs lead",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "cli-mode: ledgerful index --analyze-graph (available)"
+      },
+      "page": "/docs/coding-agents#check",
+      "shows": "ledgerful index --full --analyze-graph"
+    },
+    {
+      "id": "cli-mode.index.scip",
+      "decision": "reference",
+      "owner": "engine CLI owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "cli-mode: ledgerful index --scip (available)"
+      },
+      "source": "docs/Features.md#L127",
+      "shows": "`index --auto-scip` / `index --scip <path>` run **after** the native"
+    },
+    {
+      "id": "cli-mode.index.semantic",
+      "decision": "reference",
+      "owner": "engine CLI owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "cli-mode: ledgerful index --semantic (available)"
+      },
+      "source": "docs/Ledgerful/references/commands.md#L65",
+      "shows": "refreshes with `ledgerful index --semantic` and does fail `--strict`"
+    },
+    {
+      "id": "cli-mode.index.semantic-settings",
+      "decision": "deferred",
+      "owner": "website docs lead + engine CLI owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "cli-mode: ledgerful index --semantic-dry-run (available)"
+      },
+      "reason": "Listed in the released help only. No public page or reference explains it yet.",
+      "reconsider": "Add a reference or guide that names the command and what it needs."
+    },
+    {
+      "id": "cli-mode.review.mentions",
+      "decision": "deferred",
+      "owner": "website docs lead + engine CLI owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "cli-mode: ledgerful review --include-mentions (available)"
+      },
+      "reason": "Listed in the released help only. No public page or reference explains it yet.",
+      "reconsider": "Add a reference or guide that names the command and what it needs."
+    },
+    {
+      "id": "cli-mode.search.auto-index",
+      "decision": "guide",
+      "owner": "website docs lead",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "cli-mode: ledgerful search --auto-index (available)"
+      },
+      "page": "/docs/search#keep-index-current",
+      "shows": "ledgerful search --auto-index refund_cents"
+    },
+    {
+      "id": "cli-mode.search.hybrid",
+      "decision": "deferred",
+      "owner": "website docs lead + engine CLI owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "cli-mode: ledgerful search --hybrid (available)"
+      },
+      "reason": "The guide describes the behavior without naming the flag.",
+      "reconsider": "Name the flag in the guide."
+    },
+    {
+      "id": "cli-mode.search.regex",
+      "decision": "product",
+      "owner": "product content owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "cli-mode: ledgerful search --regex (available)"
+      },
+      "page": "/product#search-index",
+      "shows": "ledgerful search --regex \"<pattern>\""
+    },
+    {
+      "id": "cli-mode.search.semantic",
+      "decision": "reference",
+      "owner": "website docs lead",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "cli-mode: ledgerful search --semantic (available)"
+      },
+      "page": "/docs/search#how-results-are-found",
+      "shows": "--semantic is optional. It needs a local embedding model and an index built for it. When no model is reachable, search warns and falls back to BM25 word ranking."
+    },
+    {
+      "id": "cli-mode.symbols.path",
+      "decision": "reference",
+      "owner": "engine CLI owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "cli-mode: ledgerful symbols --path (available)"
+      },
+      "source": "docs/Ledgerful/references/commands.md#L99",
+      "shows": "`--path` is a **prefix**."
+    },
+    {
+      "id": "cli-mode.verify.fast.go",
+      "decision": "reference",
+      "owner": "Engine verification maintainers",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "cli-mode: ledgerful verify --scope fast (Go tests) (available)"
+      },
+      "source": "docs/verify-performance.md#L60-L82",
+      "shows": "go test <package directories>"
+    },
+    {
+      "id": "cli-mode.verify.fast.python",
+      "decision": "reference",
+      "owner": "Engine verification maintainers",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "cli-mode: ledgerful verify --scope fast (Python tests) (available)"
+      },
+      "source": "docs/verify-performance.md#L38-L58",
+      "shows": "python -m pytest <test files>"
+    },
+    {
+      "id": "cli.architecture",
+      "decision": "reference",
+      "owner": "engine CLI owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "cli: ledgerful architecture (available)"
+      },
+      "source": "README.md#L191",
+      "shows": "architecture"
+    },
+    {
+      "id": "cli.architecture.check",
+      "decision": "guide",
+      "owner": "website docs lead",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "cli: ledgerful architecture check (available)"
+      },
+      "page": "/docs/dependency-baselines",
+      "shows": "ledgerful architecture check --baseline before-edit --json"
+    },
+    {
+      "id": "cli.architecture.propose",
+      "decision": "guide",
+      "owner": "website docs lead",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "cli: ledgerful architecture propose (available)"
+      },
+      "page": "/docs/dependency-baselines",
+      "shows": "ledgerful architecture propose --from src/core/a.rs --to src/ui/b.rs --kind fileCall --head HEAD_SHA --json"
+    },
+    {
+      "id": "cli.ask",
+      "decision": "reference",
+      "owner": "website docs lead",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "cli: ledgerful ask (available)"
+      },
+      "page": "/docs/search#pick",
+      "shows": "ledgerful ask"
+    },
+    {
+      "id": "cli.audit",
+      "decision": "reference",
+      "owner": "website docs lead",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "cli: ledgerful audit (available)"
+      },
+      "page": "/docs/cli",
+      "shows": "ledgerful audit"
+    },
+    {
+      "id": "cli.baseline",
+      "decision": "reference",
+      "owner": "engine CLI owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "cli: ledgerful baseline (available)"
+      },
+      "source": "README.md#L190",
+      "shows": "baseline"
+    },
+    {
+      "id": "cli.baseline.compare",
+      "decision": "guide",
+      "owner": "website docs lead",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "cli: ledgerful baseline compare (available)"
+      },
+      "page": "/docs/dependency-baselines",
+      "shows": "ledgerful baseline compare before-edit --json"
+    },
+    {
+      "id": "cli.baseline.create",
+      "decision": "guide",
+      "owner": "website docs lead",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "cli: ledgerful baseline create (available)"
+      },
+      "page": "/docs/dependency-baselines",
+      "shows": "ledgerful baseline create before-edit --json"
+    },
+    {
+      "id": "cli.baseline.list",
+      "decision": "deferred",
+      "owner": "website docs lead",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "cli: ledgerful baseline list (available)"
+      },
+      "reason": "Listed in the released help only. No public page or reference explains it yet.",
+      "reconsider": "Add a reference or guide that names the command and what it needs."
+    },
+    {
+      "id": "cli.baseline.show",
+      "decision": "deferred",
+      "owner": "website docs lead",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "cli: ledgerful baseline show (available)"
+      },
+      "reason": "Listed in the released help only. No public page or reference explains it yet.",
+      "reconsider": "Add a reference or guide that names the command and what it needs."
+    },
+    {
+      "id": "cli.bench",
+      "decision": "reference",
+      "owner": "engine CLI owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "cli: ledgerful bench (available)"
+      },
+      "source": "README.md#L178",
+      "shows": "bench"
+    },
+    {
+      "id": "cli.change-context",
+      "decision": "reference",
+      "owner": "engine CLI owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "cli: ledgerful change-context (available)"
+      },
+      "source": "README.md#L151",
+      "shows": "change-context"
+    },
+    {
+      "id": "cli.change-evidence",
+      "decision": "reference",
+      "owner": "engine CLI owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "cli: ledgerful change-evidence (available)"
+      },
+      "source": "README.md#L192",
+      "shows": "change-evidence"
+    },
+    {
+      "id": "cli.change-evidence.attest-baseline",
+      "decision": "guide",
+      "owner": "website docs lead",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "cli: ledgerful change-evidence attest-baseline (available)"
+      },
+      "page": "/docs/dashboard#change-evidence",
+      "shows": "ledgerful change-evidence attest-baseline parent --json"
+    },
+    {
+      "id": "cli.change-evidence.prepare",
+      "decision": "guide",
+      "owner": "website docs lead",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "cli: ledgerful change-evidence prepare (available)"
+      },
+      "page": "/docs/dashboard#change-evidence",
+      "shows": "ledgerful change-evidence prepare parent --json"
+    },
+    {
+      "id": "cli.ci",
+      "decision": "reference",
+      "owner": "engine CLI owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "cli: ledgerful ci (available)"
+      },
+      "source": "README.md#L163",
+      "shows": "ci"
+    },
+    {
+      "id": "cli.ci.list",
+      "decision": "reference",
+      "owner": "engine CLI owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "cli: ledgerful ci list, ledgerful ci diff (available)"
+      },
+      "source": "docs/Ledgerful/references/commands.md#L158",
+      "shows": "`ledgerful ci list`"
+    },
+    {
+      "id": "cli.config",
+      "decision": "reference",
+      "owner": "engine CLI owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "cli: ledgerful config (available)"
+      },
+      "source": "README.md#L174",
+      "shows": "config"
+    },
+    {
+      "id": "cli.config.diff",
+      "decision": "reference",
+      "owner": "engine CLI owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "cli: ledgerful config diff (available)"
+      },
+      "source": "docs/Ledgerful/references/commands.md#L21",
+      "shows": "Human `config diff` prints sorted `file_paths`."
+    },
+    {
+      "id": "cli.config.schema",
+      "decision": "reference",
+      "owner": "engine CLI owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "cli: ledgerful config schema (available)"
+      },
+      "source": "docs/Ledgerful/references/commands.md#L21",
+      "shows": "`config schema --json` adds `filePath` / `requiredness`"
+    },
+    {
+      "id": "cli.config.set",
+      "decision": "guide",
+      "owner": "website docs lead",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "cli: ledgerful config set (available)"
+      },
+      "page": "/docs/sync",
+      "shows": "ledgerful config set sync.target=\"dir:///absolute/path/to/shared\""
+    },
+    {
+      "id": "cli.config.unset",
+      "decision": "deferred",
+      "owner": "website docs lead + engine CLI owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "cli: ledgerful config unset (available)"
+      },
+      "reason": "Listed in the released help only. No public page or reference explains it yet.",
+      "reconsider": "Add a reference or guide that names the command and what it needs."
+    },
+    {
+      "id": "cli.config.verify",
+      "decision": "reference",
+      "owner": "engine CLI owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "cli: ledgerful config verify (available)"
+      },
+      "source": "docs/Ledgerful/references/commands.md#L21",
+      "shows": "`ledgerful config verify`"
+    },
+    {
+      "id": "cli.config.view",
+      "decision": "reference",
+      "owner": "engine CLI owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "cli: ledgerful config view, ledgerful config show (available)"
+      },
+      "source": "docs/Ledgerful/references/commands.md#L21",
+      "shows": "`config view --json` stays a redacted Config dump"
+    },
+    {
+      "id": "cli.configure",
+      "decision": "reference",
+      "owner": "engine CLI owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "cli: ledgerful configure (available)"
+      },
+      "source": "README.md#L153",
+      "shows": "configure"
+    },
+    {
+      "id": "cli.daemon",
+      "decision": "reference",
+      "owner": "engine CLI owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "cli: ledgerful daemon (available)"
+      },
+      "source": "docs/Features.md#L118",
+      "shows": "`ledgerful daemon`"
+    },
+    {
+      "id": "cli.data-models",
+      "decision": "reference",
+      "owner": "engine CLI owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "cli: ledgerful data-models (available)"
+      },
+      "source": "README.md#L162",
+      "shows": "data-models"
+    },
+    {
+      "id": "cli.data-models.impact",
+      "decision": "reference",
+      "owner": "engine CLI owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "cli: ledgerful data-models impact (available)"
+      },
+      "source": "docs/Ledgerful/references/commands.md#L154",
+      "shows": "`ledgerful data-models list` / `impact`"
+    },
+    {
+      "id": "cli.data-models.list",
+      "decision": "reference",
+      "owner": "engine CLI owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "cli: ledgerful data-models list (available)"
+      },
+      "source": "docs/Ledgerful/references/commands.md#L154",
+      "shows": "`ledgerful data-models list`"
+    },
+    {
+      "id": "cli.dead-code",
+      "decision": "reference",
+      "owner": "engine CLI owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "cli: ledgerful dead-code (available)"
+      },
+      "source": "README.md#L175",
+      "shows": "dead-code"
+    },
+    {
+      "id": "cli.demo",
+      "decision": "guide",
+      "owner": "website docs lead",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "cli: ledgerful demo (available)"
+      },
+      "page": "/docs/golden-path#canonical-path",
+      "shows": "ledgerful demo --keep --output ./ledgerful-demo"
+    },
+    {
+      "id": "cli.dependencies",
+      "decision": "reference",
+      "owner": "engine CLI owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "cli: ledgerful dependencies (available)"
+      },
+      "source": "README.md#L164",
+      "shows": "dependencies"
+    },
+    {
+      "id": "cli.dependencies.audit",
+      "decision": "reference",
+      "owner": "engine CLI owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "cli: ledgerful dependencies audit (available)"
+      },
+      "source": "docs/Ledgerful/references/commands.md#L164",
+      "shows": "`audit --input` imports osv-scanner JSON into the graph"
+    },
+    {
+      "id": "cli.dependencies.list",
+      "decision": "reference",
+      "owner": "engine CLI owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "cli: ledgerful dependencies list (available)"
+      },
+      "source": "docs/Ledgerful/references/commands.md#L164",
+      "shows": "Default list is live `Cargo.toml` + lock (Kind + Locked)."
+    },
+    {
+      "id": "cli.doctor",
+      "decision": "guide",
+      "owner": "website docs lead",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "cli: ledgerful doctor (available)"
+      },
+      "page": "/docs/cli",
+      "shows": "ledgerful doctor"
+    },
+    {
+      "id": "cli.endpoints",
+      "decision": "reference",
+      "owner": "engine CLI owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "cli: ledgerful endpoints (available)"
+      },
+      "source": "README.md#L158",
+      "shows": "endpoints"
+    },
+    {
+      "id": "cli.export",
+      "decision": "reference",
+      "owner": "engine CLI owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "cli: ledgerful export (available)"
+      },
+      "source": "README.md#L186",
+      "shows": "export"
+    },
+    {
+      "id": "cli.export.evidence",
+      "decision": "guide",
+      "owner": "website docs lead",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "cli: ledgerful export evidence (available)"
+      },
+      "page": "/docs/compliance",
+      "shows": "ledgerful export evidence --profile soc2"
+    },
+    {
+      "id": "cli.export.head",
+      "decision": "reference",
+      "owner": "website docs lead",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "cli: ledgerful export head (available)"
+      },
+      "page": "/docs/public-ledger",
+      "shows": "ledgerful export head"
+    },
+    {
+      "id": "cli.federate",
+      "decision": "reference",
+      "owner": "engine CLI owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "cli: ledgerful federate (available)"
+      },
+      "source": "README.md#L161",
+      "shows": "federate"
+    },
+    {
+      "id": "cli.federate.export",
+      "decision": "reference",
+      "owner": "engine CLI owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "cli: ledgerful federate export (available)"
+      },
+      "source": "README.md#L248",
+      "shows": "ledgerful federate export"
+    },
+    {
+      "id": "cli.federate.scan",
+      "decision": "reference",
+      "owner": "engine CLI owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "cli: ledgerful federate scan (available)"
+      },
+      "source": "README.md#L249",
+      "shows": "ledgerful federate scan"
+    },
+    {
+      "id": "cli.federate.status",
+      "decision": "reference",
+      "owner": "engine CLI owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "cli: ledgerful federate status (available)"
+      },
+      "source": "README.md#L250",
+      "shows": "ledgerful federate status"
+    },
+    {
+      "id": "cli.gate",
+      "decision": "reference",
+      "owner": "engine CLI owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "cli: ledgerful gate (available)"
+      },
+      "source": "README.md#L145",
+      "shows": "gate"
+    },
+    {
+      "id": "cli.gate.mode",
+      "decision": "reference",
+      "owner": "engine CLI owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "cli: ledgerful gate mode, ledgerful gate status (available)"
+      },
+      "source": "docs/Ledgerful/references/commands.md#L184",
+      "shows": "Set with a positional: `ledgerful gate mode enforce`."
+    },
+    {
+      "id": "cli.graph",
+      "decision": "reference",
+      "owner": "engine CLI owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "cli: ledgerful graph (available)"
+      },
+      "source": "README.md#L180",
+      "shows": "graph"
+    },
+    {
+      "id": "cli.graph.export",
+      "decision": "reference",
+      "owner": "engine CLI owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "cli: ledgerful graph export (available)"
+      },
+      "source": "docs/Ledgerful/references/commands.md#L40",
+      "shows": "`ledgerful graph export --format graphml\\|cypher"
+    },
+    {
+      "id": "cli.graph.path",
+      "decision": "reference",
+      "owner": "engine CLI owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "cli: ledgerful graph path (available)"
+      },
+      "source": "docs/Ledgerful/references/commands.md#L41",
+      "shows": "`ledgerful graph path --from ID --to ID [--relation REL]`"
+    },
+    {
+      "id": "cli.hotspots",
+      "decision": "reference",
+      "owner": "engine CLI owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "cli: ledgerful hotspots (available)"
+      },
+      "source": "README.md#L157",
+      "shows": "hotspots"
+    },
+    {
+      "id": "cli.hotspots.budget",
+      "decision": "reference",
+      "owner": "engine CLI owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "cli: ledgerful hotspots budget (available)"
+      },
+      "source": "docs/Ledgerful/references/commands.md#L142",
+      "shows": "`hotspots budget` compares persisted `score`"
+    },
+    {
+      "id": "cli.hotspots.explain",
+      "decision": "reference",
+      "owner": "engine CLI owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "cli: ledgerful hotspots explain (available)"
+      },
+      "source": "docs/Ledgerful/references/commands.md#L140",
+      "shows": "`hotspots explain --json` is `kind: hotspotExplanation`"
+    },
+    {
+      "id": "cli.hotspots.trend",
+      "decision": "reference",
+      "owner": "engine CLI owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "cli: ledgerful hotspots trend (available)"
+      },
+      "source": "docs/Ledgerful/references/commands.md#L140",
+      "shows": "`hotspots trend` / `budget` ignore parent `--timeout`"
+    },
+    {
+      "id": "cli.impact",
+      "decision": "reference",
+      "owner": "engine CLI owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "cli: ledgerful impact (available)"
+      },
+      "source": "README.md#L150",
+      "shows": "impact"
+    },
+    {
+      "id": "cli.index",
+      "decision": "guide",
+      "owner": "website docs lead",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "cli: ledgerful index (available)"
+      },
+      "page": "/docs/dependency-baselines",
+      "shows": "ledgerful index --full"
+    },
+    {
+      "id": "cli.init",
+      "decision": "guide",
+      "owner": "website docs lead",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "cli: ledgerful init (available)"
+      },
+      "page": "/install",
+      "shows": "ledgerful init"
+    },
+    {
+      "id": "cli.intent",
+      "decision": "reference",
+      "owner": "engine CLI owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "cli: ledgerful intent (available)"
+      },
+      "source": "README.md#L170",
+      "shows": "intent"
+    },
+    {
+      "id": "cli.intent.demo",
+      "decision": "reference",
+      "owner": "engine CLI owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "cli: ledgerful intent demo (available)"
+      },
+      "source": "docs/Ledgerful/references/commands.md#L42",
+      "shows": "Interactive TUI demo (mock data). Non-interactive / non-TTY exits non-zero"
+    },
+    {
+      "id": "cli.ledger",
+      "decision": "reference",
+      "owner": "engine CLI owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "cli: ledgerful ledger (available)"
+      },
+      "source": "README.md#L167",
+      "shows": "ledger"
+    },
+    {
+      "id": "cli.ledger.adopt",
+      "decision": "deferred",
+      "owner": "website docs lead + engine CLI owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "cli: ledgerful ledger adopt (available)"
+      },
+      "reason": "Listed in the released help only. No public page or reference explains it yet.",
+      "reconsider": "Add a reference or guide that names the command and what it needs."
+    },
+    {
+      "id": "cli.ledger.adr",
+      "decision": "reference",
+      "owner": "engine CLI owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "cli: ledgerful ledger adr (available)"
+      },
+      "source": "docs/Ledgerful/references/commands.md#L34",
+      "shows": "`ledgerful ledger adr list [--json] [--status"
+    },
+    {
+      "id": "cli.ledger.adr.export",
+      "decision": "reference",
+      "owner": "engine CLI owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "cli: ledgerful ledger adr export (available)"
+      },
+      "source": "docs/Ledgerful/references/commands.md#L35",
+      "shows": "`ledgerful ledger adr export [-o PATH] [--days N]`"
+    },
+    {
+      "id": "cli.ledger.adr.link",
+      "decision": "deferred",
+      "owner": "website docs lead + engine CLI owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "cli: ledgerful ledger adr link (available)"
+      },
+      "reason": "Listed in the released help only. No public page or reference explains it yet.",
+      "reconsider": "Add a reference or guide that names the command and what it needs."
+    },
+    {
+      "id": "cli.ledger.adr.list",
+      "decision": "reference",
+      "owner": "engine CLI owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "cli: ledgerful ledger adr list (available)"
+      },
+      "source": "docs/Ledgerful/references/commands.md#L34",
+      "shows": "`ledgerful ledger adr list [--json] [--status"
+    },
+    {
+      "id": "cli.ledger.adr.review",
+      "decision": "deferred",
+      "owner": "website docs lead + engine CLI owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "cli: ledgerful ledger adr review (available)"
+      },
+      "reason": "Listed in the released help only. No public page or reference explains it yet.",
+      "reconsider": "Add a reference or guide that names the command and what it needs."
+    },
+    {
+      "id": "cli.ledger.adr.update-status",
+      "decision": "deferred",
+      "owner": "website docs lead + engine CLI owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "cli: ledgerful ledger adr update-status (available)"
+      },
+      "reason": "Listed in the released help only. No public page or reference explains it yet.",
+      "reconsider": "Add a reference or guide that names the command and what it needs."
+    },
+    {
+      "id": "cli.ledger.atomic",
+      "decision": "reference",
+      "owner": "engine CLI owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "cli: ledgerful ledger atomic (available)"
+      },
+      "source": "README.md#L270",
+      "shows": "ledgerful ledger atomic src/config.rs --category REFACTOR --summary \"Extract config validation\" --reason \"SRP\""
+    },
+    {
+      "id": "cli.ledger.audit",
+      "decision": "reference",
+      "owner": "engine CLI owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "cli: ledgerful ledger audit (available)"
+      },
+      "source": "README.md#L281",
+      "shows": "ledgerful ledger audit --include-unaudited"
+    },
+    {
+      "id": "cli.ledger.commit",
+      "decision": "reference",
+      "owner": "engine CLI owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "cli: ledgerful ledger commit (available)"
+      },
+      "source": "README.md#L267",
+      "shows": "ledgerful ledger commit --tx-id <id> --summary \"Added auth\" --reason \"API needs authentication\""
+    },
+    {
+      "id": "cli.ledger.diagnose",
+      "decision": "reference",
+      "owner": "engine CLI owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "cli: ledgerful ledger diagnose (available)"
+      },
+      "source": "docs/Ledgerful/references/commands.md#L49",
+      "shows": "ledgerful ledger diagnose"
+    },
+    {
+      "id": "cli.ledger.export-provenance",
+      "decision": "reference",
+      "owner": "engine CLI owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "cli: ledgerful ledger export-provenance (available)"
+      },
+      "source": "docs/Ledgerful/references/commands.md#L36",
+      "shows": "`ledgerful ledger export-provenance [--limit N] [--offset N]`"
+    },
+    {
+      "id": "cli.ledger.export-public",
+      "decision": "guide",
+      "owner": "website docs lead",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "cli: ledgerful ledger export-public (available)"
+      },
+      "page": "/docs/public-ledger",
+      "shows": "ledgerful ledger export-public --output <dir> --sign"
+    },
+    {
+      "id": "cli.ledger.gc",
+      "decision": "reference",
+      "owner": "engine CLI owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "cli: ledgerful ledger gc (available)"
+      },
+      "source": "docs/Ledgerful/references/commands.md#L55",
+      "shows": "ledgerful ledger gc --dry-run"
+    },
+    {
+      "id": "cli.ledger.graph",
+      "decision": "reference",
+      "owner": "engine CLI owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "cli: ledgerful ledger graph (available)"
+      },
+      "source": "docs/Ledgerful/references/commands.md#L33",
+      "shows": "`ledgerful ledger graph <tx> [--json] [--compact] [--layer"
+    },
+    {
+      "id": "cli.ledger.hook-repair",
+      "decision": "deferred",
+      "owner": "website docs lead + engine CLI owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "cli: ledgerful ledger hook-repair (available)"
+      },
+      "reason": "Listed in the released help only. No public page or reference explains it yet.",
+      "reconsider": "Add a reference or guide that names the command and what it needs."
+    },
+    {
+      "id": "cli.ledger.note",
+      "decision": "reference",
+      "owner": "engine CLI owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "cli: ledgerful ledger note (available)"
+      },
+      "source": "README.md#L273",
+      "shows": "ledgerful ledger note docs/api.md \"Update endpoint docs\""
+    },
+    {
+      "id": "cli.ledger.re-sign",
+      "decision": "reference",
+      "owner": "engine CLI owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "cli: ledgerful ledger re-sign (available)"
+      },
+      "source": "docs/Ledgerful/references/commands.md#L53",
+      "shows": "`ledger re-sign` checks topology before key access and before backup."
+    },
+    {
+      "id": "cli.ledger.reconcile",
+      "decision": "reference",
+      "owner": "engine CLI owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "cli: ledgerful ledger reconcile (available)"
+      },
+      "source": "README.md#L277",
+      "shows": "ledgerful ledger reconcile --all --reason \"Intentional local changes\""
+    },
+    {
+      "id": "cli.ledger.recover-orphan",
+      "decision": "reference",
+      "owner": "engine CLI owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "cli: ledgerful ledger recover-orphan (available)"
+      },
+      "source": "docs/Features.md#L10",
+      "shows": "`ledger recover-orphan --promote` or `--abandon --reason \"...\"`"
+    },
+    {
+      "id": "cli.ledger.recovery",
+      "decision": "reference",
+      "owner": "engine CLI owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "cli: ledgerful ledger recovery (available)"
+      },
+      "source": "docs/Ledgerful/references/commands.md#L45",
+      "shows": "ledgerful ledger recovery plan"
+    },
+    {
+      "id": "cli.ledger.recovery.apply",
+      "decision": "reference",
+      "owner": "engine CLI owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "cli: ledgerful ledger recovery apply (available)"
+      },
+      "source": "docs/Ledgerful/references/commands.md#L47",
+      "shows": "`apply --manifest PATH --yes` backs up the database"
+    },
+    {
+      "id": "cli.ledger.recovery.plan",
+      "decision": "reference",
+      "owner": "engine CLI owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "cli: ledgerful ledger recovery plan (available)"
+      },
+      "source": "docs/Ledgerful/references/commands.md#L47",
+      "shows": "`plan --output PATH` is read-only."
+    },
+    {
+      "id": "cli.ledger.register",
+      "decision": "reference",
+      "owner": "engine CLI owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "cli: ledgerful ledger register (available)"
+      },
+      "source": "docs/Ledgerful/references/commands.md#L112",
+      "shows": "`ledgerful ledger register rule` and `ledgerful ledger register validator`"
+    },
+    {
+      "id": "cli.ledger.register.rule",
+      "decision": "reference",
+      "owner": "engine CLI owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "cli: ledgerful ledger register rule (available)"
+      },
+      "source": "docs/Ledgerful/references/commands.md#L112",
+      "shows": "`ledgerful ledger register rule`"
+    },
+    {
+      "id": "cli.ledger.register.validator",
+      "decision": "reference",
+      "owner": "engine CLI owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "cli: ledgerful ledger register validator (available)"
+      },
+      "source": "docs/Ledgerful/references/commands.md#L112",
+      "shows": "`ledgerful ledger register validator`"
+    },
+    {
+      "id": "cli.ledger.resume",
+      "decision": "deferred",
+      "owner": "website docs lead + engine CLI owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "cli: ledgerful ledger resume (available)"
+      },
+      "reason": "Listed in the released help only. No public page or reference explains it yet.",
+      "reconsider": "Add a reference or guide that names the command and what it needs."
+    },
+    {
+      "id": "cli.ledger.rollback",
+      "decision": "deferred",
+      "owner": "website docs lead + engine CLI owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "cli: ledgerful ledger rollback (available)"
+      },
+      "reason": "Listed in the released help only. No public page or reference explains it yet.",
+      "reconsider": "Add a reference or guide that names the command and what it needs."
+    },
+    {
+      "id": "cli.ledger.search",
+      "decision": "product",
+      "owner": "product content owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "cli: ledgerful ledger search, ledgerful ledger history (available)"
+      },
+      "page": "/product#search-records",
+      "shows": "ledgerful ledger search \"<words>\""
+    },
+    {
+      "id": "cli.ledger.stack",
+      "decision": "reference",
+      "owner": "engine CLI owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "cli: ledgerful ledger stack (available)"
+      },
+      "source": "docs/Ledgerful/references/commands.md#L110",
+      "shows": "ledgerful ledger stack"
+    },
+    {
+      "id": "cli.ledger.start",
+      "decision": "reference",
+      "owner": "engine CLI owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "cli: ledgerful ledger start (available)"
+      },
+      "source": "README.md#L264",
+      "shows": "ledgerful ledger start src/main.rs --category FEATURE --message \"Add auth module\""
+    },
+    {
+      "id": "cli.ledger.status",
+      "decision": "reference",
+      "owner": "engine CLI owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "cli: ledgerful ledger status, ledgerful ledger list (available)"
+      },
+      "source": "README.md#L276",
+      "shows": "ledgerful ledger status"
+    },
+    {
+      "id": "cli.ledger.validator",
+      "decision": "reference",
+      "owner": "engine CLI owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "cli: ledgerful ledger validator (available)"
+      },
+      "source": "docs/Ledgerful/references/commands.md#L114",
+      "shows": "ledgerful ledger validator list"
+    },
+    {
+      "id": "cli.ledger.validator.disable",
+      "decision": "deferred",
+      "owner": "website docs lead + engine CLI owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "cli: ledgerful ledger validator disable (available)"
+      },
+      "reason": "Listed in the released help only. No public page or reference explains it yet.",
+      "reconsider": "Add a reference or guide that names the command and what it needs."
+    },
+    {
+      "id": "cli.ledger.validator.doctor",
+      "decision": "reference",
+      "owner": "engine CLI owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "cli: ledgerful ledger validator doctor (available)"
+      },
+      "source": "docs/Ledgerful/references/commands.md#L134",
+      "shows": "`ledger validator doctor` is human-only"
+    },
+    {
+      "id": "cli.ledger.validator.enable",
+      "decision": "deferred",
+      "owner": "website docs lead + engine CLI owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "cli: ledgerful ledger validator enable (available)"
+      },
+      "reason": "Listed in the released help only. No public page or reference explains it yet.",
+      "reconsider": "Add a reference or guide that names the command and what it needs."
+    },
+    {
+      "id": "cli.ledger.validator.list",
+      "decision": "reference",
+      "owner": "engine CLI owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "cli: ledgerful ledger validator list (available)"
+      },
+      "source": "docs/Ledgerful/references/commands.md#L114",
+      "shows": "ledgerful ledger validator list"
+    },
+    {
+      "id": "cli.ledger.validator.remove",
+      "decision": "deferred",
+      "owner": "website docs lead + engine CLI owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "cli: ledgerful ledger validator remove (available)"
+      },
+      "reason": "Listed in the released help only. No public page or reference explains it yet.",
+      "reconsider": "Add a reference or guide that names the command and what it needs."
+    },
+    {
+      "id": "cli.mcp",
+      "decision": "guide",
+      "owner": "website docs lead",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "cli: ledgerful mcp (available)"
+      },
+      "page": "/docs/mcp",
+      "shows": "ledgerful mcp"
+    },
+    {
+      "id": "cli.mcp.install",
+      "decision": "reference",
+      "owner": "engine MCP owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "cli: ledgerful mcp install (available)"
+      },
+      "source": "docs/Ledgerful/references/mcp.md#L20",
+      "shows": "ledgerful mcp install --platform copilot --scope project --dry-run --json"
+    },
+    {
+      "id": "cli.mcp.serve",
+      "decision": "reference",
+      "owner": "engine MCP owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "cli: ledgerful mcp serve (available)"
+      },
+      "source": "docs/Ledgerful/references/mcp.md#L43",
+      "shows": "Both `ledgerful mcp` and `ledgerful mcp serve` start the same stdio server."
+    },
+    {
+      "id": "cli.mcp.status",
+      "decision": "reference",
+      "owner": "engine MCP owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "cli: ledgerful mcp status (available)"
+      },
+      "source": "docs/Ledgerful/references/mcp.md#L23",
+      "shows": "ledgerful mcp status --json"
+    },
+    {
+      "id": "cli.mcp.uninstall",
+      "decision": "reference",
+      "owner": "engine MCP owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "cli: ledgerful mcp uninstall (available)"
+      },
+      "source": "docs/Ledgerful/references/mcp.md#L26",
+      "shows": "ledgerful mcp uninstall --platform cursor"
+    },
+    {
+      "id": "cli.openapi",
+      "decision": "reference",
+      "owner": "engine CLI owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "cli: ledgerful openapi (available)"
+      },
+      "source": "README.md#L189",
+      "shows": "openapi"
+    },
+    {
+      "id": "cli.policy",
+      "decision": "reference",
+      "owner": "engine CLI owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "cli: ledgerful policy (available)"
+      },
+      "source": "README.md#L146",
+      "shows": "policy"
+    },
+    {
+      "id": "cli.policy.check",
+      "decision": "guide",
+      "owner": "website docs lead",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "cli: ledgerful policy check (available)"
+      },
+      "page": "/docs/policy-check#invocation",
+      "shows": "ledgerful policy check --pr origin/main...HEAD --fail-on high"
+    },
+    {
+      "id": "cli.release",
+      "decision": "reference",
+      "owner": "engine CLI owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "cli: ledgerful release (available)"
+      },
+      "source": "README.md#L147",
+      "shows": "release"
+    },
+    {
+      "id": "cli.release.pins",
+      "decision": "deferred",
+      "owner": "engine release owner + website docs lead",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "cli: ledgerful release pins (available)"
+      },
+      "reason": "Listed in the released help only. No public page or reference explains it yet.",
+      "reconsider": "Add a reference or guide that names the command and what it needs."
+    },
+    {
+      "id": "cli.reset",
+      "decision": "reference",
+      "owner": "engine CLI owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "cli: ledgerful reset (available)"
+      },
+      "source": "README.md#L171",
+      "shows": "reset"
+    },
+    {
+      "id": "cli.review",
+      "decision": "reference",
+      "owner": "engine CLI owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "cli: ledgerful review (available)"
+      },
+      "source": "README.md#L154",
+      "shows": "review"
+    },
+    {
+      "id": "cli.scan",
+      "decision": "guide",
+      "owner": "website docs lead",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "cli: ledgerful scan (available)"
+      },
+      "page": "/install",
+      "shows": "ledgerful scan --summary"
+    },
+    {
+      "id": "cli.schedule",
+      "decision": "reference",
+      "owner": "engine CLI owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "cli: ledgerful schedule (available)"
+      },
+      "source": "README.md#L184",
+      "shows": "schedule"
+    },
+    {
+      "id": "cli.schedule.run-nightly",
+      "decision": "deferred",
+      "owner": "website docs lead + engine CLI owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "cli: ledgerful schedule run-nightly (available)"
+      },
+      "reason": "Its setup needs are not confirmed by a public reference or a worked example.",
+      "reconsider": "Confirm the setup and publish an example."
+    },
+    {
+      "id": "cli.schedule.setup-nightly",
+      "decision": "reference",
+      "owner": "engine CLI owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "cli: ledgerful schedule setup-nightly (available)"
+      },
+      "source": "docs/Features.md#L195",
+      "shows": "`schedule setup-nightly` installs a cross-platform nightly task (Windows schtasks / Unix crontab)"
+    },
+    {
+      "id": "cli.search",
+      "decision": "product",
+      "owner": "product content owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "cli: ledgerful search (available)"
+      },
+      "page": "/product#search-index",
+      "shows": "ledgerful search <name>"
+    },
+    {
+      "id": "cli.security",
+      "decision": "reference",
+      "owner": "engine CLI owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "cli: ledgerful security (available)"
+      },
+      "source": "README.md#L165",
+      "shows": "security"
+    },
+    {
+      "id": "cli.security.boundaries",
+      "decision": "reference",
+      "owner": "engine CLI owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "cli: ledgerful security boundaries (available)"
+      },
+      "source": "docs/Ledgerful/references/commands.md#L190",
+      "shows": "ledgerful security boundaries"
+    },
+    {
+      "id": "cli.security.impact",
+      "decision": "reference",
+      "owner": "engine CLI owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "cli: ledgerful security impact (available)"
+      },
+      "source": "docs/Ledgerful/references/commands.md#L186",
+      "shows": "ledgerful security impact"
+    },
+    {
+      "id": "cli.session",
+      "decision": "reference",
+      "owner": "engine CLI owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "cli: ledgerful session (available)"
+      },
+      "source": "README.md#L152",
+      "shows": "session"
+    },
+    {
+      "id": "cli.setup",
+      "decision": "reference",
+      "owner": "engine CLI owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "cli: ledgerful setup (available)"
+      },
+      "source": "README.md#L148",
+      "shows": "setup"
+    },
+    {
+      "id": "cli.status",
+      "decision": "reference",
+      "owner": "engine CLI owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "cli: ledgerful status (available)"
+      },
+      "source": "README.md#L173",
+      "shows": "status"
+    },
+    {
+      "id": "cli.surfaces",
+      "decision": "reference",
+      "owner": "product content owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "cli: ledgerful surfaces, ledgerful tour (available)"
+      },
+      "page": "/product#get-started",
+      "shows": "ledgerful surfaces lists the gated and empty ones."
+    },
+    {
+      "id": "cli.symbols",
+      "decision": "reference",
+      "owner": "engine CLI owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "cli: ledgerful symbols (available)"
+      },
+      "source": "README.md#L159",
+      "shows": "symbols"
+    },
+    {
+      "id": "cli.sync",
+      "decision": "reference",
+      "owner": "engine CLI owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "cli: ledgerful sync (beta)"
+      },
+      "source": "README.md#L183",
+      "shows": "sync"
+    },
+    {
+      "id": "cli.sync.cursor",
+      "decision": "reference",
+      "owner": "engine CLI owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "cli: ledgerful sync cursor (beta)"
+      },
+      "source": "docs/Ledgerful/references/commands.md#L87",
+      "shows": "`sync cursor --json` / `sync log --json` (`feature = \"sync\"`) name missing vs never-run vs unreadable"
+    },
+    {
+      "id": "cli.sync.init",
+      "decision": "guide",
+      "owner": "website docs lead",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "cli: ledgerful sync init (beta)"
+      },
+      "page": "/docs/sync",
+      "shows": "ledgerful sync init"
+    },
+    {
+      "id": "cli.sync.log",
+      "decision": "guide",
+      "owner": "website docs lead",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "cli: ledgerful sync log (beta)"
+      },
+      "page": "/docs/sync",
+      "shows": "ledgerful sync log"
+    },
+    {
+      "id": "cli.sync.pair",
+      "decision": "guide",
+      "owner": "website docs lead",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "cli: ledgerful sync pair (beta)"
+      },
+      "page": "/docs/sync",
+      "shows": "ledgerful sync pair"
+    },
+    {
+      "id": "cli.sync.run",
+      "decision": "guide",
+      "owner": "website docs lead",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "cli: ledgerful sync run (beta)"
+      },
+      "page": "/docs/sync",
+      "shows": "ledgerful sync run"
+    },
+    {
+      "id": "cli.sync.setup",
+      "decision": "guide",
+      "owner": "website docs lead",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "cli: ledgerful sync setup (beta)"
+      },
+      "page": "/docs/sync",
+      "shows": "ledgerful sync setup --enable"
+    },
+    {
+      "id": "cli.sync.status",
+      "decision": "guide",
+      "owner": "website docs lead",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "cli: ledgerful sync status (beta)"
+      },
+      "page": "/docs/sync",
+      "shows": "ledgerful sync status"
+    },
+    {
+      "id": "cli.sync.verify",
+      "decision": "guide",
+      "owner": "website docs lead",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "cli: ledgerful sync verify (beta)"
+      },
+      "page": "/docs/sync",
+      "shows": "ledgerful sync verify <path>"
+    },
+    {
+      "id": "cli.tests",
+      "decision": "reference",
+      "owner": "engine CLI owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "cli: ledgerful tests (available)"
+      },
+      "source": "README.md#L166",
+      "shows": "tests"
+    },
+    {
+      "id": "cli.timings",
+      "decision": "reference",
+      "owner": "engine CLI owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "cli: ledgerful timings (available)"
+      },
+      "source": "README.md#L177",
+      "shows": "timings"
+    },
+    {
+      "id": "cli.update",
+      "decision": "reference",
+      "owner": "engine CLI owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "cli: ledgerful update (available)"
+      },
+      "source": "README.md#L181",
+      "shows": "update"
+    },
+    {
+      "id": "cli.usage",
+      "decision": "reference",
+      "owner": "engine CLI owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "cli: ledgerful usage (available)"
+      },
+      "source": "README.md#L198",
+      "shows": "`daemon` and `usage` are absent from default `--help`"
+    },
+    {
+      "id": "cli.usage.disable",
+      "decision": "deferred",
+      "owner": "website docs lead + engine CLI owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "cli: ledgerful usage disable (available)"
+      },
+      "reason": "Listed in the released help only. No public page or reference explains it yet.",
+      "reconsider": "Add a reference or guide that names the command and what it needs."
+    },
+    {
+      "id": "cli.usage.enable",
+      "decision": "reference",
+      "owner": "website docs lead",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "cli: ledgerful usage enable (available)"
+      },
+      "page": "/docs/security#telemetry",
+      "shows": "ledgerful usage enable"
+    },
+    {
+      "id": "cli.usage.show-payload",
+      "decision": "reference",
+      "owner": "engine CLI owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "cli: ledgerful usage show-payload (available)"
+      },
+      "source": "docs/Ledgerful/references/commands.md#L81",
+      "shows": "`usage show-payload` `features_enabled` stays ingest-frozen"
+    },
+    {
+      "id": "cli.usage.status",
+      "decision": "reference",
+      "owner": "engine CLI owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "cli: ledgerful usage status (available)"
+      },
+      "source": "docs/Ledgerful/references/commands.md#L81",
+      "shows": "`usage status` names compiled Cargo features vs telemetry consent."
+    },
+    {
+      "id": "cli.verify",
+      "decision": "guide",
+      "owner": "website docs lead",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "cli: ledgerful verify (available)"
+      },
+      "page": "/docs/dashboard#change-evidence",
+      "shows": "ledgerful verify --scope full --capture-change-evidence --json 'git --version'"
+    },
+    {
+      "id": "cli.viz",
+      "decision": "reference",
+      "owner": "engine CLI owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "cli: ledgerful viz (available)"
+      },
+      "source": "README.md#L179",
+      "shows": "viz"
+    },
+    {
+      "id": "cli.viz-server",
+      "decision": "reference",
+      "owner": "engine CLI owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "cli: ledgerful viz-server (available)"
+      },
+      "source": "README.md#L185",
+      "shows": "viz-server"
+    },
+    {
+      "id": "cli.watch",
+      "decision": "reference",
+      "owner": "engine CLI owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "cli: ledgerful watch (available)"
+      },
+      "source": "README.md#L182",
+      "shows": "watch"
+    },
+    {
+      "id": "cli.web",
+      "decision": "reference",
+      "owner": "engine CLI owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "cli: ledgerful web (available)"
+      },
+      "source": "README.md#L187",
+      "shows": "web"
+    },
+    {
+      "id": "cli.web.start",
+      "decision": "guide",
+      "owner": "website docs lead",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "cli: ledgerful web start (available)"
+      },
+      "page": "/docs/dashboard",
+      "shows": "ledgerful web start --open"
+    },
+    {
+      "id": "cli.web.status",
+      "decision": "guide",
+      "owner": "website docs lead",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "cli: ledgerful web status (available)"
+      },
+      "page": "/docs/dashboard",
+      "shows": "ledgerful web status"
+    },
+    {
+      "id": "cli.web.stop",
+      "decision": "guide",
+      "owner": "website docs lead",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "cli: ledgerful web stop (available)"
+      },
+      "page": "/docs/dashboard",
+      "shows": "ledgerful web stop"
+    },
+    {
+      "id": "dashboard.changes",
+      "decision": "guide",
+      "owner": "website docs lead",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "dashboard: /changes (available)"
+      },
+      "page": "/docs/dashboard#change-evidence",
+      "shows": "In Change evidence, choose the child commit and the parent baseline."
+    },
+    {
+      "id": "dashboard.compliance",
+      "decision": "guide",
+      "owner": "website docs lead",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "dashboard: /compliance (available)"
+      },
+      "page": "/docs/compliance",
+      "shows": "Navigate to the compliance route"
+    },
+    {
+      "id": "dashboard.dashboard",
+      "decision": "deferred",
+      "owner": "frontend dashboard owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "dashboard: /dashboard (available)"
+      },
+      "reason": "Not yet seen working with real project data in the released dashboard.",
+      "reconsider": "Capture the view with real project data from a release."
+    },
+    {
+      "id": "dashboard.docs",
+      "decision": "excluded",
+      "owner": "frontend dashboard owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "dashboard: /docs (available)"
+      },
+      "reason": "Only sends the reader to another page."
+    },
+    {
+      "id": "dashboard.graph",
+      "decision": "deferred",
+      "owner": "frontend dashboard owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "dashboard: /graph (available)"
+      },
+      "reason": "The released view draws every node in the same place. A fix is in progress.",
+      "reconsider": "Check the view again in the release that contains the fix."
+    },
+    {
+      "id": "dashboard.hotspots",
+      "decision": "deferred",
+      "owner": "frontend dashboard owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "dashboard: /hotspots (available)"
+      },
+      "reason": "Not yet seen working with real project data in the released dashboard.",
+      "reconsider": "Capture the view with real project data from a release."
+    },
+    {
+      "id": "dashboard.ledger",
+      "decision": "guide",
+      "owner": "website docs lead",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "dashboard: /ledger (available)"
+      },
+      "page": "/docs/dashboard",
+      "shows": "Select Ledger to see recorded changes."
+    },
+    {
+      "id": "dashboard.ledger.detail",
+      "decision": "deferred",
+      "owner": "frontend dashboard owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "dashboard: /ledger/detail (available)"
+      },
+      "reason": "Not yet seen working with real project data in the released dashboard.",
+      "reconsider": "Capture the view with real project data from a release."
+    },
+    {
+      "id": "dashboard.pricing",
+      "decision": "excluded",
+      "owner": "frontend dashboard owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "dashboard: /pricing (available)"
+      },
+      "reason": "Only sends the reader to another page."
+    },
+    {
+      "id": "dashboard.profile",
+      "decision": "deferred",
+      "owner": "frontend dashboard owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "dashboard: /profile (available)"
+      },
+      "reason": "Not yet seen working with real project data in the released dashboard.",
+      "reconsider": "Capture the view with real project data from a release."
+    },
+    {
+      "id": "dashboard.projects",
+      "decision": "deferred",
+      "owner": "frontend dashboard owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "dashboard: /projects (available)"
+      },
+      "reason": "Not yet seen working with real project data in the released dashboard.",
+      "reconsider": "Capture the view with real project data from a release."
+    },
+    {
+      "id": "dashboard.root",
+      "decision": "excluded",
+      "owner": "frontend dashboard owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "dashboard: / (available)"
+      },
+      "reason": "Only sends the reader to another page."
+    },
+    {
+      "id": "dashboard.settings",
+      "decision": "deferred",
+      "owner": "frontend dashboard owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "dashboard: /settings (available)"
+      },
+      "reason": "Not yet seen working with real project data in the released dashboard.",
+      "reconsider": "Capture the view with real project data from a release."
+    },
+    {
+      "id": "dashboard.status",
+      "decision": "deferred",
+      "owner": "frontend dashboard owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "dashboard: /status (available)"
+      },
+      "reason": "Not yet seen working with real project data in the released dashboard.",
+      "reconsider": "Capture the view with real project data from a release."
+    },
+    {
+      "id": "dashboard.trends",
+      "decision": "deferred",
+      "owner": "frontend dashboard owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "dashboard: /trends (available)"
+      },
+      "reason": "Not yet seen working with real project data in the released dashboard.",
+      "reconsider": "Capture the view with real project data from a release."
+    },
+    {
+      "id": "dashboard.verify",
+      "decision": "deferred",
+      "owner": "frontend dashboard owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "dashboard: /verify (available)"
+      },
+      "reason": "Not yet seen working with real project data in the released dashboard.",
+      "reconsider": "Capture the view with real project data from a release."
+    },
+    {
+      "id": "integration.github-action",
+      "decision": "guide",
+      "owner": "release automation owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "integration: GitHub Action (available)"
+      },
+      "page": "/docs/github-action",
+      "shows": "uses: Ryan-AI-Studios/ledgerful-action@d8edf2bb3ab8e06d8a2b9d5c95e19298f0a30ae8"
+    },
+    {
+      "id": "integration.github-release",
+      "decision": "guide",
+      "owner": "release owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "integration: GitHub Release downloads (available)"
+      },
+      "page": "/docs/releases",
+      "shows": "sha256sum -c ledgerful-<platform>.tar.gz.sha256"
+    },
+    {
+      "id": "integration.homebrew",
+      "decision": "guide",
+      "owner": "distribution owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "integration: Homebrew (available)"
+      },
+      "page": "/install#package-managers",
+      "shows": "brew install Ryan-AI-Studios/tap/ledgerful"
+    },
+    {
+      "id": "integration.mcp-wrapper",
+      "decision": "guide",
+      "owner": "MCP package owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "integration: npm MCP server package (available)"
+      },
+      "page": "/docs/mcp",
+      "shows": "@ledgerful/mcp-server is published on the public npm registry at version 0.1.34 (engine pin v0.2.25)"
+    },
+    {
+      "id": "integration.scoop",
+      "decision": "guide",
+      "owner": "distribution owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "integration: Scoop (available)"
+      },
+      "page": "/install#package-managers",
+      "shows": "scoop bucket add ledgerful https://github.com/Ryan-AI-Studios/scoop-bucket"
+    },
+    {
+      "id": "integration.winget",
+      "decision": "guide",
+      "owner": "distribution owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "integration: winget (available)"
+      },
+      "page": "/install#package-managers",
+      "shows": "winget install Ledgerful.Ledgerful"
+    },
+    {
+      "id": "mcp.architecture_propose",
+      "decision": "reference",
+      "owner": "engine MCP owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "mcp: architecture_propose (available)"
+      },
+      "page": "/docs/mcp#available-tools",
+      "shows": "architecture_propose"
+    },
+    {
+      "id": "mcp.ask",
+      "decision": "product",
+      "owner": "product content owner + engine MCP owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "mcp: ask (available)"
+      },
+      "page": "/product#ask-repository",
+      "shows": "Ask a natural-language question about the repository and receive a grounded answer."
+    },
+    {
+      "id": "mcp.change_context",
+      "decision": "product",
+      "owner": "product content owner + engine MCP owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "mcp: change_context (available)"
+      },
+      "page": "/product#change-packet",
+      "shows": "Get a capped change packet with structural risk, a read set, current readiness and ledger state, and suggested tests where available."
+    },
+    {
+      "id": "mcp.dead_code",
+      "decision": "reference",
+      "owner": "engine MCP owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "mcp: dead_code (available)"
+      },
+      "page": "/docs/mcp#available-tools",
+      "shows": "dead_code"
+    },
+    {
+      "id": "mcp.endpoints_changed",
+      "decision": "reference",
+      "owner": "engine MCP owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "mcp: endpoints_changed (available)"
+      },
+      "page": "/docs/mcp#available-tools",
+      "shows": "endpoints_changed"
+    },
+    {
+      "id": "mcp.hotspots",
+      "decision": "product",
+      "owner": "product content owner + engine MCP owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "mcp: hotspots (available)"
+      },
+      "page": "/product#find-hotspots",
+      "shows": "Identify high-churn files and risky change concentrations in the repository."
+    },
+    {
+      "id": "mcp.ledger_search",
+      "decision": "product",
+      "owner": "product content owner + engine MCP owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "mcp: ledger_search (available)"
+      },
+      "page": "/product#search-records",
+      "shows": "Search the recorded decisions in the signed ledger, not the code."
+    },
+    {
+      "id": "mcp.ledger_status",
+      "decision": "reference",
+      "owner": "engine MCP owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "mcp: ledger_status (available)"
+      },
+      "page": "/docs/mcp#available-tools",
+      "shows": "ledger_status"
+    },
+    {
+      "id": "mcp.scan",
+      "decision": "reference",
+      "owner": "engine MCP owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "mcp: scan (available)"
+      },
+      "page": "/docs/mcp#available-tools",
+      "shows": "scan"
+    },
+    {
+      "id": "mcp.search",
+      "decision": "reference",
+      "owner": "engine MCP owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "mcp: search (available)"
+      },
+      "page": "/docs/mcp#available-tools",
+      "shows": "search"
+    },
+    {
+      "id": "mcp.security_boundaries",
+      "decision": "reference",
+      "owner": "engine MCP owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "mcp: security_boundaries (available)"
+      },
+      "page": "/docs/mcp#available-tools",
+      "shows": "security_boundaries"
+    },
+    {
+      "id": "mcp.verify_plan",
+      "decision": "reference",
+      "owner": "engine MCP owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-21",
+        "capability": "mcp: verify_plan (available)"
+      },
+      "page": "/docs/mcp#available-tools",
+      "shows": "verify_plan"
+    }
+  ]
+}

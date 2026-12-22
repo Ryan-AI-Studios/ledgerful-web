@@ -644,6 +644,37 @@ test("later releases pass both gates with a compatibility review and no relabell
       assert.ok(hygiene.includes(path.join(...file.split("/"))), hygiene);
       await undo();
     }
+    // Only the release that the capability files name for themselves is exempt.
+    for (const file of ["scripts/data/capability-decisions.json", "scripts/data/released-capabilities.json"]) {
+      undo = await edit(file, (text) => JSON.stringify({ ...JSON.parse(text), note: `Install ${captured} today` }));
+      assert.match(output(runCaptureGates(dir)).hygiene, /^1\n/, file);
+      await undo();
+      // The same field name anywhere else is not.
+      undo = await edit(file, (text) => JSON.stringify({ ...JSON.parse(text), nested: { engineTag: captured } }));
+      assert.match(output(runCaptureGates(dir)).hygiene, /^1\n/, file);
+      await undo();
+    }
+    // The historical wording of one JSON value does not excuse the next one, in any layout.
+    for (const indent of [undefined, 2]) {
+      undo = await edit("scripts/data/capability-decisions.json", (text) =>
+        JSON.stringify({ ...JSON.parse(text), note: ["It needs a fix before we show it.", `Check ${captured}.`] }, null, indent),
+      );
+      assert.match(output(runCaptureGates(dir)).hygiene, /^1\n/);
+      await undo();
+    }
+    // Nor does it excuse the next sentence, or a version used as a property name.
+    for (const extra of [
+      { note: `Verify the fix before publication. Install ${captured} today.` },
+      { note: `Verify it before marking the view "ready." Install the latest ${captured} today.` },
+      { note: `Before you test the view, install the latest ${captured}.` },
+      { byRelease: { [captured]: "current" } },
+    ]) {
+      undo = await edit("scripts/data/capability-decisions.json", (text) =>
+        JSON.stringify({ ...JSON.parse(text), ...extra }),
+      );
+      assert.match(output(runCaptureGates(dir)).hygiene, /^1\n/);
+      await undo();
+    }
     // So does a second version inside any label that names the capture.
     const captions = searchCaptures.map((capture) => capture.caption);
     // Rewrites the captured captions and versions where the source has them.

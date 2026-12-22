@@ -163,3 +163,102 @@ the existing rendered, digest and signature checks. Search-fixture digests
 pin the copies retained in this checkout because the original external capture
 set is not present here; the Action pins are checked against the linked guide
 source only, not by network access.
+
+## Capability coverage
+
+`scripts/data/released-capabilities.json` records what one release contains:
+the release pins (engine tag, engine commit, frontend commit, MCP package
+version and its engine tag, and the GitHub Action commit) and the capabilities
+with their interface, name, status (`available`, `beta` or `gated`) and any
+command aliases. `scripts/data/capability-decisions.json` holds exactly one
+decision for every capability, plus the `engineTag` the decisions were
+reviewed against. Both files are edited by hand; `scripts/check-capability-coverage.mjs`
+never edits pages, never uses the network and is part of `check:truth` right
+after the page-weight check.
+
+### Refreshing both files for a release by hand
+
+1. Update the `release` block in `released-capabilities.json` from the
+   release itself: `engineTag` and `engineCommit` from the engine release,
+   `frontendCommit` from the dashboard build, `mcpPackageVersion` and
+   `mcpEngineTag` from the published MCP package, and `actionCommit` from the
+   pin in `src/lib/content/docs-pages.ts` and the GitHub Action guide. These
+   must agree with `launch-facts.ts`, `public/evidence/invoice-capture.json`
+   (when that capture is for the same release; an older capture is history)
+   and the Action guide pin. With an older capture, the check refuses that
+   capture's engine commit, and step 6 compares both commits with the tag.
+2. Replace the `capabilities` list from the released engine surfaces (CLI and
+   CLI modes, dashboard routes and API, MCP tools and integrations). Keep ids
+   unique and sorted, keep statuses to `available`, `beta` or `gated`, and keep
+   aliases unique and different from every capability name. An alias is never
+   a capability of its own.
+3. Set `engineTag` in `capability-decisions.json` to the same release, then
+   update the `decisions` list so every capability has exactly one entry and
+   no entry names a capability that is not in the release. Keep ids unique and
+   sorted, remove entries for capabilities that left the release, and add an
+   entry for each capability that arrived or was renamed.
+4. For each decision:
+   - `product`, `guide` or `reference` needs `shows` (the exact text a reader
+     can see), and exactly one of `page` (a built route with optional
+     `#fragment`) or `source` (an engine source path with `#L10` or
+     `#L10-L20` line anchors). `product` and `guide` must use a page.
+   - `deferred` needs `reason` and `reconsider`; `excluded` needs `reason`.
+   - Every decision needs an `owner`, and a `reviewed` record
+     `{ "by": "<name>", "date": "YYYY-MM-DD", "capability": "<label>" }` with a
+     real calendar date once a reviewer has compared it with the page or source.
+     The label repeats the interface, name, aliases and status that were
+     reviewed. When the release changes one of them the check fails and prints
+     the new label: review the decision again before you copy it. Name the reviewer as
+     it is, including an AI agent. Unreviewed decisions fail the check.
+   - A CLI mode with a page decision needs its flags in `shows`, so a renamed
+     flag cannot keep its old example. A product entry may name only flags
+     that one of its `capabilityIds` has.
+   - `beta` capabilities with a page decision need the word "Beta" in that
+     page's visible main text. `gated` capabilities cannot be `product` or
+     `guide`, and no product entry may name one.
+5. If a page gained a new heading anchor, keep the section id in the page
+   source (for example `<section className="content-band" id="available-tools">`)
+   and point the decision's `page` at it. The MCP tool table in
+   `/docs/mcp#available-tools` must list exactly the MCP tools of the release
+   that are not `gated`.
+6. Run `node --test tests/capability-coverage.test.mjs` and, after a build,
+   `npm run check:capability-coverage` (or the full `check:truth`). For a
+   manual refresh against an engine checkout, run
+   `node scripts/check-capability-coverage.mjs --sources ../ledgerful` (fetch
+   its tags first). That option checks that `engineCommit` is the commit of
+   `engineTag` and `frontendCommit` its dashboard pin, reads each `source` with `git show <engineCommit>:<path>` using an
+   argument array (no shell), and checks that `shows` is on the recorded lines,
+   or in the whole file when the source has no line anchor. It is not part of
+   the normal check.
+
+### Who decides
+
+The `owner` on each decision is the person or role accountable for it: the
+product content owner for `product` entries, the website docs lead for `guide`
+and page `reference` entries, the relevant engine CLI, MCP, daemon API or
+release owner for engine `reference` entries, and the frontend dashboard
+owner for dashboard views. `deferred` and `excluded` records stay with the
+owner who can later revisit them, and the `reviewed` record names who approved
+the decision. Nobody edits a decision on another owner's behalf merely to make
+the check pass.
+
+Promoting a new capability on a page is the owner's decision. The check only
+fails until somebody records where the capability is covered, deferred or
+excluded; it never adds a page section, a product entry or marketing copy for
+a new feature automatically.
+
+### What the check does not prove
+
+The check compares pins and finds expected text in a page section or,
+during a manual `--sources` run, in engine source lines. It leaves out menus
+marked as navigation, scripts and text marked hidden, but it does not evaluate
+stylesheets, `<datalist>`, closed `<details>` or the fallback text of media. It
+also checks that command-looking lines in code blocks name released commands,
+that they do not show a gated command or mode on a page that its decision does
+not name, and that the MCP table matches the released MCP tool names. Finding the text does not prove the
+feature works, that the surrounding explanation is accurate or complete, that
+an example command succeeds, that a link points to the right place, or that a
+screenshot or capture is current. When an available capability has the same
+command, as the languages of `verify --scope fast` do, the check cannot tell
+which one an example means. Those remain human review and the separate
+rendered, truth and evidence checks.

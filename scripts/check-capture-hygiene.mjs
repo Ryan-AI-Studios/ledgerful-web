@@ -124,6 +124,11 @@ const FORBIDDEN_PATTERNS = [
   { pattern: /kind:\s*unknown/gi, label: "legacy verification field (kind: unknown)" },
 ];
 
+const CAPABILITY_FILES = new Set([
+  join(root, "scripts", "data", "capability-decisions.json"),
+  join(root, "scripts", "data", "released-capabilities.json"),
+]);
+
 const EXHIBIT_FILES = new Set([
   join(root, "src", "components", "captured-evidence.ts"),
   join(root, "src", "app", "page.tsx"),
@@ -193,6 +198,13 @@ function checkedText(filePath, content) {
   return JSON.stringify(inventory);
 }
 
+/** Every sentence and property name in a JSON value. */
+function jsonStrings(value) {
+  if (typeof value === "string") return value.split(/(?<=[.!?]["'”’)]*)\s+/);
+  if (!value || typeof value !== "object") return [];
+  return [...(Array.isArray(value) ? [] : Object.keys(value)), ...Object.values(value).flatMap(jsonStrings)];
+}
+
 /**
  * @param {string} filePath
  * @param {string} content
@@ -206,6 +218,8 @@ function findStaleVersionHits(filePath, content) {
   // with launch-facts. Scanning the whole array forced a per-release special
   // case for every retired entry.
   let historicalText = withoutCapturedLabels(filePath, content).replace(RELEASE_HISTORY, " ");
+  /** @type {string[] | undefined} */
+  let historicalTexts;
   if (filePath === join(root, "src", "lib", "content", "launch-facts.ts")) {
     // The indexed catalog version can lag the current engine release. Exempt
     // only its quoted numeric version field; scan every other claim normally.
@@ -219,7 +233,22 @@ function findStaleVersionHits(filePath, content) {
     // binds each one to its source. Exempt that field.
     const inventory = JSON.parse(content);
     for (const group of inventory.groups) delete group.originalVersion;
-    historicalText = JSON.stringify(inventory);
+    historicalTexts = jsonStrings(inventory);
+  }
+  if (CAPABILITY_FILES.has(filePath)) {
+    // The release a snapshot was taken from, and text that must stand on a page.
+    // check-capability-coverage compares both, and this script reads the pages.
+    // No other old version may stand here, whatever the wording around it.
+    const data = JSON.parse(content);
+    if (filePath.endsWith("released-capabilities.json")) {
+      delete data.release?.engineTag;
+      delete data.release?.mcpEngineTag;
+      delete data.release?.mcpPackageVersion;
+    } else {
+      delete data.engineTag;
+      for (const decision of data.decisions) if (decision.page) delete decision.shows;
+    }
+    historicalTexts = jsonStrings(data);
   }
   if (filePath === join(root, "src", "lib", "content", "changelog.ts")) {
     const arrStart = content.indexOf("const rawEntries");
@@ -227,7 +256,10 @@ function findStaleVersionHits(filePath, content) {
     const firstClose = firstOpen === -1 ? -1 : content.indexOf("\n  },", firstOpen);
     if (firstClose !== -1) historicalText = content.slice(0, firstClose + 6);
   }
-  const scrubbed = historicalText.replace(HISTORICAL_ALLOW, " ");
+  // Each JSON sentence on its own, so one's wording cannot excuse another.
+  const scrubbed = (historicalTexts ?? [historicalText])
+    .map((text) => (CAPABILITY_FILES.has(filePath) ? text : text.replace(HISTORICAL_ALLOW, " ")))
+    .join("\n");
   // Not part of a network address such as 127.0.0.1.
   const re = /(?<![\d.])\bv?0\.\d+\.\d+\b(?!\.\d)/g;
   /** @type {string[]} */

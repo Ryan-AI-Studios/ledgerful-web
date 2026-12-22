@@ -203,6 +203,8 @@ after the page-weight check.
      `#fragment`) or `source` (an engine source path with `#L10` or
      `#L10-L20` line anchors). `product` and `guide` must use a page.
    - `deferred` needs `reason` and `reconsider`; `excluded` needs `reason`.
+   - An MCP tool that the release now marks `gated` leaves the tool table in
+     `/docs/mcp`, so move its `reference` decision on that page to `deferred`.
    - Every decision needs an `owner`, and a `reviewed` record
      `{ "by": "<name>", "date": "YYYY-MM-DD", "capability": "<label>" }` with a
      real calendar date once a reviewer has compared it with the page or source.
@@ -220,7 +222,8 @@ after the page-weight check.
    source (for example `<section className="content-band" id="available-tools">`)
    and point the decision's `page` at it. The MCP tool table in
    `/docs/mcp#available-tools` must list exactly the MCP tools of the release
-   that are not `gated`.
+   that are not `gated`. The check finds that table by its
+   `aria-label="Ledgerful MCP tools"`.
 6. Run `node --test tests/capability-coverage.test.mjs` and, after a build,
    `npm run check:capability-coverage` (or the full `check:truth`). For a
    manual refresh against an engine checkout, run

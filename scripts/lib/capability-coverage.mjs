@@ -98,6 +98,11 @@ function attributesOf(node) {
 function isHiddenElement(tagName, attributes) {
   if (SKIPPED_TAGS.has(tagName)) return true;
   if (attributes.has("hidden")) return true;
+  if (tagName === "dialog" && !attributes.has("open")) return true;
+  if (/(?:^|\s)sr-only(?:\s|$)/.test(attributes.get("class") ?? "")) return true;
+  if (/(?:^|;)\s*(?:display\s*:\s*none|visibility\s*:\s*hidden)/i.test(attributes.get("style") ?? "")) {
+    return true;
+  }
   const ariaHidden = attributes.get("aria-hidden");
   return typeof ariaHidden === "string" && ariaHidden.trim().toLowerCase() === "true";
 }
@@ -140,10 +145,13 @@ function rawVisibleText(node) {
 /**
  * Parse one HTML document and return the visible text slices the coverage
  * check needs:
- *   - sections: element id -> section text
+ *   - sections: element id -> section text (menus in <nav> do not count)
  *   - mainText: visible text of the first <main>
  *   - codeLines: trimmed, distinct lines inside visible <code>/<pre>
- *   - tablesBySection: section id -> array of tables (array of rows of cell text)
+ *   - tablesBySection: element id -> tables inside that element (array of rows of cell text)
+ *
+ * Hidden means the HTML says so: `hidden`, `aria-hidden`, a closed dialog,
+ * `sr-only` or an inline style. Other stylesheet rules are not evaluated.
  */
 export function extractPageSections(html) {
   const document = parse(String(html ?? ""));
@@ -154,14 +162,14 @@ export function extractPageSections(html) {
   const codeNodes = [];
   let mainNode = null;
 
-  function walk(node, nearestId, parent) {
+  function walk(node, ids, parent, inNav) {
     if (node.nodeName === "#text") {
-      tokens.push({ type: "text", value: node.value });
+      if (!inNav) tokens.push({ type: "text", value: node.value });
       return;
     }
     if (node.nodeName === "#comment") return;
     if (!node.tagName) {
-      for (const child of node.childNodes ?? []) walk(child, nearestId, parent);
+      for (const child of node.childNodes ?? []) walk(child, ids, parent, inNav);
       return;
     }
     const tag = node.tagName.toLowerCase();
@@ -169,7 +177,8 @@ export function extractPageSections(html) {
     if (isHiddenElement(tag, attributes)) return;
     const id = attributes.get("id");
     const ownId = typeof id === "string" && id.length > 0 ? id : null;
-    const nextNearest = ownId ?? nearestId;
+    const nextIds = ownId ? [...ids, ownId] : ids;
+    const nextInNav = inNav || tag === "nav";
     if (tag === "br") {
       tokens.push({ type: "space" });
       return;
@@ -183,19 +192,20 @@ export function extractPageSections(html) {
     parentMap.set(node, parent);
     if (tag === "main" && !mainNode) mainNode = node;
     if (tag === "code" || tag === "pre") codeNodes.push(node);
-    if (tag === "table") visibleTables.push({ node, sectionId: nextNearest });
-    for (const child of node.childNodes ?? []) walk(child, nextNearest, node);
+    if (tag === "table") visibleTables.push({ node, sectionIds: new Set(nextIds) });
+    for (const child of node.childNodes ?? []) walk(child, nextIds, node, nextInNav);
     if (BLOCK_TAGS.has(tag)) tokens.push({ type: "space" });
     info.get(node).closeIndex = tokens.length;
     tokens.push({ type: "close", tag, level, node });
   }
 
-  for (const child of document.childNodes ?? []) walk(child, null, null);
+  for (const child of document.childNodes ?? []) walk(child, [], null, false);
 
   function headingEnd(openIndex, level) {
     for (let index = openIndex + 1; index < tokens.length; index += 1) {
       const token = tokens[index];
       if (token.type === "open" && token.level > 0 && token.level <= level) return index;
+      if (token.type === "close" && token.tag === "main") return index;
     }
     return tokens.length;
   }
@@ -298,8 +308,8 @@ export function extractPageSections(html) {
   }
 
   const tablesBySection = {};
-  for (const { node, sectionId } of visibleTables) {
-    if (!sectionId) continue;
+  for (const { node, sectionIds } of visibleTables) {
+    if (sectionIds.size === 0) continue;
     const rows = [];
     function visitTable(current, inThead) {
       for (const child of current.childNodes ?? []) {
@@ -345,8 +355,10 @@ export function extractPageSections(html) {
       }
     }
     visitTable(node, false);
-    if (!tablesBySection[sectionId]) tablesBySection[sectionId] = [];
-    tablesBySection[sectionId].push(rows);
+    for (const id of sectionIds) {
+      if (!Object.hasOwn(tablesBySection, id)) tablesBySection[id] = [];
+      tablesBySection[id].push(rows);
+    }
   }
 
   return { sections, mainText, codeLines, tablesBySection };
@@ -394,12 +406,40 @@ function buildCommandIndex(capabilities) {
 }
 
 /**
+ * Split a line of shell text at `;`, `|`, `&&` and `||`, outside quotes.
+ */
+export function splitStatements(text) {
+  const statements = [];
+  let current = "";
+  let quote = null;
+  for (const character of String(text ?? "")) {
+    if (quote) {
+      if (character === quote) quote = null;
+    } else if (character === '"' || character === "'") {
+      quote = character;
+    } else if (character === ";" || character === "|" || character === "&") {
+      statements.push(current);
+      current = "";
+      continue;
+    }
+    current += character;
+  }
+  statements.push(current);
+  return statements.map((statement) => statement.trim()).filter(Boolean);
+}
+
+/** The long flags in a capability name or a promised text. */
+function longFlags(value) {
+  return new Set(String(value ?? "").match(/(?<![\w-])--[a-z][a-z0-9-]*/g) ?? []);
+}
+
+/**
  * Resolve one line of text against the released capabilities. A checked line
  * starts with `ledgerful` and exactly one space (optionally after `$ ` or
  * `PS> `). Flags alone pass; otherwise the command path is matched longest
  * first, and a nested word after a command that has subcommands must exist.
  */
-export function resolveCommand(text, capabilities, engineTag = null) {
+export function resolveCommand(text, capabilities, release = {}) {
   const line = String(text ?? "").trim();
   const stripped = line.replace(/^(?:\$ |PS> )/, "");
   if (!/^ledgerful (?!\s)/.test(stripped)) {
@@ -411,9 +451,13 @@ export function resolveCommand(text, capabilities, engineTag = null) {
   if (rest.length === 0) {
     return { line, checked: true, ok: false, matched: null, missing: null };
   }
-  // A version printout, such as `ledgerful <version> (<commit>)`, must show the released version.
+  // A version printout, such as `ledgerful <version> (<commit>)`, is output, not
+  // a command. For the current release its commit must match. An older one is a
+  // dated capture: check-capture-hygiene decides where an old version may stand.
   if (/^v?\d+\.\d+\.\d+$/.test(rest[0])) {
-    const ok = engineTag !== null && rest[0].replace(/^v/, "") === String(engineTag).replace(/^v/, "");
+    const current = rest[0].replace(/^v/, "") === String(release.engineTag ?? "").replace(/^v/, "");
+    const commit = /^\(([0-9a-f]+)\)$/.exec(rest[1] ?? "")?.[1];
+    const ok = !current || !commit || String(release.engineCommit ?? "").startsWith(commit);
     return { line, checked: true, ok, matched: ok ? "ledgerful" : null, missing: null };
   }
   if (rest[0].startsWith("-")) {
@@ -526,9 +570,18 @@ export function checkCapabilityCoverage({
   } else {
     for (const pin of site.actionPins) failIfPin(release.actionCommit, pin);
   }
+  for (const key of ["engineCommit", "frontendCommit", "actionCommit"]) {
+    if (!/^[0-9a-f]{40}$/.test(String(release[key] ?? ""))) {
+      fail(`capability snapshot: ${key} must be a full commit.`);
+    }
+  }
   if (site.capturedReleaseTag === release.engineTag) {
     failIfPin(release.engineCommit, site.engineCommit);
     failIfPin(release.frontendCommit, site.frontendCommit);
+  } else if (nonEmptyString(site.engineCommit) && release.engineCommit === site.engineCommit) {
+    fail(
+      `capability snapshot is for ${release.engineTag}, but its engineCommit is the one of ${site.capturedReleaseTag}. Take the commits from the new release.`,
+    );
   }
 
   function failIfPin(snapshotValue, siteValue) {
@@ -655,6 +708,12 @@ export function checkCapabilityCoverage({
       if (status === "gated") fail(`${id}: is gated in the release and cannot be promoted.`);
     }
     if (!COVERING_DECISIONS.has(kind) || !nonEmptyString(decision.page)) continue;
+    if (capability?.interface === "cli-mode" && nonEmptyString(decision.shows)) {
+      const shown = longFlags(decision.shows);
+      for (const flag of longFlags(capability.name)) {
+        if (!shown.has(flag)) fail(`${id}: shows does not name ${flag}, which the release uses.`);
+      }
+    }
 
     const pageKey = decision.page;
     const { route, fragment } = splitPage(pageKey);
@@ -684,8 +743,8 @@ export function checkCapabilityCoverage({
 
   // Claims on the site: code/pre lines that look like ledgerful commands.
   for (const [route, data] of pageData) {
-    for (const line of data.codeLines) {
-      const resolved = resolveCommand(line, capabilities, release.engineTag ?? null);
+    for (const line of data.codeLines.flatMap(splitStatements)) {
+      const resolved = resolveCommand(line, capabilities, release);
       if (resolved.checked && !resolved.ok) {
         fail(`${route}: shows "${resolved.line}", which the release does not have.`);
       }
@@ -735,6 +794,9 @@ export function checkCapabilityCoverage({
         fail(
           `product entry ${entryId}: ${capabilityId} is not covered by a product, guide or reference decision.`,
         );
+      }
+      if (capabilityById.get(capabilityId)?.status === "gated") {
+        fail(`product entry ${entryId}: ${capabilityId} is gated in the release and cannot be promoted.`);
       }
     }
   }

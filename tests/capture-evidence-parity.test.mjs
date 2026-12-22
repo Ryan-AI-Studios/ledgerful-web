@@ -649,6 +649,10 @@ test("later releases pass both gates with a compatibility review and no relabell
       undo = await edit(file, (text) => JSON.stringify({ ...JSON.parse(text), note: `Install ${captured} today` }));
       assert.match(output(runCaptureGates(dir)).hygiene, /^1\n/, file);
       await undo();
+      // The same field name anywhere else is not.
+      undo = await edit(file, (text) => JSON.stringify({ ...JSON.parse(text), nested: { engineTag: captured } }));
+      assert.match(output(runCaptureGates(dir)).hygiene, /^1\n/, file);
+      await undo();
     }
     // So does a second version inside any label that names the capture.
     const captions = searchCaptures.map((capture) => capture.caption);

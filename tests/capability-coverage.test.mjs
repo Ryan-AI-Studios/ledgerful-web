@@ -126,7 +126,7 @@ function baseFixture() {
 }
 
 function run(fixture, overrides = {}) {
-  return checkCapabilityCoverage({ ...clone(fixture), ...overrides });
+  return checkCapabilityCoverage({ ...fixture, ...overrides });
 }
 
 test("base fixture passes", () => {
@@ -137,6 +137,7 @@ test("pins: changed engine tag, MCP version, MCP engine tag, decisions tag, acti
   const engine = baseFixture();
   engine.released.release.engineTag = "v1.0.1";
   assert.deepEqual(run(engine), [
+    "capability snapshot is for v1.0.1, but its engineCommit is the one of v1.0.0. Take the commits from the new release.",
     "capability snapshot is for v1.0.1, but the site says v1.0.0. Compare the release and refresh both files.",
   ]);
 
@@ -181,6 +182,69 @@ test("pins: changed engine tag, MCP version, MCP engine tag, decisions tag, acti
   olderCapture.facts.engineCommit = "1".repeat(40);
   olderCapture.facts.frontendCommit = "2".repeat(40);
   assert.deepEqual(run(olderCapture), []);
+
+  // New tags with the commits of the release before.
+  const oldCommits = baseFixture();
+  oldCommits.facts.capturedReleaseTag = "v0.9.0";
+  assert.deepEqual(run(oldCommits), [
+    "capability snapshot is for v1.0.0, but its engineCommit is the one of v0.9.0. Take the commits from the new release.",
+  ]);
+  const noFrontend = clone(olderCapture);
+  delete noFrontend.released.release.frontendCommit;
+  assert.deepEqual(run(noFrontend), ["capability snapshot: frontendCommit must be a full commit."]);
+});
+
+test("a promised mode must name the flags the release uses", () => {
+  const fixture = baseFixture();
+  fixture.released.capabilities.unshift({
+    id: "cli-mode.search.regex",
+    interface: "cli-mode",
+    name: "ledgerful search --regex",
+    status: "available",
+  });
+  fixture.decisions.decisions.unshift({
+    id: "cli-mode.search.regex",
+    decision: "guide",
+    owner: "website docs lead",
+    reviewed: { ...REVIEWED },
+    page: "/docs/cli",
+    shows: "ledgerful search --regex",
+  });
+  fixture.pages["/docs/cli"] = fixture.pages["/docs/cli"].replace(
+    "</p></main>",
+    "</p><pre><code>ledgerful search --regex x</code></pre></main>",
+  );
+  assert.deepEqual(run(fixture), []);
+  fixture.released.capabilities[0].name = "ledgerful search --regexp";
+  assert.deepEqual(run(fixture), [
+    "cli-mode.search.regex: shows does not name --regexp, which the release uses.",
+  ]);
+});
+
+test("menus, closed dialogs and hidden text do not keep a promise", () => {
+  const promise = (html) => {
+    const fixture = baseFixture();
+    const decision = fixture.decisions.decisions.find((entry) => entry.id === "cli.scan");
+    decision.page = "/docs/cli#last";
+    decision.shows = "Scan your changes";
+    fixture.pages["/docs/cli"] = fixture.pages["/docs/cli"].replace("</main></body>", `${html}</body>`);
+    return run(fixture);
+  };
+  const missing = ['cli.scan: "Scan your changes" is not in /docs/cli#last.'];
+  assert.deepEqual(promise('<h2 id="last">Last</h2><p>Scan your changes</p></main>'), []);
+  for (const html of [
+    '<h2 id="last">Last</h2></main><p>Scan your changes</p>',
+    '<section id="last"><nav>Scan your changes</nav></section></main>',
+    '<section id="last"><dialog>Scan your changes</dialog></section></main>',
+    '<section id="last"><span class="sr-only">Scan your changes</span></section></main>',
+    '<section id="last"><p style="display: none">Scan your changes</p></section></main>',
+  ]) {
+    assert.deepEqual(promise(html), missing, html);
+  }
+  assert.deepEqual(
+    promise('<section id="last"><dialog open>Scan your changes</dialog></section></main>'),
+    [],
+  );
 });
 
 test("unreviewed: null, empty by, missing by and impossible dates fail", () => {
@@ -483,6 +547,7 @@ test("beta needs the word Beta in visible main text; gated cannot be product or 
   gated.released.capabilities.find((capability) => capability.id === "cli.scan").status = "gated";
   assert.deepEqual(run(gated), [
     "cli.scan: is gated in the release and cannot be promoted.",
+    "product entry scan-changes: cli.scan is gated in the release and cannot be promoted.",
   ]);
 
   const gatedProduct = baseFixture();
@@ -491,6 +556,7 @@ test("beta needs the word Beta in visible main text; gated cannot be product or 
   gatedProduct.decisions.decisions.find((entry) => entry.id === "cli.scan").decision = "product";
   assert.deepEqual(run(gatedProduct), [
     "cli.scan: is gated in the release and cannot be promoted.",
+    "product entry scan-changes: cli.scan is gated in the release and cannot be promoted.",
   ]);
 
   const gatedDeferred = baseFixture();
@@ -504,6 +570,14 @@ test("beta needs the word Beta in visible main text; gated cannot be product or 
   deferred.reconsider = "When the flag is removed.";
   gatedDeferred.productEntries = [];
   assert.deepEqual(run(gatedDeferred), []);
+
+  const gatedReference = baseFixture();
+  gatedReference.released.capabilities.find((capability) => capability.id === "cli.scan").status =
+    "gated";
+  gatedReference.decisions.decisions.find((entry) => entry.id === "cli.scan").decision = "reference";
+  assert.deepEqual(run(gatedReference), [
+    "product entry scan-changes: cli.scan is gated in the release and cannot be promoted.",
+  ]);
 });
 
 test("aliases: valid in claims, never a capability, unique and not equal to a capability name", () => {
@@ -568,6 +642,27 @@ test("claims: flags pass, nested words after subcommand parents must exist, unkn
   assert.deepEqual(run(unknown), [
     '/docs/cli: shows "ledgerful frobnicate", which the release does not have.',
     '/docs/cli: shows "ledgerful ledger frobnicate", which the release does not have.',
+  ]);
+
+  const renamedAlias = baseFixture();
+  renamedAlias.pages["/docs/cli"] = renamedAlias.pages["/docs/cli"].replace(
+    "</p></main>",
+    "</p><pre><code>ledgerful ledger list</code></pre></main>",
+  );
+  renamedAlias.released.capabilities.find((entry) => entry.id === "cli.ledger.status").aliases = [
+    "ledgerful ledger ls",
+  ];
+  assert.deepEqual(run(renamedAlias), [
+    '/docs/cli: shows "ledgerful ledger list", which the release does not have.',
+  ]);
+
+  const chained = baseFixture();
+  chained.pages["/docs/cli"] = chained.pages["/docs/cli"].replace(
+    "</p></main>",
+    '</p><pre><code>PS&gt; ledgerful scan; ledgerful search "a; ledgerful b"\nledgerful scan &amp;&amp; ledgerful nope</code></pre></main>',
+  );
+  assert.deepEqual(run(chained), [
+    '/docs/cli: shows "ledgerful nope", which the release does not have.',
   ]);
 
   const renamed = baseFixture();
@@ -636,6 +731,13 @@ test("MCP table: removed tool, added unknown tool and missing table", () => {
   missingTable.pages["/docs/mcp"] =
     "<html><body><main><p>scan</p></main></body></html>";
   assert.deepEqual(run(missingTable), ["/docs/mcp: available tools table is missing."]);
+
+  // An id on the table or on its wrapper leaves it in the section.
+  const withIds = baseFixture();
+  withIds.pages["/docs/mcp"] = withIds.pages["/docs/mcp"]
+    .replace("<table>", '<div id="wrapper"><table id="mcp-tools">')
+    .replace("</table>", "</table></div>");
+  assert.deepEqual(run(withIds), []);
 });
 
 test("product entries need a product, guide or reference decision", () => {
@@ -668,6 +770,8 @@ test("--sources helper reads git show with an argument array and checks the reco
   const calls = [];
   const execFile = (file, args, options) => {
     calls.push({ file, args, options });
+    if (args[0] === "rev-parse") return `${SHA.engine}\n`;
+    if (args[1].endsWith("frontend-pin.sha")) return `${SHA.frontend}\n`;
     if (args[1].endsWith("README.md")) {
       return ["ledgerful ledger", "second line", "third line", "ledgerful ledger status", "line five"].join("\n");
     }
@@ -680,7 +784,8 @@ test("--sources helper reads git show with an argument array and checks the reco
     execFile,
   });
   assert.deepEqual(failures, []);
-  assert.deepEqual(calls[0], {
+  assert.deepEqual(calls[0].args, ["rev-parse", "--verify", "v1.0.0^{commit}"]);
+  assert.deepEqual(calls[2], {
     file: "git",
     args: ["show", `${SHA.engine}:README.md`],
     options: {
@@ -690,6 +795,17 @@ test("--sources helper reads git show with an argument array and checks the reco
       stdio: ["ignore", "pipe", "pipe"],
     },
   });
+
+  const stalePins = clone(fixture.released);
+  stalePins.release.engineCommit = "1".repeat(40);
+  stalePins.release.frontendCommit = "2".repeat(40);
+  assert.deepEqual(
+    verifyDecisionSources({ released: stalePins, decisions: { decisions: [] }, sourcesRoot: "/engine", execFile }),
+    [
+      "engineCommit is not the commit of v1.0.0 in the engine checkout.",
+      "frontendCommit is not the dashboard pin of v1.0.0.",
+    ],
+  );
 
   const wrongLine = clone(fixture.decisions);
   wrongLine.decisions.find((entry) => entry.id === "cli.ledger.status").source = "README.md#L2";
@@ -741,17 +857,13 @@ test("approved exclusion, two identical runs and no input mutation", () => {
   assert.deepEqual(firstFailure, [...firstFailure].sort());
 });
 
-test("real data files pass with reviewed filled in and pages built from their own shows text", async () => {
+test("real data files are consistent, now and after the next release, with pages built from their own shows text", async () => {
   const released = JSON.parse(
     await readFile(path.join(root, "scripts/data/released-capabilities.json"), "utf8"),
   );
   const decisions = JSON.parse(
     await readFile(path.join(root, "scripts/data/capability-decisions.json"), "utf8"),
   );
-  const reviewedDecisions = clone(decisions);
-  for (const decision of reviewedDecisions.decisions) {
-    decision.reviewed = { by: "Test reviewer", date: "2026-12-21" };
-  }
   const facts = await loadSiteFacts(root);
   const productEntries = await loadProductEntries(root);
 
@@ -762,7 +874,7 @@ test("real data files pass with reviewed filled in and pages built from their ow
       .replaceAll(">", "&gt;");
   const pageShows = new Map();
   const fragmentShows = new Map();
-  for (const decision of reviewedDecisions.decisions) {
+  for (const decision of decisions.decisions) {
     if (typeof decision.page !== "string" || typeof decision.shows !== "string") continue;
     const [route, fragment] = decision.page.split("#");
     if (fragment) {
@@ -776,29 +888,49 @@ test("real data files pass with reviewed filled in and pages built from their ow
     }
   }
   const pages = {};
+  const mcpTools = released.capabilities
+    .filter((capability) => capability.interface === "mcp")
+    .map((capability) => capability.name);
+  if (!fragmentShows.has("/docs/mcp")) fragmentShows.set("/docs/mcp", new Map());
+  const mcpSections = fragmentShows.get("/docs/mcp");
+  if (!mcpSections.has("available-tools")) mcpSections.set("available-tools", []);
   const routes = new Set([...pageShows.keys(), ...fragmentShows.keys()]);
   for (const route of routes) {
     const parts = (pageShows.get(route) ?? []).map((shows) => `<p>${escapeHtml(shows)}</p>`);
     for (const [fragment, showsList] of fragmentShows.get(route) ?? []) {
       const paragraphs = showsList.map((shows) => `<p>${escapeHtml(shows)}</p>`).join("");
-      parts.push(`<section id="${fragment}"><h2>${fragment}</h2>${paragraphs}</section>`);
+      const table = route === "/docs/mcp" && fragment === "available-tools" ? mcpTable(mcpTools) : "";
+      parts.push(`<section id="${fragment}"><h2>${fragment}</h2>${paragraphs}${table}</section>`);
     }
-    pages[route] = `<html><body><main>${parts.join("")}</main></body></html>`;
+    pages[route] = `<html><body><main><p>Beta</p>${parts.join("")}</main></body></html>`;
   }
-  const mcpTools = released.capabilities
-    .filter((capability) => capability.interface === "mcp")
-    .map((capability) => capability.name);
-  pages["/docs/mcp"] = `<html><body><main>${(pageShows.get("/docs/mcp") ?? []).map((shows) => `<p>${escapeHtml(shows)}</p>`).join("")}<section id="available-tools"><h2>Available tools</h2>${mcpTable(mcpTools)}</section></main></body></html>`;
-  pages["/docs/sync"] = `<html><body><main><p>Beta</p>${(pageShows.get("/docs/sync") ?? []).map((shows) => `<p>${escapeHtml(shows)}</p>`).join("")}${[...(fragmentShows.get("/docs/sync") ?? new Map())].map(([fragment, showsList]) => `<section id="${fragment}"><h2>${fragment}</h2>${showsList.map((shows) => `<p>${escapeHtml(shows)}</p>`).join("")}</section>`).join("")}</main></body></html>`;
-
   const failures = checkCapabilityCoverage({
     released,
-    decisions: reviewedDecisions,
+    decisions,
     facts,
     pages,
     productEntries,
   });
   assert.deepEqual(failures, []);
+
+  // The next release, by the documented steps: the dated printout stays.
+  const captured = facts.capturedReleaseTag;
+  const next = "v99.0.0";
+  const later = {
+    released: {
+      ...released,
+      release: { ...released.release, engineTag: next, engineCommit: "1".repeat(40) },
+    },
+    decisions: { ...decisions, engineTag: next },
+    facts: { ...facts, engineTag: next },
+    pages: {
+      ...pages,
+      "/install": `<main><pre><code>ledgerful ${captured.slice(1)} (${facts.engineCommit.slice(0, 12)})</code></pre>${pages["/install"] ?? ""}</main>`,
+    },
+    productEntries,
+  };
+  assert.deepEqual(checkCapabilityCoverage(later), []);
+  assert.ok(checkCapabilityCoverage({ ...later, released }).length > 0);
 
   const withNullReview = clone(decisions);
   for (const decision of withNullReview.decisions) decision.reviewed = null;
@@ -813,9 +945,9 @@ test("real data files pass with reviewed filled in and pages built from their ow
   assert.ok(unreviewed.every((message) => message.endsWith(": decision is not reviewed.")));
 });
 
-test("a version printout passes only for the released version", () => {
-  const capabilities = [{ id: "cli.scan", interface: "cli", name: "ledgerful scan", status: "available" }];
-  assert.equal(resolveCommand("ledgerful 0.2.25 (f9ae8007a756)", capabilities, "v0.2.25").ok, true);
-  assert.equal(resolveCommand("ledgerful 0.2.24 (f03a71ad8c9a)", capabilities, "v0.2.25").ok, false);
-  assert.equal(resolveCommand("ledgerful 0.2.25", capabilities).ok, false);
+test("a version printout of the current release must show its commit; an older one is a dated capture", () => {
+  const release = { engineTag: "v0.2.25", engineCommit: `f9ae8007a756${"0".repeat(28)}` };
+  assert.equal(resolveCommand("ledgerful 0.2.25 (f9ae8007a756)", [], release).ok, true);
+  assert.equal(resolveCommand("ledgerful 0.2.25 (f03a71ad8c9a)", [], release).ok, false);
+  assert.equal(resolveCommand("ledgerful 0.2.24 (f03a71ad8c9a)", [], release).ok, true);
 });

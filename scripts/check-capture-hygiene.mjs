@@ -229,7 +229,14 @@ function findStaleVersionHits(filePath, content) {
   if (CAPABILITY_FILES.has(filePath)) {
     // The release a snapshot was taken from. check-capability-coverage fails
     // until it is the current one, so exempt only these fields.
-    historicalText = historicalText.replace(/("(?:engineTag|mcpEngineTag)"\s*:\s*)"v\d+\.\d+\.\d+"/g, '$1""');
+    const data = JSON.parse(content);
+    if (filePath.endsWith("released-capabilities.json")) {
+      delete data.release?.engineTag;
+      delete data.release?.mcpEngineTag;
+    } else {
+      delete data.engineTag;
+    }
+    historicalText = JSON.stringify(data);
   }
   if (filePath === join(root, "src", "lib", "content", "changelog.ts")) {
     const arrStart = content.indexOf("const rawEntries");

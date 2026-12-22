@@ -185,7 +185,8 @@ after the page-weight check.
    pin in `src/lib/content/docs-pages.ts` and the GitHub Action guide. These
    must agree with `launch-facts.ts`, `public/evidence/invoice-capture.json`
    (when that capture is for the same release; an older capture is history)
-   and the Action guide pin.
+   and the Action guide pin. With an older capture, the check refuses that
+   capture's engine commit, and step 6 compares both commits with the tag.
 2. Replace the `capabilities` list from the released engine surfaces (CLI and
    CLI modes, dashboard routes and API, MCP tools and integrations). Keep ids
    unique and sorted, keep statuses to `available`, `beta` or `gated`, and keep
@@ -206,9 +207,11 @@ after the page-weight check.
      `{ "by": "<name>", "date": "YYYY-MM-DD" }` with a real calendar date once
      a reviewer has compared it with the page or source. Name the reviewer as
      it is, including an AI agent. Unreviewed decisions fail the check.
+   - A CLI mode with a page decision needs its flags in `shows`, so a renamed
+     flag cannot keep its old example.
    - `beta` capabilities with a page decision need the word "Beta" in that
      page's visible main text. `gated` capabilities cannot be `product` or
-     `guide`.
+     `guide`, and no product entry may name one.
 5. If a page gained a new heading anchor, keep the section id in the page
    source (for example `<section className="content-band" id="available-tools">`)
    and point the decision's `page` at it. The MCP tool table in
@@ -216,9 +219,10 @@ after the page-weight check.
 6. Run `node --test tests/capability-coverage.test.mjs` and, after a build,
    `npm run check:capability-coverage` (or the full `check:truth`). For a
    manual refresh against an engine checkout, run
-   `node scripts/check-capability-coverage.mjs --sources ../ledgerful`. That
-   option reads each `source` with `git show <engineCommit>:<path>` using an
-   argument array (no shell) and checks that `shows` is on the recorded lines,
+   `node scripts/check-capability-coverage.mjs --sources ../ledgerful` (fetch
+   its tags first). That option checks that `engineCommit` is the commit of
+   `engineTag` and `frontendCommit` its dashboard pin, reads each `source` with `git show <engineCommit>:<path>` using an
+   argument array (no shell), and checks that `shows` is on the recorded lines,
    or in the whole file when the source has no line anchor. It is not part of
    the normal check.
 

@@ -177,7 +177,26 @@ export function verifyDecisionSources({
   execFile = execFileSync,
 }) {
   const failures = [];
-  const engineCommit = released?.release?.engineCommit;
+  const { engineTag, engineCommit, frontendCommit } = released?.release ?? {};
+  const options = {
+    cwd: sourcesRoot,
+    encoding: "utf8",
+    maxBuffer: 64 * 1024 * 1024,
+    stdio: ["ignore", "pipe", "pipe"],
+  };
+  const readPin = (args) => {
+    try {
+      return String(execFile("git", args, options)).trim();
+    } catch {
+      return null;
+    }
+  };
+  if (readPin(["rev-parse", "--verify", `${engineTag}^{commit}`]) !== engineCommit) {
+    failures.push(`engineCommit is not the commit of ${engineTag} in the engine checkout.`);
+  }
+  if (readPin(["show", `${engineCommit}:.github/frontend-pin.sha`]) !== frontendCommit) {
+    failures.push(`frontendCommit is not the dashboard pin of ${engineTag}.`);
+  }
   for (const decision of decisions?.decisions ?? []) {
     if (!decision || typeof decision.source !== "string" || decision.source.trim() === "") {
       continue;
@@ -196,12 +215,7 @@ export function verifyDecisionSources({
     }
     let output;
     try {
-      output = execFile("git", ["show", `${engineCommit}:${sourcePath}`], {
-        cwd: sourcesRoot,
-        encoding: "utf8",
-        maxBuffer: 64 * 1024 * 1024,
-        stdio: ["ignore", "pipe", "pipe"],
-      });
+      output = execFile("git", ["show", `${engineCommit}:${sourcePath}`], options);
     } catch {
       failures.push(`${id}: could not read ${decision.source} from the engine checkout.`);
       continue;

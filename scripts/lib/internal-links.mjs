@@ -74,11 +74,40 @@ function excludedRouteSet(excludedRoutes) {
   );
 }
 
-/** The sitemap as a crawler reads it: without comments, CDATA unwrapped. */
+/** The sitemap without comments, which a crawler does not read. */
 export function effectiveSitemapXml(xml) {
-  return String(xml ?? "")
-    .replace(/<!--[\s\S]*?-->/g, "")
-    .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1");
+  return String(xml ?? "").replace(/<!--[\s\S]*?-->/g, "");
+}
+
+const SITEMAP_DOCUMENT =
+  /^\s*(?:<\?xml[^<>]*\?>\s*)?<urlset\s+xmlns="http:\/\/www\.sitemaps\.org\/schemas\/sitemap\/0\.9"\s*>([\s\S]*)<\/urlset>\s*$/;
+const SITEMAP_LOC = /<loc>\s*(?:<!\[CDATA\[([^<]*?)\]\]>|([^<]*?))\s*<\/loc>/g;
+
+/**
+ * Reads only the plain form this site writes: a urlset of url elements, each
+ * with one loc and optionally changefreq and priority. Any other markup is an
+ * error, because a crawler could read it differently from this check.
+ */
+function sitemapLocations(body) {
+  const content = body.match(SITEMAP_DOCUMENT)?.[1];
+  if (content === undefined) return { locations: [], errors: ["Sitemap is not a plain sitemap urlset."] };
+  const locations = [];
+  const errors = [];
+  const unexpected = (text) => {
+    if (text.trim()) errors.push(`Sitemap has unexpected content: ${text.trim().slice(0, 80)}`);
+  };
+  const outside = content.replace(/<url>([\s\S]*?)<\/url>/g, (_entry, inner) => {
+    const found = [...inner.matchAll(SITEMAP_LOC)];
+    if (found.length !== 1) errors.push(`Sitemap entry has ${found.length} locations, expected 1.`);
+    // Inside CDATA an ampersand is a plain character, so nothing is decoded.
+    for (const [, cdata, text] of found) locations.push(cdata?.trim() ?? decodeXml(text));
+    unexpected(
+      inner.replace(SITEMAP_LOC, "").replace(/<(changefreq|priority)>[^<]*<\/\1>/g, ""),
+    );
+    return "";
+  });
+  unexpected(outside);
+  return { locations, errors };
 }
 
 /** The same path on the candidate server. Assigning the path keeps `//host` a path, never a host. */
@@ -103,15 +132,15 @@ export function parseSitemapLocations(xml, options = {}) {
   if (/<sitemapindex\b/i.test(body)) {
     errors.push("Sitemap is a sitemap index, not a urlset.");
   }
-  const matches = [...body.matchAll(/<loc(?:\s[^>]*)?>\s*([\s\S]*?)\s*<\/loc>/gi)];
-  if (matches.length === 0) errors.push("Sitemap contains no <loc> entries.");
-  if (/<lastmod[\s>]/i.test(body)) {
+  const { locations, errors: structureErrors } = sitemapLocations(body);
+  errors.push(...structureErrors);
+  if (locations.length === 0) errors.push("Sitemap contains no <loc> entries.");
+  if (/<(?:[\w.-]+:)?lastmod[\s/>]/i.test(body)) {
     errors.push(
       "sitemap must not include <lastmod> (intentionally omitted — wrong dates are worse than none)",
     );
   }
-  for (const match of matches) {
-    const loc = decodeXml(match[1].trim());
+  for (const loc of locations) {
     let url;
     try {
       url = new URL(loc);
@@ -331,7 +360,8 @@ export function createReferenceResolver({ baseUrl, firstPartyOrigins = [] }) {
       return internal(onOrigin(url, candidateOrigin), raw);
     }
     const sourcePath = sourceRoute.startsWith("/") ? sourceRoute : `/${sourceRoute}`;
-    const sourceUrl = new URL(sourcePath, candidateOrigin);
+    // Joined as text: a path that starts with "//" must stay a path.
+    const sourceUrl = new URL(`${candidateOrigin}${sourcePath}`);
     let resolved;
     try {
       resolved = new URL(raw, sourceUrl);
@@ -436,14 +466,14 @@ export async function runInternalLinkAudit(options = {}) {
     if (message) failures.push(message);
   };
 
-  const enqueuePage = (route) => {
-    const normalized = normalizeRoute(route);
-    if (enqueued.has(normalized)) return;
+  // A page is its exact address. "/x?view=full" can hold other links than "/x".
+  const enqueuePage = (page) => {
+    if (enqueued.has(page)) return;
     if (enqueued.size >= limits.maxPages) {
       throw new BudgetExceededError(`Page budget of ${limits.maxPages} exceeded.`);
     }
-    enqueued.add(normalized);
-    queue.push(normalized);
+    enqueued.add(page);
+    queue.push(page);
   };
 
   const requestOnce = async (url) => {
@@ -690,7 +720,7 @@ export async function runInternalLinkAudit(options = {}) {
       isHtmlContentType(result.contentType) &&
       (ref.kind === "link" || ref.kind === "canonical")
     ) {
-      enqueuePage(finalUrl.pathname);
+      enqueuePage(`${finalUrl.pathname}${finalUrl.search}`);
     }
   };
 
@@ -699,15 +729,15 @@ export async function runInternalLinkAudit(options = {}) {
 
     while (queue.length > 0) {
       const sourcePage = queue.shift();
-      const pageResult = await fetchDestination(new URL(sourcePage, origin));
-      const finalPage = normalizeRoute((pageResult.finalUrl ?? new URL(sourcePage, origin)).pathname);
+      const pageResult = await fetchDestination(new URL(`${origin}${sourcePage}`));
+      const finalPage = `${pageResult.finalUrl.pathname}${pageResult.finalUrl.search}`;
       if (!pages.includes(finalPage)) pages.push(finalPage);
       if (pageResult.error) {
         addFailure(`Source ${sourcePage} failed (${pageResult.error}).`);
         addRecord({
           sourcePage,
           originalTarget: sourcePage,
-          resolvedDestination: candidateUrlWithHash(origin, pageResult.finalUrl ?? new URL(sourcePage, origin), ""),
+          resolvedDestination: candidateUrlWithHash(origin, pageResult.finalUrl, ""),
           httpOutcome: pageResult.status || null,
           fragmentOutcome: "not-checked",
           kind: "page",
@@ -748,7 +778,7 @@ export async function runInternalLinkAudit(options = {}) {
       const document = parsedDocumentFor(pageResult);
       documentCache.set(`${pageResult.finalUrl.pathname}${pageResult.finalUrl.search}`, document);
       for (const ref of document.references) {
-        await processReference(sourcePage, ref, pageResult.finalUrl.pathname);
+        await processReference(sourcePage, ref, finalPage);
       }
     }
 

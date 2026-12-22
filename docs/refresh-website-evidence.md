@@ -102,9 +102,12 @@ the retained digest table and `SEARCH_GUIDE_CAPTURE_VERSION` together. Never
 change the version on its own.
 
 `scripts/check-capture-hygiene.mjs` rejects any release older than the current
-one, except in the exact labels that `readCapturedLabels` in
-`scripts/lib/exhibit-currency.mjs` returns. A new page that names a captured
-version needs an entry there and a check of that version in the same module.
+one, except for the captured version in the exact labels that
+`readCapturedLabels` in `scripts/lib/exhibit-currency.mjs` returns. A new page
+that names a captured version needs an entry there and a check of that version
+in the same module. Its other exceptions are listed at the top of the script:
+wording that dates a claim, raw capture files, older changelog entries and the
+former package versions 0.1.10 and up.
 
 ## Refresh workflow
 
@@ -115,7 +118,9 @@ version needs an entry there and a check of that version in the same module.
 3. Update the inventory's `originalVersion` (or structured version fields),
    source paths and evidence references.
    When `launch-facts.ts` moves to a new release, update the
-   `distribution-facts` group in the same change.
+   `distribution-facts` group in the same change, replace or clear an older
+   `compatibilityReview`, and update the release pinned in
+   `tests/launch-truth.test.mjs`.
 4. For a newer release without recapture, add a human-reviewed
    `compatibilityReview` with the exact release, receipt digest, scope,
    reviewer and rationale.

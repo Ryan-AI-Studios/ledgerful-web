@@ -299,9 +299,10 @@ function extractOpenGraphImageAlt(source) {
   const start = source.search(/\bopenGraph:/);
   if (start < 0) return null;
   // No brace may be crossed: a computed description must not match a later one.
+  // The string must be the whole value, so nothing can be joined to it.
   const match = source
     .slice(start)
-    .match(/^openGraph:\s*\{[^{}]*?\bimages:\s*\[\s*\{[^{}]*?\balt:\s*"([^"]*)"/);
+    .match(/^openGraph:\s*\{[^{}]*?\bimages:\s*\[\s*\{[^{}]*?\balt:\s*"([^"\\]*)"\s*[,}]/);
   return match?.[1] ?? null;
 }
 
@@ -335,8 +336,9 @@ const CARD_PAGES = [
 
 /**
  * The exact source text of every label below that must keep its captured
- * release, by file. scripts/check-capture-hygiene.mjs skips these and nothing
- * else, so list a label here only if this module also checks its version.
+ * release, by file. scripts/check-capture-hygiene.mjs skips the first version
+ * in each and nothing else, so list a label here only if this module also
+ * checks its version.
  */
 export async function readCapturedLabels(root) {
   const labels = new Map();
@@ -709,10 +711,11 @@ async function validateGroupBindings(root, inventory, options = {}) {
         errors.push(`inventory: distribution-facts ${name} must be a full commit id.`);
       }
     }
-    if (!actionPage.includes(pins.actionUsagePin) || !docsSource.includes(pins.actionUsagePin)) {
+    if (!actionPage.includes(`"Ryan-AI-Studios/ledgerful-action@${pins.actionUsagePin}"`) ||
+        !docsSource.includes(`action.yml at ${pins.actionUsagePin}.`)) {
       errors.push("inventory: distribution-facts Action usage pin differs from the Action guide source.");
     }
-    if (!actionPage.includes(pins.actionGuideLinkPin)) {
+    if (!actionPage.includes(`/ledgerful-action/tree/${pins.actionGuideLinkPin}#`)) {
       errors.push("inventory: distribution-facts Action guide link pin differs from the Action guide source.");
     }
     if (!/ledgerful-version:\s*\$\{release\.tag\}/.test(actionPage)) {

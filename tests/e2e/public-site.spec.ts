@@ -1,3 +1,5 @@
+import { readFile } from "node:fs/promises";
+import path from "node:path";
 import type { ConsoleMessage, Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import AxeBuilder from "@axe-core/playwright";
@@ -197,6 +199,12 @@ for (const route of publicRoutes) {
     const response = await page.request.get(new URL(ogImageUrl.pathname, candidateOrigin).toString());
     expect(response.ok()).toBe(true);
     expect(response.headers()["content-type"]).toContain("image/png");
+    // The address can be right while the server sends another card. A deployed
+    // site may be built from another commit, so compare only the local build.
+    if (!process.env.PLAYWRIGHT_BASE_URL) {
+      const checkedIn = await readFile(path.join(process.cwd(), "public", ...expectedPath.split("/")));
+      expect((await response.body()).equals(checkedIn)).toBe(true);
+    }
   });
 }
 

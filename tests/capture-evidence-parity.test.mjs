@@ -533,7 +533,7 @@ test("loadCapturedEvidence preserves dollar replacement patterns from imported J
   }
 });
 
-test("the next release passes both gates with a compatibility review and no relabelling", async () => {
+test("later releases pass both gates with a compatibility review and no relabelling", async () => {
   const dir = await copyGateRepo();
   const edit = async (file, change) => {
     const target = path.join(dir, ...file.split("/"));
@@ -548,28 +548,32 @@ test("the next release passes both gates with a compatibility review and no rela
     proof: `${proofAssets.status}\n${proofAssets.stdout}${proofAssets.stderr}`,
   });
   try {
-    const facts = await readFile(path.join(dir, "src/lib/content/launch-facts.ts"), "utf8");
-    const current = facts.match(/localSourceVersion:\s*"([^"]+)"/)[1];
-    const next = current.replace(/\d+$/, (patch) => String(Number(patch) + 1));
-    await edit("src/lib/content/launch-facts.ts", (text) => text.replaceAll(current, next));
-    await edit("src/lib/content/changelog.ts", (text) =>
-      text.replace(
-        "const rawEntries: Omit<ChangelogEntry, \"slug\">[] = [\n",
-        (start) =>
-          `${start}  {\n    date: "2099-01-01",\n    area: "Public web",\n    title: "Launch facts refreshed for v${next}",\n    state: "completed",\n    details: "Rehearsal",\n  },\n`,
-      ),
-    );
-
-    const unreviewed = output(runCaptureGates(dir));
-    assert.match(unreviewed.hygiene, /^0\n/, unreviewed.hygiene);
-    assert.match(unreviewed.proof, /^1\n/);
-    assert.match(unreviewed.proof, /requires recapture or a compatibility review/);
-
     const receipt = await readFile(path.join(dir, "public/evidence/invoice-capture.json"));
     const captured = JSON.parse(receipt).release.tag;
-    await edit("scripts/data/web-exhibits.json", (text) => {
-      const inventory = JSON.parse(text);
-      inventory.groups.find((group) => group.id === "invoice").compatibilityReview = {
+    const setReview = (review, change = (inventory) => inventory) =>
+      edit("scripts/data/web-exhibits.json", (text) => {
+        const inventory = change(JSON.parse(text));
+        inventory.groups.find((group) => group.id === "invoice").compatibilityReview = review;
+        // Another indent on purpose, so that clearing an empty review is a change.
+        return JSON.stringify(inventory, null, review ? 2 : 1);
+      });
+    const advance = async (current, next) => {
+      await edit("src/lib/content/launch-facts.ts", (text) => text.replaceAll(current, next));
+      await edit("src/lib/content/changelog.ts", (text) =>
+        text.replace(
+          /const rawEntries: [^\n]*\[\r?\n/,
+          (start) =>
+            `${start}  {\n    date: "2099-01-01",\n    area: "Public web",\n    title: "Launch facts refreshed for v${next}",\n    state: "completed",\n    details: "Rehearsal",\n  },\n`,
+        ),
+      );
+      // A review counts for one release. The refresh guide says to replace or clear it.
+      await setReview(null);
+      const unreviewed = output(runCaptureGates(dir));
+      assert.match(unreviewed.hygiene, /^0\n/, unreviewed.hygiene);
+      assert.match(unreviewed.proof, /^1\n/);
+      assert.match(unreviewed.proof, /requires recapture or a compatibility review/);
+
+      const review = {
         decision: "compatible",
         release: `v${next}`,
         originalEvidenceDigest: createHash("sha256").update(receipt).digest("hex"),
@@ -578,16 +582,26 @@ test("the next release passes both gates with a compatibility review and no rela
         rationale: "rehearsal",
       };
       // The recorded package and catalog facts move with launch-facts.
-      inventory.groups = inventory.groups.map((group) =>
-        group.id === "distribution-facts"
-          ? JSON.parse(JSON.stringify(group).replaceAll(current, next))
-          : group,
-      );
-      return `${JSON.stringify(inventory, null, 2)}\n`;
-    });
-    const reviewed = output(runCaptureGates(dir));
-    assert.match(reviewed.hygiene, /^0\n/, reviewed.hygiene);
-    assert.match(reviewed.proof, /^0\n/, reviewed.proof);
+      await setReview(review, (inventory) => ({
+        ...inventory,
+        groups: inventory.groups.map((group) =>
+          group.id === "distribution-facts"
+            ? JSON.parse(JSON.stringify(group).replaceAll(current, next))
+            : group,
+        ),
+      }));
+      const reviewed = output(runCaptureGates(dir));
+      assert.match(reviewed.hygiene, /^0\n/, reviewed.hygiene);
+      assert.match(reviewed.proof, /^0\n/, reviewed.proof);
+    };
+    const facts = await readFile(path.join(dir, "src/lib/content/launch-facts.ts"), "utf8");
+    const current = facts.match(/localSourceVersion:\s*"([^"]+)"/)[1];
+    const [major, minor, patch] = current.split(".").map(Number);
+    const nextPatch = [major, minor, patch + 1].join(".");
+    const next = [major, minor + 1, 0].join(".");
+    // Two releases in a row, the second a new minor series.
+    await advance(current, nextPatch);
+    await advance(nextPatch, next);
 
     // Relabelling a card without a new capture still fails.
     let undo = await edit("src/app/trust/page.tsx", (text) => text.replace(captured, `v${next}`));
@@ -608,6 +622,12 @@ test("the next release passes both gates with a compatibility review and no rela
       assert.ok(hygiene.includes(path.join(...file.split("/"))), hygiene);
       await undo();
     }
+    // So does a second version inside a label that names the capture.
+    undo = await edit("src/lib/content/search.ts", (text) =>
+      text.replace(/(caption:\s*"[^"]*)"/, `$1 Latest version is ${captured}."`),
+    );
+    assert.match(output(runCaptureGates(dir)).hygiene, /^1\n/);
+    await undo();
 
     // Recapturing the search guide later: the sentence that names the release
     // with the long-line fix stays true and stays allowed.

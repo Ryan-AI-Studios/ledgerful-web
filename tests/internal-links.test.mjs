@@ -14,6 +14,7 @@ import {
 } from "../scripts/check-sitemap.mjs";
 
 const SITE_ORIGIN = "https://www.ledgerful.dev";
+const URLSET = '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">';
 const INDEXABLE_ROUTES = ["/", "/product", "/docs/dashboard", "/docs/cli", "/orphan", "/ledger"];
 const EXCLUDED_ROUTES = ["/docs/soc2-mapping"];
 const REQUIRED_PATHS = [
@@ -32,7 +33,7 @@ function document(body, head = "") {
 }
 
 function sitemapXml(origin, routes) {
-  return `<?xml version="1.0" encoding="UTF-8"?><urlset>${routes
+  return `<?xml version="1.0" encoding="UTF-8"?>${URLSET}${routes
     .map((route) => `<url><loc>${origin}${route === "/" ? "/" : route}</loc></url>`)
     .join("")}</urlset>`;
 }
@@ -418,6 +419,66 @@ test("sitemap comparison rejects the site's other addresses and ignores comments
   );
 });
 
+test("sitemap markup that a crawler could read differently fails", () => {
+  const compare = (xml) =>
+    compareSitemapRoutes({ xml, siteUrl: SITE_ORIGIN, indexableRoutes: ["/", "/docs"] }).join("\n");
+  const good = sitemapXml(SITE_ORIGIN, ["/", "/docs"]);
+  const docs = `<url><loc>${SITE_ORIGIN}/docs</loc></url>`;
+  const extra = `<url><loc>${SITE_ORIGIN}/extra</loc></url>`;
+  assert.equal(compare(good), "");
+  assert.equal(
+    compare(good.replaceAll("</loc>", "</loc>\n<changefreq>weekly</changefreq><priority>1</priority>")),
+    "",
+  );
+  const hidden = compare(good.replace(docs, `<![CDATA[${docs}]]>`));
+  assert.match(hidden, /unexpected content: <!\[CDATA\[/);
+  // Another prefix for the same namespace names the same elements.
+  const prefixed = extra
+    .replaceAll("<url>", '<sm:url xmlns:sm="http://www.sitemaps.org/schemas/sitemap/0.9">')
+    .replaceAll("</url>", "</sm:url>")
+    .replaceAll("loc>", "sm:loc>");
+  assert.match(compare(good.replace("</urlset>", `${prefixed}</urlset>`)), /unexpected content: <sm:url/);
+  for (const date of ["<lastmod/>", "<lastmod />", "<sm:lastmod>2026-12-21</sm:lastmod>"]) {
+    assert.match(compare(good.replace("</loc>", `</loc>${date}`)), /must not include <lastmod>/, date);
+  }
+  assert.match(compare(good.replace("</loc>", `</loc><loc>${SITE_ORIGIN}/extra</loc>`)), /2 locations, expected 1/);
+  assert.match(compare(good.replace(URLSET, "<urlset>")), /not a plain sitemap urlset/);
+});
+
+test("a page is checked at its exact address, with its query and trailing slash", async () => {
+  const html = (body) => ({
+    headers: { "content-type": "text/html; charset=utf-8" },
+    body: document(body),
+  });
+  const audit = async (address, plain) => {
+    const pages = {
+      "/": html(`<a href="${address}">Full</a>`),
+      [address]: html('<a href="/#missing">Broken</a><a href="#here">Here</a><i id="here"></i>'),
+      ...(plain ? { "/entry": html("No links") } : {}),
+      "/sitemap.xml": sitemapHandler(["/"]),
+    };
+    // The fixture server knows paths only, so answer by the whole address.
+    const fetchImpl = async (href) => {
+      const { pathname, search } = new URL(href);
+      const page = pages[`${pathname}${search}`];
+      if (typeof page === "function") {
+        return new Response(sitemapXml(SITE_ORIGIN, ["/"]), { headers: { "content-type": "application/xml" } });
+      }
+      return page ? new Response(page.body, { headers: page.headers }) : new Response("", { status: 404 });
+    };
+    return runInternalLinkAudit({
+      baseUrl: "http://127.0.0.1:9", siteUrl: SITE_ORIGIN, indexableRoutes: ["/"], fetchImpl,
+    });
+  };
+  for (const address of ["/entry?view=full", "/entry/"]) {
+    for (const plain of [true, false]) {
+      const report = await audit(address, plain);
+      assert.deepEqual(report.failures, [`Source ${address} links to missing fragment /#missing.`]);
+      assert.deepEqual(report.pages, ["/", address]);
+    }
+  }
+});
+
 test("a fragment named only by a redirect is checked", async () => {
   for (const [fragment, ok] of [["section", true], ["gone", false]]) {
     const routes = fixtureRoutes({
@@ -543,7 +604,7 @@ test("old addresses and non-canonical redirects fail; own protocol-relative link
 
 test("sitemap entries may not hide a fragment, a query, credentials or a bad character", () => {
   const compare = (loc) => compareSitemapRoutes({
-    xml: `<urlset><url><loc>${loc}</loc></url></urlset>`, siteUrl: SITE_ORIGIN, indexableRoutes: ["/docs"],
+    xml: `${URLSET}<url><loc>${loc}</loc></url></urlset>`, siteUrl: SITE_ORIGIN, indexableRoutes: ["/docs"],
   }).join("\n");
   assert.equal(compare(`${SITE_ORIGIN}/docs`), "");
   assert.match(compare(`${SITE_ORIGIN}/docs#`), /query or fragment/);
@@ -570,7 +631,7 @@ test("sitemap entries use the canonical path and carry no dates", () => {
   ]);
   const good = sitemapXml(SITE_ORIGIN, ["/", "/docs"]);
   assert.match(compare(good.replace("</loc>", "</loc><lastmod>2026-12-21</lastmod>")).join(), /lastmod/);
-  const commented = good.replace("<urlset>", "<urlset><!-- # <lastmod>none</lastmod> /docs/soc2-mapping -->");
+  const commented = good.replace(URLSET, `${URLSET}<!-- # <lastmod>none</lastmod> /docs/soc2-mapping -->`);
   assert.deepEqual(
     validateSitemapXml({
       sitemapXml: commented, siteUrl: SITE_ORIGIN, indexableRoutes: ["/", "/docs"], excludedRoutes: [],

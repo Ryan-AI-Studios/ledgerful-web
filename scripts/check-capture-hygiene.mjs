@@ -154,7 +154,8 @@ const violations = [];
 
 // Labels that name the release an exhibit was captured with keep that release
 // when launch-facts moves on. exhibit-currency reads and checks exactly these
-// strings, so each is skipped once here and the rest of the file is scanned.
+// strings. The first version in each is skipped once; everything else in the
+// file, and a second version in the same label, is scanned.
 let capturedLabels = new Map();
 try {
   capturedLabels = await readCapturedLabels(root);
@@ -165,7 +166,7 @@ try {
 function withoutCapturedLabels(filePath, text) {
   const file = relative(root, filePath).replaceAll("\\", "/");
   return (capturedLabels.get(file) ?? []).reduce(
-    (result, label) => result.replace(label, () => " "),
+    (result, label) => result.replace(label, () => label.replace(/\bv?\d+\.\d+\.\d+/, " ")),
     text,
   );
 }
@@ -203,34 +204,16 @@ function findStaleVersionHits(filePath, content) {
     if (firstClose !== -1) historicalText = content.slice(0, firstClose + 6);
   }
   const scrubbed = historicalText.replace(HISTORICAL_ALLOW, " ");
-  const re = /\bv?0\.\d+\.\d+\b/g;
+  // Not part of a network address such as 127.0.0.1.
+  const re = /(?<![\d.])\bv?0\.\d+\.\d+\b(?!\.\d)/g;
   /** @type {string[]} */
   const hits = [];
   let m;
-  // Engine is 0.2.x (localSourceVersion). MCP package stays on 0.1.x dual-number —
-  // do not treat every 0.1.x token as a stale engine claim.
-  const engineMajorMinor = `${currentParts[0]}.${currentParts[1]}.`;
   while ((m = re.exec(scrubbed)) !== null) {
     const token = m[0].replace(/^v/, "");
-    // Only engine-line majors matching current series (e.g. 0.2.x when current is 0.2.3).
-    // Older major/minor series in remaining text are treated as non-engine or residual
-    // after HISTORICAL_ALLOW; explicit present-tense stale minors still flag.
-    if (!token.startsWith(engineMajorMinor) && !token.startsWith("0.1.")) {
-      // other series (future-proof)
-    }
-    // Flag 0.1.x only when they look like bare present-tense engine claims
-    // (e.g. "v0.1.9 is installed") — after HISTORICAL_ALLOW scrubbing.
-    // Prefer engine series match when current is 0.2+:
-    const isEngineSeries = token.startsWith(engineMajorMinor);
-    const isLegacyEngineSeries = token.startsWith("0.1.");
-    if (!isEngineSeries && !isLegacyEngineSeries) continue;
-    // MCP 0.1.1x package numbers: skip when clearly package-shaped (>= 0.1.10)
-    // while engine has moved to 0.2.x.
-    if (isLegacyEngineSeries && currentParts[1] >= 2) {
-      const patch = Number.parseInt(token.split(".")[2] ?? "", 10);
-      // 0.1.10+ are MCP package line; 0.1.0–0.1.9 may still be bare engine claims
-      if (!Number.isNaN(patch) && patch >= 10) continue;
-    }
+    // The MCP package had its own versions, 0.1.10 and up. Every other version
+    // is read as an engine release, from any earlier series.
+    if (/^0\.1\.\d{2,}$/.test(token)) continue;
     if (isOlderThanCurrent(token)) {
       hits.push(m[0]);
     }

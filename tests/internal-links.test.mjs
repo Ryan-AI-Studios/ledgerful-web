@@ -167,7 +167,7 @@ function fixtureRoutes(overrides = {}) {
 async function withFixtureServer(routes, run) {
   const requests = [];
   const server = createServer((request, response) => {
-    const url = new URL(request.url, "http://127.0.0.1");
+    const url = new URL(`http://127.0.0.1${request.url}`);
     requests.push(`${url.pathname}${url.search}`);
     const handler = routes[url.pathname];
     if (!handler) {
@@ -439,6 +439,110 @@ test("a fragment named only by a redirect is checked", async () => {
       if (!ok) assert.deepEqual(report.failures, ["Source / links to missing fragment /orphan#gone."]);
     });
   }
+});
+
+async function auditPage(body, overrides = {}, options = {}) {
+  let report;
+  await withFixtureServer(
+    fixtureRoutes({
+      "/": { headers: { "content-type": "text/html; charset=utf-8" }, body: document(body) },
+      "/sitemap.xml": sitemapHandler(options.indexableRoutes ?? ["/"]),
+      ...overrides,
+    }),
+    async (baseUrl) => {
+      report = await runInternalLinkAudit(
+        createAuditOptions(baseUrl, [], { indexableRoutes: ["/"], requiredPaths: [], ...options }),
+      );
+    },
+  );
+  return report;
+}
+
+function redirectTo(location, status = 308) {
+  return (_request, response) => {
+    response.writeHead(status, { location });
+    response.end();
+  };
+}
+
+test("a link that a browser would send to another site fails", async () => {
+  // The path exists on the candidate, so only the host shows the mistake.
+  for (const target of ["/\\evil.example/product", "\\\\evil.example/product", "/\t/evil.example/product"]) {
+    const report = await auditPage(`<a href="${target}">Out</a>`);
+    assert.equal(report.ok, false, target);
+    assert.match(report.failures.join("\n"), /leaves the site for http:\/\/evil\.example/);
+  }
+  const doubled = await auditPage(`<a href="${SITE_ORIGIN}//evil.example/product">Doubled</a>`);
+  assert.equal(doubled.ok, false);
+  assert.match(doubled.failures.join("\n"), /HTTP 404/);
+});
+
+test("an unreadable relative link is reported and the audit goes on", async () => {
+  const report = await auditPage('<a href="\\\\[">Broken</a><a href="/missing">Missing</a>');
+  assert.match(report.failures.join("\n"), /invalid relative URL/);
+  assert.match(report.failures.join("\n"), /\/missing \(HTTP 404\)/);
+});
+
+test("an indexable route or required file that redirects fails", async () => {
+  const route = await auditPage('<a href="/product">Product</a>', { "/orphan": redirectTo("/docs/cli") }, {
+    indexableRoutes: ["/", "/orphan"],
+  });
+  assert.deepEqual(route.failures, ["Indexable route /orphan redirects to /docs/cli."]);
+  const file = await auditPage("Home", { "/ledger/entries.ndjson": redirectTo("/product") }, {
+    requiredPaths: ["/ledger/entries.ndjson"],
+  });
+  assert.deepEqual(file.failures, [
+    "Required destination /ledger/entries.ndjson redirects to /product.",
+  ]);
+});
+
+test("a route alias must redirect once, to its exact destination", async () => {
+  const chained = await auditPage("Home", { "/editions": redirectTo("/product") });
+  assert.deepEqual(chained.failures, ["Route alias /pricing redirects 2 times, expected once."]);
+  const slash = await auditPage("Home", { "/pricing": redirectTo("/editions/", 301) });
+  assert.deepEqual(slash.failures, ["Route alias /pricing redirected to /editions/, expected /editions."]);
+});
+
+test("a redirect loop stops at the limit", async () => {
+  const report = await auditPage('<a href="/loop-a">Loop</a>', {
+    "/loop-a": redirectTo("/loop-b"),
+    "/loop-b": redirectTo("/loop-a"),
+  });
+  assert.equal(report.failures.length, 1);
+  assert.match(report.failures[0], /more than 5 redirects/);
+});
+
+test("#top needs no element, and an id inside a template does not count", async () => {
+  assert.deepEqual((await auditPage('<a href="#top">Top</a>')).failures, []);
+  const inert = await auditPage('<a href="#later">Later</a><template><p id="later"></p></template>');
+  assert.deepEqual(inert.failures, ["Source / links to missing fragment /#later."]);
+});
+
+test("srcset addresses may contain commas", () => {
+  const { references } = extractPageDocument(
+    '<img srcset="data:image/png;base64,AAAA 1x, /b,c.png 2x,/d.png"><img srcset="/e.png, /f.png 2x">',
+  );
+  assert.deepEqual(
+    references.map((reference) => reference.target),
+    ["data:image/png;base64,AAAA", "/b,c.png", "/d.png", "/e.png", "/f.png"],
+  );
+});
+
+test("sitemap entries use the canonical path and carry no dates", () => {
+  const compare = (xml) =>
+    compareSitemapRoutes({ xml, siteUrl: SITE_ORIGIN, indexableRoutes: ["/", "/docs"] });
+  assert.deepEqual(compare(sitemapXml(SITE_ORIGIN, ["/", "/docs/"])), [
+    `Sitemap location is not the canonical path /docs: ${SITE_ORIGIN}/docs/`,
+  ]);
+  const good = sitemapXml(SITE_ORIGIN, ["/", "/docs"]);
+  assert.match(compare(good.replace("</loc>", "</loc><lastmod>2026-12-21</lastmod>")).join(), /lastmod/);
+  const commented = good.replace("<urlset>", "<urlset><!-- # <lastmod>none</lastmod> /docs/soc2-mapping -->");
+  assert.deepEqual(
+    validateSitemapXml({
+      sitemapXml: commented, siteUrl: SITE_ORIGIN, indexableRoutes: ["/", "/docs"], excludedRoutes: [],
+    }),
+    [],
+  );
 });
 
 test("external redirects, including protocol-relative, are disabled and never requested", async () => {

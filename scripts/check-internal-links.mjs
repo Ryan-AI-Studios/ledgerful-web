@@ -102,7 +102,7 @@ export async function runRepositoryAudit({
   root = DEFAULT_ROOT,
   baseUrl = DEFAULT_BASE_URL,
   reportPath,
-  soc2Enabled = false,
+  soc2Enabled = process.env.ENABLE_SOC2_MAPPING === "true",
   ...overrides
 } = {}) {
   const config = loadSiteLinkAuditConfig(root, { soc2Enabled });
@@ -120,7 +120,7 @@ function parseArgs(argv) {
     root: DEFAULT_ROOT,
     baseUrl: DEFAULT_BASE_URL,
     reportPath: DEFAULT_REPORT_PATH,
-    soc2Enabled: false,
+    soc2Enabled: process.env.ENABLE_SOC2_MAPPING === "true",
   };
   for (let index = 0; index < argv.length; index += 1) {
     const arg = argv[index];

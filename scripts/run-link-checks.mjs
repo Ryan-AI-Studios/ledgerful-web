@@ -65,7 +65,7 @@ try {
         return target.origin !== origin ||
           DEFAULT_ROUTE_ALIASES.some(({ from }) => from === target.pathname);
       } catch {
-        return true;
+        return false; // Let Linkinator report a link it cannot read.
       }
     },
   });

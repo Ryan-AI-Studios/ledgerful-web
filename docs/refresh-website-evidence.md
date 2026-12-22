@@ -75,7 +75,9 @@ version without changing its capture fails with:
 
 The four social-card descriptions that name a capture version (home,
 `/editions`, `/install`, `/trust`) are checked against the actual invoice
-capture release tag; any other version token in those descriptions also fails.
+capture release tag; any other version number in those descriptions, or in the change-walkthrough
+and search-guide captions, also fails. Name another tool's version in the page
+text instead.
 The five card PNGs must match the approved source and copy from the page
 sources and capture files. Retaining an old PNG after changing its source
 fails with:

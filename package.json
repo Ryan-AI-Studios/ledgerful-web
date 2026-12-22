@@ -14,7 +14,7 @@
     "check:pricing": "npm run build && node scripts/check-pricing-truth.mjs",
     "build:links": "cross-env NEXT_PUBLIC_SITE_URL=http://127.0.0.1:4180 npm run build",
     "check:links": "npm run build:links && npm run check:links:run",
-    "check:links:run": "start-server-and-test start:links http://127.0.0.1:4180 \"node scripts/run-link-checks.mjs\"",
+    "check:links:run": "cross-env NEXT_PUBLIC_SITE_URL=http://127.0.0.1:4180 start-server-and-test start:links http://127.0.0.1:4180 \"node scripts/run-link-checks.mjs\"",
     "check:internal-links": "node scripts/check-internal-links.mjs",
     "check:trust": "npm run build && node scripts/check-trust-truth.mjs",
     "check:docs": "npm run build && node scripts/check-docs-truth.mjs",

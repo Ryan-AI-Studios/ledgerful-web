@@ -32,9 +32,9 @@ async function readSocialCardState(directory) {
   const ogProvenance = JSON.parse(
     await readFile(path.join(directory, "public/evidence/invoice-og.json"), "utf8"),
   );
-  const expectedCards = ogProvenance.cards.map((card) =>
-    Object.fromEntries(Object.entries(card).filter(([key]) => key !== "sha256")),
-  );
+  // From the page sources, never from the provenance record being checked.
+  const { readInvoiceCardContent } = await import("../scripts/lib/invoice-proof-cards.mjs");
+  const expectedCards = (await readInvoiceCardContent(directory, receipt)).cards;
   return { receipt, ogProvenance, expectedCards };
 }
 
@@ -224,7 +224,7 @@ test("a valid compatibility decision passes for the exact new release with origi
       capturedTag: "v0.2.26",
       originalEvidenceDigest: digest,
     }),
-    [],
+    ["invoice: v0.2.26 is the captured release; remove the old compatibility review."],
   );
   // A later release triggers another review.
   assert.deepEqual(
@@ -336,14 +336,74 @@ test("retaining an old OG PNG after changing its source fails as stale", async (
   }
 });
 
-test("a modified raw transcript still fails the existing pinned digest", async () => {
-  const bytes = await readFile(path.join(root, "public/evidence/scan-impact.txt"));
-  const table = await readFile(path.join(root, "scripts/lib/capture-evidence.mjs"), "utf8");
-  const pinned = table.match(/"scan-impact\.txt":\s*"([0-9a-f]{64})"/)?.[1];
-  assert.ok(pinned, "RAW_FILE_DIGESTS scan-impact.txt pin not found");
-  assert.equal(sha256(bytes), pinned);
-  const tampered = Buffer.concat([bytes, Buffer.from("\ntampered\n")]);
-  assert.notEqual(sha256(tampered), pinned);
+test("a computed or missing social-card description fails instead of matching a later one", async () => {
+  for (const alt of ["`Ledgerful ${release.tag}`", "'Ledgerful v0.2.25'", "description"]) {
+    await withInvoiceDisplayFixture(async (dir) => {
+      const file = path.join(dir, "src/app/trust/page.tsx");
+      const source = await readFile(file, "utf8");
+      const start = source.indexOf("openGraph:");
+      const changed = source.slice(0, start) +
+        source.slice(start).replace(/alt:\s*"[^"]*"/, () => `alt: ${alt}`) +
+        '\nconst later = { images: [{ alt: "Ledgerful v0.2.25" }] };\n';
+      assert.notEqual(changed.indexOf(`alt: ${alt}`), -1);
+      await writeFile(file, changed);
+      assert.deepEqual(await verifyInvoiceDisplayedVersions(dir, { capturedTag: "v0.2.25" }), [
+        "invoice: src/app/trust/page.tsx has no openGraph image description.",
+      ]);
+    });
+  }
+});
+
+test("an empty capture list or a prerelease label fails", async () => {
+  await withInvoiceDisplayFixture(async (dir) => {
+    const file = path.join(dir, "src/lib/content/change-review.ts");
+    const source = await readFile(file, "utf8");
+    await writeFile(file, source.replace(/changeReviewCaptures\b/g, "renamedCaptures"));
+    assert.match(
+      (await verifyInvoiceDisplayedVersions(dir, { capturedTag: "v0.2.25" })).join(),
+      /changeReviewCaptures is missing or empty/,
+    );
+    await writeFile(file, source);
+    const page = path.join(dir, "src/app/trust/page.tsx");
+    await writeFile(page, (await readFile(page, "utf8")).replace("Ledgerful v0.2.25 ", "Ledgerful v0.2.25-rc.1 "));
+    assert.match(
+      (await verifyInvoiceDisplayedVersions(dir, { capturedTag: "v0.2.25" })).join(),
+      /displayed v0\.2\.25-rc\.1 differs/,
+    );
+  });
+});
+
+test("blank pins, blank dates and paths outside the checkout fail", async () => {
+  const launchModule = await loadLaunchFacts(root);
+  const errorsAfter = async (id, change, options = {}) => {
+    const inventory = await loadInventory(root);
+    change(inventory.groups.find((group) => group.id === id));
+    return (await verifyExhibitCurrency(root, { inventory, launchModule, ...options })).join("\n");
+  };
+  for (const pin of ["actionUsagePin", "actionGuideLinkPin"]) {
+    for (const value of ["", undefined]) {
+      assert.match(
+        await errorsAfter("distribution-facts", (group) => { group.facts[pin] = value; }),
+        new RegExp(`${pin} must be a full commit id`),
+      );
+    }
+  }
+  assert.match(
+    await errorsAfter("soc2-zip", (group) => { group.originalDate = ""; }),
+    /soc2-zip original version or date differs/,
+  );
+  assert.match(
+    await errorsAfter("public-ledger-sample", (group) => { delete group.generatedAt; }),
+    /generatedAt differs/,
+  );
+  assert.match(
+    await errorsAfter(
+      "invoice",
+      (group) => { group.evidence.push({ path: "tests/../../outside.json" }); },
+      { requireTestFixtures: false },
+    ),
+    /escapes the checkout/,
+  );
 });
 
 test("dated changelog, original ZIP and verified Action default are preserved", async () => {

@@ -68,6 +68,22 @@ function excludedRouteSet(excludedRoutes) {
   );
 }
 
+/** The sitemap as a crawler reads it: without comments, CDATA unwrapped. */
+export function effectiveSitemapXml(xml) {
+  return String(xml ?? "")
+    .replace(/<!--[\s\S]*?-->/g, "")
+    .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1");
+}
+
+/** The same path on the candidate server. Assigning the path keeps `//host` a path, never a host. */
+function onOrigin(url, origin) {
+  const target = new URL(origin);
+  target.pathname = url.pathname;
+  target.search = url.search;
+  target.hash = url.hash;
+  return target;
+}
+
 export function parseSitemapLocations(xml, options = {}) {
   // Search engines must see the one canonical address, so http or the bare
   // domain is wrong here even though the site owns both.
@@ -76,15 +92,18 @@ export function parseSitemapLocations(xml, options = {}) {
   const entries = [];
   const seen = new Map();
   const duplicates = [];
-  const body = String(xml ?? "")
-    .replace(/<!--[\s\S]*?-->/g, "")
-    .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1");
+  const body = effectiveSitemapXml(xml);
 
   if (/<sitemapindex\b/i.test(body)) {
     errors.push("Sitemap is a sitemap index, not a urlset.");
   }
   const matches = [...body.matchAll(/<loc(?:\s[^>]*)?>\s*([\s\S]*?)\s*<\/loc>/gi)];
   if (matches.length === 0) errors.push("Sitemap contains no <loc> entries.");
+  if (/<lastmod[\s>]/i.test(body)) {
+    errors.push(
+      "sitemap must not include <lastmod> (intentionally omitted — wrong dates are worse than none)",
+    );
+  }
   for (const match of matches) {
     const loc = decodeXml(match[1].trim());
     let url;
@@ -103,6 +122,9 @@ export function parseSitemapLocations(xml, options = {}) {
       continue;
     }
     const route = normalizeRoute(url.pathname);
+    if (url.pathname !== route) {
+      errors.push(`Sitemap location is not the canonical path ${route}: ${loc}`);
+    }
     if (seen.has(route)) {
       duplicates.push(route);
       errors.push(`Sitemap includes duplicate route ${route}.`);
@@ -150,10 +172,8 @@ function attributesOf(node) {
 }
 
 function parseSrcset(value) {
-  return String(value ?? "")
-    .split(",")
-    .map((part) => part.trim().split(/\s+/)[0])
-    .filter(Boolean);
+  // A URL runs to the next space, so it may contain commas (data: URIs do).
+  return [...String(value ?? "").matchAll(/[\s,]*(\S*[^\s,])(?:,|\s[^,]*|$)/g)].map((match) => match[1]);
 }
 
 export function extractPageDocument(html) {
@@ -239,7 +259,7 @@ export function extractPageDocument(html) {
     for (let index = children.length - 1; index >= 0; index -= 1) {
       stack.push(children[index]);
     }
-    if (node.content) stack.push(node.content);
+    // Content inside <template> is inert: its links and ids do not exist on the page.
   }
   return { ids, references };
 }
@@ -288,15 +308,20 @@ export function createReferenceResolver({ baseUrl, firstPartyOrigins = [] }) {
       if (!firstParty.has(url.origin)) {
         return { internal: false, exceptionReason: "external link not requested" };
       }
-      const candidateUrl = new URL(
-        `${url.pathname}${url.search}${url.hash}`,
-        candidateOrigin,
-      );
-      return internal(candidateUrl, raw);
+      return internal(onOrigin(url, candidateOrigin), raw);
     }
     const sourcePath = sourceRoute.startsWith("/") ? sourceRoute : `/${sourceRoute}`;
     const sourceUrl = new URL(sourcePath, candidateOrigin);
-    const resolved = new URL(raw, sourceUrl);
+    let resolved;
+    try {
+      resolved = new URL(raw, sourceUrl);
+    } catch {
+      return { internal: false, error: "invalid relative URL" };
+    }
+    // Browsers read a backslash as a slash, so "/\\host/page" leaves the site.
+    if (resolved.origin !== candidateOrigin) {
+      return { internal: false, error: `leaves the site for ${resolved.origin}` };
+    }
     return internal(resolved, raw);
   };
 }
@@ -442,7 +467,8 @@ export async function runInternalLinkAudit(options = {}) {
   };
 
   const fetchDestination = async (requestedUrl) => {
-    const requestUrl = new URL(`${requestedUrl.pathname}${requestedUrl.search}`, origin);
+    const requestUrl = onOrigin(requestedUrl, origin);
+    requestUrl.hash = "";
     const key = `${requestUrl.pathname}${requestUrl.search}`;
     if (fetchCache.has(key)) return fetchCache.get(key);
     let current = requestUrl;
@@ -483,7 +509,7 @@ export async function runInternalLinkAudit(options = {}) {
         }
         const candidateOrigin = origin;
         if (next.origin !== candidateOrigin) {
-          next = new URL(`${next.pathname}${next.search}${next.hash}`, candidateOrigin);
+          next = onOrigin(next, candidateOrigin);
         }
         chain.push({
           status: response.status,
@@ -493,7 +519,8 @@ export async function runInternalLinkAudit(options = {}) {
         });
         // A browser keeps the last fragment a redirect named.
         redirectHash = next.hash || redirectHash;
-        current = new URL(`${next.pathname}${next.search}`, candidateOrigin);
+        current = onOrigin(next, candidateOrigin);
+        current.hash = "";
         continue;
       }
       break;
@@ -521,14 +548,15 @@ export async function runInternalLinkAudit(options = {}) {
     } catch {
       // Keep the raw fragment when percent-decoding fails.
     }
-    if (ids.has(rawFragment) || ids.has(decodedFragment)) {
+    // "#top" means the top of the page, with or without such an id.
+    if (ids.has(rawFragment) || ids.has(decodedFragment) || /^top$/i.test(decodedFragment)) {
       return { outcome: "present", missing: null };
     }
     return { outcome: "missing", missing: rawFragment };
   };
 
-  const processReference = async (sourcePage, ref) => {
-    const resolution = resolve(ref.target, sourcePage);
+  const processReference = async (sourcePage, ref, documentPath) => {
+    const resolution = resolve(ref.target, documentPath);
     if (!resolution.internal) {
       if (resolution.error) {
         const failure = `Source ${sourcePage} has invalid target ${ref.target} (${resolution.error}).`;
@@ -650,10 +678,24 @@ export async function runInternalLinkAudit(options = {}) {
         });
         continue;
       }
+      if (pageResult.chain.length > 0 && indexableRoutes.includes(sourcePage)) {
+        const failure = `Indexable route ${sourcePage} redirects to ${pageResult.chain.at(-1).destination}.`;
+        addFailure(failure);
+        addRecord({
+          sourcePage,
+          originalTarget: sourcePage,
+          resolvedDestination: candidateUrlWithHash(origin, pageResult.finalUrl, ""),
+          httpOutcome: pageResult.chain[0].status,
+          fragmentOutcome: "not-checked",
+          kind: "page",
+          ok: false,
+          failure,
+        });
+      }
       const document = parsedDocumentFor(pageResult);
       documentCache.set(`${pageResult.finalUrl.pathname}${pageResult.finalUrl.search}`, document);
       for (const ref of document.references) {
-        await processReference(sourcePage, ref);
+        await processReference(sourcePage, ref, pageResult.finalUrl.pathname);
       }
     }
 
@@ -691,7 +733,6 @@ export async function runInternalLinkAudit(options = {}) {
       const aliasResult = await fetchDestination(aliasUrl);
       const firstHop = aliasResult.chain?.[0] ?? null;
       const expectedStatuses = alias.statuses ?? [301, 308];
-      const expectedDestination = normalizeRoute(alias.to);
       let failure = null;
       if (aliasResult.error) {
         failure = `Route alias ${alias.from} failed (${aliasResult.error}).`;
@@ -699,8 +740,10 @@ export async function runInternalLinkAudit(options = {}) {
         failure = `Route alias ${alias.from} did not redirect to ${alias.to}.`;
       } else if (!expectedStatuses.includes(firstHop.status)) {
         failure = `Route alias ${alias.from} returned HTTP ${firstHop.status}, expected ${expectedStatuses.join(" or ")}.`;
-      } else if (normalizeRoute(new URL(firstHop.destination, origin).pathname) !== expectedDestination) {
+      } else if (firstHop.destination !== alias.to) {
         failure = `Route alias ${alias.from} redirected to ${firstHop.destination}, expected ${alias.to}.`;
+      } else if (aliasResult.chain.length > 1) {
+        failure = `Route alias ${alias.from} redirects ${aliasResult.chain.length} times, expected once.`;
       } else if (aliasResult.status !== 200) {
         failure = `Route alias ${alias.from} destination ${alias.to} returned HTTP ${aliasResult.status}.`;
       }
@@ -751,6 +794,8 @@ export async function runInternalLinkAudit(options = {}) {
       let failure = null;
       if (requiredResult.error) {
         failure = `Required destination ${requiredPath} failed (${requiredResult.error}).`;
+      } else if (requiredResult.chain.length > 0) {
+        failure = `Required destination ${requiredPath} redirects to ${requiredResult.chain.at(-1).destination}.`;
       } else if (requiredResult.status !== 200) {
         failure = `Required destination ${requiredPath} returned HTTP ${requiredResult.status}.`;
       }

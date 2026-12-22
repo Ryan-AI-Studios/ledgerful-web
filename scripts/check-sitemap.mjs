@@ -10,7 +10,7 @@ import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { loadTsModule } from "./check-engineering-state.mjs";
-import { compareSitemapRoutes } from "./lib/internal-links.mjs";
+import { compareSitemapRoutes, effectiveSitemapXml } from "./lib/internal-links.mjs";
 
 const DEFAULT_ROOT = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -77,14 +77,8 @@ export function validateSitemapXml({
   excludedRoutes,
 }) {
   const errors = [];
-  if (sitemapXml.includes("#")) errors.push("sitemap must not contain fragment URLs");
-  if (sitemapXml.includes("/docs/soc2-mapping")) {
+  if (effectiveSitemapXml(sitemapXml).includes("/docs/soc2-mapping")) {
     errors.push("sitemap must not include /docs/soc2-mapping (404 by design)");
-  }
-  if (/<lastmod[\s>]/i.test(sitemapXml)) {
-    errors.push(
-      "sitemap must not include <lastmod> (intentionally omitted — wrong dates are worse than none)",
-    );
   }
   errors.push(
     ...compareSitemapRoutes({

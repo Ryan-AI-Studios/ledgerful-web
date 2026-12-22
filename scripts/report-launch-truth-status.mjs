@@ -16,6 +16,8 @@ switch (status) {
   default:
     console.error(`::error::Launch truth checker returned unexpected status ${status ?? "(missing)"}.`);
 }
-process.exitCode = /^(0|[1-9][0-9]{0,2})$/.test(status) && Number(status) <= 255
+const unansweredIsWarning =
+  status === "2" && ["push", "pull_request"].includes(process.env.GITHUB_EVENT_NAME ?? "");
+process.exitCode = unansweredIsWarning ? 0 : /^(0|[1-9][0-9]{0,2})$/.test(status) && Number(status) <= 255
   ? Number(status)
   : 1;

@@ -213,12 +213,19 @@ test("workflow reporter emits the category and propagates the checker exit", () 
     [3, /::error::Launch truth STALE/],
     [7, /::error::Launch truth checker returned unexpected status 7/],
   ]) {
-    const result = spawnSync(process.execPath, [script, String(code)], { encoding: "utf8" });
-    assert.ifError(result.error);
-    assert.equal(result.status, code);
-    const output = result.stdout + result.stderr;
-    assert.match(output, diagnostic);
-    if (code !== 1) assert.doesNotMatch(output, /DRIFT/);
+    for (const event of ["push", "pull_request", "schedule", "workflow_dispatch", ""]) {
+      const result = spawnSync(process.execPath, [script, String(code)], {
+        encoding: "utf8",
+        env: { ...process.env, GITHUB_EVENT_NAME: event },
+      });
+      assert.ifError(result.error);
+      // Only an unanswered request is a warning, and only on a push or pull request.
+      const warningOnly = code === 2 && ["push", "pull_request"].includes(event);
+      assert.equal(result.status, warningOnly ? 0 : code, `${code} on ${event}`);
+      const output = result.stdout + result.stderr;
+      assert.match(output, diagnostic);
+      if (code !== 1) assert.doesNotMatch(output, /DRIFT/);
+    }
   }
 });
 

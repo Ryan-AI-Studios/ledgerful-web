@@ -81,6 +81,12 @@ sources and capture files. Retaining an old PNG after changing its source
 fails with:
 `<card>.png: social card is stale for the approved source and copy.`
 
+The generator writes each PNG and its fingerprint in `invoice-og.json`
+together. The check compares the two; it does not render the card again,
+because fonts differ between machines. Editing a fingerprint by hand to fit an
+old PNG would therefore pass. Never do that, and treat a changed fingerprint
+without a changed PNG, or a changed PNG nobody looked at, as a review failure.
+
 Regenerate cards with `npm run generate:og` and derivatives with the existing
 derivative generator only after the capture and page copy are settled.
 

@@ -38,10 +38,9 @@ function sitemapXml(origin, routes) {
 }
 
 function sitemapHandler(routes) {
-  return (request, response) => {
-    const origin = `http://${request.headers.host}`;
+  return (_request, response) => {
     response.writeHead(200, { "content-type": "application/xml" });
-    response.end(sitemapXml(origin, routes));
+    response.end(sitemapXml(SITE_ORIGIN, routes));
   };
 }
 
@@ -202,6 +201,7 @@ function createAuditOptions(baseUrl, requested, overrides = {}) {
   const { limits = {}, ...rest } = overrides;
   return {
     baseUrl,
+    siteUrl: SITE_ORIGIN,
     indexableRoutes: INDEXABLE_ROUTES,
     excludedRoutes: EXCLUDED_ROUTES,
     firstPartyOrigins: [SITE_ORIGIN],
@@ -398,6 +398,47 @@ test("sitemap comparison is exact and rejects missing, duplicate, unexpected and
     excludedRoutes: [],
   });
   assert.ok(manifestErrors.some((error) => error.includes("Registered route is missing")));
+});
+
+test("sitemap comparison rejects the site's other addresses and ignores comments", () => {
+  const compare = (xml) =>
+    compareSitemapRoutes({ xml, siteUrl: SITE_ORIGIN, indexableRoutes: ["/", "/docs"] });
+  for (const origin of ["http://www.ledgerful.dev", "https://ledgerful.dev", "http://ledgerful.dev"]) {
+    const errors = compare(sitemapXml(origin, ["/", "/docs"]));
+    assert.ok(errors.includes(`Sitemap location is not on ${SITE_ORIGIN}: ${origin}/docs`), origin);
+    assert.ok(errors.includes("Sitemap missing exact route /docs."), origin);
+  }
+  const good = sitemapXml(SITE_ORIGIN, ["/", "/docs"]);
+  assert.deepEqual(compare(good), []);
+  assert.deepEqual(compare(`<!-- <loc>${SITE_ORIGIN}/old</loc> -->${good}`), []);
+  assert.deepEqual(compare(good.replace(`${SITE_ORIGIN}/docs`, `<![CDATA[${SITE_ORIGIN}/docs]]>`)), []);
+  assert.ok(
+    compare(good.replace(/<url><loc>[^<]*\/docs<\/loc><\/url>/, "<!-- $& -->"))
+      .includes("Sitemap missing exact route /docs."),
+  );
+});
+
+test("a fragment named only by a redirect is checked", async () => {
+  for (const [fragment, ok] of [["section", true], ["gone", false]]) {
+    const routes = fixtureRoutes({
+      "/": {
+        headers: { "content-type": "text/html; charset=utf-8" },
+        body: document('<a href="/moved">Moved</a>'),
+      },
+      "/moved": (_request, response) => {
+        response.writeHead(302, { location: `/orphan#${fragment}` });
+        response.end();
+      },
+      "/sitemap.xml": sitemapHandler(["/"]),
+    });
+    await withFixtureServer(routes, async (baseUrl) => {
+      const report = await runInternalLinkAudit(
+        createAuditOptions(baseUrl, [], { indexableRoutes: ["/"], requiredPaths: [] }),
+      );
+      assert.equal(report.ok, ok, report.failures.join("\n"));
+      if (!ok) assert.deepEqual(report.failures, ["Source / links to missing fragment /orphan#gone."]);
+    });
+  }
 });
 
 test("external redirects, including protocol-relative, are disabled and never requested", async () => {

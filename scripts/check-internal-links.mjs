@@ -85,6 +85,7 @@ export function loadSiteLinkAuditConfig(root = DEFAULT_ROOT, options = {}) {
   }
   const soc2Enabled = options.soc2Enabled ?? false;
   return {
+    siteUrl,
     indexableRoutes: [...indexableRoutes, ...engineeringRoutes],
     excludedRoutes: excluded,
     firstPartyOrigins,

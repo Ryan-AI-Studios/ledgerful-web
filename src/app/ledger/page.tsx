@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Download, ShieldCheck, ArrowRight } from "lucide-react";
 import { PageShell } from "@/components/page-shell";
 import { SectionHeading } from "@/components/section-heading";
+import { ScrollableTable } from "@/components/scrollable-table";
 import {
   getPublicLedgerEntries,
   getPublicLedgerManifest,
@@ -171,7 +172,10 @@ export default function LedgerPage() {
           below.
         </SectionHeading>
 
-        <div className="table-scroll">
+        <ScrollableTable
+          label="Ledger entries, horizontally scrollable"
+          variant="scroll"
+        >
           <table className="ledger-table">
             <thead>
               <tr>
@@ -213,7 +217,7 @@ export default function LedgerPage() {
               })}
             </tbody>
           </table>
-          </div>
+          </ScrollableTable>
           {remainingCount > 0 && (
             <p className="ledger-remaining-note web-ledger-note">
               Showing the {entries.length} most recent entries. {remainingCount} earlier

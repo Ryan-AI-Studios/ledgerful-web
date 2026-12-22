@@ -28,6 +28,26 @@ async function loadBuilder() {
   return import(`data:text/javascript;base64,${Buffer.from(transpiled).toString("base64")}`);
 }
 
+let scrollableTableModule = null;
+
+function loadScrollableTable() {
+  if (scrollableTableModule) return scrollableTableModule;
+  const modulePath = path.join(root, "src", "components", "scrollable-table.tsx");
+  const source = readFileSync(modulePath, "utf8");
+  const transpiled = ts.transpileModule(source, {
+    compilerOptions: {
+      module: ts.ModuleKind.CommonJS,
+      target: ts.ScriptTarget.ES2022,
+      jsx: ts.JsxEmit.ReactJSX,
+      esModuleInterop: true,
+    },
+  }).outputText;
+  const mod = { exports: {} };
+  new Function("require", "module", "exports", transpiled)(require, mod, mod.exports);
+  scrollableTableModule = mod.exports;
+  return scrollableTableModule;
+}
+
 function loadComponents(builderModule) {
   const modulePath = path.join(root, "src", "components", "change-example.tsx");
   const source = readFileSync(modulePath, "utf8");
@@ -42,6 +62,9 @@ function loadComponents(builderModule) {
   const mod = { exports: {} };
   const localRequire = (specifier) => {
     if (specifier === "@/lib/change-example") return builderModule;
+    if (specifier === "@/components/scrollable-table" || specifier === "./scrollable-table") {
+      return loadScrollableTable();
+    }
     if (specifier === "next/link") {
       return {
         __esModule: true,
@@ -468,6 +491,23 @@ test("published example facts equal their source fields and both views display t
     assert.ok(recordedText.includes(step.command), `recorded group is missing ${step.command}`);
     assert.ok(recordedText.includes(String(step.exitCode)), `recorded group is missing exit code ${step.exitCode}`);
     assert.ok(recordedText.includes(step.statusLabel));
+  }
+});
+
+test("command tables render as named regions on the server without JavaScript", () => {
+  const example = buildChangeExample(realReceipt, realVerifyExecuted, realDigest);
+  const commandsHtml = renderCommands(components, example);
+  const wrappers = [...commandsHtml.matchAll(/<div class="table-scroll-wrapper"[^>]*>/g)].map(
+    (match) => match[0],
+  );
+  assert.equal(wrappers.length, 2, "commands view should render two table wrappers");
+  for (const [wrapper, label] of [
+    [wrappers[0], "Planned commands from the dry run, horizontally scrollable"],
+    [wrappers[1], "Recorded command results, horizontally scrollable"],
+  ]) {
+    assert.match(wrapper, /role="region"/);
+    assert.match(wrapper, /tabindex="0"/);
+    assert.ok(wrapper.includes(`aria-label="${label}"`), `missing label ${label}: ${wrapper}`);
   }
 });
 

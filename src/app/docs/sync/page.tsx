@@ -4,6 +4,7 @@ import { PageShell } from "@/components/page-shell";
 import { SectionHeading } from "@/components/section-heading";
 import { syncCommands } from "@/lib/content/docs-pages";
 import { StatusPill } from "@/components/status-pill";
+import { ScrollableTable } from "@/components/scrollable-table";
 import { homeOgImage, pageDescriptions } from "@/lib/content/navigation";
 
 export const metadata: Metadata = {
@@ -123,7 +124,10 @@ ledgerful sync setup`}
         <SectionHeading title="Sync commands">
           Run sync subcommands from the repository root. The run command requires an enabled sync configuration.
         </SectionHeading>
-        <div className="table-scroll-wrapper">
+        <ScrollableTable
+          label="Ledgerful sync commands, horizontally scrollable"
+          variant="wrapper"
+        >
           <table className="trust-table" aria-label="Ledgerful sync commands">
             <thead>
               <tr>
@@ -142,7 +146,7 @@ ledgerful sync setup`}
               ))}
             </tbody>
           </table>
-        </div>
+        </ScrollableTable>
         <div className="terminal-window u-space-top-24">
           <div className="terminal-bar">
             <span />
@@ -178,7 +182,10 @@ ledgerful sync log`}
           directory. A receiver without the encryption key cannot read bundle
           contents.
         </SectionHeading>
-        <div className="table-scroll-wrapper">
+        <ScrollableTable
+          label="Sync security properties, horizontally scrollable"
+          variant="wrapper"
+        >
           <table className="trust-table" aria-label="Sync security properties">
             <thead>
               <tr>
@@ -220,7 +227,7 @@ ledgerful sync log`}
               </tr>
             </tbody>
           </table>
-        </div>
+        </ScrollableTable>
       </section>
 
       {/* ── Doc nav ───────────────────────────────────────────── */}

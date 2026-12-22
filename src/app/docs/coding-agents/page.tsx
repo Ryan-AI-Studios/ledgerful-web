@@ -3,6 +3,7 @@ import Link from "next/link";
 import { PageShell } from "@/components/page-shell";
 import { SectionHeading } from "@/components/section-heading";
 import { StatusPill } from "@/components/status-pill";
+import { ScrollableTable } from "@/components/scrollable-table";
 import {
   codingAgentsAnswers,
   codingAgentsAsk,
@@ -103,7 +104,10 @@ export default function DocsCodingAgentsPage() {
         <SectionHeading title={connect.heading}>{connect.intro}</SectionHeading>
         <p>{connect.repoRootNote}</p>
         <h3 className="doc-subhead">{connect.versions.label}</h3>
-        <div className="table-scroll-wrapper">
+        <ScrollableTable
+          label={`${connect.versions.tableLabel}, horizontally scrollable`}
+          variant="wrapper"
+        >
           <table className="trust-table" aria-label={connect.versions.tableLabel}>
             <thead>
               <tr>
@@ -128,7 +132,7 @@ export default function DocsCodingAgentsPage() {
               ))}
             </tbody>
           </table>
-        </div>
+        </ScrollableTable>
         <h3 className="doc-subhead">{connect.claude.label}</h3>
         <p>{connect.claude.addLead}</p>
         <div
@@ -268,7 +272,10 @@ export default function DocsCodingAgentsPage() {
         <p className="web-section-heading-compact">
           <code>{check.verify.command}</code>
         </p>
-        <div className="table-scroll-wrapper">
+        <ScrollableTable
+          label="Recorded verification commands, horizontally scrollable"
+          variant="wrapper"
+        >
           <table className="trust-table" aria-label="Recorded verification commands">
             <thead>
               <tr>
@@ -291,7 +298,7 @@ export default function DocsCodingAgentsPage() {
               ))}
             </tbody>
           </table>
-        </div>
+        </ScrollableTable>
         <p className="doc-caption">{check.verify.caption}</p>
         <p>
           <strong>{check.conclusion}</strong>
@@ -300,11 +307,9 @@ export default function DocsCodingAgentsPage() {
 
       <section className="content-band" id="answers">
         <SectionHeading title={answers.heading}>{answers.intro}</SectionHeading>
-        <div
-          className="table-scroll-wrapper"
-          role="region"
-          aria-label={`${answers.tableLabel}, horizontally scrollable`}
-          tabIndex={0}
+        <ScrollableTable
+          label={`${answers.tableLabel}, horizontally scrollable`}
+          variant="wrapper"
         >
           <table className="trust-table" aria-label={answers.tableLabel}>
             <thead>
@@ -328,7 +333,7 @@ export default function DocsCodingAgentsPage() {
               ))}
             </tbody>
           </table>
-        </div>
+        </ScrollableTable>
         <h3 className="doc-subhead">{answers.verifyPlanHeading}</h3>
         <Capture capture={answers.verifyPlan.capture} />
         <div className="disclosure-notice u-space-top-24">

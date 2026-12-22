@@ -5010,7 +5010,7 @@ code {
   color: var(--bg);
 }
 
-.waitlist-submit:disabled {
+.waitlist-submit[aria-disabled="true"] {
   opacity: 0.6;
   cursor: not-allowed;
 }
@@ -5020,7 +5020,8 @@ code {
   outline-offset: 4px;
 }
 
-.waitlist-message {
+.waitlist-message,
+.copy-status {
   margin: 0;
   padding: 14px 16px;
   border: 1px solid var(--rule);

@@ -4,6 +4,7 @@ import { ArrowRight, CheckCircle2 } from "lucide-react";
 import { PageShell } from "@/components/page-shell";
 import { SectionHeading } from "@/components/section-heading";
 import { StatusPill } from "@/components/status-pill";
+import { ScrollableTable } from "@/components/scrollable-table";
 import { LicenseExamples } from "@/components/license-examples";
 import { pageDescriptions } from "@/lib/content/navigation";
 import {
@@ -387,11 +388,10 @@ export default function EditionsPage() {
         <p className="matrix-scroll-hint" aria-hidden="true">
           Scroll the table →
         </p>
-        <div
-          role="region"
-          aria-label="Feature comparison table"
+        <ScrollableTable
+          label="Feature comparison table, horizontally scrollable"
+          variant="wrapper"
           className="matrix-scroll"
-          tabIndex={0}
         >
           <table className="matrix-table">
             <caption className="sr-only">
@@ -451,7 +451,7 @@ export default function EditionsPage() {
               </tbody>
             ))}
           </table>
-        </div>
+        </ScrollableTable>
         <ul className="pricing-footnotes">
           {pricingFootnotes.map((note) => (
             <li key={note}>{note}</li>

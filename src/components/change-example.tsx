@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ScrollableTable } from "@/components/scrollable-table";
 import type {
   ChangeExample,
   ChangeExampleVerificationTotals,
@@ -421,7 +422,10 @@ export function ChangeExampleCommands({ example }: { example: ChangeExample }) {
             <p className="change-example-command-line">
               <strong>Dry run command:</strong> <code>{planned.value.command}</code>
             </p>
-            <div className="table-scroll-wrapper">
+            <ScrollableTable
+              label="Planned commands from the dry run, horizontally scrollable"
+              variant="wrapper"
+            >
               <table className="trust-table" aria-label="Planned commands from the dry run">
                 <thead>
                   <tr>
@@ -440,7 +444,7 @@ export function ChangeExampleCommands({ example }: { example: ChangeExample }) {
                   ))}
                 </tbody>
               </table>
-            </div>
+            </ScrollableTable>
           </>
         ) : (
           <Unavailable label="Planned commands" reason={planned.reason} />
@@ -455,7 +459,10 @@ export function ChangeExampleCommands({ example }: { example: ChangeExample }) {
               <strong>Recorded command:</strong>{" "}
               <code>{example.recordedResults.value.command}</code>
             </p>
-            <div className="table-scroll-wrapper">
+            <ScrollableTable
+              label="Recorded command results, horizontally scrollable"
+              variant="wrapper"
+            >
               <table className="trust-table" aria-label="Recorded command results">
                 <thead>
                   <tr>
@@ -478,7 +485,7 @@ export function ChangeExampleCommands({ example }: { example: ChangeExample }) {
                   ))}
                 </tbody>
               </table>
-            </div>
+            </ScrollableTable>
             {example.verificationTotals.state === "available" ? (
               <p className="doc-caption">
                 {verificationSummary(example.verificationTotals.value)}. A recorded pass is

@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { PageShell } from "@/components/page-shell";
 import { SectionHeading } from "@/components/section-heading";
+import { ScrollableTable } from "@/components/scrollable-table";
 import { homeOgImage, pageDescriptions } from "@/lib/content/navigation";
 import { launchTruth, wingetCatalogNote } from "@/lib/content/launch-facts";
 import {
@@ -249,7 +250,10 @@ ledgerful search <name>`}
           Ledgerful runs on Linux, macOS, and Windows. A few things differ by
           platform.
         </SectionHeading>
-        <div className="table-scroll-wrapper">
+        <ScrollableTable
+          label="Platform-specific behavior, horizontally scrollable"
+          variant="wrapper"
+        >
           <table className="trust-table" aria-label="Platform-specific behavior">
             <thead>
               <tr>
@@ -276,7 +280,7 @@ ledgerful search <name>`}
               </tr>
             </tbody>
           </table>
-        </div>
+        </ScrollableTable>
         <div className="disclosure-notice u-space-top-24">
           <strong>OS code signing:</strong> Windows Authenticode and macOS
           Developer ID / Gatekeeper notarization are not yet implemented.

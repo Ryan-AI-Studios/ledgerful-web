@@ -3,6 +3,7 @@ import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { PageShell } from "@/components/page-shell";
 import { SectionHeading } from "@/components/section-heading";
+import { ScrollableTable } from "@/components/scrollable-table";
 import { launchTruth } from "@/lib/content/launch-facts";
 import { pageDescriptions } from "@/lib/content/navigation";
 import { getPublicLedgerVersionCounts } from "@/lib/content/public-ledger";
@@ -62,7 +63,10 @@ export default function TrustPage() {
           Ledgerful produces technical evidence only; it is not legal advice and
           does not guarantee regulatory compliance.
         </p>
-        <div className="table-scroll" role="region" aria-label="Executive summary">
+        <ScrollableTable
+          label="Executive summary, horizontally scrollable"
+          variant="scroll"
+        >
           <table className="exec-summary-table">
             <tbody>
               <tr>
@@ -107,7 +111,7 @@ export default function TrustPage() {
               </tr>
             </tbody>
           </table>
-        </div>
+        </ScrollableTable>
       </section>
 
       {/* ── Procurement facts ─────────────────────────────────── */}

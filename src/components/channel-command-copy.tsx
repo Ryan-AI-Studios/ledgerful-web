@@ -3,6 +3,8 @@
 import { useEffect, useState } from "react";
 import { Check, Copy } from "lucide-react";
 
+const COPY_FAILED_MESSAGE = "Copy failed. Select the command and copy it.";
+
 /** Progressive copy control for the selectable, server-rendered channel command. */
 export function ChannelCommandCopy({
   command,
@@ -33,24 +35,31 @@ export function ChannelCommandCopy({
   const buttonName = `${buttonText} for ${channelName}`;
 
   return (
-    <div className="install-channel-copy-row">
-      <button
-        type="button"
-        className="install-command-copy install-channel-copy"
-        onClick={handleCopy}
-        disabled={!mounted}
-        aria-label={buttonName}
+    <>
+      <div className="install-channel-copy-row">
+        <button
+          type="button"
+          className="install-command-copy install-channel-copy"
+          onClick={handleCopy}
+          disabled={!mounted}
+          aria-label={buttonName}
+        >
+          {result === "success" ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
+          <span>{buttonText}</span>
+        </button>
+      </div>
+      <p
+        className={result === "failure" ? "copy-status" : "visually-hidden"}
+        role="status"
+        aria-live="polite"
+        aria-atomic="true"
       >
-        {result === "success" ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
-        <span>{buttonText}</span>
-      </button>
-      <span className="visually-hidden" role="status" aria-live="polite" aria-atomic="true">
         {result === "success"
           ? `${channelName} command copied to clipboard.`
           : result === "failure"
-            ? `Could not copy the ${channelName} command. Select and copy the command above.`
+            ? COPY_FAILED_MESSAGE
             : ""}
-      </span>
-    </div>
+      </p>
+    </>
   );
 }

@@ -3,6 +3,7 @@ import Link from "next/link";
 import { PageShell } from "@/components/page-shell";
 import { SectionHeading } from "@/components/section-heading";
 import { StatusPill } from "@/components/status-pill";
+import { ScrollableTable } from "@/components/scrollable-table";
 import { githubActionInputs } from "@/lib/content/docs-pages";
 import { homeOgImage, pageDescriptions } from "@/lib/content/navigation";
 import { launchTruth } from "@/lib/content/launch-facts";
@@ -108,6 +109,9 @@ export default function DocsGithubActionPage() {
         </SectionHeading>
         <div
           className="web-code-frame"
+          role="region"
+          aria-label="GitHub Action workflow YAML"
+          tabIndex={0}
         >
           <pre className="web-code-surface">
             <code>
@@ -168,7 +172,10 @@ jobs:
           <code>action.yml</code>. Defaults are shown where the Action declares
           them.
         </SectionHeading>
-        <div className="table-scroll-wrapper">
+        <ScrollableTable
+          label="GitHub Action inputs, horizontally scrollable"
+          variant="wrapper"
+        >
           <table className="trust-table" aria-label="GitHub Action inputs">
             <thead>
               <tr>
@@ -197,7 +204,7 @@ jobs:
               ))}
             </tbody>
           </table>
-        </div>
+        </ScrollableTable>
       </section>
 
       {/* ── Doc nav ───────────────────────────────────────────── */}

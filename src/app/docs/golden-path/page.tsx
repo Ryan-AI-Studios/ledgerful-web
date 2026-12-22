@@ -3,6 +3,7 @@ import Link from "next/link";
 import { PageShell } from "@/components/page-shell";
 import { SectionHeading } from "@/components/section-heading";
 import { StatusPill } from "@/components/status-pill";
+import { ScrollableTable } from "@/components/scrollable-table";
 import { ArtifactPreview } from "@/components/artifact-preview";
 import { captureReceiptUrl, captureRunUrl, captureTag } from "@/components/captured-evidence";
 import {
@@ -75,7 +76,10 @@ export default function DocsGoldenPathPage() {
           Both timings were measured on {goldenPathTimings.measuredOn} on{" "}
           {goldenPathTimings.environment}. Never average them.
         </SectionHeading>
-        <div className="table-scroll-wrapper">
+        <ScrollableTable
+          label="Golden path two clocks, horizontally scrollable"
+          variant="wrapper"
+        >
           <table className="trust-table" aria-label="Golden path two clocks">
             <thead>
               <tr>
@@ -113,7 +117,7 @@ export default function DocsGoldenPathPage() {
               </tr>
             </tbody>
           </table>
-        </div>
+        </ScrollableTable>
       </section>
 
       {/* ── Install link (T_first / cold start) ───────────────── */}
@@ -258,7 +262,7 @@ export default function DocsGoldenPathPage() {
           <Link href="/ledger" className="button-secondary">
             Open public ledger
           </Link>{" "}
-          <Link href="/docs/public-ledger" className="inline-link">
+          <Link href="/docs/public-ledger" className="button-secondary">
             Public ledger docs
           </Link>
         </p>

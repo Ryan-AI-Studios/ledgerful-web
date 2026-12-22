@@ -4,6 +4,7 @@ import { PageShell } from "@/components/page-shell";
 import { SectionHeading } from "@/components/section-heading";
 import { mcpTools } from "@/lib/content/docs-pages";
 import { StatusPill } from "@/components/status-pill";
+import { ScrollableTable } from "@/components/scrollable-table";
 import { homeOgImage, pageDescriptions } from "@/lib/content/navigation";
 import { launchTruth } from "@/lib/content/launch-facts";
 
@@ -130,7 +131,10 @@ ledgerful mcp`}</code>
           that restriction. Set <code>LEDGERFUL_NO_NETWORK=1</code> to disable
           model traffic, including loopback model requests.
         </SectionHeading>
-        <div className="table-scroll-wrapper">
+        <ScrollableTable
+          label="Ledgerful MCP tools, horizontally scrollable"
+          variant="wrapper"
+        >
           <table className="trust-table" aria-label="Ledgerful MCP tools">
             <thead>
               <tr>
@@ -149,7 +153,7 @@ ledgerful mcp`}</code>
               ))}
             </tbody>
           </table>
-        </div>
+        </ScrollableTable>
         <p className="u-space-top-20">
           The <Link href="/docs/search" className="inline-link">code search guide</Link>{" "}
           explains code search and ledger search with examples. The{" "}

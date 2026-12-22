@@ -4,6 +4,7 @@ import { Cloud, Globe, MonitorSmartphone } from "lucide-react";
 import { PageShell } from "@/components/page-shell";
 import { SectionHeading } from "@/components/section-heading";
 import { StatusPill } from "@/components/status-pill";
+import { ScrollableTable } from "@/components/scrollable-table";
 import { ArchitectureDiagram } from "@/components/architecture-diagram";
 import { pageDescriptions } from "@/lib/content/navigation";
 import { boundaryNote } from "@/lib/content/trust";
@@ -280,7 +281,10 @@ export default function ArchitecturePage() {
           are the sync opt-in, <code>ledgerful usage enable</code>, and a
           configured model endpoint.
         </SectionHeading>
-        <div className="table-scroll-wrapper">
+        <ScrollableTable
+          label="Operating modes and data flow, horizontally scrollable"
+          variant="wrapper"
+        >
           <table
             className="arch-state-table"
             aria-label="Operating modes and data flow"
@@ -306,7 +310,7 @@ export default function ArchitecturePage() {
               ))}
             </tbody>
           </table>
-        </div>
+        </ScrollableTable>
         <p
           className="doc-caption u-space-top-16"
         >

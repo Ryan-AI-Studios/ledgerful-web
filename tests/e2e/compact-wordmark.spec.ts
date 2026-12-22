@@ -804,7 +804,10 @@ for (const saved of themes) {
       expect(new URL(shown[0].currentSrc).pathname).toBe(`/brand/banner-${saved}-compact.webp`);
 
       const opposite = saved === "dark" ? "light" : "dark";
-      expect(requests.filter((path) => path.includes(`banner-${opposite}-`))).toEqual([]);
+      // Only the early request for the system theme; see the preload links in layout.tsx.
+      expect(requests.filter((path) => path.includes(`banner-${opposite}-`))).toEqual([
+        headerAsset(opposite, 375),
+      ]);
       await expect(page.locator(".theme-toggle--compact[aria-hidden='true']")).toBeAttached();
     } finally {
       await context.close();

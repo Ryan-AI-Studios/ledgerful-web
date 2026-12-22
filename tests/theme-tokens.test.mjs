@@ -167,6 +167,23 @@ function isPrintRule(rule) {
   return rule.atRules.some((atRule) => atRule === "@media print" || atRule.startsWith("@media print"));
 }
 
+/** The conditions around a rule, without the system theme one. */
+function otherConditions(rule, systemAtRule) {
+  return rule.atRules.filter((atRule) => atRule !== systemAtRule);
+}
+
+/** Order decides which of two rules wins, so twins have to come in the same order.
+ *  Walks `rules` and looks for each twin after the previous one. */
+function inSameOrder(rules, candidates, isTwin) {
+  let next = 0;
+  for (const rule of rules) {
+    const offset = candidates.slice(next).findIndex((candidate) => isTwin(rule, candidate));
+    if (offset === -1) return false;
+    next += offset + 1;
+  }
+  return true;
+}
+
 export function analyzeThemeRules(source) {
   const rules = parseRules(source);
   const errors = [];
@@ -174,6 +191,16 @@ export function analyzeThemeRules(source) {
   const systemDarkAtRule = "@media (prefers-color-scheme: dark)";
   let explicitThemeRuleCount = 0;
   let printThemeRuleCount = 0;
+
+  function isSystemTwin(explicit, system, theme) {
+    const systemAtRule = theme === "light" ? systemLightAtRule : systemDarkAtRule;
+    return (
+      system.atRules.includes(systemAtRule) &&
+      sameSelectorSet(explicit.selectors.map(toSystemSelector), system.selectors) &&
+      sameDeclarations(explicit.declarations, system.declarations) &&
+      JSON.stringify(otherConditions(system, systemAtRule)) === JSON.stringify(explicit.atRules)
+    );
+  }
 
   for (const rule of rules) {
     if (isPrintRule(rule)) {
@@ -209,14 +236,7 @@ export function analyzeThemeRules(source) {
     }
     const [theme] = themeSet;
     const expectedAtRule = theme === "light" ? systemLightAtRule : systemDarkAtRule;
-    const expectedSelectors = rule.selectors.map(toSystemSelector);
-    const mirror = rules.find(
-      (candidate) =>
-        !isPrintRule(candidate) &&
-        candidate.atRules.includes(expectedAtRule) &&
-        sameSelectorSet(candidate.selectors, expectedSelectors) &&
-        sameDeclarations(candidate.declarations, rule.declarations),
-    );
+    const mirror = rules.find((candidate) => !isPrintRule(candidate) && isSystemTwin(rule, candidate, theme));
     if (!mirror) {
       errors.push(
         `Missing or different system ${theme} mirror for ${rule.selectors.join(", ")} (expected ${expectedAtRule})`,
@@ -237,10 +257,29 @@ export function analyzeThemeRules(source) {
         !isPrintRule(candidate) &&
         systemThemes.length === 1 &&
         candidate.selectors.every((selector) => themesInSelector(selector).join() === systemThemes[0]) &&
-        sameSelectorSet(candidate.selectors.map(toSystemSelector), rule.selectors) &&
-        sameDeclarations(candidate.declarations, rule.declarations),
+        isSystemTwin(candidate, rule, systemThemes[0]),
     );
     if (!twin) errors.push(`System theme rule without an explicit twin: ${rule.selectors.join(", ")}`);
+  }
+
+  for (const theme of ["light", "dark"]) {
+    const systemAtRule = theme === "light" ? systemLightAtRule : systemDarkAtRule;
+    const explicit = rules.filter(
+      (rule) =>
+        !isPrintRule(rule) && rule.selectors.every((selector) => themesInSelector(selector).join() === theme),
+    );
+    const system = rules.filter(
+      (rule) =>
+        !isPrintRule(rule) &&
+        rule.atRules.includes(systemAtRule) &&
+        rule.selectors.some((selector) => selector.includes(":not([data-theme])")),
+    );
+    if (
+      !inSameOrder(explicit, system, (a, b) => isSystemTwin(a, b, theme)) ||
+      !inSameOrder(system, explicit, (a, b) => isSystemTwin(b, a, theme))
+    ) {
+      errors.push(`The ${theme} rules and their system twins are not in the same order`);
+    }
   }
 
   if (explicitThemeRuleCount === 0) errors.push("No explicit theme rules were found");
@@ -286,6 +325,28 @@ test("the theme mirror check fails when a system token drifts or print misses un
     @media (prefers-color-scheme: light) { :root:not([data-theme]) { --canvas: black; } }
   `;
   assert.ok(analyzeThemeRules(laterOverride).errors.some((error) => error.includes("without an explicit twin")));
+
+  const narrowed = `
+    [data-theme="light"] { --canvas: white; }
+    @media (max-width: 480px), (min-width: 901px) {
+      @media (prefers-color-scheme: light) { :root:not([data-theme]) { --canvas: white; } }
+    }
+  `;
+  assert.ok(analyzeThemeRules(narrowed).errors.some((error) => error.includes("system light mirror")));
+
+  for (const [explicit, system] of [
+    [["white", "black"], ["black", "white"]],
+    [["white", "black"], ["white", "black", "white"]],
+    [["white", "black", "white"], ["white", "black"]],
+  ]) {
+    const reordered = `
+      ${explicit.map((value) => `[data-theme="light"] { --canvas: ${value}; }`).join("\n")}
+      @media (prefers-color-scheme: light) {
+        ${system.map((value) => `:root:not([data-theme]) { --canvas: ${value}; }`).join("\n")}
+      }
+    `;
+    assert.ok(analyzeThemeRules(reordered).errors.some((error) => error.includes("not in the same order")));
+  }
 
   const uncoveredPrint = `
     [data-theme="light"] { --canvas: white; }

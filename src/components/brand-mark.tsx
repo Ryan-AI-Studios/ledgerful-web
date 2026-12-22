@@ -23,15 +23,16 @@ function WordmarkImage({ theme, footer }: { theme: ThemeName; footer: boolean })
         src={`/brand/banner-${theme}-960.webp`}
         alt=""
         width={960}
-        // The header fallback uses the banner's real ratio; the footer keeps
-        // its existing hint (CSS sets the painted height for both).
-        height={footer ? 411 : 406}
+        // The banner's real ratio; CSS sets the painted height.
+        height={406}
         decoding="async"
         // Both theme variants stay in the DOM and CSS hides one. A hidden
         // loading="lazy" image has no box to intersect, so the browser does
         // not fetch the hidden variant; the shown mark is in view at layout.
         // Without script browsers ignore lazy loading and fetch both. The
-        // preload links in layout.tsx request the shown header file early.
+        // preload links in layout.tsx request the header file of the system
+        // theme early; a saved choice against the system loads its own file
+        // after the stylesheets.
         loading="lazy"
         className={`brand-banner-img brand-banner-img--${theme}`}
       />

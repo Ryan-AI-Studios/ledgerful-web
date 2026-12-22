@@ -174,8 +174,8 @@ test("mocked transport failures are UNVERIFIED, including at npm", async () => {
     const result = await run({ live: true, replies: { [url]: reply } });
     assert.equal(result.code, 2);
     assert.deepEqual(result.requests, endpoints);
-    assert.match(result.errors.join("\n"), /UNVERIFIED/);
-    assert.doesNotMatch(result.errors.join("\n"), /DRIFT/);
+    assert.match(result.warnings.join("\n"), /UNVERIFIED/);
+    assert.deepEqual(result.errors, []);
   }
 });
 
@@ -205,8 +205,8 @@ test("an exhausted anonymous rate limit is UNVERIFIED, a real 403 stays DRIFT", 
     },
   });
   assert.equal(rateLimited.code, 2);
-  assert.match(rateLimited.errors.join("\n"), /UNVERIFIED/);
-  assert.doesNotMatch(rateLimited.errors.join("\n"), /DRIFT/);
+  assert.match(rateLimited.warnings.join("\n"), /UNVERIFIED/);
+  assert.deepEqual(rateLimited.errors, []);
 
   const forbidden = await run({
     live: true,
@@ -223,7 +223,7 @@ test("workflow reporter emits the category and propagates the checker exit", () 
   for (const [code, diagnostic] of [
     [0, /live state matches register/],
     [1, /::error::Launch truth DRIFT/],
-    [2, /::warning::Launch truth UNVERIFIED/],
+    [2, /::(?:warning|error)::Launch truth UNVERIFIED/],
     [3, /::error::Launch truth STALE/],
     [7, /::error::Launch truth checker returned unexpected status 7/],
   ]) {
@@ -238,6 +238,7 @@ test("workflow reporter emits the category and propagates the checker exit", () 
       assert.equal(result.status, warningOnly ? 0 : code, `${code} on ${event}`);
       const output = result.stdout + result.stderr;
       assert.match(output, diagnostic);
+      assert.equal(output.includes("::warning::"), warningOnly, `${code} on ${event}`);
       if (code !== 1) assert.doesNotMatch(output, /DRIFT/);
     }
   }

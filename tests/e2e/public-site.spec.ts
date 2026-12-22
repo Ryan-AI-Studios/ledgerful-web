@@ -774,6 +774,36 @@ test("0667 homepage hero diagram is decorative, derived and omitted from the doc
   await expect(page.locator(".change-example-diagram, .change-example-summary svg")).toHaveCount(0);
 });
 
+// 901 is the narrowest window with the card beside the copy; 1007 is 1024 with a scrollbar.
+for (const width of [901, 960, 1007, 1024, 1280]) {
+  test(`0714 homepage hero diagram text is at least 12px and separate at ${width}px`, async ({ page }) => {
+    await openHomeHero(page, width, 900, "light");
+    const texts = await page.locator("#hero .change-diagram text").evaluateAll((elements) =>
+      elements.map((element) => {
+        const text = element as SVGTextElement;
+        const { left, top, right, bottom } = text.getBoundingClientRect();
+        const node = text.closest(".change-diagram-node")?.querySelector("rect")?.getBoundingClientRect();
+        return {
+          text: text.textContent,
+          size: Number.parseFloat(getComputedStyle(text).fontSize) * (text.getScreenCTM()?.a ?? 0),
+          inside: !node || (left >= node.left && right <= node.right && top >= node.top && bottom <= node.bottom),
+          box: { left, top, right, bottom },
+        };
+      }),
+    );
+    expect(texts).toHaveLength(13);
+    for (const [index, entry] of texts.entries()) {
+      expect(entry.size, `${entry.text} size`).toBeGreaterThanOrEqual(11.95);
+      expect(entry.inside, `${entry.text} stays in its box`).toBe(true);
+      for (const other of texts.slice(index + 1)) {
+        const x = Math.min(entry.box.right, other.box.right) - Math.max(entry.box.left, other.box.left);
+        const y = Math.min(entry.box.bottom, other.box.bottom) - Math.max(entry.box.top, other.box.top);
+        expect(x > 0.5 && y > 0.5, `${entry.text} overlaps ${other.text}`).toBe(false);
+      }
+    }
+  });
+}
+
 for (const theme of heroReviewThemes) {
   test(`0667 homepage hero diagram aligns, balances the card and keeps guidance in view at 1440x900 in ${theme}`, async ({
     page,
@@ -1671,7 +1701,7 @@ test("trust policy-as-code section states honest limit and base-branch constrain
   await expect(section).toContainText("presented");
   await expect(section).toContainText("base branch");
   await expect(section).toContainText("A pull request cannot change the policy it is checked against");
-  await expect(section).toContainText("protect the workflow and make the check required");
+  await expect(section).toContainText("protect the workflow and make the check required in the branch protection rules");
   await expect(section).not.toContainText(/bypass-proof/i);
   await expect(section.getByRole("link", { name: /policy check docs/i })).toBeVisible();
 });
@@ -1689,7 +1719,7 @@ test("docs/policy-check documents rules, permissions, and machine contract", asy
   await expect(page.locator("body")).toContainText("declared");
   await expect(page.locator("body")).toContainText("presented");
   await expect(page.locator("body")).toContainText("A pull request cannot change the policy it is checked against");
-  await expect(page.locator("body")).toContainText("protect the workflow and make the check required");
+  await expect(page.locator("body")).toContainText("protect the workflow and make the check required in the branch protection rules");
   await expect(page.locator("body")).not.toContainText(/bypass-proof/i);
 });
 
@@ -2117,7 +2147,7 @@ test("theme switching still works when preference storage is blocked", async ({ 
 test("head theme fallback keeps dark browser chrome when storage reads are blocked", async ({
   browser,
 }) => {
-  const context = await browser.newContext();
+  const context = await browser.newContext({ colorScheme: "dark" });
   await context.addInitScript(() => {
     Storage.prototype.getItem = () => {
       throw new DOMException("Storage disabled", "SecurityError");
@@ -2652,7 +2682,7 @@ test("waitlist form shows error for invalid email", async ({ page }) => {
   await expect(errorMessage).toBeVisible({ timeout: 5_000 });
 });
 
-test("waitlist form with ESP configured shows double-opt-in confirmation (DoD-1 relay response)", async ({
+test("waitlist form with ESP configured asks to confirm by email (DoD-1 relay response)", async ({
   page,
 }) => {
   await page.route("**/api/waitlist", (route) => {
@@ -2662,7 +2692,7 @@ test("waitlist form with ESP configured shows double-opt-in confirmation (DoD-1 
       body: JSON.stringify({
         ok: true,
         message:
-          "Thanks. Check your email to confirm your launch-updates subscription — double opt-in keeps the list real.",
+          "Thanks. Check your email to confirm your subscription to product updates.",
       }),
     });
   });
@@ -2677,7 +2707,25 @@ test("waitlist form with ESP configured shows double-opt-in confirmation (DoD-1 
 
   const statusMessage = page.locator('[role="status"]');
   await expect(statusMessage).toBeVisible({ timeout: 10_000 });
-  await expect(statusMessage).toContainText(/check your email.*double opt-in/i);
+  await expect(statusMessage).toContainText("Check your email to confirm your subscription to product updates.");
+});
+
+test("waitlist form and the real sign-up route give the same confirmation", async ({ page }) => {
+  const message = "Thanks. Check your email to confirm your subscription to product updates.";
+  // The honeypot branch answers without calling the mail provider.
+  const answer = await page.request.post("/api/waitlist", {
+    data: { email: "test-waitlist@example.com", website: "https://example.com" },
+  });
+  expect(await answer.json()).toEqual({ ok: true, message });
+
+  // A success without a message shows the form's own text.
+  await page.route("**/api/waitlist", (route) =>
+    route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ok: true }) }),
+  );
+  await page.goto("/waitlist");
+  await page.getByLabel("Email address").fill("test-waitlist@example.com");
+  await page.getByRole("button", { name: "Get updates" }).click();
+  await expect(page.locator('[role="status"]')).toContainText(message);
 });
 
 test("waitlist form relates errors, focuses an empty address, and clears invalid state on correction", async ({
@@ -2708,7 +2756,7 @@ test("waitlist form relates errors, focuses an empty address, and clears invalid
         contentType: "application/json",
         body: JSON.stringify({
           ok: true,
-          message: "Thanks. Check your email to confirm your launch-updates subscription.",
+          message: "Thanks. Check your email to confirm your subscription to product updates.",
         }),
       });
     }
@@ -2777,7 +2825,7 @@ test("waitlist form relates errors, focuses an empty address, and clears invalid
   const statusMessage = page.locator('[role="status"]');
   await expect(statusMessage).toBeVisible();
   await expect(statusMessage).toHaveText(
-    "Thanks. Check your email to confirm your launch-updates subscription.",
+    "Thanks. Check your email to confirm your subscription to product updates.",
   );
 });
 
@@ -2898,6 +2946,16 @@ test("public ledger verifier rejects tampered signed data", async ({ page }) => 
   await expect(page.locator(".ledger-verify-ok")).toContainText(/1 of 1 entries verified as valid/);
 });
 
+test("editions matrix announces included only for what is available", async ({ page }) => {
+  await page.goto("/editions");
+  const cells = page.locator("td:has(.matrix-included)");
+  const withLabel = cells.filter({ has: page.locator(".status-pill") });
+  expect(await withLabel.count()).toBeGreaterThan(0);
+  await expect(withLabel.filter({ hasText: "included" })).toHaveCount(0);
+  const available = cells.filter({ hasNot: page.locator(".status-pill") });
+  await expect(available.filter({ hasText: "included" })).toHaveCount(await available.count());
+});
+
 test("public ledger version 2 entry page explains the public-copy limit and verifier result", async ({ page }) => {
   await page.goto("/ledger/5428c35d-b4ad-4ba3-94f5-e2f6278e554e");
 
@@ -2920,7 +2978,15 @@ test("public ledger version 2 entry page explains the public-copy limit and veri
   const result = page.locator(".ledger-verify-result");
   await expect(result).toBeVisible({ timeout: 15000 });
   await expect(page.locator(".ledger-verify-ok")).toHaveCount(0);
-  await expect(page.locator(".ledger-verify-bad")).toBeVisible();
+  // Not checked is not the same as invalid.
+  await expect(page.locator(".ledger-verify-bad")).toHaveCount(0);
+  await expect(page.locator(".ledger-verify-partial")).toBeVisible();
+  const lines = page.locator(".ledger-verify-errors p");
+  await expect(lines).toHaveCount(1);
+  await expect(lines).toHaveClass(/ledger-verify-note/);
+  expect(await lines.evaluate((line) => getComputedStyle(line).color)).toBe(
+    await page.locator(".ledger-verify-partial").evaluate((line) => getComputedStyle(line).color),
+  );
   await expect(result).toContainText(
     "This entry cannot be fully checked from the public copy because some signed fields are removed.",
   );

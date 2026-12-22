@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useState } from "react";
-import { ShieldCheck, AlertCircle } from "lucide-react";
+import { AlertCircle, Info, ShieldCheck } from "lucide-react";
 import type { PublicLedgerEntry } from "@/lib/content/public-ledger";
 
 /** Offline status for one public entry whose signed fields are partly removed. */
@@ -18,6 +18,8 @@ type VerifyState =
       /** Version 2 rows: signed, but some signed fields are removed from the public copy. */
       notReverified: number;
       errors: string[];
+      /** Entries that were not checked. Not failures. */
+      notes: string[];
     };
 
 function buildVerificationPayload(entry: PublicLedgerEntry): string {
@@ -70,6 +72,7 @@ export function LedgerVerifier({ entries, entryCount }: { entries?: PublicLedger
           invalid: 0,
           notReverified: 0,
           errors: [`Failed to load entries: ${(err as Error).message}`],
+          notes: [],
         });
         return;
       }
@@ -84,12 +87,14 @@ export function LedgerVerifier({ entries, entryCount }: { entries?: PublicLedger
         errors: [
           "WebCrypto is not available in this browser. Open the offline verifier in a modern browser (Chrome 113+, Firefox 130+, Safari 17+).",
         ],
+        notes: [],
       });
       return;
     }
 
     setState({ status: "running" });
     const errors: string[] = [];
+    const notes: string[] = [];
     let valid = 0;
     let invalid = 0;
     let notReverified = 0;
@@ -107,7 +112,7 @@ export function LedgerVerifier({ entries, entryCount }: { entries?: PublicLedger
           // Version 2 entries cannot be fully checked from the public copy
           // because some signed fields are removed.
           notReverified++;
-          errors.push(`${entry.tx_id}: ${V2_NOT_FULLY_CHECKABLE_LABEL}`);
+          notes.push(`${entry.tx_id}: ${V2_NOT_FULLY_CHECKABLE_LABEL}`);
           continue;
         }
 
@@ -135,7 +140,7 @@ export function LedgerVerifier({ entries, entryCount }: { entries?: PublicLedger
       }
     }
 
-    setState({ status: "done", valid, invalid, notReverified, errors });
+    setState({ status: "done", valid, invalid, notReverified, errors, notes });
   }, [entries, entryCount]);
 
   const totalEntries = entries?.length ?? entryCount ?? 0;
@@ -164,9 +169,11 @@ export function LedgerVerifier({ entries, entryCount }: { entries?: PublicLedger
         <div className="ledger-verify-result">
           <p
             className={
-              state.invalid === 0 && !version2Only
-                ? "ledger-verify-ok"
-                : "ledger-verify-bad"
+              version2Only
+                ? "ledger-verify-partial"
+                : state.invalid === 0
+                  ? "ledger-verify-ok"
+                  : "ledger-verify-bad"
             }
           >
             {state.invalid === 0 && state.notReverified === 0 ? (
@@ -176,7 +183,7 @@ export function LedgerVerifier({ entries, entryCount }: { entries?: PublicLedger
               </>
             ) : version2Only ? (
               <>
-                <AlertCircle size={16} aria-hidden="true" />{" "}
+                <Info size={16} aria-hidden="true" />{" "}
                 {state.notReverified === 1
                   ? "This entry cannot be fully checked from the public copy because some signed fields are removed."
                   : `These ${state.notReverified} entries cannot be fully checked from the public copy because some signed fields are removed.`}
@@ -201,11 +208,16 @@ export function LedgerVerifier({ entries, entryCount }: { entries?: PublicLedger
               </>
             )}
           </p>
-          {state.errors.length > 0 && (
+          {state.errors.length + state.notes.length > 0 && (
             <div className="ledger-verify-errors">
               {state.errors.map((err) => (
                 <p key={err} className="mono">
                   {err}
+                </p>
+              ))}
+              {state.notes.map((note) => (
+                <p key={note} className="mono ledger-verify-note">
+                  {note}
                 </p>
               ))}
             </div>

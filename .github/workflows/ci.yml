@@ -106,6 +106,9 @@ jobs:
   # signal that published reality moved without the copy.
   # Exit taxonomy from scripts/check-launch-truth.mjs:
   #   0 = match, 1 = DRIFT, 2 = UNVERIFIED (transport), 3 = STALE.
+  # GitHub often refuses anonymous requests from shared runners. After four
+  # tries that is a warning on a push or pull request. The scheduled and manual
+  # runs still fail, so an unanswered check cannot go unnoticed.
   launch-truth-drift:
     runs-on: ubuntu-latest
     if: >
@@ -132,8 +135,13 @@ jobs:
       - name: Check launch truth against live published state
         run: |
           unset LAUNCH_TRUTH_API_BASE
-          code=0
-          npm run check:launch-truth:live || code=$?
+          for pause in 30 90 180 0; do
+            code=0
+            npm run check:launch-truth:live || code=$?
+            # Only "GitHub or npm did not answer" is worth another try.
+            if [ "$code" -ne 2 ] || [ "$pause" -eq 0 ]; then break; fi
+            sleep "$pause"
+          done
           node scripts/report-launch-truth-status.mjs "$code"
 
   test-links:

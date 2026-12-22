@@ -438,3 +438,312 @@ for (const width of [1280, 1440] as const) {
     expect(required(boxes.header, "header").height, JSON.stringify(boxes)).toBeLessThanOrEqual(140);
   });
 }
+
+/** Highest contrast between a painted pixel of the area and the page background. */
+async function strongestContrast(
+  page: Page,
+  clip: { x: number; y: number; width: number; height: number },
+  background = "",
+) {
+  const image = (await page.screenshot({ clip, animations: "disabled" })).toString("base64");
+  return page.evaluate(async ({ data, background }) => {
+    const bytes = Uint8Array.from(atob(data), (character) => character.charCodeAt(0));
+    const bitmap = await createImageBitmap(new Blob([bytes], { type: "image/png" }));
+    const canvas = document.createElement("canvas");
+    canvas.width = bitmap.width;
+    canvas.height = bitmap.height;
+    const context = canvas.getContext("2d", { willReadFrequently: true });
+    if (!context) throw new Error("2D canvas unavailable");
+    const linear = (channel: number) =>
+      channel <= 10 ? channel / 255 / 12.92 : ((channel / 255 + 0.055) / 1.055) ** 2.4;
+    const luminance = (pixels: Uint8ClampedArray, at: number) =>
+      0.2126 * linear(pixels[at]) + 0.7152 * linear(pixels[at + 1]) + 0.0722 * linear(pixels[at + 2]);
+    context.fillStyle = background || getComputedStyle(document.documentElement).getPropertyValue("--canvas");
+    context.fillRect(0, 0, 1, 1);
+    const base = luminance(context.getImageData(0, 0, 1, 1).data, 0);
+    context.drawImage(bitmap, 0, 0);
+    const { data: pixels } = context.getImageData(0, 0, bitmap.width, bitmap.height);
+    let strongest = 1;
+    for (let at = 0; at < pixels.length; at += 4) {
+      const value = luminance(pixels, at);
+      strongest = Math.max(strongest, (Math.max(value, base) + 0.05) / (Math.min(value, base) + 0.05));
+    }
+    return strongest;
+  }, { data: image, background });
+}
+
+// 12. With the menu open, no lower control shows through or beside the panel,
+// and the page below it is faded.
+for (const theme of themes) {
+  test(`0674 open menu covers lower controls along its edges in ${theme}`, async ({ page }) => {
+    await openHome(page, 375, theme);
+    await page.locator(controls.menu).click();
+    await expect(page.locator(".site-menu-panel")).toBeVisible();
+
+    const analysis = await page.evaluate(() => {
+      const panel = document.querySelector<HTMLElement>(".site-menu-panel");
+      if (!panel) throw new Error("missing menu panel");
+      const rect = panel.getBoundingClientRect();
+      const inside = (element: Element | null) =>
+        Boolean(element && (element === panel || panel.contains(element)));
+      const edgeInset = 2;
+      const cornerClearance = 12;
+      const points: Array<[number, number]> = [];
+      for (const fraction of [0, 0.25, 0.5, 0.75, 1]) {
+        const x = rect.left + cornerClearance + (rect.width - cornerClearance * 2) * fraction;
+        points.push([x, rect.top + edgeInset], [x, rect.bottom - edgeInset]);
+        const y = rect.top + cornerClearance + (rect.height - cornerClearance * 2) * fraction;
+        points.push([rect.left + edgeInset, y], [rect.right - edgeInset, y]);
+      }
+      const panelStyle = getComputedStyle(panel);
+      const alphaCanvas = document.createElement("canvas");
+      alphaCanvas.width = 1;
+      alphaCanvas.height = 1;
+      const alphaContext = alphaCanvas.getContext("2d");
+      if (!alphaContext) throw new Error("2D canvas unavailable");
+      alphaContext.clearRect(0, 0, 1, 1);
+      alphaContext.fillStyle = panelStyle.backgroundColor;
+      alphaContext.fillRect(0, 0, 1, 1);
+      const backgroundAlpha = alphaContext.getImageData(0, 0, 1, 1).data[3];
+      const describe = (element: Element | null) =>
+        element ? `${element.tagName}.${typeof element.className === "string" ? element.className : ""}` : null;
+      const edgeMisses = points
+        .map(([x, y]) => ({ x, y, top: document.elementFromPoint(x, y) }))
+        .filter(({ top }) => !inside(top))
+        .map(({ x, y, top }) => ({ x: Math.round(x), y: Math.round(y), top: describe(top) }));
+
+      const controlElements = [
+        ...document.querySelectorAll<HTMLElement>(
+          "main a, main button, main summary, main input, main select, main textarea, main [tabindex]",
+        ),
+      ];
+      const controls = controlElements
+        .map((element) => {
+          const style = getComputedStyle(element);
+          const box = element.getBoundingClientRect();
+          return {
+            label: (element.getAttribute("aria-label") || element.textContent || element.tagName)
+              .trim()
+              .slice(0, 60),
+            display: style.display,
+            visibility: style.visibility,
+            left: box.left,
+            right: box.right,
+            top: box.top,
+            bottom: box.bottom,
+            width: box.width,
+            height: box.height,
+          };
+        })
+        .filter(
+          (control) =>
+            control.display !== "none" &&
+            control.visibility !== "hidden" &&
+            control.width > 0 &&
+            control.height > 0,
+        );
+
+      type Control = (typeof controls)[number];
+      const partial: Control[] = [];
+      const beside: Control[] = [];
+      const through: Array<{ label: string; x: number; y: number; top: string | null }> = [];
+      for (const control of controls) {
+        const overlapX = Math.min(rect.right, control.right) - Math.max(rect.left, control.left);
+        const overlapY = Math.min(rect.bottom, control.bottom) - Math.max(rect.top, control.top);
+        if (overlapX > 0.5 && overlapY > 0.5) {
+          const covered =
+            control.left >= rect.left - 0.5 &&
+            control.right <= rect.right + 0.5 &&
+            control.top >= rect.top - 0.5 &&
+            control.bottom <= rect.bottom + 0.5;
+          if (!covered) partial.push(control);
+          const sampleXs = [control.left + 2, (control.left + control.right) / 2, control.right - 2].filter(
+            (x) => x > rect.left + 0.5 && x < rect.right - 0.5,
+          );
+          const sampleYs = [control.top + 2, (control.top + control.bottom) / 2, control.bottom - 2].filter(
+            (y) => y > rect.top + 0.5 && y < rect.bottom - 0.5,
+          );
+          for (const x of sampleXs) {
+            for (const y of sampleYs) {
+              const top = document.elementFromPoint(x, y);
+              if (!inside(top)) {
+                through.push({
+                  label: control.label,
+                  x: Math.round(x),
+                  y: Math.round(y),
+                  top: describe(top),
+                });
+              }
+            }
+          }
+        }
+        if (overlapY > 0.5 && (control.left < rect.left - 0.5 || control.right > rect.right + 0.5)) {
+          beside.push(control);
+        }
+      }
+      return {
+        edgeMisses,
+        partial,
+        beside,
+        through,
+        edgePointCount: points.length,
+        controlCount: controls.length,
+        backgroundAlpha,
+        opacity: Number.parseFloat(panelStyle.opacity),
+      };
+    });
+
+    expect(analysis.edgePointCount).toBeGreaterThanOrEqual(20);
+    expect(analysis.backgroundAlpha, "the open panel must paint an opaque background").toBeGreaterThanOrEqual(254);
+    expect(analysis.opacity).toBe(1);
+    expect(analysis.edgeMisses, JSON.stringify(analysis)).toEqual([]);
+    // The panel may cut through a control. What stays visible of the page must
+    // then be faded, so that it cannot look like part of the menu.
+    const below = await page.evaluate(() => {
+      const bottom = document.querySelector(".site-menu-panel")!.getBoundingClientRect().bottom;
+      return { x: 0, y: Math.ceil(bottom) + 1, width: innerWidth, height: innerHeight - Math.ceil(bottom) - 1 };
+    });
+    expect(below.height).toBeGreaterThan(200);
+    const open = await strongestContrast(page, below);
+    await page.locator(controls.menu).click();
+    await expect(page.locator(".site-menu-panel")).toBeHidden();
+    const closed = await strongestContrast(page, below);
+    expect(closed, "the same area is readable with the menu closed").toBeGreaterThan(7);
+    expect(open, `page below the open menu, closed ${closed}`).toBeLessThan(2);
+    expect(analysis.beside, JSON.stringify(analysis)).toEqual([]);
+    expect(analysis.through, JSON.stringify(analysis)).toEqual([]);
+  });
+}
+
+// 12b. Forced colors drop shadows, so the fade must not depend on the ordinary one.
+for (const theme of themes) {
+  test(`0714 open menu fades the page below it in forced colors, ${theme}`, async ({ page }) => {
+    await page.emulateMedia({ forcedColors: "active", colorScheme: theme });
+    await openHome(page, 375, theme);
+    await page.locator(controls.menu).click();
+    const panel = page.locator(".site-menu-panel");
+    await expect(panel).toBeVisible();
+    // The panel paints the reader's own Canvas color.
+    const canvas = await panel.evaluate((element) => getComputedStyle(element).backgroundColor);
+    const below = await panel.evaluate((element) => {
+      const top = Math.ceil(element.getBoundingClientRect().bottom) + 1;
+      return { x: 0, y: top, width: innerWidth, height: innerHeight - top };
+    });
+    const open = await strongestContrast(page, below, canvas);
+    const inside = await strongestContrast(page, (await panel.boundingBox())!, canvas);
+    await page.locator(controls.menu).click();
+    await expect(panel).toBeHidden();
+    const closed = await strongestContrast(page, below, canvas);
+    expect(closed, "the same area is readable with the menu closed").toBeGreaterThan(7);
+    expect(inside, "the menu itself stays readable").toBeGreaterThan(7);
+    expect(open, `page below the open menu, closed ${closed}`).toBeLessThan(2);
+  });
+}
+
+// 13. The open menu still reflows at 200 percent text without sideways overflow.
+for (const theme of themes) {
+  test(`0674 open menu reflows at 200 percent text in ${theme}`, async ({ page }) => {
+    await openHome(page, 375, theme);
+    await page.evaluate(() => {
+      document.documentElement.style.fontSize = "200%";
+    });
+    await page.locator(controls.menu).click();
+    const panel = page.locator(".site-menu-panel");
+    await expect(panel).toBeVisible();
+
+    const metrics = await page.evaluate(() => {
+      const panelElement = document.querySelector<HTMLElement>(".site-menu-panel");
+      const headerElement = document.querySelector<HTMLElement>(".site-header");
+      if (!panelElement || !headerElement) throw new Error("missing header or panel");
+      const panelBox = panelElement.getBoundingClientRect();
+      const headerBox = headerElement.getBoundingClientRect();
+      const controls = [...panelElement.querySelectorAll<HTMLElement>("a, button")]
+        .map((element) => {
+          const style = getComputedStyle(element);
+          const box = element.getBoundingClientRect();
+          return {
+            label: (element.getAttribute("aria-label") || element.textContent || element.tagName).trim(),
+            display: style.display,
+            visibility: style.visibility,
+            left: box.left,
+            right: box.right,
+            top: box.top,
+            bottom: box.bottom,
+            width: box.width,
+            height: box.height,
+          };
+        })
+        .filter(
+          (control) =>
+            control.display !== "none" &&
+            control.visibility !== "hidden" &&
+            control.width > 0 &&
+            control.height > 0,
+        );
+      return {
+        clientWidth: document.documentElement.clientWidth,
+        scrollWidth: document.documentElement.scrollWidth,
+        panel: {
+          left: panelBox.left,
+          right: panelBox.right,
+          top: panelBox.top,
+          bottom: panelBox.bottom,
+          width: panelBox.width,
+          height: panelBox.height,
+          clientWidth: panelElement.clientWidth,
+          scrollWidth: panelElement.scrollWidth,
+          clientHeight: panelElement.clientHeight,
+          scrollHeight: panelElement.scrollHeight,
+          overflowY: getComputedStyle(panelElement).overflowY,
+        },
+        headerBottom: headerBox.bottom,
+        controls,
+      };
+    });
+
+    const viewport = page.viewportSize();
+    expect(viewport).not.toBeNull();
+    expect(metrics.scrollWidth, JSON.stringify(metrics)).toBeLessThanOrEqual(metrics.clientWidth);
+    expect(metrics.panel.left).toBeGreaterThanOrEqual(-0.5);
+    expect(metrics.panel.right).toBeLessThanOrEqual(metrics.clientWidth + 0.5);
+    expect(metrics.panel.top).toBeGreaterThanOrEqual(metrics.headerBottom - 0.5);
+    expect(metrics.panel.height).toBeLessThanOrEqual(viewport!.height * 0.8 + 1);
+    expect(metrics.panel.scrollWidth, JSON.stringify(metrics.panel)).toBeLessThanOrEqual(
+      metrics.panel.clientWidth + 1,
+    );
+    expect(
+      metrics.panel.scrollHeight <= metrics.panel.clientHeight + 1 ||
+        ["auto", "scroll"].includes(metrics.panel.overflowY),
+      JSON.stringify(metrics.panel),
+    ).toBe(true);
+    expect(metrics.controls.length).toBeGreaterThanOrEqual(7);
+    for (const control of metrics.controls) {
+      expect(
+        control.left,
+        `${control.label} starts outside the panel: ${JSON.stringify(control)}`,
+      ).toBeGreaterThanOrEqual(metrics.panel.left - 0.5);
+      expect(
+        control.right,
+        `${control.label} ends outside the panel: ${JSON.stringify(control)}`,
+      ).toBeLessThanOrEqual(metrics.panel.right + 0.5);
+      expect(control.left, `${control.label} starts left of the viewport`).toBeGreaterThanOrEqual(-0.5);
+      expect(control.right, `${control.label} ends right of the viewport`).toBeLessThanOrEqual(
+        metrics.clientWidth + 0.5,
+      );
+      expect(control.width, `${control.label} has no rendered width`).toBeGreaterThan(0);
+      expect(control.height, `${control.label} is shorter than 44px`).toBeGreaterThanOrEqual(44);
+    }
+    for (let first = 0; first < metrics.controls.length; first += 1) {
+      for (let second = first + 1; second < metrics.controls.length; second += 1) {
+        const a = metrics.controls[first];
+        const b = metrics.controls[second];
+        const overlap =
+          a.left < b.right - 0.5 &&
+          b.left < a.right - 0.5 &&
+          a.top < b.bottom - 0.5 &&
+          b.top < a.bottom - 0.5;
+        expect(overlap, `${a.label} overlaps ${b.label}`).toBe(false);
+      }
+    }
+  });
+}

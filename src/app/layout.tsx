@@ -120,7 +120,7 @@ const organizationJsonLd: WithContext<Organization> = {
   ...(sameAs.length > 0 ? { sameAs } : {}),
 };
 
-const themeScript = `(function(){var r=document.documentElement;try{var p=localStorage.getItem("ledgerful-theme")||"system";if(!/^(system|dark|light)$/.test(p))p="system";var t=p==="system"?(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"):p;r.dataset.theme=t;r.dataset.themePreference=p;r.style.colorScheme=t}catch(e){r.dataset.theme="dark";r.dataset.themePreference="system";r.style.colorScheme="dark"}})();`;
+const themeScript = `(function(){var r=document.documentElement,p;try{p=localStorage.getItem("ledgerful-theme")}catch(e){}if(p!=="dark"&&p!=="light")p="system";var t=p==="system"?(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"):p;r.dataset.theme=t;r.dataset.themePreference=p;r.style.colorScheme=t})();`;
 
 export default function RootLayout({
   children,
@@ -139,6 +139,30 @@ export default function RootLayout({
       className={`${archivo.variable} ${jetBrainsMono.variable} h-full antialiased`}
     >
       <head>
+        {/* The header wordmarks are lazy, so that the hidden theme's file is not
+            fetched, and lazy images wait for the stylesheets. Request the file
+            for the system theme and the width at once. A saved choice that
+            differs from the system costs one extra small file, and its own file
+            is requested when the stylesheets are in. The names and the
+            width must match src/components/brand-mark.tsx. */}
+        {(["dark", "light"] as const).flatMap((theme) =>
+          (
+            [
+              ["compact", "(max-width: 900px)"],
+              ["960", "(not (max-width: 900px))"],
+            ] as const
+          ).map(([size, width]) => (
+            <link
+              key={`${theme}-${size}`}
+              rel="preload"
+              as="image"
+              type="image/webp"
+              href={`/brand/banner-${theme}-${size}.webp`}
+              media={`(prefers-color-scheme: ${theme}) and ${width}`}
+              fetchPriority="high"
+            />
+          )),
+        )}
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
         <script
           type="application/ld+json"

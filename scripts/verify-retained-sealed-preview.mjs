@@ -35,7 +35,8 @@ function run(executable, args, cwd, deployDir) {
     if (process.env[name] !== undefined) env[name] = process.env[name];
   }
   if (deployDir !== undefined) env.DEPLOY_DIR = deployDir;
-  const result = spawnSync(executable, args, { cwd, env, timeout: 120000, maxBuffer: 1024 * 1024, encoding: 'utf8', windowsHide: true });
+  // Comparing 21,000 files takes 30 to 120 seconds, depending on the hosted machine.
+  const result = spawnSync(executable, args, { cwd, env, timeout: 300000, maxBuffer: 1024 * 1024, encoding: 'utf8', windowsHide: true });
   if (result.error || result.status !== 0) throw Error(`Trusted package verifier failed: ${path.basename(args.find((arg) => /\.(?:mjs|py)$/.test(arg)) ?? executable)}`);
   return result.stdout;
 }

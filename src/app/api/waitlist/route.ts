@@ -1,11 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 
 // NOTE: The Kit double-opt-in / auto-responder email template must also say
-// "launch updates" (not the old pre-launch framing) to match this framing.
+// "product updates", like the message below and the sign-up page.
 // That is a Kit account platform change, not a repo edit — update it in the
 // Kit dashboard alongside this code change.
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const SUBSCRIBED_MESSAGE =
+  "Thanks. Check your email to confirm your subscription to product updates.";
 const KIT_API_BASE = "https://api.kit.com/v4";
 
 export async function POST(request: NextRequest) {
@@ -27,7 +29,7 @@ export async function POST(request: NextRequest) {
 
   if (honeypot) {
     return NextResponse.json(
-      { ok: true, message: "Thanks. Check your email to confirm your launch-updates subscription." },
+      { ok: true, message: SUBSCRIBED_MESSAGE },
       { status: 200 },
     );
   }
@@ -133,8 +135,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json(
       {
         ok: true,
-        message:
-          "Thanks. Check your email to confirm your launch-updates subscription — double opt-in keeps the list real.",
+        message: SUBSCRIBED_MESSAGE,
       },
       { status: 200 },
     );

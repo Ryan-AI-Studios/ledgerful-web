@@ -27,9 +27,12 @@ function WordmarkImage({ theme, footer }: { theme: ThemeName; footer: boolean })
         // its existing hint (CSS sets the painted height for both).
         height={footer ? 411 : 406}
         decoding="async"
-        // The footer mark loads near the end of the page, and only for the
-        // shown theme. Phones would otherwise fetch both 960 files at once.
-        loading={footer ? "lazy" : undefined}
+        // Both theme variants stay in the DOM and CSS hides one. A hidden
+        // loading="lazy" image has no box to intersect, so the browser does
+        // not fetch the hidden variant; the shown mark is in view at layout.
+        // Without script browsers ignore lazy loading and fetch both. The
+        // preload links in layout.tsx request the shown header file early.
+        loading="lazy"
         className={`brand-banner-img brand-banner-img--${theme}`}
       />
     </>

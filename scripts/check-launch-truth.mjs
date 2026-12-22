@@ -215,14 +215,30 @@ function assertInternalBaseline(launchTruth, launchFacts) {
   );
 }
 
+/** Checks every source, so one that does not answer cannot hide drift at another. */
 async function checkPublishedState(launchTruth, fetchResponse) {
+  const errors = [];
+  for (const check of [checkRepository, checkRelease, checkMcpPackage]) {
+    try {
+      await check(launchTruth, fetchResponse);
+    } catch (err) {
+      errors.push(err);
+    }
+  }
+  const drift = errors.find((err) => !(err instanceof UnverifiedError));
+  if (errors.length > 0) throw drift ?? errors[0];
+}
+
+async function checkRepository(launchTruth, fetchResponse) {
   const repository = await request(launchTruth.facts.repository.apiUrl, fetchResponse);
   assertPublishedState(
     repository,
     launchTruth.facts.repository.anonymousAccess,
     "Anonymous repository state",
   );
+}
 
+async function checkRelease(launchTruth, fetchResponse) {
   const release = await request(launchTruth.facts.release.apiUrl, fetchResponse);
   assertPublishedState(
     release,
@@ -254,7 +270,9 @@ async function checkPublishedState(launchTruth, fetchResponse) {
       );
     }
   }
+}
 
+async function checkMcpPackage(launchTruth, fetchResponse) {
   const npmPackage = await request(launchTruth.facts.mcpPackage.registryUrl, fetchResponse);
   assertPublishedState(
     npmPackage,

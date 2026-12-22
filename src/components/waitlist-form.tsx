@@ -72,7 +72,7 @@ export function WaitlistForm() {
           kind: "success",
           message:
             body.message ??
-            "Thanks. Check your email to confirm your launch-updates subscription.",
+            "Thanks. Check your email to confirm your subscription to product updates.",
         });
         return;
       }

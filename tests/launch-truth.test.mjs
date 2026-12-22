@@ -148,18 +148,18 @@ test("live success reaches GitHub and npm", async () => {
 });
 
 test("release and npm mismatches and HTTP 403 are assertions", async () => {
-  for (const [url, reply, expectedRequests] of [
-    [release.apiUrl, () => Response.json({ tag_name: "v0.0.0" }), endpoints.slice(0, 2)],
-    [mcpPackage.registryUrl, () => Response.json({ version: "0.0.0" }), endpoints],
+  for (const [url, reply] of [
+    [release.apiUrl, () => Response.json({ tag_name: "v0.0.0" })],
+    [mcpPackage.registryUrl, () => Response.json({ version: "0.0.0" })],
     [mcpPackage.registryUrl, () => Response.json({
       version: mcpPackage.version,
       ledgerfulEngineTag: "v0.0.0",
-    }), endpoints],
-    [repository.apiUrl, () => new Response(null, { status: 403 }), endpoints.slice(0, 1)],
+    })],
+    [repository.apiUrl, () => new Response(null, { status: 403 })],
   ]) {
     const result = await run({ live: true, replies: { [url]: reply } });
     assert.equal(result.code, 1);
-    assert.deepEqual(result.requests, expectedRequests);
+    assert.deepEqual(result.requests, endpoints);
   }
   const result = await run({ live: true, schemaVersion: 0 });
   assert.equal(result.code, 1);
@@ -167,16 +167,30 @@ test("release and npm mismatches and HTTP 403 are assertions", async () => {
 });
 
 test("mocked transport failures are UNVERIFIED, including at npm", async () => {
-  for (const [url, reply, expectedRequests] of [
-    [repository.apiUrl, () => { throw new TypeError("Mock DNS failure"); }, endpoints.slice(0, 1)],
-    [mcpPackage.registryUrl, () => new Response(null, { status: 503 }), endpoints],
+  for (const [url, reply] of [
+    [repository.apiUrl, () => { throw new TypeError("Mock DNS failure"); }],
+    [mcpPackage.registryUrl, () => new Response(null, { status: 503 })],
   ]) {
     const result = await run({ live: true, replies: { [url]: reply } });
     assert.equal(result.code, 2);
-    assert.deepEqual(result.requests, expectedRequests);
+    assert.deepEqual(result.requests, endpoints);
     assert.match(result.errors.join("\n"), /UNVERIFIED/);
     assert.doesNotMatch(result.errors.join("\n"), /DRIFT/);
   }
+});
+
+test("a source that does not answer cannot hide drift at another", async () => {
+  const limited = () => new Response(null, { status: 403, headers: { "x-ratelimit-remaining": "0" } });
+  const result = await run({
+    live: true,
+    replies: {
+      [repository.apiUrl]: limited,
+      [release.apiUrl]: limited,
+      [mcpPackage.registryUrl]: () => Response.json({ version: "0.0.0" }),
+    },
+  });
+  assert.equal(result.code, 1);
+  assert.match(result.errors.join("\n"), /MCP package version drifted/);
 });
 
 test("an exhausted anonymous rate limit is UNVERIFIED, a real 403 stays DRIFT", async () => {
@@ -213,12 +227,19 @@ test("workflow reporter emits the category and propagates the checker exit", () 
     [3, /::error::Launch truth STALE/],
     [7, /::error::Launch truth checker returned unexpected status 7/],
   ]) {
-    const result = spawnSync(process.execPath, [script, String(code)], { encoding: "utf8" });
-    assert.ifError(result.error);
-    assert.equal(result.status, code);
-    const output = result.stdout + result.stderr;
-    assert.match(output, diagnostic);
-    if (code !== 1) assert.doesNotMatch(output, /DRIFT/);
+    for (const event of ["push", "pull_request", "schedule", "workflow_dispatch", ""]) {
+      const result = spawnSync(process.execPath, [script, String(code)], {
+        encoding: "utf8",
+        env: { ...process.env, GITHUB_EVENT_NAME: event },
+      });
+      assert.ifError(result.error);
+      // Only an unanswered request is a warning, and only on a push or pull request.
+      const warningOnly = code === 2 && ["push", "pull_request"].includes(event);
+      assert.equal(result.status, warningOnly ? 0 : code, `${code} on ${event}`);
+      const output = result.stdout + result.stderr;
+      assert.match(output, diagnostic);
+      if (code !== 1) assert.doesNotMatch(output, /DRIFT/);
+    }
   }
 });
 

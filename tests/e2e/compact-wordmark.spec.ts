@@ -227,6 +227,8 @@ function expectThemePalette(palette: Palette, theme: Theme) {
 }
 
 async function openHome(page: Page, width: number, theme: Theme, height = 812) {
+  // The saved choice and the system agree; 4c covers a choice against the system.
+  await page.emulateMedia({ colorScheme: theme });
   await page.addInitScript((value) => localStorage.setItem("ledgerful-theme", value), theme);
   await page.setViewportSize({ width, height });
   await page.goto("/");
@@ -405,9 +407,7 @@ for (const theme of themes) {
         await gate;
         await route.continue();
       });
-      // The system prefers the other theme: the saved choice decides.
-      await page.emulateMedia({ colorScheme: theme === "dark" ? "light" : "dark" });
-      await page.addInitScript((value) => localStorage.setItem("ledgerful-theme", value), theme);
+      await page.emulateMedia({ colorScheme: theme });
       await page.setViewportSize({ width, height });
       try {
         await page.goto("/", { waitUntil: "commit" });
@@ -422,6 +422,28 @@ for (const theme of themes) {
     });
   }
 }
+
+// 4c. A saved choice against the system shows its own file. The early request for
+// the system theme is the only other one.
+test("0714 a saved theme against the system fetches its own header wordmark", async ({ page }) => {
+  const requests = trackBannerRequests(page);
+  await page.emulateMedia({ colorScheme: "light" });
+  await page.addInitScript(() => localStorage.setItem("ledgerful-theme", "dark"));
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto("/", { waitUntil: "load" });
+  await expect
+    .poll(async () =>
+      visible(await wordmarks(page, ".site-header")).map((mark) => [
+        new URL(mark.currentSrc).pathname,
+        mark.naturalWidth,
+      ]),
+    )
+    .toEqual([["/brand/banner-dark-compact.webp", 396]]);
+  expect([...requests].sort()).toEqual([
+    "/brand/banner-dark-compact.webp",
+    "/brand/banner-light-compact.webp",
+  ]);
+});
 
 // 5. A deliberate theme or width change fetches and paints the newly selected file.
 test("0672b theme and width changes fetch and paint the newly selected header wordmark", async ({ page }) => {

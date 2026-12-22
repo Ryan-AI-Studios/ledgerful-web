@@ -4,6 +4,7 @@ import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import {
+  capabilityLabel,
   checkCapabilityCoverage,
   extractPageSections,
   resolveCommand,
@@ -125,8 +126,18 @@ function baseFixture() {
   return { released, decisions, facts, pages, productEntries };
 }
 
+/** Records each decision as reviewed for the capability the release has now. */
+function reviewNow({ released, decisions }) {
+  for (const decision of decisions.decisions) {
+    const capability = released.capabilities.find((entry) => entry.id === decision.id);
+    if (capability && decision.reviewed) decision.reviewed.capability = capabilityLabel(capability);
+  }
+}
+
 function run(fixture, overrides = {}) {
-  return checkCapabilityCoverage({ ...fixture, ...overrides });
+  const input = { ...fixture, ...overrides };
+  reviewNow(input);
+  return checkCapabilityCoverage(input);
 }
 
 test("base fixture passes", () => {
@@ -509,7 +520,7 @@ test("extractPageSections: heading scopes, empty anchors, inline/block spacing, 
     "ledgerful scan --json",
     "$ ledgerful search refund_cents",
   ]);
-  assert.deepEqual(data.tablesBySection, {});
+  assert.deepEqual(data.tablesBySection, { alpha: [[["cell-a", "cell-b"]]] });
   const withTable = extractPageSections(
     '<main><section id="available-tools"><table><thead><tr><th>Tool</th></tr></thead><tbody><tr><th><code>scan</code></th><td>Desc</td></tr></tbody></table></section></main>',
   );
@@ -617,6 +628,28 @@ test("aliases: valid in claims, never a capability, unique and not equal to a ca
   ]);
 });
 
+test("a decision counts only for the capability it was reviewed for", () => {
+  const fixture = baseFixture();
+  reviewNow(fixture);
+  assert.deepEqual(checkCapabilityCoverage(fixture), []);
+  const status = "cli: ledgerful ledger status, ledgerful ledger list (available)";
+  for (const [change, now] of [
+    [{ aliases: ["ledgerful ledger ls"] }, "cli: ledgerful ledger status, ledgerful ledger ls (available)"],
+    [{ name: "ledgerful ledger state" }, "cli: ledgerful ledger state, ledgerful ledger list (available)"],
+    [{ status: "beta" }, "cli: ledgerful ledger status, ledgerful ledger list (beta)"],
+  ]) {
+    const later = clone(fixture);
+    Object.assign(later.released.capabilities.find((entry) => entry.id === "cli.ledger.status"), change);
+    assert.deepEqual(checkCapabilityCoverage(later), [
+      `cli.ledger.status: reviewed as "${status}", but the release has "${now}". Review the decision again.`,
+    ]);
+  }
+  delete fixture.decisions.decisions[0].reviewed.capability;
+  assert.deepEqual(checkCapabilityCoverage(fixture), [
+    'cli.ledger: reviewed as "(missing)", but the release has "cli: ledgerful ledger (available)". Review the decision again.',
+  ]);
+});
+
 test("claims: flags pass, nested words after subcommand parents must exist, unknown commands fail", () => {
   const pass = baseFixture();
   pass.pages["/docs/cli"] = pass.pages["/docs/cli"].replace(
@@ -655,6 +688,10 @@ test("claims: flags pass, nested words after subcommand parents must exist, unkn
   assert.deepEqual(run(renamedAlias), [
     '/docs/cli: shows "ledgerful ledger list", which the release does not have.',
   ]);
+  for (const line of ["ledgerful  ledger list", "ledgerful\tledger list", "$ ledgerful  ledger  list"]) {
+    const resolved = resolveCommand(line, renamedAlias.released.capabilities);
+    assert.deepEqual([resolved.checked, resolved.ok], [true, false], line);
+  }
 
   const chained = baseFixture();
   chained.pages["/docs/cli"] = chained.pages["/docs/cli"].replace(
@@ -724,7 +761,7 @@ test("MCP table: removed tool, added unknown tool and missing table", () => {
     '<tr><th scope="row"><code>ghost</code></th><td>Ghost</td></tr></tbody>',
   );
   assert.deepEqual(run(extraInTable), [
-    '/docs/mcp: available tools table lists "ghost", which is not a released MCP tool.',
+    '/docs/mcp: available tools table lists "ghost", which is not an available MCP tool of the release.',
   ]);
 
   const missingTable = baseFixture();
@@ -738,6 +775,49 @@ test("MCP table: removed tool, added unknown tool and missing table", () => {
     .replace("<table>", '<div id="wrapper"><table id="mcp-tools">')
     .replace("</table>", "</table></div>");
   assert.deepEqual(run(withIds), []);
+
+  // The id may sit on the heading instead; a table under the next heading is not in it.
+  const onHeading = baseFixture();
+  onHeading.pages["/docs/mcp"] = `<main><section><h2 id="available-tools">Available tools</h2>${mcpTable(["scan"])}<h2>Other</h2>${mcpTable(["ghost"])}</section></main>`;
+  assert.deepEqual(run(onHeading), []);
+  onHeading.pages["/docs/mcp"] = onHeading.pages["/docs/mcp"].replace("<h2>Other</h2>", "<h3>Other</h3>");
+  assert.deepEqual(run(onHeading), [
+    '/docs/mcp: available tools table lists "ghost", which is not an available MCP tool of the release.',
+  ]);
+});
+
+test("a gated MCP tool leaves the available tools table", () => {
+  const gated = baseFixture();
+  gated.released.capabilities.find((entry) => entry.id === "mcp.scan").status = "gated";
+  Object.assign(gated.decisions.decisions, {
+    4: { id: "mcp.scan", decision: "deferred", owner: "engine MCP owner", reviewed: { ...REVIEWED }, reason: "Gated.", reconsider: "When it opens." },
+  });
+  assert.deepEqual(run(gated), [
+    '/docs/mcp: available tools table lists "scan", which is not an available MCP tool of the release.',
+  ]);
+  gated.pages["/docs/mcp"] = `<main><section id="available-tools">${mcpTable([])}</section></main>`;
+  assert.deepEqual(run(gated), []);
+});
+
+test("a product entry names only flags that its capabilities have", () => {
+  const fixture = baseFixture();
+  const mode = { id: "cli-mode.search.auto-index", interface: "cli-mode", name: "ledgerful search --auto-index", status: "available" };
+  fixture.released.capabilities.unshift(mode);
+  fixture.decisions.decisions.unshift({
+    id: mode.id, decision: "guide", owner: "website docs lead", reviewed: { ...REVIEWED }, page: "/docs/search", shows: "ledgerful search --auto-index",
+  });
+  fixture.pages["/docs/search"] = "<main><code>ledgerful search --auto-index</code></main>";
+  fixture.productEntries = [
+    { id: "search-index", capabilityIds: ["cli.search", mode.id], summary: { kind: "text", text: "Add --auto-index first." } },
+  ];
+  assert.deepEqual(run(fixture), []);
+  // The release renames the flag and the guide follows, but the product text does not.
+  mode.name = "ledgerful search --refresh";
+  fixture.decisions.decisions[0].shows = mode.name;
+  fixture.pages["/docs/search"] = "<main><code>ledgerful search --refresh</code></main>";
+  assert.deepEqual(run(fixture), [
+    "product entry search-index: names --auto-index, which none of its capabilities has.",
+  ]);
 });
 
 test("product entries need a product, guide or reference decision", () => {
@@ -839,6 +919,7 @@ test("approved exclusion, two identical runs and no input mutation", () => {
   decision.decision = "excluded";
   decision.reason = "Only sends the reader to another page.";
   fixture.productEntries = [];
+  reviewNow(fixture);
   const before = JSON.stringify(fixture);
   const first = run(fixture);
   const second = run(fixture);
@@ -849,6 +930,7 @@ test("approved exclusion, two identical runs and no input mutation", () => {
   const failing = baseFixture();
   failing.released.release.engineTag = "v9.9.9";
   failing.decisions.decisions.find((entry) => entry.id === "cli.scan").reviewed = null;
+  reviewNow(failing);
   const failingBefore = JSON.stringify(failing);
   const firstFailure = run(failing);
   const secondFailure = run(failing);

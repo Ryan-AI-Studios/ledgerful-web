@@ -54,6 +54,9 @@ try {
     // Do not follow redirects off the candidate. The internal audit checks
     // the first response and destination of every approved alias above.
     redirects: "error",
+    // Pages are served without a trailing slash. Without this, Linkinator reads
+    // a "#section" link on /product as /product/#section, which redirects.
+    cleanUrls: true,
     timeout: 15_000,
     concurrency: 8,
     linksToSkip: (url) => {

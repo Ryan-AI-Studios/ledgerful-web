@@ -5269,6 +5269,11 @@ code {
   font-weight: 680;
 }
 
+.ledger-verify-partial {
+  color: var(--muted);
+  font-weight: 680;
+}
+
 .ledger-verify-errors {
   border: 1px solid var(--line);
   border-radius: var(--radius);

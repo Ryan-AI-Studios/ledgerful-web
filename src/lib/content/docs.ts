@@ -167,7 +167,7 @@ export const docTopics: DocTopic[] = [
     deployment: "runs-locally",
     pillar: "assess",
     summary:
-      "Run ledgerful policy check to evaluate declared named rules against PR, diff, and ledger state. It exits nonzero on a violation. A pull request cannot change the policy it is checked against because the policy is read from the base branch. A pull request can still edit the workflow file, so protect the workflow and make the check required.",
+      "Run ledgerful policy check to evaluate declared named rules against PR, diff, and ledger state. It exits nonzero on a violation. A pull request cannot change the policy it is checked against because the policy is read from the base branch. A pull request can still edit the workflow file, so protect the workflow and make the check required in the branch protection rules.",
     nextAction: "Read the rule set, CI permissions model, and limits.",
     href: "/docs/policy-check",
   },

@@ -11,7 +11,7 @@ export const policyCheckHonestLimit =
   "policy check evaluates the declared rules over the presented ledger and risk inputs. It is not a compliance verdict, certification, or proof that a change is safe. Chain continuity strengthens the presented ledger; it is still not a substitute for your org's change-management process.";
 
 export const policyCheckBaseBranchConstraint =
-  "A pull request cannot change the policy it is checked against, because in CI the policy is read from the base branch (or a trusted --policy path). Edits to .ledgerful/policy.toml in a pull request do not change the gate until they are merged and reviewed on the base branch. A pull request can still edit the workflow file, so protect the workflow and make the check required.";
+  "A pull request cannot change the policy it is checked against, because in CI the policy is read from the base branch (or a trusted --policy path). Edits to .ledgerful/policy.toml in a pull request do not change the gate until they are merged and reviewed on the base branch. A pull request can still edit the workflow file, so protect the workflow and make the check required in the branch protection rules.";
 
 export type PolicyRule = {
   id: string;

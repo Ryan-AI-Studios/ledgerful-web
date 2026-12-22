@@ -2691,7 +2691,7 @@ test("waitlist form with ESP configured shows double-opt-in confirmation (DoD-1 
       body: JSON.stringify({
         ok: true,
         message:
-          "Thanks. Check your email to confirm your launch-updates subscription — double opt-in keeps the list real.",
+          "Thanks. Check your email to confirm your subscription to product updates.",
       }),
     });
   });
@@ -2737,7 +2737,7 @@ test("waitlist form relates errors, focuses an empty address, and clears invalid
         contentType: "application/json",
         body: JSON.stringify({
           ok: true,
-          message: "Thanks. Check your email to confirm your launch-updates subscription.",
+          message: "Thanks. Check your email to confirm your subscription to product updates.",
         }),
       });
     }
@@ -2806,7 +2806,7 @@ test("waitlist form relates errors, focuses an empty address, and clears invalid
   const statusMessage = page.locator('[role="status"]');
   await expect(statusMessage).toBeVisible();
   await expect(statusMessage).toHaveText(
-    "Thanks. Check your email to confirm your launch-updates subscription.",
+    "Thanks. Check your email to confirm your subscription to product updates.",
   );
 });
 
@@ -2927,6 +2927,16 @@ test("public ledger verifier rejects tampered signed data", async ({ page }) => 
   await expect(page.locator(".ledger-verify-ok")).toContainText(/1 of 1 entries verified as valid/);
 });
 
+test("editions matrix announces included only for what is available", async ({ page }) => {
+  await page.goto("/editions");
+  const cells = page.locator("td:has(.matrix-included)");
+  const withLabel = cells.filter({ has: page.locator(".status-pill") });
+  expect(await withLabel.count()).toBeGreaterThan(0);
+  await expect(withLabel.filter({ hasText: "included" })).toHaveCount(0);
+  const available = cells.filter({ hasNot: page.locator(".status-pill") });
+  await expect(available.filter({ hasText: "included" })).toHaveCount(await available.count());
+});
+
 test("public ledger version 2 entry page explains the public-copy limit and verifier result", async ({ page }) => {
   await page.goto("/ledger/5428c35d-b4ad-4ba3-94f5-e2f6278e554e");
 
@@ -2949,7 +2959,9 @@ test("public ledger version 2 entry page explains the public-copy limit and veri
   const result = page.locator(".ledger-verify-result");
   await expect(result).toBeVisible({ timeout: 15000 });
   await expect(page.locator(".ledger-verify-ok")).toHaveCount(0);
-  await expect(page.locator(".ledger-verify-bad")).toBeVisible();
+  // Not checked is not the same as invalid.
+  await expect(page.locator(".ledger-verify-bad")).toHaveCount(0);
+  await expect(page.locator(".ledger-verify-partial")).toBeVisible();
   await expect(result).toContainText(
     "This entry cannot be fully checked from the public copy because some signed fields are removed.",
   );

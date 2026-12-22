@@ -27,7 +27,7 @@ export async function POST(request: NextRequest) {
 
   if (honeypot) {
     return NextResponse.json(
-      { ok: true, message: "Thanks. Check your email to confirm your launch-updates subscription." },
+      { ok: true, message: "Thanks. Check your email to confirm your subscription to product updates." },
       { status: 200 },
     );
   }
@@ -134,7 +134,7 @@ export async function POST(request: NextRequest) {
       {
         ok: true,
         message:
-          "Thanks. Check your email to confirm your launch-updates subscription — double opt-in keeps the list real.",
+          "Thanks. Check your email to confirm your subscription to product updates.",
       },
       { status: 200 },
     );

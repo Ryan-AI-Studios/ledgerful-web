@@ -401,7 +401,7 @@ test("sitemap comparison is exact and rejects missing, duplicate, unexpected and
   assert.ok(manifestErrors.some((error) => error.includes("Registered route is missing")));
 });
 
-test("sitemap comparison rejects the site's other addresses and ignores comments", () => {
+test("sitemap comparison rejects the site's other addresses and comments", () => {
   const compare = (xml) =>
     compareSitemapRoutes({ xml, siteUrl: SITE_ORIGIN, indexableRoutes: ["/", "/docs"] });
   for (const origin of ["http://www.ledgerful.dev", "https://ledgerful.dev", "http://ledgerful.dev"]) {
@@ -411,8 +411,6 @@ test("sitemap comparison rejects the site's other addresses and ignores comments
   }
   const good = sitemapXml(SITE_ORIGIN, ["/", "/docs"]);
   assert.deepEqual(compare(good), []);
-  assert.deepEqual(compare(`<!-- <loc>${SITE_ORIGIN}/old</loc> -->${good}`), []);
-  assert.deepEqual(compare(good.replace(`${SITE_ORIGIN}/docs`, `<![CDATA[${SITE_ORIGIN}/docs]]>`)), []);
   assert.ok(
     compare(good.replace(/<url><loc>[^<]*\/docs<\/loc><\/url>/, "<!-- $& -->"))
       .includes("Sitemap missing exact route /docs."),
@@ -431,7 +429,9 @@ test("sitemap markup that a crawler could read differently fails", () => {
     "",
   );
   const hidden = compare(good.replace(docs, `<![CDATA[${docs}]]>`));
-  assert.match(hidden, /unexpected content: <!\[CDATA\[/);
+  assert.match(hidden, /must be plain, without <!\[CDATA\[/);
+  assert.match(compare(good.replace("/docs<", "/do&#x26;#99;s<")), /must be plain, without &/);
+  assert.match(compare(good.replace(docs, `<!-- ${docs} -->`)), /must be plain, without <!--/);
   // Another prefix for the same namespace names the same elements.
   const prefixed = extra
     .replaceAll("<url>", '<sm:url xmlns:sm="http://www.sitemaps.org/schemas/sitemap/0.9">')
@@ -470,7 +470,7 @@ test("a page is checked at its exact address, with its query and trailing slash"
       baseUrl: "http://127.0.0.1:9", siteUrl: SITE_ORIGIN, indexableRoutes: ["/"], fetchImpl,
     });
   };
-  for (const address of ["/entry?view=full", "/entry/"]) {
+  for (const address of ["/entry?view=full", "/entry?file=report.pdf", "/entry/"]) {
     for (const plain of [true, false]) {
       const report = await audit(address, plain);
       assert.deepEqual(report.failures, [`Source ${address} links to missing fragment /#missing.`]);
@@ -610,7 +610,7 @@ test("sitemap entries may not hide a fragment, a query, credentials or a bad cha
   assert.match(compare(`${SITE_ORIGIN}/docs#`), /query or fragment/);
   assert.match(compare(`${SITE_ORIGIN}/docs?`), /query or fragment/);
   assert.match(compare("https://user:pass@www.ledgerful.dev/docs"), /credentials/);
-  assert.match(compare(`${SITE_ORIGIN}/docs&#x110000;`), /unexpected route/);
+  assert.match(compare(`${SITE_ORIGIN}/docs&#x110000;`), /must be plain, without &/);
 });
 
 test("srcset addresses may contain commas", () => {
@@ -631,13 +631,11 @@ test("sitemap entries use the canonical path and carry no dates", () => {
   ]);
   const good = sitemapXml(SITE_ORIGIN, ["/", "/docs"]);
   assert.match(compare(good.replace("</loc>", "</loc><lastmod>2026-12-21</lastmod>")).join(), /lastmod/);
-  const commented = good.replace(URLSET, `${URLSET}<!-- # <lastmod>none</lastmod> /docs/soc2-mapping -->`);
-  assert.deepEqual(
-    validateSitemapXml({
-      sitemapXml: commented, siteUrl: SITE_ORIGIN, indexableRoutes: ["/", "/docs"], excludedRoutes: [],
-    }),
-    [],
-  );
+  const validate = (sitemapXml) => validateSitemapXml({
+    sitemapXml, siteUrl: SITE_ORIGIN, indexableRoutes: ["/", "/docs"], excludedRoutes: [],
+  });
+  assert.deepEqual(validate(good), []);
+  assert.match(validate(good.replace("/docs<", "/docs/soc2-mapping<")).join(), /must not include \/docs\/soc2-mapping/);
 });
 
 test("external redirects, including protocol-relative, are disabled and never requested", async () => {

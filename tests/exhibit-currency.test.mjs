@@ -268,7 +268,7 @@ test("a valid compatibility decision passes for the exact new release with origi
 });
 
 test("search-guide fixture bytes are bound to retained digests", async () => {
-  assert.equal(Object.keys(SEARCH_GUIDE_FIXTURE_DIGESTS).length, 6);
+  assert.equal(Object.keys(SEARCH_GUIDE_FIXTURE_DIGESTS).length, 7);
   assert.deepEqual(await verifySearchFixtureDigests(root), []);
 
   const dir = await mkdtemp(path.join(tmpdir(), "ledgerful-search-digests-"));
@@ -278,6 +278,14 @@ test("search-guide fixture bytes are bound to retained digests", async () => {
     await writeFile(fixture, `${await readFile(fixture, "utf8")}tampered\n`);
     assert.deepEqual(await verifySearchFixtureDigests(dir), [
       "search-guide: fixture 14-regex.txt digest differs from the retained digest.",
+    ]);
+    await copyFiles(["tests/fixtures/search-guide"], dir);
+    // A version bump across all text files changes the pinned release too.
+    const release = path.join(dir, "tests/fixtures/search-guide/captured-release.txt");
+    await writeFile(release, `ledgerful ${later(SEARCH_GUIDE_CAPTURE_VERSION)}\n`);
+    assert.deepEqual(await verifySearchFixtureDigests(dir), [
+      "search-guide: fixture captured-release.txt digest differs from the retained digest.",
+      `search-guide: captured-release.txt does not name ${SEARCH_GUIDE_CAPTURE_VERSION}.`,
     ]);
   } finally {
     await rm(dir, { recursive: true, force: true });
@@ -353,7 +361,7 @@ test("a computed or missing social-card description fails instead of matching a 
     "description",
     `"Ledgerful ${CAPTURED}" + "-rc.1"`,
     `"Ledgerful ${CAPTURED}"\n + suffix`,
-    `"Ledgerful ${CAPTURED} \\"quoted\\""`,
+    `\`Ledgerful ${CAPTURED}\``,
   ]) {
     await withInvoiceDisplayFixture(async (dir) => {
       const file = path.join(dir, "src/app/trust/page.tsx");
@@ -369,6 +377,26 @@ test("a computed or missing social-card description fails instead of matching a 
       ]);
     });
   }
+});
+
+test("a comment or another object does not stand in for the card's own description", async () => {
+  await withInvoiceDisplayFixture(async (dir) => {
+    const file = path.join(dir, "src/app/trust/page.tsx");
+    const source = await readFile(file, "utf8");
+    const stale = source.replace(`Ledgerful ${CAPTURED}`, `Ledgerful ${NEXT}`);
+    assert.notEqual(stale, source);
+    const image = `{ images: [{ alt: "Ledgerful ${CAPTURED}" }] }`;
+    for (const changed of [
+      `// openGraph: ${image}\n${stale}`,
+      `const draft = { openGraph: ${image} };\n${stale}`,
+      stale.replace(/(\s)alt:/, `$1/* alt: "Ledgerful ${CAPTURED}", */ alt:`),
+    ]) {
+      await writeFile(file, changed);
+      assert.deepEqual(await verifyInvoiceDisplayedVersions(dir, { capturedTag: CAPTURED }), [
+        `invoice: displayed ${NEXT} differs from captured ${CAPTURED}.`,
+      ]);
+    }
+  });
 });
 
 test("an empty capture list or a prerelease label fails", async () => {

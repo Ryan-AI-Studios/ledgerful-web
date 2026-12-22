@@ -154,8 +154,7 @@ const violations = [];
 
 // Labels that name the release an exhibit was captured with keep that release
 // when launch-facts moves on. exhibit-currency reads and checks exactly these
-// strings. The first version in each is skipped once; everything else in the
-// file, and a second version in the same label, is scanned.
+// strings, so they are skipped here and the rest of the file is scanned.
 let capturedLabels = new Map();
 try {
   capturedLabels = await readCapturedLabels(root);
@@ -164,11 +163,17 @@ try {
 }
 
 function withoutCapturedLabels(filePath, text) {
-  const file = relative(root, filePath).replaceAll("\\", "/");
-  return (capturedLabels.get(file) ?? []).reduce(
-    (result, label) => result.replace(label, () => label.replace(/\bv?\d+\.\d+\.\d+/, " ")),
-    text,
-  );
+  const labels = capturedLabels.get(relative(root, filePath).replaceAll("\\", "/")) ?? [];
+  let rest = text;
+  for (const label of new Set(labels)) {
+    const parts = rest.split(label);
+    const listed = labels.filter((entry) => entry === label).length;
+    if (parts.length - 1 !== listed) {
+      violations.push(`${filePath}: captured label occurs ${parts.length - 1} times, expected ${listed}: ${label}`);
+    }
+    rest = parts.join(" ");
+  }
+  return rest;
 }
 
 /**
@@ -194,8 +199,14 @@ function findStaleVersionHits(filePath, content) {
   }
   if (filePath === join(root, "scripts", "data", "web-exhibits.json")) {
     // An exhibit keeps the version it was captured with, and check-proof-assets
-    // binds each one to its source. Exempt only that field.
-    historicalText = historicalText.replace(/"originalVersion":\s*("[^"]*"|\{[^{}]*\})/g, '"originalVersion": ""');
+    // binds each one to its source. Exempt that field, and a reviewer's own
+    // words in a compatibility review, which may name the captured release.
+    const inventory = JSON.parse(content);
+    for (const group of inventory.groups) {
+      delete group.originalVersion;
+      for (const field of ["scope", "reviewer", "rationale"]) delete group.compatibilityReview?.[field];
+    }
+    historicalText = JSON.stringify(inventory);
   }
   if (filePath === join(root, "src", "lib", "content", "changelog.ts")) {
     const arrStart = content.indexOf("const rawEntries");

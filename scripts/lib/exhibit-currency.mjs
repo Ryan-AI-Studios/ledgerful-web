@@ -20,6 +20,8 @@ export const INVENTORY_PATH = "scripts/data/web-exhibits.json";
 // release they were captured with. Change both only when recapturing.
 export const SEARCH_GUIDE_CAPTURE_VERSION = "v0.2.25";
 export const SEARCH_GUIDE_FIXTURE_DIGESTS = Object.freeze({
+  // Names the release in the pinned files too, so new labels need new files.
+  "captured-release.txt": "fa5643ee9ce05d0d7ef29584c6edc8309cbfbcb06b72acc674ab8763352065e1",
   "08-first-search-empty-index.txt":
     "3856103e44129ab60cc04842d92745398b02039107e55a3c547d0da7b84c92af",
   "14-regex.txt": "8e29b643d67d2f7bbea913ea56f37b62656dcba84fd02c93009e6495c65748b0",
@@ -295,15 +297,26 @@ export async function validateExhibitInventory(root, inventory, options = {}) {
   return errors;
 }
 
-function extractOpenGraphImageAlt(source) {
-  const start = source.search(/\bopenGraph:/);
-  if (start < 0) return null;
-  // No brace may be crossed: a computed description must not match a later one.
-  // The string must be the whole value, so nothing can be joined to it.
-  const match = source
-    .slice(start)
-    .match(/^openGraph:\s*\{[^{}]*?\bimages:\s*\[\s*\{[^{}]*?\balt:\s*"([^"\\]*)"\s*[,}]/);
-  return match?.[1] ?? null;
+/**
+ * The first openGraph image description of `export const metadata`, from the
+ * syntax tree: `text` is the value and `literal` its source text. Null unless
+ * it is one plain string.
+ */
+async function openGraphImageAlt(source) {
+  const { default: ts } = await import("typescript");
+  const file = ts.createSourceFile("page.tsx", source, ts.ScriptTarget.ESNext, true, ts.ScriptKind.TSX);
+  const property = (node, name) => {
+    if (!node || !ts.isObjectLiteralExpression(node) || node.properties.some(ts.isSpreadAssignment)) return null;
+    const found = node.properties.filter((entry) => entry.name?.text === name);
+    return found.length === 1 && ts.isPropertyAssignment(found[0]) ? found[0].initializer : null;
+  };
+  const metadata = file.statements
+    .filter(ts.isVariableStatement)
+    .flatMap((statement) => [...statement.declarationList.declarations])
+    .find((declaration) => declaration.name.getText() === "metadata")?.initializer;
+  const images = property(property(metadata, "openGraph"), "images");
+  const alt = images && ts.isArrayLiteralExpression(images) ? property(images.elements[0], "alt") : null;
+  return alt && ts.isStringLiteral(alt) ? { text: alt.text, literal: alt.getText() } : null;
 }
 
 function requireCaptures(captures, name) {
@@ -322,9 +335,14 @@ function displayedVersionErrors(groupId, label, text, capturedTag, required) {
   if (required && tokens.length === 0) {
     return [`${groupId}: displayed description for ${label} does not name captured ${capturedTag}.`];
   }
-  return tokens
+  const errors = tokens
     .filter((token) => token.version !== expected)
     .map((token) => `${groupId}: displayed ${token.displayed} differs from captured ${capturedTag}.`);
+  // A second one is a claim of its own, such as "Latest version is ...".
+  if (errors.length === 0 && tokens.length > 1) {
+    errors.push(`${groupId}: displayed description for ${label} names ${capturedTag} more than once.`);
+  }
+  return errors;
 }
 
 const CARD_PAGES = [
@@ -336,9 +354,9 @@ const CARD_PAGES = [
 
 /**
  * The exact source text of every label below that must keep its captured
- * release, by file. scripts/check-capture-hygiene.mjs skips the first version
- * in each and nothing else, so list a label here only if this module also
- * checks its version.
+ * release, by file. scripts/check-capture-hygiene.mjs skips these and nothing
+ * else, so list a label here only if this module also checks its version. Each
+ * must occur in the file exactly as often as it is listed.
  */
 export async function readCapturedLabels(root) {
   const labels = new Map();
@@ -348,8 +366,8 @@ export async function readCapturedLabels(root) {
   const navigation = await loadContentModule(root, "src/lib/content/navigation.ts");
   labels.set("src/lib/content/navigation.ts", [JSON.stringify(navigation.homeOgImage?.alt ?? "")]);
   for (const [file] of CARD_PAGES) {
-    const alt = extractOpenGraphImageAlt(await readFile(path.join(root, file), "utf8"));
-    if (alt) labels.set(file, [`"${alt}"`]);
+    const alt = await openGraphImageAlt(await readFile(path.join(root, file), "utf8"));
+    if (alt) labels.set(file, [alt.literal]);
   }
   const search = await loadContentModule(root, "src/lib/content/search.ts");
   labels.set(
@@ -400,7 +418,7 @@ export async function verifyInvoiceDisplayedVersions(root, options = {}) {
   for (const [relativePath, label, required] of CARD_PAGES) {
     try {
       const source = await readFile(path.join(root, relativePath), "utf8");
-      const alt = extractOpenGraphImageAlt(source);
+      const alt = (await openGraphImageAlt(source))?.text ?? null;
       if (alt === null) {
         errors.push(`invoice: ${relativePath} has no openGraph image description.`);
         continue;
@@ -481,6 +499,12 @@ export async function verifySearchFixtureDigests(root) {
     const digest = sha256(await readFile(path.join(fixtureDir, name)));
     if (digest !== SEARCH_GUIDE_FIXTURE_DIGESTS[name]) {
       errors.push(`search-guide: fixture ${name} digest differs from the retained digest.`);
+    }
+  }
+  if (files.includes("captured-release.txt")) {
+    const release = await readFile(path.join(fixtureDir, "captured-release.txt"), "utf8");
+    if (release.trim() !== `ledgerful ${SEARCH_GUIDE_CAPTURE_VERSION}`) {
+      errors.push(`search-guide: captured-release.txt does not name ${SEARCH_GUIDE_CAPTURE_VERSION}.`);
     }
   }
   return errors;

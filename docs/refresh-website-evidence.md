@@ -96,13 +96,14 @@ The search-guide fixture copies in `tests/fixtures/search-guide/` are checked
 against the retained SHA-256 table in
 `scripts/lib/exhibit-currency.mjs#SEARCH_GUIDE_FIXTURE_DIGESTS`, in addition to
 the existing line-selection tests in `tests/search-guide-captures.test.mjs`.
-When recapturing the search guide, replace the fixture files, update
+When recapturing the search guide, replace the fixture files, name the release
+in `captured-release.txt`, update
 `searchCaptures` and its captions in `src/lib/content/search.ts`, and replace
 the retained digest table and `SEARCH_GUIDE_CAPTURE_VERSION` together. Never
 change the version on its own.
 
 `scripts/check-capture-hygiene.mjs` rejects any release older than the current
-one, except for the captured version in the exact labels that
+one, except in the exact labels that
 `readCapturedLabels` in `scripts/lib/exhibit-currency.mjs` returns. A new page
 that names a captured version needs an entry there and a check of that version
 in the same module. Its other exceptions are listed at the top of the script:
@@ -141,6 +142,11 @@ that excerpts convey the same meaning as their sources, and approve any
 compatibility decision. A record's `scope` should name the pages inspected and
 its `rationale` any limitations. Public readback remains a
 separate, authorized step.
+
+These checks catch honest mistakes: a version changed without a new capture, a
+card not regenerated, a route or link that broke. They do not detect somebody
+who disguises a change on purpose, for example by rewriting a file together
+with its recorded digest. A reviewer must read the difference for that.
 
 These offline checks do not add a screenshot generator, rewrite evidence
 storage, expire captures by age, relabel captures automatically, compare

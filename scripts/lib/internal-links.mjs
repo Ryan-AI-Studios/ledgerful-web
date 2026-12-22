@@ -21,25 +21,10 @@ const DEFAULT_LIMITS = Object.freeze({
   maxBodyChars: 5_000_000,
 });
 const DOWNLOAD_EXTENSION_RE =
-  /\.(?:zip|ndjson|json|txt|md|csv|pdf|sig|pub|tar\.gz)(?:[?#]|$)/i;
+  /\.(?:zip|ndjson|json|txt|md|csv|pdf|sig|pub|tar\.gz)$/i;
 const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
 
 class BudgetExceededError extends Error {}
-
-function characterFor(code) {
-  return code <= 0x10ffff ? String.fromCodePoint(code) : "\ufffd";
-}
-
-function decodeXml(value) {
-  return value
-    .replace(/&#x([0-9a-f]+);/gi, (_, hex) => characterFor(Number.parseInt(hex, 16)))
-    .replace(/&#(\d+);/g, (_, dec) => characterFor(Number.parseInt(dec, 10)))
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&quot;/g, '"')
-    .replace(/&apos;/g, "'")
-    .replace(/&amp;/g, "&");
-}
 
 export function normalizeRoute(route) {
   let value = String(route ?? "").trim();
@@ -74,21 +59,19 @@ function excludedRouteSet(excludedRoutes) {
   );
 }
 
-/** The sitemap without comments, which a crawler does not read. */
-export function effectiveSitemapXml(xml) {
-  return String(xml ?? "").replace(/<!--[\s\S]*?-->/g, "");
-}
-
 const SITEMAP_DOCUMENT =
   /^\s*(?:<\?xml[^<>]*\?>\s*)?<urlset\s+xmlns="http:\/\/www\.sitemaps\.org\/schemas\/sitemap\/0\.9"\s*>([\s\S]*)<\/urlset>\s*$/;
-const SITEMAP_LOC = /<loc>\s*(?:<!\[CDATA\[([^<]*?)\]\]>|([^<]*?))\s*<\/loc>/g;
+const SITEMAP_LOC = /<loc>\s*([^<]*?)\s*<\/loc>/g;
 
 /**
  * Reads only the plain form this site writes: a urlset of url elements, each
  * with one loc and optionally changefreq and priority. Any other markup is an
- * error, because a crawler could read it differently from this check.
+ * error, also a comment, CDATA or an entity: this site writes none, and a
+ * crawler could read them differently from this check.
  */
 function sitemapLocations(body) {
+  const special = body.match(/<!--|<!\[CDATA\[|&/)?.[0];
+  if (special) return { locations: [], errors: [`Sitemap must be plain, without ${special}.`] };
   const content = body.match(SITEMAP_DOCUMENT)?.[1];
   if (content === undefined) return { locations: [], errors: ["Sitemap is not a plain sitemap urlset."] };
   const locations = [];
@@ -99,8 +82,7 @@ function sitemapLocations(body) {
   const outside = content.replace(/<url>([\s\S]*?)<\/url>/g, (_entry, inner) => {
     const found = [...inner.matchAll(SITEMAP_LOC)];
     if (found.length !== 1) errors.push(`Sitemap entry has ${found.length} locations, expected 1.`);
-    // Inside CDATA an ampersand is a plain character, so nothing is decoded.
-    for (const [, cdata, text] of found) locations.push(cdata?.trim() ?? decodeXml(text));
+    for (const [, loc] of found) locations.push(loc);
     unexpected(
       inner.replace(SITEMAP_LOC, "").replace(/<(changefreq|priority)>[^<]*<\/\1>/g, ""),
     );
@@ -127,7 +109,7 @@ export function parseSitemapLocations(xml, options = {}) {
   const entries = [];
   const seen = new Map();
   const duplicates = [];
-  const body = effectiveSitemapXml(xml);
+  const body = String(xml ?? "");
 
   if (/<sitemapindex\b/i.test(body)) {
     errors.push("Sitemap is a sitemap index, not a urlset.");
@@ -242,7 +224,7 @@ export function extractPageDocument(html) {
         case "area": {
           if (attributes.has("href")) {
             const href = attributes.get("href");
-            const isDownload = attributes.has("download") || DOWNLOAD_EXTENSION_RE.test(href);
+            const isDownload = attributes.has("download") || DOWNLOAD_EXTENSION_RE.test(href.replace(/[?#][\s\S]*$/, ""));
             add(isDownload ? "download" : "link", href, node.tagName);
           }
           break;

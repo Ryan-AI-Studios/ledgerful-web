@@ -10,7 +10,7 @@ import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { loadTsModule } from "./check-engineering-state.mjs";
-import { compareSitemapRoutes, effectiveSitemapXml } from "./lib/internal-links.mjs";
+import { compareSitemapRoutes } from "./lib/internal-links.mjs";
 
 const DEFAULT_ROOT = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -77,7 +77,7 @@ export function validateSitemapXml({
   excludedRoutes,
 }) {
   const errors = [];
-  if (effectiveSitemapXml(sitemapXml).includes("/docs/soc2-mapping")) {
+  if (sitemapXml.includes("/docs/soc2-mapping")) {
     errors.push("sitemap must not include /docs/soc2-mapping (404 by design)");
   }
   errors.push(

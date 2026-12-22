@@ -190,13 +190,15 @@ for (const route of publicRoutes) {
     expect(twitterImageContent).toBeTruthy();
     const twitterImageUrl = new URL(twitterImageContent!);
     expect(twitterImageUrl.origin).toBe(expectedMetadataOrigin);
-    expect(twitterImageUrl.pathname).toBe(ogImageUrl.pathname);
+    expect(twitterImageUrl.href).toBe(ogImageUrl.href);
 
     const expectedPath = dedicatedOgImage[route] ?? "/og/home.png";
     expect(ogImageUrl.pathname).toBe(expectedPath);
 
     const candidateOrigin = new URL(page.url()).origin;
-    const response = await page.request.get(new URL(ogImageUrl.pathname, candidateOrigin).toString());
+    const response = await page.request.get(
+      new URL(`${ogImageUrl.pathname}${ogImageUrl.search}`, candidateOrigin).toString(),
+    );
     expect(response.ok()).toBe(true);
     expect(response.headers()["content-type"]).toContain("image/png");
     // The address can be right while the server sends another card. A deployed

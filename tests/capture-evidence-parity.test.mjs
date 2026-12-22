@@ -29,6 +29,7 @@ import {
   verifyScanImpactSelection,
   verifyVerbatimExcerpt,
 } from "../scripts/lib/capture-evidence.mjs";
+import { SEARCH_GUIDE_CAPTURE_VERSION } from "../scripts/lib/exhibit-currency.mjs";
 import { buildCaptureLines } from "../scripts/generate-capture-lines.mjs";
 import { readInvoiceCardContent } from "../scripts/lib/invoice-proof-cards.mjs";
 
@@ -577,7 +578,7 @@ test("later releases pass both gates with a compatibility review and no relabell
         decision: "compatible",
         release: `v${next}`,
         originalEvidenceDigest: createHash("sha256").update(receipt).digest("hex"),
-        scope: "rehearsal",
+        scope: `Invoice ${captured} on /install`,
         reviewer: "test",
         rationale: "rehearsal",
       };
@@ -622,19 +623,24 @@ test("later releases pass both gates with a compatibility review and no relabell
       assert.ok(hygiene.includes(path.join(...file.split("/"))), hygiene);
       await undo();
     }
-    // So does a second version inside a label that names the capture.
-    undo = await edit("src/lib/content/search.ts", (text) =>
-      text.replace(/(caption:\s*"[^"]*)"/, `$1 Latest version is ${captured}."`),
-    );
-    assert.match(output(runCaptureGates(dir)).hygiene, /^1\n/);
-    await undo();
+    // So does a second version inside any label that names the capture.
+    const search = await readFile(path.join(dir, "src/lib/content/search.ts"), "utf8");
+    const captions = [...search.matchAll(/caption:\s*"[^"]*/g)].map(([text]) => text);
+    assert.ok(captions.length > 1);
+    for (const caption of captions) {
+      undo = await edit("src/lib/content/search.ts", (text) =>
+        text.replace(caption, `${caption} Latest version is ${SEARCH_GUIDE_CAPTURE_VERSION}.`),
+      );
+      assert.match(output(runCaptureGates(dir)).proof, /names v[\d.]+ more than once/, caption);
+      await undo();
+    }
 
     // Recapturing the search guide later: the sentence that names the release
     // with the long-line fix stays true and stays allowed.
     await edit("src/lib/content/search.ts", (text) => {
       const recaptured = text
-        .replaceAll(`version: "${captured}"`, `version: "v${next}"`)
-        .replaceAll(`ledgerful ${captured} on`, `ledgerful v${next} on`);
+        .replaceAll(`version: "${SEARCH_GUIDE_CAPTURE_VERSION}"`, `version: "v${next}"`)
+        .replaceAll(`ledgerful ${SEARCH_GUIDE_CAPTURE_VERSION} on`, `ledgerful v${next} on`);
       assert.ok(recaptured.includes(" fixes this."), "expected the long-line sentence");
       return recaptured;
     });

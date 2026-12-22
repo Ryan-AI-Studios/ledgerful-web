@@ -6,6 +6,7 @@ import { expectScrollableTables } from "./scrollable-tables";
 import { goldenPathBash, goldenPathPowerShell } from "../../src/lib/content/golden-path";
 import { codingAgentsCheck, codingAgentsRule } from "../../src/lib/content/coding-agents";
 import { SOURCE_INSTALL_COMMAND, SOURCE_TOOLCHAIN_URL } from "../../src/lib/content/install";
+import { expectReadableCopyFailure } from "./copy-status";
 
 const viewportWidths = [320, 375, 768, 1280, 1440] as const;
 const expectIndexing = process.env.EXPECT_INDEXING === "true";
@@ -639,8 +640,9 @@ test("homepage install command shows a visible copy failure and clears it after 
   await expect(status).toHaveCount(1);
   await expect(status).toHaveAttribute("aria-live", "polite");
 
+  await expect(status).toHaveClass("visually-hidden");
   await copyButton.click();
-  await expect(status).toBeVisible();
+  await expectReadableCopyFailure(status);
   await expect(status).toHaveText("Copy failed. Select the command and copy it.");
   await expect(copyButton).toBeEnabled();
   await expect(copyButton).toHaveAttribute("aria-label", "Copy install command");
@@ -665,6 +667,7 @@ test("homepage install command shows a visible copy failure and clears it after 
   await expect(hero.getByRole("button", { name: "Install command copied" })).toBeVisible();
   await expect(status).toHaveText("Install command copied to clipboard.");
   await expect(status).not.toContainText("Copy failed");
+  await expect(status).toHaveClass("visually-hidden");
   expect(await page.locator("html").getAttribute("data-clipboard-write")).toBe(
     SOURCE_INSTALL_COMMAND,
   );
@@ -2663,7 +2666,7 @@ test("waitlist form with ESP configured shows double-opt-in confirmation (DoD-1 
 test("waitlist form relates errors, focuses an empty address, and clears invalid state on correction", async ({
   page,
 }) => {
-  let mode: "reject" | "accept" = "reject";
+  let mode: "reject" | "refuse-address" | "accept" = "reject";
   const requests: string[] = [];
   await page.route("**/api/waitlist", async (route) => {
     requests.push(route.request().postData() ?? "");
@@ -2675,6 +2678,12 @@ test("waitlist form relates errors, focuses an empty address, and clears invalid
           ok: false,
           message: "We could not process your request right now. Please try again later.",
         }),
+      });
+    } else if (mode === "refuse-address") {
+      await route.fulfill({
+        status: 422,
+        contentType: "application/json",
+        body: JSON.stringify({ ok: false, message: "Email address is invalid" }),
       });
     } else {
       await route.fulfill({
@@ -2703,6 +2712,15 @@ test("waitlist form relates errors, focuses an empty address, and clears invalid
   await expect(email).toBeFocused();
   expect(requests).toHaveLength(0);
 
+  await email.fill("reader@example");
+  await expect(alert).toHaveCount(0);
+  await submit.click();
+  await expect(alert).toHaveText("Please enter a valid email address.");
+  await expect(email).toHaveAttribute("aria-invalid", "true");
+  await expect(email).toHaveAttribute("aria-describedby", (await alert.getAttribute("id"))!);
+  await expect(email).toBeFocused();
+  expect(requests).toHaveLength(0);
+
   await email.fill("reader@example.com");
   await expect(alert).toHaveCount(0);
   expect(await email.getAttribute("aria-invalid")).toBeNull();
@@ -2724,9 +2742,21 @@ test("waitlist form relates errors, focuses an empty address, and clears invalid
   expect(await email.getAttribute("aria-invalid")).toBeNull();
   expect(await email.getAttribute("aria-describedby")).toBeNull();
 
-  mode = "accept";
+  mode = "refuse-address";
   await submit.click();
   await expect.poll(() => requests.length).toBe(2);
+  await expect(alert).toHaveText("Email address is invalid");
+  await expect(email).toHaveAttribute("aria-invalid", "true");
+  await expect(email).toHaveAttribute("aria-describedby", (await alert.getAttribute("id"))!);
+  await expect(email).toBeFocused();
+
+  await email.fill("reader+corrected@example.com");
+  await expect(alert).toHaveCount(0);
+  expect(await email.getAttribute("aria-invalid")).toBeNull();
+
+  mode = "accept";
+  await submit.click();
+  await expect.poll(() => requests.length).toBe(3);
   const statusMessage = page.locator('[role="status"]');
   await expect(statusMessage).toBeVisible();
   await expect(statusMessage).toHaveText(

@@ -77,7 +77,8 @@ function sitemapLocations(body) {
   const locations = [];
   const errors = [];
   const unexpected = (text) => {
-    if (text.trim()) errors.push(`Sitemap has unexpected content: ${text.trim().slice(0, 80)}`);
+    // Name the element only: the rest may hold an address with credentials.
+    if (text.trim()) errors.push(`Sitemap has unexpected content: ${text.match(/<[\w:.-]+/)?.[0] ?? "text"}`);
   };
   const outside = content.replace(/<url>([\s\S]*?)<\/url>/g, (_entry, inner) => {
     const found = [...inner.matchAll(SITEMAP_LOC)];
@@ -136,12 +137,12 @@ export function parseSitemapLocations(xml, options = {}) {
       continue;
     }
     if (url.origin !== siteOrigin) {
-      errors.push(`Sitemap location is not on ${siteOrigin}: ${loc}`);
+      errors.push(`Sitemap location is not on ${siteOrigin}: ${url.origin}${url.pathname}`);
       continue;
     }
     // A bare "#" or "?" leaves the parsed parts empty, so look at the text.
     if (/[?#]/.test(loc)) {
-      errors.push(`Sitemap location must not include a query or fragment: ${loc}`);
+      errors.push(`Sitemap location must not include a query or fragment: ${siteOrigin}${url.pathname}`);
       continue;
     }
     const route = normalizeRoute(url.pathname);
@@ -204,10 +205,10 @@ export function extractPageDocument(html) {
   const document = parse(String(html ?? ""));
   const ids = new Set();
   const references = [];
-  const add = (kind, target, label) => {
+  const add = (kind, target, label, filename) => {
     const value = String(target ?? "").trim();
     if (!value) return;
-    references.push({ kind, target: value, label });
+    references.push({ kind, target: value, label, ...(filename ? { filename } : {}) });
   };
   const stack = [document];
   while (stack.length > 0) {
@@ -227,7 +228,7 @@ export function extractPageDocument(html) {
           if (attributes.has("href")) {
             const href = attributes.get("href");
             const isDownload = attributes.has("download") || DOWNLOAD_EXTENSION_RE.test(href.replace(/[?#][\s\S]*$/, ""));
-            add(isDownload ? "download" : "link", href, node.tagName);
+            add(isDownload ? "download" : "link", href, node.tagName, attributes.get("download"));
           }
           break;
         }
@@ -364,16 +365,35 @@ function isHtmlContentType(contentType) {
   return /text\/html|application\/xhtml\+xml/i.test(String(contentType ?? ""));
 }
 
+const IMAGE_TYPE = /^image\//;
+const HTML_TYPE = /^(?:text\/html|application\/xhtml\+xml)$/;
+/** The content types each file extension may be answered with. */
+const FILE_TYPES = {
+  html: HTML_TYPE,
+  css: /^text\/css$/,
+  js: /^(?:application|text)\/javascript$/,
+  json: /^application\/json$/,
+  ndjson: /^application\/(?:x-ndjson|ndjson|octet-stream)$/,
+  xml: /^(?:application|text)\/(?:\w+\+)?xml$/,
+  zip: /^application\/(?:zip|x-zip-compressed|octet-stream)$/,
+  pdf: /^application\/(?:pdf|octet-stream)$/,
+  txt: /^text\/plain$/,
+  md: /^text\/(?:markdown|plain)$/,
+  ...Object.fromEntries(["png", "webp", "avif", "jpg", "jpeg", "gif", "svg", "ico"].map((name) => [name, IMAGE_TYPE])),
+};
+
 /**
- * True when a destination was answered with something else than the file that
- * the reference is for, such as a fallback page or an error body.
+ * True when a destination was answered with another kind of content than the
+ * reference is for, such as a fallback page or an error body. `name` is the
+ * path, or the file name that a download is saved under.
  */
-function isWrongType(kind, pathname, contentType) {
-  const html = isHtmlContentType(contentType);
-  if (["image", "icon", "social-card"].includes(kind)) return html || /\bjson\b/i.test(contentType);
-  if (kind !== "download" && kind !== "required") return false;
-  if (/\.zip$/i.test(pathname)) return !/zip|octet-stream/i.test(contentType);
-  return html && !/\.html?$/i.test(pathname);
+function isWrongType(kind, name, contentType) {
+  const type = String(contentType ?? "").split(";")[0].trim().toLowerCase();
+  if (["image", "icon", "social-card"].includes(kind)) return !IMAGE_TYPE.test(type);
+  const extension = name.match(/\.([a-z0-9]+)$/i)?.[1].toLowerCase() ?? "";
+  if (Object.hasOwn(FILE_TYPES, extension)) return !FILE_TYPES[extension].test(type);
+  if (extension === "" && (kind === "link" || kind === "canonical")) return !HTML_TYPE.test(type);
+  return HTML_TYPE.test(type) || FILE_TYPES.json.test(type);
 }
 
 function isTextContentType(url, contentType) {
@@ -520,7 +540,8 @@ export async function runInternalLinkAudit(options = {}) {
         error: `response read failed: ${error?.message ?? String(error)}`,
       };
     }
-    return { status, contentType, location, body, error: null };
+    const empty = status === 200 && response.headers.get("content-length") === "0";
+    return { status, contentType, location, body, error: empty ? "empty response" : null };
   };
 
   const fetchDestination = async (requestedUrl) => {
@@ -687,8 +708,9 @@ export async function runInternalLinkAudit(options = {}) {
       failure = `Source ${sourcePage} links to ${displayTarget} (HTTP ${result.status}).`;
       fragmentOutcome = "not-checked";
     } else {
-      if (isWrongType(ref.kind, resolution.url.pathname, result.contentType)) {
-        failure = `Source ${sourcePage} links to ${displayTarget}, which returned ${result.contentType} instead of the file.`;
+      const name = /\.\w+$/.test(ref.filename ?? "") ? ref.filename : resolution.url.pathname;
+      if (isWrongType(ref.kind, name, result.contentType)) {
+        failure = `Source ${sourcePage} links to ${displayTarget}, which returned the wrong type (${result.contentType || "none"}).`;
       }
       const fragment = checkFragment(result, hash);
       fragmentOutcome = fragment.outcome;
@@ -878,7 +900,7 @@ export async function runInternalLinkAudit(options = {}) {
       } else if (requiredResult.status !== 200) {
         failure = `Required destination ${requiredPath} returned HTTP ${requiredResult.status}.`;
       } else if (isWrongType("required", requiredPath, requiredResult.contentType)) {
-        failure = `Required destination ${requiredPath} returned ${requiredResult.contentType} instead of the file.`;
+        failure = `Required destination ${requiredPath} returned the wrong type (${requiredResult.contentType || "none"}).`;
       }
       if (failure) addFailure(failure);
       addRecord({

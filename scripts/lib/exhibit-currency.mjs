@@ -303,23 +303,26 @@ async function parsePage(source) {
 }
 
 /**
- * The source text of at most `values.length` properties called `name` that
- * hold one of `values`, however they are spaced or quoted.
+ * The properties called `name` that hold a plain string, in source order:
+ * the string, the text of the whole property and where that text is.
  */
-async function propertyTexts(source, name, values) {
+export async function stringProperties(source, name) {
   const { ts, file } = await parsePage(source);
-  const texts = [];
+  const found = [];
   const visit = (node) => {
-    if (
-      ts.isPropertyAssignment(node) && node.name.text === name &&
-      ts.isStringLiteralLike(node.initializer) && values.includes(node.initializer.text)
-    ) {
-      texts.push(node.getText());
+    if (ts.isPropertyAssignment(node) && node.name.text === name && ts.isStringLiteralLike(node.initializer)) {
+      found.push({ value: node.initializer.text, text: node.getText(), start: node.getStart(), end: node.end });
     }
     ts.forEachChild(node, visit);
   };
   visit(file);
-  return texts.slice(0, values.length);
+  return found;
+}
+
+/** The source text of at most `values.length` properties `name` that hold one of `values`. */
+async function propertyTexts(source, name, values) {
+  const found = (await stringProperties(source, name)).filter(({ value }) => values.includes(value));
+  return found.map(({ text }) => text).slice(0, values.length);
 }
 
 /**

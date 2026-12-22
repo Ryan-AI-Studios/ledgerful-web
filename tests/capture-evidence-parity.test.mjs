@@ -30,7 +30,11 @@ import {
   verifyVerbatimExcerpt,
 } from "../scripts/lib/capture-evidence.mjs";
 import { searchCaptures } from "../src/lib/content/search.ts";
-import { SEARCH_GUIDE_CAPTURE_VERSION } from "../scripts/lib/exhibit-currency.mjs";
+import {
+  SEARCH_GUIDE_CAPTURE_VERSION,
+  stringProperties,
+  verifySearchDisplayedVersions,
+} from "../scripts/lib/exhibit-currency.mjs";
 import { buildCaptureLines } from "../scripts/generate-capture-lines.mjs";
 import { readInvoiceCardContent } from "../scripts/lib/invoice-proof-cards.mjs";
 
@@ -610,7 +614,7 @@ test("later releases pass both gates with a compatibility review and no relabell
     // The published Action moves on its own. Start with it at the engine's
     // release, the case in which a careless replacement would move it too.
     await edit("scripts/data/web-exhibits.json", (text) =>
-      text.replace(/"actionDefault": "[^"]*"/, `"actionDefault":  "v${current}"`),
+      text.replace(/"actionDefault":\s*"[^"]*"/, `"actionDefault":  "v${current}"`),
     );
     await edit("src/lib/content/docs-pages.ts", (text) =>
       `${text.replace(/defaultValue: "v\d+\.\d+\.\d+"/, `defaultValue: "v${current}"`)}\n`,
@@ -639,25 +643,40 @@ test("later releases pass both gates with a compatibility review and no relabell
       await undo();
     }
     // So does a second version inside any label that names the capture.
-    const search = await readFile(path.join(dir, "src/lib/content/search.ts"), "utf8");
     const captions = searchCaptures.map((capture) => capture.caption);
-    assert.ok(captions.length > 1);
-    for (const caption of captions) assert.equal(search.split(caption).length, 2, caption);
-    for (const caption of captions) {
-      undo = await edit("src/lib/content/search.ts", (text) =>
-        text.replace(caption, `${caption} Latest version is ${SEARCH_GUIDE_CAPTURE_VERSION}.`),
-      );
-      assert.match(output(runCaptureGates(dir)).proof, /names v[\d.]+ more than once/, caption);
+    // Rewrites the captured captions and versions where the source has them.
+    const editCaptures = async (names, change, write = (name, value) => `${name}: ${JSON.stringify(value)}`) => {
+      const file = path.join(dir, "src/lib/content/search.ts");
+      const before = await readFile(file, "utf8");
+      const targets = [];
+      for (const name of names) {
+        const values = name === "caption" ? captions : searchCaptures.map((capture) => capture.version);
+        const found = (await stringProperties(before, name)).filter(({ value }) => values.includes(value));
+        assert.equal(found.length, searchCaptures.length, name);
+        targets.push(...found.map((target) => ({ ...target, name })));
+      }
+      let after = before;
+      for (const { name, value, start, end } of targets.toSorted((left, right) => right.start - left.start)) {
+        after = after.slice(0, start) + write(name, change(value, start)) + after.slice(end);
+      }
+      await writeFile(file, after);
+      return { targets, undo: () => writeFile(file, before) };
+    };
+    const { targets, undo: restore } = await editCaptures(["caption"], (value) => value);
+    await restore();
+    for (const target of targets) {
+      ({ undo } = await editCaptures(["caption"], (value, start) =>
+        start === target.start ? `${value} Latest version is ${SEARCH_GUIDE_CAPTURE_VERSION}.` : value,
+      ));
+      assert.match(output(runCaptureGates(dir)).proof, /names v[\d.]+ more than once/, target.value);
       await undo();
     }
 
     // Spacing, line breaks and quotes in the source do not matter.
-    undo = await edit("src/lib/content/search.ts", (text) =>
-      text
-        .replace(/version:\s*["'](v[^"']*)["']/, 'version:  "$1"')
-        .replace(/version: ["'](v[^"']*)["']/g, "version: '$1'")
-        .replace(/caption:\s*"([^"'\n]*)"/g, "caption:\n\n      '$1'"),
-    );
+    const singleQuoted = (value) => `'${value.replace(/[\\']/g, "\\$&")}'`;
+    ({ undo } = await editCaptures(["caption", "version"], (value) => value, (name, value) =>
+      name === "caption" ? `${name}:\n\n      ${singleQuoted(value)}` : `${name}:  ${singleQuoted(value)}`,
+    ));
     const reformatted = output(runCaptureGates(dir));
     assert.match(reformatted.hygiene, /^0\n/, reformatted.hygiene);
     assert.match(reformatted.proof, /^0\n/, reformatted.proof);
@@ -671,13 +690,15 @@ test("later releases pass both gates with a compatibility review and no relabell
 
     // Recapturing the search guide later: the sentence that names the release
     // with the long-line fix stays true and stays allowed.
-    await edit("src/lib/content/search.ts", (text) => {
-      const recaptured = text
-        .replace(/(version:\s*["'])v[\d.]+(["'])/g, `$1v${next}$2`)
-        .replaceAll(`ledgerful ${SEARCH_GUIDE_CAPTURE_VERSION} on`, `ledgerful v${next} on`);
-      assert.ok(recaptured.includes(" fixes this."), "expected the long-line sentence");
-      return recaptured;
-    });
+    // Every caption is worded anew too, one with quotes and two the same.
+    await editCaptures(["caption", "version"], (value) =>
+      value === SEARCH_GUIDE_CAPTURE_VERSION
+        ? `v${next}`
+        : value === captions[0] ? `Search for "processing fee", ledgerful v${next}.` : `Captured with v${next}.`,
+    );
+    const recapturedSource = await readFile(path.join(dir, "src/lib/content/search.ts"), "utf8");
+    assert.ok(recapturedSource.includes(" fixes this."), "expected the long-line sentence");
+    assert.deepEqual(await verifySearchDisplayedVersions(dir, { originalVersion: `v${next}` }), []);
     await edit("scripts/lib/exhibit-currency.mjs", (text) =>
       text.replace(/SEARCH_GUIDE_CAPTURE_VERSION = "[^"]*"/, `SEARCH_GUIDE_CAPTURE_VERSION = "v${next}"`),
     );

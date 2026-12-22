@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 import {
   INVENTORY_PATH,
   SEARCH_GUIDE_CAPTURE_VERSION,
+  stringProperties,
   SEARCH_GUIDE_FIXTURE_DIGESTS,
   loadInventory,
   loadLaunchFacts,
@@ -298,11 +299,13 @@ test("changing a search-guide caption to the next release fails against its inde
     await copyFiles(["src/lib/content/search.ts"], dir);
     const sourcePath = path.join(dir, "src/lib/content/search.ts");
     const source = await readFile(sourcePath, "utf8");
-    const original = `Output from ledgerful ${SEARCH_GUIDE_CAPTURE_VERSION} on the capture fixture.`;
-    assert.ok(source.includes(original));
+    const caption = (await stringProperties(source, "caption"))
+      .find(({ value }) => value.includes(SEARCH_GUIDE_CAPTURE_VERSION));
     await writeFile(
       sourcePath,
-      source.replace(original, original.replace(SEARCH_GUIDE_CAPTURE_VERSION, later(SEARCH_GUIDE_CAPTURE_VERSION))),
+      source.slice(0, caption.start) +
+        caption.text.replace(SEARCH_GUIDE_CAPTURE_VERSION, later(SEARCH_GUIDE_CAPTURE_VERSION)) +
+        source.slice(caption.end),
     );
     assert.deepEqual(
       await verifySearchDisplayedVersions(dir, { originalVersion: SEARCH_GUIDE_CAPTURE_VERSION }),

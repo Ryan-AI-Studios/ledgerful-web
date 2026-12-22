@@ -132,7 +132,7 @@ function fixtureRoutes(overrides = {}) {
     },
     "/evidence/sample-soc2/ledgerful-soc2-evidence-sample.zip": {
       headers: { "content-type": "application/zip" },
-      body: "",
+      body: "PK",
     },
     "/changelog/feed.xml": {
       headers: { "content-type": "application/atom+xml" },
@@ -143,10 +143,10 @@ function fixtureRoutes(overrides = {}) {
       body: "User-agent: *\nAllow: /\n",
     },
     "/icon.svg": { headers: { "content-type": "image/svg+xml" }, body: "<svg></svg>" },
-    "/img/logo.png": { headers: { "content-type": "image/png" }, body: "" },
-    "/img/logo.webp": { headers: { "content-type": "image/webp" }, body: "" },
-    "/img/fallback.png": { headers: { "content-type": "image/png" }, body: "" },
-    "/og/home.png": { headers: { "content-type": "image/png" }, body: "" },
+    "/img/logo.png": { headers: { "content-type": "image/png" }, body: "x" },
+    "/img/logo.webp": { headers: { "content-type": "image/webp" }, body: "x" },
+    "/img/fallback.png": { headers: { "content-type": "image/png" }, body: "x" },
+    "/og/home.png": { headers: { "content-type": "image/png" }, body: "x" },
     "/pricing": (_request, response) => {
       response.writeHead(301, { location: "/editions" });
       response.end();
@@ -581,10 +581,41 @@ test("an image or download that is answered with something else fails", async ()
     { "/page": page, "/sample.zip": json, "/list.json": json },
   );
   assert.deepEqual(report.failures.toSorted(), [
-    "Source / links to /page, which returned text/html instead of the file.",
-    "Source / links to /sample.zip, which returned application/json instead of the file.",
+    "Source / links to /page, which returned the wrong type (text/html).",
+    "Source / links to /sample.zip, which returned the wrong type (application/json).",
   ]);
   assert.equal(report.records.filter((record) => record.originalTarget === "/page" && !record.ok).length, 2);
+});
+
+test("each kind of reference accepts only its own content types", async () => {
+  const cases = [
+    ['<img src="/x.png">', "image/png", true],
+    ['<img src="/robots.txt">', "text/plain", false],
+    ['<img src="/x.ndjson">', "application/x-ndjson", false],
+    ['<a href="/x.zip">x</a>', "application/zip", true],
+    ['<a href="/x.zip">x</a>', "application/gzip", false],
+    ['<a href="/x.pdf" download>x</a>', "application/json", false],
+    ['<a href="/x.css">x</a>', "application/json", false],
+    ['<a href="/x.ndjson" download>x</a>', "application/octet-stream", true],
+    ['<a href="/x.sig" download>x</a>', "application/pgp-signature", true],
+    ['<a href="/export" download="report.html">x</a>', "text/html", true],
+    ['<a href="/export" download="report.zip">x</a>', "application/json", false],
+    ['<a href="/x.html" download="entries.ndjson">x</a>', "text/html", false],
+    ['<a href="/ledger/detail-9#details">x</a>', "application/json", false],
+    ['<a href="/x.html#verifier">x</a>', "application/json", false],
+  ];
+  for (const [markup, type, ok] of cases) {
+    const target = markup.match(/(?:src|href)="([^"#]*)/)[1];
+    const report = await auditPage(markup, { [target]: { headers: { "content-type": type }, body: "x" } });
+    assert.equal(report.ok, ok, `${markup} as ${type}: ${report.failures.join()}`);
+  }
+  const empty = await auditPage('<img src="/x.png">', {
+    "/x.png": (_request, response) => {
+      response.writeHead(200, { "content-type": "image/png", "content-length": "0" });
+      response.end();
+    },
+  });
+  assert.deepEqual(empty.failures, ["Source / links to /x.png (empty response)."]);
 });
 
 test("a file that is answered with an HTML page fails", async () => {
@@ -592,8 +623,8 @@ test("a file that is answered with an HTML page fails", async () => {
   const page = { headers: { "content-type": "text/html; charset=utf-8" }, body: document("<h1>Home</h1>") };
   const report = await auditPage(`<a href="${zip}" download>Sample</a>`, { [zip]: page }, { requiredPaths: [zip] });
   assert.deepEqual(report.failures.toSorted(), [
-    `Required destination ${zip} returned text/html; charset=utf-8 instead of the file.`,
-    `Source / links to ${zip}, which returned text/html; charset=utf-8 instead of the file.`,
+    `Required destination ${zip} returned the wrong type (text/html; charset=utf-8).`,
+    `Source / links to ${zip}, which returned the wrong type (text/html; charset=utf-8).`,
   ]);
 });
 
@@ -653,6 +684,10 @@ test("sitemap entries may not hide a fragment, a query, credentials or a bad cha
   assert.doesNotMatch(compare("https://user:pass@example.com/docs"), /pass/);
   assert.equal(compare("https://user:pass@bad host/docs").includes("pass"), false);
   assert.match(compare("https://user:pass@bad host/docs"), /location 1 is not an absolute URL/);
+  const odd = compare("</loc><loc x='1'>https://user:pass@bad host/docs");
+  assert.match(odd, /unexpected content: <loc/);
+  assert.equal(odd.includes("pass"), false);
+  assert.equal(compare(`${SITE_ORIGIN}/docs?token=secret`).includes("secret"), false);
   assert.match(compare(`${SITE_ORIGIN}/docs&#x110000;`), /must be plain, without &/);
   for (const path of ["\\docs", "/old/../docs", "/do\tcs"]) {
     assert.match(compare(`${SITE_ORIGIN}${path}`), /not the canonical path \/docs/, path);

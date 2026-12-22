@@ -1,5 +1,5 @@
 // Reduced shape recorded from a retained package produced by the pinned
-// builder on Next 16.5.0; the 16.5.1 build was compared and differs only in
+// builder on Next 16.5.0; the 16.5.1 and 16.5.3 builds were compared and differ only in
 // framework.version (see scripts/lib/reviewed-preview-config.mjs). Keep three ordinary CSP rows and substitute synthetic CSP and SHA.
 const routeFixture = [
   {"src":"^(?:/((?:[^/]+?)(?:/(?:[^/]+?))*))/$","headers":{"Location":"/$1"},"status":308,"continue":true},
@@ -37,7 +37,7 @@ const routeFixture = [
 ];
 const frozenFixture = {
   version: 3,
-  framework: {"slug":"nextjs","version":"16.5.1"},
+  framework: {"slug":"nextjs","version":"16.5.3"},
   crons: [],
   images: {
     "domains": [],

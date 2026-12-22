@@ -11,14 +11,16 @@ const fallbackHeaders = {
 };
 
 // Output API policy first recorded on Next 16.5.0 and re-qualified for
-// 16.5.1 before the pin moved: no-deploy `vercel build` runs of this change
-// (run 49533416865) and of main on 16.5.0 (run 49533976972) produced the same
-// images, overrides, crons and 629 routes once per-build hashes and commit
-// IDs are masked; only framework.version differed. Recorded for the Preview
+// each later version before the pin moved. For 16.5.3, no-deploy `vercel build`
+// runs of the change at 9f16f75 (run 51099473383; later commits touch comments
+// and semver only) and of main on 16.5.1 (run 51099479899) produced the same images, overrides, crons and 633 routes in the same order
+// once per-build hashes and commit IDs are masked; only framework.version
+// differed. Runs 49533416865 and 49533976972 found only framework.version
+// different between 16.5.1 and 16.5.0 (629 routes). Recorded for the Preview
 // builder. A change to framework, scheduler, image or routing policy needs
 // qualification on the protected validator. Build IDs, concrete pages and
 // their CSP hashes come from the separately checked candidate artifacts.
-const framework = { slug: "nextjs", version: "16.5.1" };
+const framework = { slug: "nextjs", version: "16.5.3" };
 export { framework as reviewedPreviewFramework };
 const images = {
   domains: [],

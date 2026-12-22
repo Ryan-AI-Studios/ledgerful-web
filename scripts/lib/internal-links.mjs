@@ -130,12 +130,12 @@ export function parseSitemapLocations(xml, options = {}) {
       errors.push(`Sitemap location is not an absolute URL: ${loc}`);
       continue;
     }
-    if (url.origin !== siteOrigin) {
-      errors.push(`Sitemap location is not on ${siteOrigin}: ${loc}`);
+    if (url.username || url.password) {
+      errors.push(`Sitemap location must not contain credentials: ${url.origin}${url.pathname}`);
       continue;
     }
-    if (url.username || url.password) {
-      errors.push(`Sitemap location must not contain credentials: ${siteOrigin}${url.pathname}`);
+    if (url.origin !== siteOrigin) {
+      errors.push(`Sitemap location is not on ${siteOrigin}: ${loc}`);
       continue;
     }
     // A bare "#" or "?" leaves the parsed parts empty, so look at the text.
@@ -144,7 +144,8 @@ export function parseSitemapLocations(xml, options = {}) {
       continue;
     }
     const route = normalizeRoute(url.pathname);
-    if (url.pathname !== route) {
+    // Compare the text: parsing repairs backslashes, dot segments and tabs.
+    if (loc !== `${siteOrigin}${route}` && !(route === "/" && loc === siteOrigin)) {
       errors.push(`Sitemap location is not the canonical path ${route}: ${loc}`);
     }
     if (seen.has(route)) {
@@ -678,6 +679,13 @@ export async function runInternalLinkAudit(options = {}) {
       failure = `Source ${sourcePage} links to ${displayTarget} (HTTP ${result.status}).`;
       fragmentOutcome = "not-checked";
     } else {
+      if (
+        ref.kind === "download" &&
+        DOWNLOAD_EXTENSION_RE.test(resolution.url.pathname) &&
+        isHtmlContentType(result.contentType)
+      ) {
+        failure = `Source ${sourcePage} links to ${displayTarget}, which returned an HTML page instead of the file.`;
+      }
       const fragment = checkFragment(result, hash);
       fragmentOutcome = fragment.outcome;
       if (fragment.missing !== null) {
@@ -865,6 +873,8 @@ export async function runInternalLinkAudit(options = {}) {
         failure = `Required destination ${requiredPath} redirects to ${requiredResult.chain.at(-1).destination}.`;
       } else if (requiredResult.status !== 200) {
         failure = `Required destination ${requiredPath} returned HTTP ${requiredResult.status}.`;
+      } else if (isHtmlContentType(requiredResult.contentType) && !requiredPath.endsWith(".html")) {
+        failure = `Required destination ${requiredPath} returned an HTML page instead of the file.`;
       }
       if (failure) addFailure(failure);
       addRecord({

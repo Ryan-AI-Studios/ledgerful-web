@@ -77,7 +77,7 @@ function isOlderThanCurrent(version) {
 
 /** Historical / dated-capture mentions that may still cite an older release honestly. */
 const HISTORICAL_ALLOW =
-  /\b(since|shipped with|shipped since|continues? in|older(?: archives?)?|predate|before|captured from|captured artifact|real v?\d+\.\d+\.\d+ run|measured on|through v?\d+\.\d+\.\d+|era|sample-repo capture|dual-number|ledgerful-mcp-server-|mcp-server@|@ledgerful\/mcp-server|engine pin|package version|action-repo residual|action default|defaultValue|default ledgerful-version|residual default is still|ledgerful-action@)\b[\s\S]{0,120}v?0\.\d+\.\d+/gi;
+  /\b(since|shipped with|shipped since|continues? in|older(?: archives?)?|predate|before|captured from|captured artifact|real v?\d+\.\d+\.\d+ run|measured on|through v?\d+\.\d+\.\d+|era|sample-repo capture|dual-number|ledgerful-mcp-server-|mcp-server@|@ledgerful\/mcp-server|engine pin|package version|action-repo residual|action default|defaultValue|default ledgerful-version|residual default is still|ledgerful-action@)\b[\s\S]{0,120}?\bv?0\.\d+\.\d+/gi;
 
 /**
  * Paths whose version tokens are dated capture provenance, not present-tense
@@ -89,10 +89,13 @@ const DATED_CAPTURE_PATH =
 /** True of a past release for good: a fix it brought, or the folder of a capture. */
 const RELEASE_HISTORY = /\bv\d+\.\d+\.\d+ fixes this\b|\bevidence\/captures-v\d+\.\d+\.\d+/g;
 
-const FORBIDDEN_PATTERNS = [
+const PERSONAL_PATTERNS = [
   { pattern: /C:\\Users\\RyanB/gi, label: "personal Windows path (C:\\Users\\RyanB)" },
   { pattern: /RyanB/gi, label: "personal username (RyanB)" },
   { pattern: /gemini\.cmd/gi, label: "local toolchain filename (gemini.cmd)" },
+];
+
+const FORBIDDEN_PATTERNS = [
   {
     pattern: /GPU VRAM.*(Driver limitation|Intel Arc|NVIDIA|AMD|Radeon|\d+\.\d+\s*GB)/gi,
     label: "machine-specific GPU noise",
@@ -177,6 +180,20 @@ function withoutCapturedLabels(filePath, text) {
 }
 
 /**
+ * The text whose wording and versions are checked. In the exhibit inventory
+ * that leaves out a reviewer's own words in a compatibility review: they are
+ * not public copy and may name the captured release or a retired claim.
+ */
+function checkedText(filePath, content) {
+  if (filePath !== join(root, "scripts", "data", "web-exhibits.json")) return content;
+  const inventory = JSON.parse(content);
+  for (const group of inventory.groups) {
+    for (const field of ["scope", "reviewer", "rationale"]) delete group.compatibilityReview?.[field];
+  }
+  return JSON.stringify(inventory);
+}
+
+/**
  * @param {string} filePath
  * @param {string} content
  */
@@ -199,13 +216,9 @@ function findStaleVersionHits(filePath, content) {
   }
   if (filePath === join(root, "scripts", "data", "web-exhibits.json")) {
     // An exhibit keeps the version it was captured with, and check-proof-assets
-    // binds each one to its source. Exempt that field, and a reviewer's own
-    // words in a compatibility review, which may name the captured release.
+    // binds each one to its source. Exempt that field.
     const inventory = JSON.parse(content);
-    for (const group of inventory.groups) {
-      delete group.originalVersion;
-      for (const field of ["scope", "reviewer", "rationale"]) delete group.compatibilityReview?.[field];
-    }
+    for (const group of inventory.groups) delete group.originalVersion;
     historicalText = JSON.stringify(inventory);
   }
   if (filePath === join(root, "src", "lib", "content", "changelog.ts")) {
@@ -246,9 +259,13 @@ async function scanFile(filePath) {
     return;
   }
   scanned++;
-  for (const { pattern, label } of FORBIDDEN_PATTERNS) {
+  const checked = checkedText(filePath, content);
+  for (const [text, { pattern, label }] of [
+    ...PERSONAL_PATTERNS.map((entry) => [content, entry]),
+    ...FORBIDDEN_PATTERNS.map((entry) => [checked, entry]),
+  ]) {
     pattern.lastIndex = 0;
-    const matches = content.match(pattern);
+    const matches = text.match(pattern);
     if (matches) {
       violations.push(
         `${filePath}: ${label} (${matches.length} hit${matches.length > 1 ? "s" : ""})`,
@@ -266,7 +283,7 @@ async function scanFile(filePath) {
       }
     }
   }
-  findStaleVersionHits(filePath, content);
+  findStaleVersionHits(filePath, checked);
 }
 
 async function scanDir(dir) {

@@ -297,14 +297,38 @@ export async function validateExhibitInventory(root, inventory, options = {}) {
   return errors;
 }
 
+async function parsePage(source) {
+  const { default: ts } = await import("typescript");
+  return { ts, file: ts.createSourceFile("page.tsx", source, ts.ScriptTarget.ESNext, true, ts.ScriptKind.TSX) };
+}
+
+/**
+ * The source text of at most `values.length` properties called `name` that
+ * hold one of `values`, however they are spaced or quoted.
+ */
+async function propertyTexts(source, name, values) {
+  const { ts, file } = await parsePage(source);
+  const texts = [];
+  const visit = (node) => {
+    if (
+      ts.isPropertyAssignment(node) && node.name.text === name &&
+      ts.isStringLiteralLike(node.initializer) && values.includes(node.initializer.text)
+    ) {
+      texts.push(node.getText());
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(file);
+  return texts.slice(0, values.length);
+}
+
 /**
  * The first openGraph image description of `export const metadata`, from the
  * syntax tree: `text` is the value and `literal` its source text. Null unless
  * it is one plain string.
  */
 async function openGraphImageAlt(source) {
-  const { default: ts } = await import("typescript");
-  const file = ts.createSourceFile("page.tsx", source, ts.ScriptTarget.ESNext, true, ts.ScriptKind.TSX);
+  const { ts, file } = await parsePage(source);
   const property = (node, name) => {
     if (!node || !ts.isObjectLiteralExpression(node) || node.properties.some(ts.isSpreadAssignment)) return null;
     const found = node.properties.filter((entry) => entry.name?.text === name);
@@ -314,7 +338,7 @@ async function openGraphImageAlt(source) {
     .filter(ts.isVariableStatement)
     .flatMap((statement) => [...statement.declarationList.declarations])
     .find((declaration) => declaration.name.getText() === "metadata")?.initializer;
-  const images = property(property(metadata, "openGraph"), "images");
+  const images = property(property(metadata && ts.skipOuterExpressions(metadata), "openGraph"), "images");
   const alt = images && ts.isArrayLiteralExpression(images) ? property(images.elements[0], "alt") : null;
   return alt && ts.isStringLiteral(alt) ? { text: alt.text, literal: alt.getText() } : null;
 }
@@ -364,19 +388,22 @@ export async function readCapturedLabels(root) {
   if (!existsSync(path.join(root, INVENTORY_PATH))) return labels;
 
   const navigation = await loadContentModule(root, "src/lib/content/navigation.ts");
-  labels.set("src/lib/content/navigation.ts", [JSON.stringify(navigation.homeOgImage?.alt ?? "")]);
+  const sourceOf = (file) => readFile(path.join(root, file), "utf8");
+  labels.set(
+    "src/lib/content/navigation.ts",
+    await propertyTexts(await sourceOf("src/lib/content/navigation.ts"), "alt", [navigation.homeOgImage?.alt]),
+  );
   for (const [file] of CARD_PAGES) {
-    const alt = await openGraphImageAlt(await readFile(path.join(root, file), "utf8"));
+    const alt = await openGraphImageAlt(await sourceOf(file));
     if (alt) labels.set(file, [alt.literal]);
   }
   const search = await loadContentModule(root, "src/lib/content/search.ts");
-  labels.set(
-    "src/lib/content/search.ts",
-    (search.searchCaptures ?? []).flatMap(({ caption, version }) => [
-      JSON.stringify(caption),
-      `version: ${JSON.stringify(version)}`,
-    ]),
-  );
+  const captures = search.searchCaptures ?? [];
+  const searchSource = await sourceOf("src/lib/content/search.ts");
+  labels.set("src/lib/content/search.ts", [
+    ...(await propertyTexts(searchSource, "caption", captures.map(({ caption }) => caption))),
+    ...(await propertyTexts(searchSource, "version", captures.map(({ version }) => version))),
+  ]);
   const agents = await loadContentModule(root, "src/lib/content/coding-agents.ts");
   labels.set("src/lib/content/coding-agents.ts", [
     `ledgerful ${agents.codingAgentsEngineVersion} (${agents.codingAgentsEngineBuild})`,

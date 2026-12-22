@@ -122,6 +122,9 @@ former package versions 0.1.10 and up.
    `distribution-facts` group in the same change, replace or clear an older
    `compatibilityReview`, and update the release pinned in
    `tests/launch-truth.test.mjs`.
+   A new invoice capture also has a release, run and digests pinned in
+   `scripts/check-proof-assets.mjs` and `tests/capture-evidence-parity.test.mjs`.
+   Update those only after the new capture has been checked on its own.
 4. For a newer release without recapture, add a human-reviewed
    `compatibilityReview` with the exact release, receipt digest, scope,
    reviewer and rationale.

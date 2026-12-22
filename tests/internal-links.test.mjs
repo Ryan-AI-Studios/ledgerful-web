@@ -557,6 +557,16 @@ test("an indexable route or required file that redirects fails", async () => {
   ]);
 });
 
+test("a file that is answered with an HTML page fails", async () => {
+  const zip = "/evidence/sample-soc2/ledgerful-soc2-evidence-sample.zip";
+  const page = { headers: { "content-type": "text/html; charset=utf-8" }, body: document("<h1>Home</h1>") };
+  const report = await auditPage(`<a href="${zip}" download>Sample</a>`, { [zip]: page }, { requiredPaths: [zip] });
+  assert.deepEqual(report.failures.toSorted(), [
+    `Required destination ${zip} returned an HTML page instead of the file.`,
+    `Source / links to ${zip}, which returned an HTML page instead of the file.`,
+  ]);
+});
+
 test("a route alias must redirect once, to its exact destination", async () => {
   const chained = await auditPage("Home", { "/editions": redirectTo("/product") });
   assert.deepEqual(chained.failures, ["Route alias /pricing redirects 2 times, expected once."]);
@@ -610,7 +620,11 @@ test("sitemap entries may not hide a fragment, a query, credentials or a bad cha
   assert.match(compare(`${SITE_ORIGIN}/docs#`), /query or fragment/);
   assert.match(compare(`${SITE_ORIGIN}/docs?`), /query or fragment/);
   assert.match(compare("https://user:pass@www.ledgerful.dev/docs"), /credentials/);
+  assert.doesNotMatch(compare("https://user:pass@example.com/docs"), /pass/);
   assert.match(compare(`${SITE_ORIGIN}/docs&#x110000;`), /must be plain, without &/);
+  for (const path of ["\\docs", "/old/../docs", "/do\tcs"]) {
+    assert.match(compare(`${SITE_ORIGIN}${path}`), /not the canonical path \/docs/, path);
+  }
 });
 
 test("srcset addresses may contain commas", () => {
@@ -631,11 +645,14 @@ test("sitemap entries use the canonical path and carry no dates", () => {
   ]);
   const good = sitemapXml(SITE_ORIGIN, ["/", "/docs"]);
   assert.match(compare(good.replace("</loc>", "</loc><lastmod>2026-12-21</lastmod>")).join(), /lastmod/);
-  const validate = (sitemapXml) => validateSitemapXml({
-    sitemapXml, siteUrl: SITE_ORIGIN, indexableRoutes: ["/", "/docs"], excludedRoutes: [],
+  const validate = (sitemapXml, indexableRoutes = ["/", "/docs"]) => validateSitemapXml({
+    sitemapXml, siteUrl: SITE_ORIGIN, indexableRoutes, excludedRoutes: EXCLUDED_ROUTES,
   });
   assert.deepEqual(validate(good), []);
-  assert.match(validate(good.replace("/docs<", "/docs/soc2-mapping<")).join(), /must not include \/docs\/soc2-mapping/);
+  assert.match(validate(good.replace("/docs<", "/docs/soc2-mapping<")).join(), /excluded route \/docs\/soc2-mapping/);
+  // A page whose name starts the same is another page.
+  const sibling = ["/", "/docs/soc2-mapping-faq"];
+  assert.deepEqual(validate(sitemapXml(SITE_ORIGIN, sibling), sibling), []);
 });
 
 test("external redirects, including protocol-relative, are disabled and never requested", async () => {

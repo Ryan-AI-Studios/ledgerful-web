@@ -1052,7 +1052,7 @@ if (!pages["github-action"].includes("Ryan-AI-Studios/ledgerful-action@")) {
     !pageText.includes("v0.2.25 fixes this")
   ) {
     failures.push(
-      'Assert 25 FAIL [docs/search]: the long-line limit must say "Older releases, v0.2.24 and earlier" and say v0.2.25 fixes it',
+      'Assert 25 FAIL [docs/search]: the long-line limit must say "Older releases, v0.2.24 and earlier" and "v0.2.25 fixes this"',
     );
   }
   if (!page.includes("ledgerful --version")) {

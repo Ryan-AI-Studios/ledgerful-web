@@ -580,7 +580,7 @@ test("later releases pass both gates with a compatibility review and no relabell
         originalEvidenceDigest: createHash("sha256").update(receipt).digest("hex"),
         scope: `Invoice ${captured} on /install`,
         reviewer: "test",
-        rationale: "rehearsal",
+        rationale: "The walkthrough shows ledgerful verify and does not claim a separate cargo test.",
       };
       // The recorded package and catalog facts move with launch-facts.
       await setReview(review, (inventory) => ({
@@ -634,6 +634,24 @@ test("later releases pass both gates with a compatibility review and no relabell
       assert.match(output(runCaptureGates(dir)).proof, /names v[\d.]+ more than once/, caption);
       await undo();
     }
+
+    // Spacing, line breaks and quotes in the source do not matter.
+    undo = await edit("src/lib/content/search.ts", (text) =>
+      text
+        .replace(/version: ("[^"]*")/, "version:  $1")
+        .replace(/version: "([^"]*)"/, "version: '$1'")
+        .replace(/caption:\s*"/, 'caption:\n\n      "'),
+    );
+    const reformatted = output(runCaptureGates(dir));
+    assert.match(reformatted.hygiene, /^0\n/, reformatted.hygiene);
+    assert.match(reformatted.proof, /^0\n/, reformatted.proof);
+    await undo();
+    // An old release after a sentence about history is still an old release.
+    undo = await edit("src/lib/content/navigation.ts", (text) =>
+      `${text}\nexport const claim = "Since v0.2.20 we support Windows. Install Ledgerful ${captured} today.";\n`,
+    );
+    assert.match(output(runCaptureGates(dir)).hygiene, /^1\n/);
+    await undo();
 
     // Recapturing the search guide later: the sentence that names the release
     // with the long-line fix stays true and stays allowed.

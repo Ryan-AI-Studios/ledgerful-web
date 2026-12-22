@@ -76,19 +76,8 @@ export function validateSitemapXml({
   indexableRoutes,
   excludedRoutes,
 }) {
-  const errors = [];
-  if (sitemapXml.includes("/docs/soc2-mapping")) {
-    errors.push("sitemap must not include /docs/soc2-mapping (404 by design)");
-  }
-  errors.push(
-    ...compareSitemapRoutes({
-      xml: sitemapXml,
-      siteUrl,
-      indexableRoutes,
-      excludedRoutes,
-    }),
-  );
-  return [...new Set(errors)];
+  // excludedRoutes names the disabled pages, compared as whole paths.
+  return compareSitemapRoutes({ xml: sitemapXml, siteUrl, indexableRoutes, excludedRoutes });
 }
 
 async function findSitemapXml(root) {

@@ -878,8 +878,9 @@ test("MCP table: removed tool, added unknown tool and missing table", () => {
   // An id on the table or on its wrapper leaves it in the section.
   const withIds = baseFixture();
   withIds.pages["/docs/mcp"] = withIds.pages["/docs/mcp"]
-    .replace("<table>", '<div id="wrapper"><table id="mcp-tools">')
+    .replace("<table ", '<div id="wrapper"><table id="mcp-tools" ')
     .replace("</table>", "</table></div>");
+  assert.match(withIds.pages["/docs/mcp"], /<div id="wrapper"><table id="mcp-tools" /);
   assert.deepEqual(run(withIds), []);
 
   // The id may sit on the heading instead; a table under the next heading is not in it.

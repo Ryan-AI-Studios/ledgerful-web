@@ -18,7 +18,7 @@ const fallbackHeaders = {
 // builder. A change to framework, scheduler, image or routing policy needs
 // qualification on the protected validator. Build IDs, concrete pages and
 // their CSP hashes come from the separately checked candidate artifacts.
-const framework = { slug: "nextjs", version: "16.5.1" };
+const framework = { slug: "nextjs", version: "16.5.3" };
 export { framework as reviewedPreviewFramework };
 const images = {
   domains: [],

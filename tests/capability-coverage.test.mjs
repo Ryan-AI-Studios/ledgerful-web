@@ -580,7 +580,37 @@ test("beta needs the word Beta in visible main text; gated cannot be product or 
   deferred.reason = "Behind a flag.";
   deferred.reconsider = "When the flag is removed.";
   gatedDeferred.productEntries = [];
+  // The old example is still on the page.
+  assert.deepEqual(run(gatedDeferred), [
+    '/docs/cli: shows "ledgerful scan", but cli.scan is gated in the release.',
+  ]);
+  gatedDeferred.pages["/docs/cli"] = gatedDeferred.pages["/docs/cli"].replace("<code>ledgerful scan</code> and ", "");
   assert.deepEqual(run(gatedDeferred), []);
+
+  // A gated mode: its flags count, the plain command stays allowed.
+  const gatedMode = baseFixture();
+  gatedMode.released.capabilities.push({
+    id: "cli-mode.scan.deep",
+    interface: "cli-mode",
+    name: "ledgerful scan --deep",
+    status: "gated",
+  });
+  gatedMode.decisions.decisions.push({
+    ...deferred,
+    id: "cli-mode.scan.deep",
+    reviewed: { ...REVIEWED },
+  });
+  for (const list of [gatedMode.released.capabilities, gatedMode.decisions.decisions]) {
+    list.sort((left, right) => (left.id < right.id ? -1 : 1));
+  }
+  assert.deepEqual(run(gatedMode), []);
+  gatedMode.pages["/docs/cli"] = gatedMode.pages["/docs/cli"].replace(
+    "</p></main>",
+    "</p><pre><code>ledgerful scan --full --deep</code></pre></main>",
+  );
+  assert.deepEqual(run(gatedMode), [
+    '/docs/cli: shows "ledgerful scan --full --deep", but cli-mode.scan.deep is gated in the release.',
+  ]);
 
   const gatedReference = baseFixture();
   gatedReference.released.capabilities.find((capability) => capability.id === "cli.scan").status =
@@ -688,13 +718,25 @@ test("claims: flags pass, nested words after subcommand parents must exist, unkn
   assert.deepEqual(run(renamedAlias), [
     '/docs/cli: shows "ledgerful ledger list", which the release does not have.',
   ]);
-  for (const line of ["ledgerful  ledger list", "ledgerful\tledger list", "$ ledgerful  ledger  list"]) {
+  for (const line of [
+    "ledgerful  ledger list",
+    "ledgerful\tledger list",
+    "$ ledgerful  ledger  list",
+    "ledgerful  tour",
+    "ledgerful\ttour",
+    "$ ledgerful  tour  now  please",
+    "ledgerful tour>out.txt",
+  ]) {
     const resolved = resolveCommand(line, renamedAlias.released.capabilities);
     assert.deepEqual([resolved.checked, resolved.ok], [true, false], line);
   }
   // A row of another tool's table is not a command.
   const row = resolveCommand("ledgerful  ledgerful  mcp   -    -    enabled", renamedAlias.released.capabilities);
   assert.equal(row.checked, false);
+  for (const line of ["ledgerful scan>scan.txt", "ledgerful scan <in.txt", "ledgerful search '<name>'", "ledgerful search <name>"]) {
+    const resolved = resolveCommand(line, renamedAlias.released.capabilities);
+    assert.deepEqual([resolved.checked, resolved.ok], [true, true], line);
+  }
 
   const chained = baseFixture();
   chained.pages["/docs/cli"] = chained.pages["/docs/cli"].replace(
@@ -942,13 +984,26 @@ test("approved exclusion, two identical runs and no input mutation", () => {
   assert.deepEqual(firstFailure, [...firstFailure].sort());
 });
 
-test("real data files are consistent, now and after the next release, with pages built from their own shows text", async () => {
+for (const gatedTool of [null, "mcp.scan"]) {
+test(`real data files are consistent, now and after the next release, with pages built from their own shows text${gatedTool ? `, with ${gatedTool} gated` : ""}`, async () => {
   const released = JSON.parse(
     await readFile(path.join(root, "scripts/data/released-capabilities.json"), "utf8"),
   );
   const decisions = JSON.parse(
     await readFile(path.join(root, "scripts/data/capability-decisions.json"), "utf8"),
   );
+  if (gatedTool) {
+    const capability = released.capabilities.find((entry) => entry.id === gatedTool);
+    capability.status = "gated";
+    const decision = decisions.decisions.find((entry) => entry.id === gatedTool);
+    delete decision.page;
+    delete decision.source;
+    delete decision.shows;
+    decision.decision = "deferred";
+    decision.reason = "Behind a flag.";
+    decision.reconsider = "When the flag is removed.";
+    decision.reviewed.capability = capabilityLabel(capability);
+  }
   const facts = await loadSiteFacts(root);
   const productEntries = await loadProductEntries(root);
 
@@ -974,7 +1029,7 @@ test("real data files are consistent, now and after the next release, with pages
   }
   const pages = {};
   const mcpTools = released.capabilities
-    .filter((capability) => capability.interface === "mcp")
+    .filter((capability) => capability.interface === "mcp" && capability.status !== "gated")
     .map((capability) => capability.name);
   if (!fragmentShows.has("/docs/mcp")) fragmentShows.set("/docs/mcp", new Map());
   const mcpSections = fragmentShows.get("/docs/mcp");
@@ -1029,6 +1084,7 @@ test("real data files are consistent, now and after the next release, with pages
   assert.equal(unreviewed.length, decisions.decisions.length);
   assert.ok(unreviewed.every((message) => message.endsWith(": decision is not reviewed.")));
 });
+}
 
 test("a version printout of the current release must show its commit; an older one is a dated capture", () => {
   const release = { engineTag: "v0.2.25", engineCommit: `f9ae8007a756${"0".repeat(28)}` };

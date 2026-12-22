@@ -417,20 +417,24 @@ function longFlags(value) {
 
 /**
  * Resolve one line of text against the released capabilities. A checked line
- * starts with `ledgerful` and a blank (optionally after `$ ` or `PS> `). With
- * more than one blank it may be a row of another tool's table, so it counts only
- * when the next word starts a released command. Flags alone pass; otherwise the command path is matched longest
+ * starts with `ledgerful` and a blank (optionally after `$ ` or `PS> `). A line
+ * without a prompt and with three or more wide gaps is a row of another tool's
+ * table. Flags alone pass; otherwise the command path is matched longest
  * first, and a nested word after a command that has subcommands must exist.
  */
 export function resolveCommand(text, capabilities, release = {}) {
   const line = String(text ?? "").trim();
   const stripped = line.replace(/^(?:\$ |PS> )/, "");
-  const [, blanks, word] = /^ledgerful([ \t]+)(\S+)/.exec(stripped) ?? [];
-  const index = buildCommandIndex(capabilities);
-  if (!word || (blanks !== " " && !index.pathTokens.some(({ tokens }) => tokens[1] === word))) {
+  const tableRow = stripped === line && /^ledgerful {2,}\S/.test(line) && line.match(/ {2,}/g).length >= 3;
+  if (tableRow || !/^ledgerful[ \t]+\S/.test(stripped)) {
     return { line, checked: false, ok: true, matched: null, missing: null };
   }
-  const rest = stripped.split(/\s+/).slice(1);
+  const index = buildCommandIndex(capabilities);
+  // `scan>out.txt` is the command `scan`; a placeholder such as `<name>` stays.
+  const rest = stripped
+    .split(/\s+/)
+    .slice(1)
+    .map((token) => token.replace(/^([^"'<>]+)[<>].*$/, "$1"));
   // A version printout, such as `ledgerful <version> (<commit>)`, is output, not
   // a command. For the current release its commit must match. An older one is a
   // dated capture: check-capture-hygiene decides where an old version may stand.
@@ -735,12 +739,36 @@ export function checkCapabilityCoverage({
     }
   }
 
+  // A gated command or mode that no page is meant to cover must not be shown as
+  // an ordinary command. The rules above judge the ones a page does cover.
+  const withheld = capabilities
+    .filter(
+      (capability) =>
+        isObject(capability) &&
+        capability.status === "gated" &&
+        !COVERING_DECISIONS.has(decisionById.get(capability.id)?.decision),
+    )
+    .flatMap((capability) =>
+      [capability.name, ...(Array.isArray(capability.aliases) ? capability.aliases : [])].map((name) => ({
+        id: capability.id,
+        path: commandPathFromName(name),
+        flags: [...longFlags(name)],
+      })),
+    )
+    .filter(({ path }) => path);
+
   // Claims on the site: code/pre lines that look like ledgerful commands.
   for (const [route, data] of pageData) {
     for (const line of data.codeLines.flatMap(splitStatements)) {
       const resolved = resolveCommand(line, capabilities, release);
       if (resolved.checked && !resolved.ok) {
         fail(`${route}: shows "${resolved.line}", which the release does not have.`);
+      }
+      const shown = longFlags(line);
+      for (const { id, path, flags } of withheld) {
+        if (resolved.matched === path && flags.every((flag) => shown.has(flag))) {
+          fail(`${route}: shows "${resolved.line}", but ${id} is gated in the release.`);
+        }
       }
     }
   }

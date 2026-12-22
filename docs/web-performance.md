@@ -75,8 +75,8 @@ sums gzip level 9 compressed bytes. It prints the measured size. While a page
 limit is `null` it prints **no limit recorded yet** and does not fail on size.
 It always fails if a listed page or script file is missing.
 
-After the first hosted comparison, the coordinator fills `limitBytes` for each
-page in `scripts/data/page-weight.json`. Use the baseline total from
+The limits in `scripts/data/page-weight.json` come from the first hosted
+comparison, run 50936622694 on December 21, 2026. To set them again, use the baseline total from
 `script-weight.txt` plus the greater of 10% or 15 KiB (15,360 bytes) for shared
 routes. For `/docs/change-review`, use the larger of the `/docs` and
 `/architecture` baselines plus 15 KiB, reviewed before adoption.

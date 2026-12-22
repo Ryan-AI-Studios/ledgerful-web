@@ -2147,7 +2147,7 @@ test("theme switching still works when preference storage is blocked", async ({ 
 test("head theme fallback keeps dark browser chrome when storage reads are blocked", async ({
   browser,
 }) => {
-  const context = await browser.newContext();
+  const context = await browser.newContext({ colorScheme: "dark" });
   await context.addInitScript(() => {
     Storage.prototype.getItem = () => {
       throw new DOMException("Storage disabled", "SecurityError");

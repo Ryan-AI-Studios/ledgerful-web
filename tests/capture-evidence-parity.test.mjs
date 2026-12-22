@@ -616,9 +616,11 @@ test("later releases pass both gates with a compatibility review and no relabell
     await edit("scripts/data/web-exhibits.json", (text) =>
       text.replace(/"actionDefault":\s*"[^"]*"/, `"actionDefault":  "v${current}"`),
     );
-    await edit("src/lib/content/docs-pages.ts", (text) =>
-      `${text.replace(/defaultValue: "v\d+\.\d+\.\d+"/, `defaultValue: "v${current}"`)}\n`,
-    );
+    const actionDefault = /(defaultValue:\s*)["'`]v\d+\.\d+\.\d+["'`]/;
+    await edit("src/lib/content/docs-pages.ts", (text) => {
+      assert.match(text, actionDefault);
+      return `${text.replace(actionDefault, `$1"v${current}"`)}\n`;
+    });
     // Two releases in a row, the second a new minor series.
     await advance(current, nextPatch);
     await advance(nextPatch, next);
@@ -660,6 +662,13 @@ test("later releases pass both gates with a compatibility review and no relabell
         after = after.slice(0, start) + write(name, change(value, start)) + after.slice(end);
       }
       await writeFile(file, after);
+      const starts = new Set(targets.map(({ start }) => start));
+      for (const name of names) {
+        const expected = (await stringProperties(before, name)).map(({ value, start }) =>
+          starts.has(start) ? change(value, start) : value,
+        );
+        assert.deepEqual((await stringProperties(after, name)).map(({ value }) => value), expected, name);
+      }
       return { targets, undo: () => writeFile(file, before) };
     };
     const { targets, undo: restore } = await editCaptures(["caption"], (value) => value);
@@ -673,8 +682,9 @@ test("later releases pass both gates with a compatibility review and no relabell
     }
 
     // Spacing, line breaks and quotes in the source do not matter.
-    const singleQuoted = (value) => `'${value.replace(/[\\']/g, "\\$&")}'`;
-    ({ undo } = await editCaptures(["caption", "version"], (value) => value, (name, value) =>
+    const singleQuoted = (value) => `'${JSON.stringify(value).slice(1, -1).replaceAll("'", "\\'")}'`;
+    const twoLines = (value) => (captions.includes(value) ? `${value}\nIt's one "result" in C:\\src.` : value);
+    ({ undo } = await editCaptures(["caption", "version"], twoLines, (name, value) =>
       name === "caption" ? `${name}:\n\n      ${singleQuoted(value)}` : `${name}:  ${singleQuoted(value)}`,
     ));
     const reformatted = output(runCaptureGates(dir));

@@ -48,7 +48,7 @@ export const DEFAULT_REQUIRED_PATHS = Object.freeze([
   "/robots.txt",
   "/sitemap.xml",
   "/icon.svg",
-  "/apple-icon",
+  { path: "/apple-icon", kind: "icon" },
 ]);
 
 export async function writeInternalLinksReport(reportPath, report) {

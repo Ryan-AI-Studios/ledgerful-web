@@ -89,6 +89,11 @@ because fonts differ between machines. Editing a fingerprint by hand to fit an
 old PNG would therefore pass. Never do that, and treat a changed fingerprint
 without a changed PNG, or a changed PNG nobody looked at, as a review failure.
 
+The link check knows from the extension what each file must be answered with
+(`FILE_TYPES` in `scripts/lib/internal-links.mjs`). For a download, the file
+name in the `download` attribute counts first, so give a download without an
+extension in its address one there, for example `download="report.html"`.
+
 Regenerate cards with `npm run generate:og` and derivatives with the existing
 derivative generator only after the capture and page copy are settled.
 

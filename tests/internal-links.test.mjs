@@ -6,6 +6,7 @@ import {
   assertLoopbackBaseUrl,
   compareSitemapRoutes,
   extractPageDocument,
+  isWrongType,
   runInternalLinkAudit,
 } from "../scripts/lib/internal-links.mjs";
 import {
@@ -603,19 +604,57 @@ test("each kind of reference accepts only its own content types", async () => {
     ['<a href="/x.html" download="entries.ndjson">x</a>', "text/html", false],
     ['<a href="/ledger/detail-9#details">x</a>', "application/json", false],
     ['<a href="/x.html#verifier">x</a>', "application/json", false],
+    ['<a href="/docs/releases/v0.2.26">x</a>', "text/html", true],
+    ['<a href="/docs/releases/v0.2.26">x</a>', "application/problem+json", false],
+    ['<a href="/guide.htm">x</a>', "text/html", true],
+    ['<a href="/x.html" download="report.htm">x</a>', "text/html", true],
+    ['<video><source src="/demo.mp4"></video>', "video/mp4", true],
+    ['<audio><source src="/demo.mp3"></audio>', "audio/mpeg", true],
+    ['<video><source src="/demo.mp4"></video>', "text/html", false],
+    ['<picture><source src="/x.webp"></picture>', "video/mp4", false],
   ];
   for (const [markup, type, ok] of cases) {
     const target = markup.match(/(?:src|href)="([^"#]*)/)[1];
     const report = await auditPage(markup, { [target]: { headers: { "content-type": type }, body: "x" } });
     assert.equal(report.ok, ok, `${markup} as ${type}: ${report.failures.join()}`);
   }
-  const empty = await auditPage('<img src="/x.png">', {
-    "/x.png": (_request, response) => {
-      response.writeHead(200, { "content-type": "image/png", "content-length": "0" });
-      response.end();
-    },
-  });
-  assert.deepEqual(empty.failures, ["Source / links to /x.png (empty response)."]);
+  for (const [target, type] of [["/x.png", "image/png"], ["/x.zip", "application/zip"], ["/x", "text/html"]]) {
+    for (const headers of [{ "content-length": "0" }, {}]) {
+      const empty = await auditPage(`<a href="${target}">x</a>`, {
+        [target]: (_request, response) => {
+          response.writeHead(200, { "content-type": type, ...headers });
+          // Without a declared length the answer is sent in chunks.
+          response.flushHeaders();
+          response.end();
+        },
+      });
+      assert.deepEqual(empty.failures, [`Source / links to ${target} (empty response).`]);
+    }
+  }
+});
+
+test("every required file refuses an answer of another kind", async () => {
+  const { DEFAULT_REQUIRED_PATHS } = await import("../scripts/check-internal-links.mjs");
+  assert.ok(DEFAULT_REQUIRED_PATHS.length > 10);
+  for (const entry of DEFAULT_REQUIRED_PATHS) {
+    const [name, kind] = typeof entry === "string" ? [entry, "required"] : [entry.path, entry.kind];
+    for (const type of ["text/html", "text/css", "text/plain", "image/png", "application/problem+json", ""]) {
+      const right =
+        (type === "text/html" && name.endsWith(".html")) || (type === "text/css" && name.endsWith(".css")) ||
+        (type === "text/plain" && /\.(?:txt|md)$/.test(name)) || (type === "image/png" && /icon/.test(name));
+      assert.equal(isWrongType(kind, name, type), !right, `${name} as ${type}`);
+    }
+  }
+});
+
+test("two downloads of one address under different names are both recorded", async () => {
+  const page = { headers: { "content-type": "text/html" }, body: "x" };
+  const links = ['<a href="/export" download="report.html">H</a>', '<a href="/export" download="report.zip">Z</a>'];
+  for (const markup of [links.join(""), links.toReversed().join("")]) {
+    const report = await auditPage(markup, { "/export": page });
+    const saved = report.records.filter((record) => record.originalTarget === "/export");
+    assert.deepEqual(saved.map(({ filename, ok }) => `${filename} ${ok}`).toSorted(), ["report.html true", "report.zip false"]);
+  }
 });
 
 test("a file that is answered with an HTML page fails", async () => {

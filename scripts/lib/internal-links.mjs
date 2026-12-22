@@ -255,7 +255,8 @@ export function extractPageDocument(html) {
           break;
         }
         case "source": {
-          if (attributes.has("src")) add("image", attributes.get("src"), "source");
+          const media = ["video", "audio"].includes(node.parentNode?.tagName);
+          if (attributes.has("src")) add(media ? "media" : "image", attributes.get("src"), "source");
           for (const source of parseSrcset(attributes.get("srcset"))) {
             add("image", source, "source srcset");
           }
@@ -366,19 +367,25 @@ function isHtmlContentType(contentType) {
 }
 
 const IMAGE_TYPE = /^image\//;
+const MEDIA_TYPE = /^(?:video|audio)\//;
 const HTML_TYPE = /^(?:text\/html|application\/xhtml\+xml)$/;
+const JSON_TYPE = /^application\/(?:[\w.-]+\+)?json$/;
 /** The content types each file extension may be answered with. */
 const FILE_TYPES = {
   html: HTML_TYPE,
+  htm: HTML_TYPE,
   css: /^text\/css$/,
   js: /^(?:application|text)\/javascript$/,
   json: /^application\/json$/,
   ndjson: /^application\/(?:x-ndjson|ndjson|octet-stream)$/,
-  xml: /^(?:application|text)\/(?:\w+\+)?xml$/,
+  xml: /^(?:application|text)\/(?:(?:atom|rss)\+)?xml$/,
   zip: /^application\/(?:zip|x-zip-compressed|octet-stream)$/,
   pdf: /^application\/(?:pdf|octet-stream)$/,
   txt: /^text\/plain$/,
   md: /^text\/(?:markdown|plain)$/,
+  // Next and Vercel serve the ledger's signature and public key as these.
+  sig: /^application\/(?:pgp-signature|octet-stream)$/,
+  pub: /^application\/(?:x-mspublisher|octet-stream)$/,
   ...Object.fromEntries(["png", "webp", "avif", "jpg", "jpeg", "gif", "svg", "ico"].map((name) => [name, IMAGE_TYPE])),
 };
 
@@ -387,13 +394,31 @@ const FILE_TYPES = {
  * reference is for, such as a fallback page or an error body. `name` is the
  * path, or the file name that a download is saved under.
  */
-function isWrongType(kind, name, contentType) {
+export function isWrongType(kind, name, contentType) {
   const type = String(contentType ?? "").split(";")[0].trim().toLowerCase();
   if (["image", "icon", "social-card"].includes(kind)) return !IMAGE_TYPE.test(type);
+  if (kind === "media") return !MEDIA_TYPE.test(type);
   const extension = name.match(/\.([a-z0-9]+)$/i)?.[1].toLowerCase() ?? "";
   if (Object.hasOwn(FILE_TYPES, extension)) return !FILE_TYPES[extension].test(type);
-  if (extension === "" && (kind === "link" || kind === "canonical")) return !HTML_TYPE.test(type);
-  return HTML_TYPE.test(type) || FILE_TYPES.json.test(type);
+  if (kind === "download" || kind === "required") return HTML_TYPE.test(type) || JSON_TYPE.test(type);
+  if (kind !== "link" && kind !== "canonical") return false;
+  // The slug of a page may hold a dot, as in /releases/v1.2.
+  return extension === "" ? !HTML_TYPE.test(type) : JSON_TYPE.test(type);
+}
+
+/** Reads until the first byte. A streamed answer does not declare its length. */
+async function hasContent(response) {
+  if (!response.body) return false;
+  const reader = response.body.getReader();
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) return false;
+      if (value.length > 0) return true;
+    }
+  } finally {
+    await reader.cancel();
+  }
 }
 
 function isTextContentType(url, contentType) {
@@ -418,7 +443,12 @@ export async function runInternalLinkAudit(options = {}) {
   const excludedRoutes = [...excludedRouteSet(options.excludedRoutes)];
   const disabledRoutes = [...new Set((options.disabledRoutes ?? []).map(normalizeRoute))];
   const aliases = options.aliases ?? [];
-  const requiredPaths = [...new Set((options.requiredPaths ?? []).map((entry) => String(entry)))];
+  // A path, or { path, kind } when its name does not say what it holds.
+  const requiredPaths = new Map(
+    (options.requiredPaths ?? []).map((entry) =>
+      typeof entry === "string" ? [entry, "required"] : [entry.path, entry.kind],
+    ),
+  );
   const firstPartyOrigins = options.firstPartyOrigins ?? [];
   const resolve = createReferenceResolver({ baseUrl: origin, firstPartyOrigins });
   const isDisabledRoute = (pathname) => disabledRoutes.includes(normalizeRoute(pathname));
@@ -458,6 +488,7 @@ export async function runInternalLinkAudit(options = {}) {
       fragmentOutcome: record.fragmentOutcome ?? "not-checked",
       exceptionReason: record.exceptionReason ?? null,
       kind: record.kind ?? "link",
+      ...(record.filename ? { filename: record.filename } : {}),
       ok: record.ok ?? true,
       failure: record.failure ?? null,
     };
@@ -467,6 +498,7 @@ export async function runInternalLinkAudit(options = {}) {
       normalized.originalTarget,
       normalized.resolvedDestination,
       normalized.exceptionReason,
+      normalized.filename,
     ].join("\u0000");
     if (recordKeys.has(key)) return;
     recordKeys.add(key);
@@ -514,11 +546,13 @@ export async function runInternalLinkAudit(options = {}) {
     const contentType = response.headers.get("content-type") ?? "";
     const location = response.headers.get("location");
     let body = null;
+    let empty = false;
     try {
       if (status >= 300 && status < 400) {
         await response.body?.cancel();
       } else if (isTextContentType(url, contentType)) {
         body = await response.text();
+        empty = status === 200 && body === "";
         if (body.length > limits.maxBodyChars) {
           return {
             status,
@@ -528,6 +562,8 @@ export async function runInternalLinkAudit(options = {}) {
             error: `response body exceeds ${limits.maxBodyChars} characters`,
           };
         }
+      } else if (status === 200) {
+        empty = !(await hasContent(response));
       } else {
         await response.body?.cancel();
       }
@@ -540,7 +576,6 @@ export async function runInternalLinkAudit(options = {}) {
         error: `response read failed: ${error?.message ?? String(error)}`,
       };
     }
-    const empty = status === 200 && response.headers.get("content-length") === "0";
     return { status, contentType, location, body, error: empty ? "empty response" : null };
   };
 
@@ -726,6 +761,7 @@ export async function runInternalLinkAudit(options = {}) {
       httpOutcome: result.status || null,
       fragmentOutcome,
       kind: ref.kind,
+      filename: ref.filename,
       ok: !failure,
       failure,
     });
@@ -889,7 +925,7 @@ export async function runInternalLinkAudit(options = {}) {
       });
     }
 
-    for (const requiredPath of requiredPaths) {
+    for (const [requiredPath, requiredKind] of requiredPaths) {
       const requiredUrl = new URL(requiredPath, origin);
       const requiredResult = await fetchDestination(requiredUrl);
       let failure = null;
@@ -899,7 +935,7 @@ export async function runInternalLinkAudit(options = {}) {
         failure = `Required destination ${requiredPath} redirects to ${requiredResult.chain.at(-1).destination}.`;
       } else if (requiredResult.status !== 200) {
         failure = `Required destination ${requiredPath} returned HTTP ${requiredResult.status}.`;
-      } else if (isWrongType("required", requiredPath, requiredResult.contentType)) {
+      } else if (isWrongType(requiredKind, requiredPath, requiredResult.contentType)) {
         failure = `Required destination ${requiredPath} returned the wrong type (${requiredResult.contentType || "none"}).`;
       }
       if (failure) addFailure(failure);
@@ -929,6 +965,7 @@ export async function runInternalLinkAudit(options = {}) {
       "originalTarget",
       "resolvedDestination",
       "exceptionReason",
+      "filename",
       "httpOutcome",
       "fragmentOutcome",
       "failure",

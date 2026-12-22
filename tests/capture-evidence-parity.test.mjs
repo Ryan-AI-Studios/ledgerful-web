@@ -662,6 +662,19 @@ test("later releases pass both gates with a compatibility review and no relabell
       assert.match(output(runCaptureGates(dir)).hygiene, /^1\n/);
       await undo();
     }
+    // Nor does it excuse the next sentence, or a version used as a property name.
+    for (const extra of [
+      { note: `Verify the fix before publication. Install ${captured} today.` },
+      { note: `Verify it before marking the view "ready." Install the latest ${captured} today.` },
+      { note: `Before you test the view, install the latest ${captured}.` },
+      { byRelease: { [captured]: "current" } },
+    ]) {
+      undo = await edit("scripts/data/capability-decisions.json", (text) =>
+        JSON.stringify({ ...JSON.parse(text), ...extra }),
+      );
+      assert.match(output(runCaptureGates(dir)).hygiene, /^1\n/);
+      await undo();
+    }
     // So does a second version inside any label that names the capture.
     const captions = searchCaptures.map((capture) => capture.caption);
     // Rewrites the captured captions and versions where the source has them.

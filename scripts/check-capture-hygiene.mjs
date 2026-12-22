@@ -198,10 +198,11 @@ function checkedText(filePath, content) {
   return JSON.stringify(inventory);
 }
 
-/** Every string in a JSON value. */
+/** Every sentence and property name in a JSON value. */
 function jsonStrings(value) {
-  if (typeof value === "string") return [value];
-  return value && typeof value === "object" ? Object.values(value).flatMap(jsonStrings) : [];
+  if (typeof value === "string") return value.split(/(?<=[.!?]["'”’)]*)\s+/);
+  if (!value || typeof value !== "object") return [];
+  return [...(Array.isArray(value) ? [] : Object.keys(value)), ...Object.values(value).flatMap(jsonStrings)];
 }
 
 /**
@@ -235,14 +236,17 @@ function findStaleVersionHits(filePath, content) {
     historicalTexts = jsonStrings(inventory);
   }
   if (CAPABILITY_FILES.has(filePath)) {
-    // The release a snapshot was taken from. check-capability-coverage fails
-    // until it is the current one, so exempt only these fields.
+    // The release a snapshot was taken from, and text that must stand on a page.
+    // check-capability-coverage compares both, and this script reads the pages.
+    // No other old version may stand here, whatever the wording around it.
     const data = JSON.parse(content);
     if (filePath.endsWith("released-capabilities.json")) {
       delete data.release?.engineTag;
       delete data.release?.mcpEngineTag;
+      delete data.release?.mcpPackageVersion;
     } else {
       delete data.engineTag;
+      for (const decision of data.decisions) if (decision.page) delete decision.shows;
     }
     historicalTexts = jsonStrings(data);
   }
@@ -252,9 +256,9 @@ function findStaleVersionHits(filePath, content) {
     const firstClose = firstOpen === -1 ? -1 : content.indexOf("\n  },", firstOpen);
     if (firstClose !== -1) historicalText = content.slice(0, firstClose + 6);
   }
-  // Each JSON value on its own, so one value's wording cannot excuse another.
+  // Each JSON sentence on its own, so one's wording cannot excuse another.
   const scrubbed = (historicalTexts ?? [historicalText])
-    .map((text) => text.replace(HISTORICAL_ALLOW, " "))
+    .map((text) => (CAPABILITY_FILES.has(filePath) ? text : text.replace(HISTORICAL_ALLOW, " ")))
     .join("\n");
   // Not part of a network address such as 127.0.0.1.
   const re = /(?<![\d.])\bv?0\.\d+\.\d+\b(?!\.\d)/g;

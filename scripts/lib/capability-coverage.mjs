@@ -415,26 +415,45 @@ function longFlags(value) {
   return new Set(String(value ?? "").match(/(?<![\w-])--[a-z][a-z0-9-]*/g) ?? []);
 }
 
+/** The command that a capability name shows, without a condition such as `(Go tests)`. */
+function commandOf(name) {
+  return String(name ?? "").replace(/\s*\(.*$/, "");
+}
+
+/** One pattern for each flag of a command, with its value when it has one. */
+function flagPatterns(command) {
+  const tokens = command.split(/\s+/);
+  return tokens.flatMap((token, position) => {
+    if (!token.startsWith("--")) return [];
+    const value = tokens[position + 1];
+    const tail = value && !value.startsWith("-") ? `(?:=|\\s+)["']?${value}` : "";
+    return [new RegExp(`(?<![\\w-])${token}${tail}(?![\\w-])`)];
+  });
+}
+
 /**
  * Resolve one line of text against the released capabilities. A checked line
- * starts with `ledgerful` and a blank (optionally after `$ ` or `PS> `). A line
- * without a prompt and with three or more wide gaps is a row of another tool's
+ * starts with `ledgerful` or `ledgerful.exe` and a blank, optionally after a
+ * `$` or PowerShell prompt or an opening parenthesis. A line without a prompt and with three or more wide gaps is a row of another tool's
  * table. Flags alone pass; otherwise the command path is matched longest
  * first, and a nested word after a command that has subcommands must exist.
  */
 export function resolveCommand(text, capabilities, release = {}) {
   const line = String(text ?? "").trim();
-  const stripped = line.replace(/^(?:\$ |PS> )/, "");
+  const stripped = line
+    .replace(/^(?:\$|PS(?: [^>]*)?>)[ \t]+/, "")
+    .replace(/^\([ \t]*(?=ledgerful)/, "")
+    .replace(/^ledgerful\.exe(?=[ \t])/, "ledgerful");
   const tableRow = stripped === line && /^ledgerful {2,}\S/.test(line) && line.match(/ {2,}/g).length >= 3;
   if (tableRow || !/^ledgerful[ \t]+\S/.test(stripped)) {
     return { line, checked: false, ok: true, matched: null, missing: null };
   }
   const index = buildCommandIndex(capabilities);
-  // `scan>out.txt` is the command `scan`; a placeholder such as `<name>` stays.
+  // `scan>out.txt` and `scan)` are the command `scan`; `<name>` and `(abc)` stay.
   const rest = stripped
     .split(/\s+/)
     .slice(1)
-    .map((token) => token.replace(/^([^"'<>]+)[<>].*$/, "$1"));
+    .map((token) => token.replace(/^([^"'<>]+)[<>].*$/, "$1").replace(/^([^"'()]+)\)+$/, "$1"));
   // A version printout, such as `ledgerful <version> (<commit>)`, is output, not
   // a command. For the current release its commit must match. An older one is a
   // dated capture: check-capture-hygiene decides where an old version may stand.
@@ -739,22 +758,30 @@ export function checkCapabilityCoverage({
     }
   }
 
-  // A gated command or mode that no page is meant to cover must not be shown as
-  // an ordinary command. The rules above judge the ones a page does cover.
+  // A gated command or mode must not be shown as an ordinary command, except on
+  // the page that its own decision names; the rules above judge that page. When
+  // an available capability has the same command, as the languages of
+  // `verify --scope fast` do, the text alone cannot tell and a person must.
+  const available = new Set(
+    capabilities
+      .filter((capability) => isObject(capability) && capability.status !== "gated")
+      .map((capability) => commandOf(capability.name)),
+  );
   const withheld = capabilities
-    .filter(
-      (capability) =>
-        isObject(capability) &&
-        capability.status === "gated" &&
-        !COVERING_DECISIONS.has(decisionById.get(capability.id)?.decision),
-    )
-    .flatMap((capability) =>
-      [capability.name, ...(Array.isArray(capability.aliases) ? capability.aliases : [])].map((name) => ({
-        id: capability.id,
-        path: commandPathFromName(name),
-        flags: [...longFlags(name)],
-      })),
-    )
+    .filter((capability) => isObject(capability) && capability.status === "gated")
+    .flatMap((capability) => {
+      const decision = decisionById.get(capability.id);
+      const covered = COVERING_DECISIONS.has(decision?.decision) && nonEmptyString(decision.page);
+      return [capability.name, ...(Array.isArray(capability.aliases) ? capability.aliases : [])]
+        .map(commandOf)
+        .filter((command) => !available.has(command))
+        .map((command) => ({
+          id: capability.id,
+          route: covered ? splitPage(decision.page).route : null,
+          path: commandPathFromName(command),
+          flags: flagPatterns(command),
+        }));
+    })
     .filter(({ path }) => path);
 
   // Claims on the site: code/pre lines that look like ledgerful commands.
@@ -764,9 +791,8 @@ export function checkCapabilityCoverage({
       if (resolved.checked && !resolved.ok) {
         fail(`${route}: shows "${resolved.line}", which the release does not have.`);
       }
-      const shown = longFlags(line);
-      for (const { id, path, flags } of withheld) {
-        if (resolved.matched === path && flags.every((flag) => shown.has(flag))) {
+      for (const { id, route: coveredRoute, path, flags } of withheld) {
+        if (route !== coveredRoute && resolved.matched === path && flags.every((flag) => flag.test(line))) {
           fail(`${route}: shows "${resolved.line}", but ${id} is gated in the release.`);
         }
       }

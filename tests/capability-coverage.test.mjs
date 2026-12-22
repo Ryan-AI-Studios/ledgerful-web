@@ -612,12 +612,62 @@ test("beta needs the word Beta in visible main text; gated cannot be product or 
     '/docs/cli: shows "ledgerful scan --full --deep", but cli-mode.scan.deep is gated in the release.',
   ]);
 
+  // A mode with a value: only that value is gated.
+  const gatedFormat = baseFixture();
+  for (const [id, status] of [["cli-mode.scan.format.a", "gated"], ["cli-mode.scan.format.b", "available"]]) {
+    gatedFormat.released.capabilities.push({
+      id,
+      interface: "cli-mode",
+      name: `ledgerful scan --format ${id.at(-1)}`,
+      status,
+    });
+    gatedFormat.decisions.decisions.push({ ...deferred, id, reviewed: { ...REVIEWED } });
+  }
+  for (const list of [gatedFormat.released.capabilities, gatedFormat.decisions.decisions]) {
+    list.sort((left, right) => (left.id < right.id ? -1 : 1));
+  }
+  const withFormat = (text) => ({
+    ...gatedFormat,
+    pages: {
+      ...gatedFormat.pages,
+      "/docs/cli": gatedFormat.pages["/docs/cli"].replace("</p></main>", `</p><pre><code>${text}</code></pre></main>`),
+    },
+  });
+  assert.deepEqual(run(withFormat("ledgerful scan --format b")), []);
+  for (const text of ["ledgerful scan --format a", "ledgerful scan --format=a --json"]) {
+    assert.deepEqual(run(withFormat(text)), [
+      `/docs/cli: shows "${text}", but cli-mode.scan.format.a is gated in the release.`,
+    ]);
+  }
+  // Two conditions of one command: the text does not say which one is meant.
+  gatedFormat.released.capabilities.forEach((entry) => {
+    if (entry.id.startsWith("cli-mode.scan.format.")) entry.name = `ledgerful scan --format x (${entry.id.at(-1)})`;
+  });
+  assert.deepEqual(run(withFormat("ledgerful scan --format x")), []);
+
+  // A reference in the engine's own documents allows the command on no page.
+  const gatedSource = baseFixture();
+  gatedSource.released.capabilities.find((entry) => entry.id === "cli.ledger.status").status = "gated";
+  assert.deepEqual(run(gatedSource), []);
+  gatedSource.pages["/docs/cli"] = gatedSource.pages["/docs/cli"].replace(
+    "</p></main>",
+    "</p><pre><code>ledgerful ledger status</code></pre></main>",
+  );
+  assert.deepEqual(run(gatedSource), [
+    '/docs/cli: shows "ledgerful ledger status", but cli.ledger.status is gated in the release.',
+  ]);
+
   const gatedReference = baseFixture();
   gatedReference.released.capabilities.find((capability) => capability.id === "cli.scan").status =
     "gated";
   gatedReference.decisions.decisions.find((entry) => entry.id === "cli.scan").decision = "reference";
   assert.deepEqual(run(gatedReference), [
     "product entry scan-changes: cli.scan is gated in the release and cannot be promoted.",
+  ]);
+  gatedReference.productEntries = [];
+  gatedReference.pages["/install"] = "<main><pre><code>ledgerful scan</code></pre></main>";
+  assert.deepEqual(run(gatedReference), [
+    '/install: shows "ledgerful scan", but cli.scan is gated in the release.',
   ]);
 });
 
@@ -726,6 +776,11 @@ test("claims: flags pass, nested words after subcommand parents must exist, unkn
     "ledgerful\ttour",
     "$ ledgerful  tour  now  please",
     "ledgerful tour>out.txt",
+    "PS>  ledgerful tour",
+    "PS C:\\repo> ledgerful.exe tour",
+    "ledgerful.exe tour",
+    "(ledgerful tour)",
+    "ledgerful tour)",
   ]) {
     const resolved = resolveCommand(line, renamedAlias.released.capabilities);
     assert.deepEqual([resolved.checked, resolved.ok], [true, false], line);
@@ -733,7 +788,7 @@ test("claims: flags pass, nested words after subcommand parents must exist, unkn
   // A row of another tool's table is not a command.
   const row = resolveCommand("ledgerful  ledgerful  mcp   -    -    enabled", renamedAlias.released.capabilities);
   assert.equal(row.checked, false);
-  for (const line of ["ledgerful scan>scan.txt", "ledgerful scan <in.txt", "ledgerful search '<name>'", "ledgerful search <name>"]) {
+  for (const line of ["ledgerful scan>scan.txt", "ledgerful scan <in.txt", "ledgerful search '<name>'", "ledgerful search <name>", "ledgerful scan)", "(ledgerful scan )", 'ledgerful search "f(x)"', "ledgerful.exe scan"]) {
     const resolved = resolveCommand(line, renamedAlias.released.capabilities);
     assert.deepEqual([resolved.checked, resolved.ok], [true, true], line);
   }
@@ -984,18 +1039,26 @@ test("approved exclusion, two identical runs and no input mutation", () => {
   assert.deepEqual(firstFailure, [...firstFailure].sort());
 });
 
-for (const gatedTool of [null, "mcp.scan"]) {
-test(`real data files are consistent, now and after the next release, with pages built from their own shows text${gatedTool ? `, with ${gatedTool} gated` : ""}`, async () => {
+for (const change of ["none", "gated", "removed"]) {
+test(`real data files are consistent, now and after the next release, with pages built from their own shows text (MCP tool: ${change})`, async () => {
   const released = JSON.parse(
     await readFile(path.join(root, "scripts/data/released-capabilities.json"), "utf8"),
   );
   const decisions = JSON.parse(
     await readFile(path.join(root, "scripts/data/capability-decisions.json"), "utf8"),
   );
-  if (gatedTool) {
-    const capability = released.capabilities.find((entry) => entry.id === gatedTool);
+  const promoted = new Set((await loadProductEntries(root)).flatMap((entry) => entry.capabilityIds ?? []));
+  // Any tool that no product entry names, so a release may drop every one of today's.
+  const capability = released.capabilities.find(
+    (entry) => entry.interface === "mcp" && entry.status !== "gated" && !promoted.has(entry.id),
+  );
+  if (change === "removed" && capability) {
+    released.capabilities = released.capabilities.filter((entry) => entry !== capability);
+    decisions.decisions = decisions.decisions.filter((entry) => entry.id !== capability.id);
+  }
+  if (change === "gated" && capability) {
     capability.status = "gated";
-    const decision = decisions.decisions.find((entry) => entry.id === gatedTool);
+    const decision = decisions.decisions.find((entry) => entry.id === capability.id);
     delete decision.page;
     delete decision.source;
     delete decision.shows;

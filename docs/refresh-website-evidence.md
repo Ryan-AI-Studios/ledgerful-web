@@ -252,11 +252,13 @@ a new feature automatically.
 The check compares pins and finds expected text in a page section or,
 during a manual `--sources` run, in engine source lines. It leaves out menus
 marked as navigation, scripts and text marked hidden, but it does not evaluate
-stylesheets, `<datalist>` or closed `<details>`. It also checks that
-command-looking lines in code blocks name released commands, that they do not
-show a gated command or mode without a decision for a page, and that the MCP
-table matches the released MCP tool names. Finding the text does not prove the
+stylesheets, `<datalist>`, closed `<details>` or the fallback text of media. It
+also checks that command-looking lines in code blocks name released commands,
+that they do not show a gated command or mode on a page that its decision does
+not name, and that the MCP table matches the released MCP tool names. Finding the text does not prove the
 feature works, that the surrounding explanation is accurate or complete, that
 an example command succeeds, that a link points to the right place, or that a
-screenshot or capture is current. Those remain human review and the separate
+screenshot or capture is current. When an available capability has the same
+command, as the languages of `verify --scope fast` do, the check cannot tell
+which one an example means. Those remain human review and the separate
 rendered, truth and evidence checks.

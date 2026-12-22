@@ -665,6 +665,8 @@ test("later releases pass both gates with a compatibility review and no relabell
     // Nor does it excuse the next sentence, or a version used as a property name.
     for (const extra of [
       { note: `Verify the fix before publication. Install ${captured} today.` },
+      { note: `Verify it before marking the view "ready." Install the latest ${captured} today.` },
+      { note: `Before you test the view, install the latest ${captured}.` },
       { byRelease: { [captured]: "current" } },
     ]) {
       undo = await edit("scripts/data/capability-decisions.json", (text) =>

@@ -90,7 +90,6 @@ export function validateSitemapXml({
     ...compareSitemapRoutes({
       xml: sitemapXml,
       siteUrl,
-      baseUrl: siteUrl,
       indexableRoutes,
       excludedRoutes,
     }),

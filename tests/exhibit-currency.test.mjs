@@ -324,14 +324,11 @@ test("retaining an old OG PNG after changing its source fails as stale", async (
     const heading = "What else could this change affect?";
     assert.ok(page.includes(heading));
     await writeFile(pagePath, page.replace(heading, `${heading} Updated`));
-    const updatedCards = structuredClone(expectedCards);
-    updatedCards.find((card) => card.filename === "home.png").title = `${heading} Updated`;
+    // Read the cards again from the edited page, as the check does.
+    const { readInvoiceCardContent } = await import("../scripts/lib/invoice-proof-cards.mjs");
+    const updatedCards = (await readInvoiceCardContent(dir, receipt)).cards;
     assert.deepEqual(
-      await verifySocialCardFreshness(dir, {
-        receipt,
-        ogProvenance,
-        expectedCards: updatedCards,
-      }),
+      await verifySocialCardFreshness(dir, { receipt, ogProvenance, expectedCards: updatedCards }),
       ["home.png: social card is stale for the approved source and copy."],
     );
   } finally {

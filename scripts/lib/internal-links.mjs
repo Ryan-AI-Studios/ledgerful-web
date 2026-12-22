@@ -69,17 +69,16 @@ function excludedRouteSet(excludedRoutes) {
 }
 
 export function parseSitemapLocations(xml, options = {}) {
-  const base = new URL(options.baseUrl ?? options.siteUrl ?? "http://127.0.0.1");
-  const firstPartyOrigins = new Set([
-    base.origin,
-    ...(options.firstPartyOrigins ?? []),
-    ...DEFAULT_FIRST_PARTY_ORIGINS,
-  ]);
+  // Search engines must see the one canonical address, so http or the bare
+  // domain is wrong here even though the site owns both.
+  const siteOrigin = new URL(options.siteUrl).origin;
   const errors = [];
   const entries = [];
   const seen = new Map();
   const duplicates = [];
-  const body = String(xml ?? "");
+  const body = String(xml ?? "")
+    .replace(/<!--[\s\S]*?-->/g, "")
+    .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1");
 
   if (/<sitemapindex\b/i.test(body)) {
     errors.push("Sitemap is a sitemap index, not a urlset.");
@@ -95,8 +94,8 @@ export function parseSitemapLocations(xml, options = {}) {
       errors.push(`Sitemap location is not an absolute URL: ${loc}`);
       continue;
     }
-    if (!firstPartyOrigins.has(url.origin)) {
-      errors.push(`Sitemap location is not first-party: ${loc}`);
+    if (url.origin !== siteOrigin) {
+      errors.push(`Sitemap location is not on ${siteOrigin}: ${loc}`);
       continue;
     }
     if (url.search || url.hash) {
@@ -118,16 +117,10 @@ export function parseSitemapLocations(xml, options = {}) {
 export function compareSitemapRoutes({
   xml,
   siteUrl,
-  baseUrl,
   indexableRoutes = [],
   excludedRoutes = [],
-  firstPartyOrigins = [],
 }) {
-  const parsed = parseSitemapLocations(xml, {
-    baseUrl: baseUrl ?? siteUrl,
-    siteUrl,
-    firstPartyOrigins,
-  });
+  const parsed = parseSitemapLocations(xml, { siteUrl });
   const errors = [...parsed.errors];
   const indexable = new Set(indexableRoutes.map(normalizeRoute));
   const excluded = excludedRouteSet(excludedRoutes);
@@ -327,6 +320,7 @@ function candidateUrlWithHash(origin, finalUrl, hash) {
 export async function runInternalLinkAudit(options = {}) {
   const base = assertLoopbackBaseUrl(options.baseUrl);
   const origin = base.origin;
+  const { siteUrl } = options;
   const limits = { ...DEFAULT_LIMITS, ...(options.limits ?? {}) };
   const fetchImpl = options.fetchImpl ?? fetch;
   const indexableRoutes = [...new Set((options.indexableRoutes ?? []).map(normalizeRoute))];
@@ -453,10 +447,11 @@ export async function runInternalLinkAudit(options = {}) {
     if (fetchCache.has(key)) return fetchCache.get(key);
     let current = requestUrl;
     const chain = [];
+    let redirectHash = "";
     let result;
     for (let hop = 0; ; hop += 1) {
       const response = await requestOnce(current);
-      result = { ...response, finalUrl: current, chain: [...chain] };
+      result = { ...response, finalUrl: current, redirectHash, chain: [...chain] };
       if (response.error) break;
       if (REDIRECT_STATUSES.has(response.status) && response.location) {
         if (hop >= limits.maxRedirects) {
@@ -496,6 +491,8 @@ export async function runInternalLinkAudit(options = {}) {
           to: location,
           destination: `${next.pathname}${next.search}${next.hash}`,
         });
+        // A browser keeps the last fragment a redirect named.
+        redirectHash = next.hash || redirectHash;
         current = new URL(`${next.pathname}${next.search}`, candidateOrigin);
         continue;
       }
@@ -574,7 +571,7 @@ export async function runInternalLinkAudit(options = {}) {
     const result = await fetchDestination(resolution.url);
     const finalUrl = result.finalUrl ?? resolution.url;
     const finalRoute = normalizeRoute(finalUrl.pathname);
-    const hash = resolution.hash || finalUrl.hash || "";
+    const hash = result.redirectHash || resolution.hash || "";
     const displayTarget = `${finalRoute}${finalUrl.search}${hash}`;
     const resolvedDestination = result.error
       ? resolution.url.href
@@ -671,11 +668,9 @@ export async function runInternalLinkAudit(options = {}) {
       sitemapFailures.push(
         ...compareSitemapRoutes({
           xml: sitemapResult.body,
-          siteUrl: origin,
-          baseUrl: origin,
+          siteUrl,
           indexableRoutes,
           excludedRoutes,
-          firstPartyOrigins,
         }),
       );
     }

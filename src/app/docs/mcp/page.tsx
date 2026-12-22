@@ -122,7 +122,7 @@ ledgerful mcp`}</code>
       </section>
 
       {/* ── Section 4: MCP tools ─────────────────────────────── */}
-      <section className="content-band">
+      <section className="content-band" id="available-tools">
         <SectionHeading title="Available tools">
           The server operates on local data by default. Model-backed MCP calls
           forbid cloud egress unless the host process opts in with{" "}

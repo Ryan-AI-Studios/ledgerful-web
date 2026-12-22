@@ -1,0 +1,759 @@
+// capability-coverage.mjs
+//
+// Pure checks that connect the released capability snapshot
+// (scripts/data/released-capabilities.json) with the website coverage
+// decisions (scripts/data/capability-decisions.json), the built HTML pages and
+// the product task entries. Everything takes data directly so the tests need
+// no build output, no network and no engine checkout.
+
+import { parse } from "parse5";
+
+const SKIPPED_TAGS = new Set(["head", "script", "style", "template", "noscript"]);
+const BLOCK_TAGS = new Set([
+  "html",
+  "body",
+  "main",
+  "header",
+  "footer",
+  "nav",
+  "aside",
+  "section",
+  "article",
+  "div",
+  "p",
+  "blockquote",
+  "pre",
+  "figure",
+  "figcaption",
+  "ul",
+  "ol",
+  "li",
+  "dl",
+  "dt",
+  "dd",
+  "table",
+  "caption",
+  "thead",
+  "tbody",
+  "tfoot",
+  "tr",
+  "td",
+  "th",
+  "form",
+  "fieldset",
+  "legend",
+  "details",
+  "summary",
+  "address",
+  "h1",
+  "h2",
+  "h3",
+  "h4",
+  "h5",
+  "h6",
+  "hr",
+]);
+const HEADING_RE = /^h([1-6])$/;
+const STATUSES = new Set(["available", "beta", "gated"]);
+const DECISION_KINDS = new Set(["product", "guide", "reference", "deferred", "excluded"]);
+const DECISION_EXTRA_KEYS = Object.freeze({
+  product: ["shows", "page", "source"],
+  guide: ["shows", "page", "source"],
+  reference: ["shows", "page", "source"],
+  deferred: ["reason", "reconsider"],
+  excluded: ["reason"],
+});
+const DECISION_COMMON_KEYS = ["id", "decision", "owner", "reviewed"];
+const CAPABILITY_KEYS = new Set(["id", "interface", "name", "status", "aliases"]);
+const COVERING_DECISIONS = new Set(["product", "guide", "reference"]);
+
+function isObject(value) {
+  return Boolean(value) && typeof value === "object" && !Array.isArray(value);
+}
+
+function nonEmptyString(value) {
+  return typeof value === "string" && value.trim().length > 0;
+}
+
+function collapseText(value) {
+  return String(value ?? "").replace(/\s+/g, " ").trim();
+}
+
+function normalizeRoute(route) {
+  let value = String(route ?? "").trim();
+  if (!value) return "/";
+  if (!value.startsWith("/")) value = `/${value}`;
+  const withoutTrailingSlash = value.replace(/\/+$/, "");
+  return withoutTrailingSlash || "/";
+}
+
+function attributesOf(node) {
+  const map = new Map();
+  for (const attribute of node.attrs ?? []) {
+    map.set(String(attribute.name).toLowerCase(), attribute.value ?? "");
+  }
+  return map;
+}
+
+function isHiddenElement(tagName, attributes) {
+  if (SKIPPED_TAGS.has(tagName)) return true;
+  if (attributes.has("hidden")) return true;
+  const ariaHidden = attributes.get("aria-hidden");
+  return typeof ariaHidden === "string" && ariaHidden.trim().toLowerCase() === "true";
+}
+
+function tokensToText(tokens, start, end) {
+  let text = "";
+  for (let index = start; index < end; index += 1) {
+    const token = tokens[index];
+    if (token.type === "text") text += token.value;
+    else if (token.type === "space") text += " ";
+  }
+  return text;
+}
+
+function rawVisibleText(node) {
+  let text = "";
+  function visit(current) {
+    if (current.nodeName === "#text") {
+      text += current.value;
+      return;
+    }
+    if (current.nodeName === "#comment") return;
+    if (!current.tagName) {
+      for (const child of current.childNodes ?? []) visit(child);
+      return;
+    }
+    const tag = current.tagName.toLowerCase();
+    const attributes = attributesOf(current);
+    if (isHiddenElement(tag, attributes)) return;
+    if (tag === "br") {
+      text += "\n";
+      return;
+    }
+    for (const child of current.childNodes ?? []) visit(child);
+  }
+  visit(node);
+  return text;
+}
+
+/**
+ * Parse one HTML document and return the visible text slices the coverage
+ * check needs:
+ *   - sections: element id -> section text
+ *   - mainText: visible text of the first <main>
+ *   - codeLines: trimmed, distinct lines inside visible <code>/<pre>
+ *   - tablesBySection: section id -> array of tables (array of rows of cell text)
+ */
+export function extractPageSections(html) {
+  const document = parse(String(html ?? ""));
+  const tokens = [];
+  const info = new Map();
+  const parentMap = new Map();
+  const visibleTables = [];
+  const codeNodes = [];
+  let mainNode = null;
+
+  function walk(node, nearestId, parent) {
+    if (node.nodeName === "#text") {
+      tokens.push({ type: "text", value: node.value });
+      return;
+    }
+    if (node.nodeName === "#comment") return;
+    if (!node.tagName) {
+      for (const child of node.childNodes ?? []) walk(child, nearestId, parent);
+      return;
+    }
+    const tag = node.tagName.toLowerCase();
+    const attributes = attributesOf(node);
+    if (isHiddenElement(tag, attributes)) return;
+    const id = attributes.get("id");
+    const ownId = typeof id === "string" && id.length > 0 ? id : null;
+    const nextNearest = ownId ?? nearestId;
+    if (tag === "br") {
+      tokens.push({ type: "space" });
+      return;
+    }
+    const openIndex = tokens.length;
+    const headingMatch = HEADING_RE.exec(tag);
+    const level = headingMatch ? Number(headingMatch[1]) : 0;
+    tokens.push({ type: "open", tag, level, node });
+    if (BLOCK_TAGS.has(tag)) tokens.push({ type: "space" });
+    info.set(node, { openIndex, closeIndex: -1, tag, level, attrs: attributes });
+    parentMap.set(node, parent);
+    if (tag === "main" && !mainNode) mainNode = node;
+    if (tag === "code" || tag === "pre") codeNodes.push(node);
+    if (tag === "table") visibleTables.push({ node, sectionId: nextNearest });
+    for (const child of node.childNodes ?? []) walk(child, nextNearest, node);
+    if (BLOCK_TAGS.has(tag)) tokens.push({ type: "space" });
+    info.get(node).closeIndex = tokens.length;
+    tokens.push({ type: "close", tag, level, node });
+  }
+
+  for (const child of document.childNodes ?? []) walk(child, null, null);
+
+  function headingEnd(openIndex, level) {
+    for (let index = openIndex + 1; index < tokens.length; index += 1) {
+      const token = tokens[index];
+      if (token.type === "open" && token.level > 0 && token.level <= level) return index;
+    }
+    return tokens.length;
+  }
+
+  function containingHeading(node) {
+    let current = parentMap.get(node) ?? null;
+    while (current) {
+      const entry = info.get(current);
+      if (entry && entry.level > 0) return current;
+      current = parentMap.get(current) ?? null;
+    }
+    return null;
+  }
+
+  function sectionTextFor(node) {
+    const entry = info.get(node);
+    if (!entry) return "";
+    let text;
+    if (entry.level > 0) {
+      text = tokensToText(tokens, entry.openIndex + 1, headingEnd(entry.openIndex, entry.level));
+    } else if (
+      entry.tag === "a" &&
+      collapseText(tokensToText(tokens, entry.openIndex + 1, entry.closeIndex)) === ""
+    ) {
+      const heading = containingHeading(node);
+      if (heading) {
+        const headingEntry = info.get(heading);
+        text = tokensToText(
+          tokens,
+          headingEntry.openIndex + 1,
+          headingEnd(headingEntry.openIndex, headingEntry.level),
+        );
+      } else {
+        let nextHeading = null;
+        for (let index = entry.openIndex + 1; index < tokens.length; index += 1) {
+          const token = tokens[index];
+          if (token.type === "open" && token.level > 0) {
+            nextHeading = { index, level: token.level };
+            break;
+          }
+        }
+        if (nextHeading) {
+          text = tokensToText(
+            tokens,
+            entry.openIndex + 1,
+            headingEnd(nextHeading.index, nextHeading.level),
+          );
+        } else {
+          text = tokensToText(tokens, entry.openIndex + 1, entry.closeIndex);
+        }
+      }
+    } else {
+      text = tokensToText(tokens, entry.openIndex + 1, entry.closeIndex);
+    }
+    return collapseText(text);
+  }
+
+  const sections = {};
+  function collectIds(node, hidden) {
+    if (!node) return;
+    if (!node.tagName) {
+      for (const child of node.childNodes ?? []) collectIds(child, hidden);
+      return;
+    }
+    const tag = node.tagName.toLowerCase();
+    if (tag === "head") return;
+    const attributes = attributesOf(node);
+    const ownHidden = hidden || isHiddenElement(tag, attributes);
+    const id = attributes.get("id");
+    if (typeof id === "string" && id.length > 0) {
+      sections[id] = ownHidden || !info.has(node) ? "" : sectionTextFor(node);
+    }
+    if (SKIPPED_TAGS.has(tag)) return;
+    for (const child of node.childNodes ?? []) collectIds(child, ownHidden);
+  }
+  for (const child of document.childNodes ?? []) collectIds(child, false);
+
+  const mainText =
+    mainNode && info.has(mainNode)
+      ? collapseText(
+          tokensToText(
+            tokens,
+            info.get(mainNode).openIndex + 1,
+            info.get(mainNode).closeIndex,
+          ),
+        )
+      : "";
+
+  const codeLines = [];
+  const seenLines = new Set();
+  for (const node of codeNodes) {
+    const raw = rawVisibleText(node);
+    for (const rawLine of raw.split(/\r?\n/)) {
+      const line = rawLine.trim();
+      if (line && !seenLines.has(line)) {
+        seenLines.add(line);
+        codeLines.push(line);
+      }
+    }
+  }
+
+  const tablesBySection = {};
+  for (const { node, sectionId } of visibleTables) {
+    if (!sectionId) continue;
+    const rows = [];
+    function visitTable(current, inThead) {
+      for (const child of current.childNodes ?? []) {
+        if (!child.tagName) {
+          visitTable(child, inThead);
+          continue;
+        }
+        const tag = child.tagName.toLowerCase();
+        if (tag === "table") continue;
+        if (tag === "thead") {
+          visitTable(child, true);
+          continue;
+        }
+        if (tag === "tr") {
+          if (inThead || !info.has(child)) continue;
+          const cells = [];
+          const cellElements = [];
+          for (const cell of child.childNodes ?? []) {
+            if (!cell.tagName) continue;
+            const cellTag = cell.tagName.toLowerCase();
+            if (cellTag !== "td" && cellTag !== "th") continue;
+            cellElements.push(cell);
+            const cellInfo = info.get(cell);
+            cells.push(
+              cellInfo
+                ? collapseText(
+                    tokensToText(tokens, cellInfo.openIndex + 1, cellInfo.closeIndex),
+                  )
+                : "",
+            );
+          }
+          const columnHeaderRow =
+            cellElements.length > 0 &&
+            cellElements.every(
+              (cell) =>
+                cell.tagName.toLowerCase() === "th" &&
+                String(attributesOf(cell).get("scope") ?? "").toLowerCase() === "col",
+            );
+          if (!columnHeaderRow && cells.length > 0) rows.push(cells);
+          continue;
+        }
+        visitTable(child, inThead);
+      }
+    }
+    visitTable(node, false);
+    if (!tablesBySection[sectionId]) tablesBySection[sectionId] = [];
+    tablesBySection[sectionId].push(rows);
+  }
+
+  return { sections, mainText, codeLines, tablesBySection };
+}
+
+function commandPathFromName(value, { requireFull = false } = {}) {
+  if (typeof value !== "string") return null;
+  const tokens = value.trim().replace(/\s+/g, " ").split(" ");
+  if (tokens[0] !== "ledgerful") return null;
+  if (requireFull) {
+    return tokens.length >= 2 && tokens.every((token) => /^[a-z0-9][a-z0-9_-]*$/.test(token))
+      ? tokens.join(" ")
+      : null;
+  }
+  const path = [tokens[0]];
+  for (let index = 1; index < tokens.length; index += 1) {
+    const token = tokens[index];
+    if (token.startsWith("-")) break;
+    if (/^[a-z0-9][a-z0-9_-]*$/.test(token)) path.push(token);
+    else break;
+  }
+  return path.length > 1 ? path.join(" ") : null;
+}
+
+function buildCommandIndex(capabilities) {
+  const paths = new Set();
+  for (const capability of capabilities ?? []) {
+    if (!isObject(capability)) continue;
+    if (capability.interface !== "cli" && capability.interface !== "cli-mode") continue;
+    const path = commandPathFromName(capability.name);
+    if (path) paths.add(path);
+    for (const alias of Array.isArray(capability.aliases) ? capability.aliases : []) {
+      const aliasPath = commandPathFromName(alias, { requireFull: true });
+      if (aliasPath) paths.add(aliasPath);
+    }
+  }
+  const pathTokens = [...paths].map((path) => ({ path, tokens: path.split(" ") }));
+  const withSubcommands = new Set();
+  for (const { tokens } of pathTokens) {
+    for (let length = 1; length < tokens.length; length += 1) {
+      withSubcommands.add(tokens.slice(0, length).join(" "));
+    }
+  }
+  return { paths, pathTokens, withSubcommands };
+}
+
+/**
+ * Resolve one line of text against the released capabilities. A checked line
+ * starts with `ledgerful` and exactly one space (optionally after `$ ` or
+ * `PS> `). Flags alone pass; otherwise the command path is matched longest
+ * first, and a nested word after a command that has subcommands must exist.
+ */
+export function resolveCommand(text, capabilities, engineTag = null) {
+  const line = String(text ?? "").trim();
+  const stripped = line.replace(/^(?:\$ |PS> )/, "");
+  if (!/^ledgerful (?!\s)/.test(stripped)) {
+    return { line, checked: false, ok: true, matched: null, missing: null };
+  }
+  const index = buildCommandIndex(capabilities);
+  const remainder = stripped.slice("ledgerful ".length);
+  const rest = remainder.length === 0 ? [] : remainder.split(/\s+/);
+  if (rest.length === 0) {
+    return { line, checked: true, ok: false, matched: null, missing: null };
+  }
+  // A version printout, such as `ledgerful 0.2.25 (f9ae8007a756)`, must show the released version.
+  if (/^v?\d+\.\d+\.\d+$/.test(rest[0])) {
+    const ok = engineTag !== null && rest[0].replace(/^v/, "") === String(engineTag).replace(/^v/, "");
+    return { line, checked: true, ok, matched: ok ? "ledgerful" : null, missing: null };
+  }
+  if (rest[0].startsWith("-")) {
+    return { line, checked: true, ok: true, matched: "ledgerful", missing: null };
+  }
+  const lineTokens = ["ledgerful", ...rest];
+  let matched = null;
+  for (const candidate of index.pathTokens) {
+    if (candidate.tokens.length > lineTokens.length) continue;
+    let same = true;
+    for (let position = 0; position < candidate.tokens.length; position += 1) {
+      if (candidate.tokens[position] !== lineTokens[position]) {
+        same = false;
+        break;
+      }
+    }
+    if (same && (!matched || candidate.tokens.length > matched.tokens.length)) {
+      matched = candidate;
+    }
+  }
+  if (!matched) {
+    return { line, checked: true, ok: false, matched: null, missing: null };
+  }
+  if (index.withSubcommands.has(matched.path)) {
+    const next = lineTokens[matched.tokens.length];
+    if (next !== undefined && /^[a-z][a-z0-9-]*$/.test(next)) {
+      const candidate = `${matched.path} ${next}`;
+      if (!index.paths.has(candidate)) {
+        return { line, checked: true, ok: false, matched: matched.path, missing: candidate };
+      }
+    }
+  }
+  return { line, checked: true, ok: true, matched: matched.path, missing: null };
+}
+
+function isValidReviewed(reviewed) {
+  if (!isObject(reviewed)) return false;
+  if (!nonEmptyString(reviewed.by)) return false;
+  if (typeof reviewed.date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(reviewed.date)) {
+    return false;
+  }
+  const date = new Date(`${reviewed.date}T00:00:00Z`);
+  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === reviewed.date;
+}
+
+function formatPinValue(value) {
+  if (value === null || value === undefined || value === "") return "(missing)";
+  return String(value);
+}
+
+function pinFailure(snapshotValue, siteValue) {
+  return `capability snapshot is for ${formatPinValue(snapshotValue)}, but the site says ${formatPinValue(siteValue)}. Compare the release and refresh both files.`;
+}
+
+function normalizeFacts(facts) {
+  const value = isObject(facts) ? facts : {};
+  const launchFacts = isObject(value.launchTruth) ? value.launchTruth.facts : null;
+  const capture = isObject(value.invoiceCapture) ? value.invoiceCapture.release : null;
+  let actionPins;
+  if (Array.isArray(value.actionPins)) actionPins = value.actionPins;
+  else if (value.actionPins !== undefined) actionPins = [value.actionPins];
+  else if (value.actionCommit !== undefined) actionPins = [value.actionCommit];
+  else actionPins = [];
+  return {
+    engineTag: value.engineTag ?? launchFacts?.release?.tag ?? null,
+    mcpPackageVersion:
+      value.mcpPackageVersion ?? launchFacts?.mcpPackage?.version ?? null,
+    mcpEngineTag: value.mcpEngineTag ?? launchFacts?.mcpPackage?.engineTag ?? null,
+    actionPins,
+    capturedReleaseTag: value.capturedReleaseTag ?? capture?.tag ?? null,
+    engineCommit: value.engineCommit ?? capture?.commit ?? null,
+    frontendCommit: value.frontendCommit ?? capture?.frontend ?? null,
+  };
+}
+
+function splitPage(page) {
+  const hashIndex = page.indexOf("#");
+  if (hashIndex < 0) return { route: normalizeRoute(page), fragment: null };
+  return {
+    route: normalizeRoute(page.slice(0, hashIndex)),
+    fragment: page.slice(hashIndex + 1),
+  };
+}
+
+/**
+ * Check capability coverage. Returns a sorted array of failure strings.
+ * The input objects are only read, never mutated.
+ */
+export function checkCapabilityCoverage({
+  released,
+  decisions,
+  facts,
+  pages,
+  productEntries = [],
+}) {
+  const failures = [];
+  const fail = (message) => failures.push(message);
+  const site = normalizeFacts(facts);
+  const release = isObject(released?.release) ? released.release : {};
+  const capabilities = Array.isArray(released?.capabilities) ? released.capabilities : [];
+  const decisionList = Array.isArray(decisions?.decisions) ? decisions.decisions : [];
+
+  // Pins.
+  failIfPin(release.engineTag, site.engineTag);
+  failIfPin(release.mcpPackageVersion, site.mcpPackageVersion);
+  failIfPin(release.mcpEngineTag, site.mcpEngineTag);
+  failIfPin(decisions?.engineTag, site.engineTag);
+  if (site.actionPins.length === 0) {
+    fail(pinFailure(release.actionCommit, null));
+  } else {
+    for (const pin of site.actionPins) failIfPin(release.actionCommit, pin);
+  }
+  if (site.capturedReleaseTag === release.engineTag) {
+    failIfPin(release.engineCommit, site.engineCommit);
+    failIfPin(release.frontendCommit, site.frontendCommit);
+  }
+
+  function failIfPin(snapshotValue, siteValue) {
+    if (String(snapshotValue ?? "") !== String(siteValue ?? "")) {
+      fail(pinFailure(snapshotValue, siteValue));
+    }
+  }
+
+  // Capability ids, basic shape, aliases and statuses.
+  const capabilityById = new Map();
+  const capabilityNames = new Set();
+  const capabilityIds = [];
+  for (const capability of capabilities) {
+    if (!isObject(capability)) {
+      fail("released capability must be an object.");
+      continue;
+    }
+    const id = nonEmptyString(capability.id) ? capability.id : "(missing id)";
+    capabilityIds.push(id);
+    if (!capabilityById.has(id)) capabilityById.set(id, capability);
+    for (const key of Object.keys(capability)) {
+      if (!CAPABILITY_KEYS.has(key)) fail(`${id}: unexpected key "${key}".`);
+    }
+    if (!nonEmptyString(capability.name)) fail(`${id}: capability needs a name.`);
+    else capabilityNames.add(capability.name.trim().replace(/\s+/g, " "));
+    if (!STATUSES.has(capability.status)) fail(`${id}: unknown status "${capability.status}".`);
+    if (capability.aliases !== undefined) {
+      if (
+        !Array.isArray(capability.aliases) ||
+        capability.aliases.some((alias) => !nonEmptyString(alias))
+      ) {
+        fail(`${id}: aliases must be non-empty strings.`);
+      }
+    }
+  }
+  checkUniqueSorted(capabilityIds, "released capabilities", fail);
+  const aliasCounts = new Map();
+  for (const capability of capabilities) {
+    if (!isObject(capability) || !Array.isArray(capability.aliases)) continue;
+    const id = nonEmptyString(capability.id) ? capability.id : "(missing id)";
+    for (const alias of capability.aliases) {
+      if (!nonEmptyString(alias)) continue;
+      const normalizedAlias = alias.trim().replace(/\s+/g, " ");
+      aliasCounts.set(normalizedAlias, (aliasCounts.get(normalizedAlias) ?? 0) + 1);
+      if (capabilityNames.has(normalizedAlias)) {
+        fail(`${id}: alias "${normalizedAlias}" equals a capability name.`);
+      }
+    }
+  }
+  for (const [alias, count] of aliasCounts) {
+    if (count > 1) fail(`alias "${alias}" is listed more than once.`);
+  }
+
+  // Decision ids, shape and review state.
+  const decisionById = new Map();
+  const decisionIds = [];
+  for (const decision of decisionList) {
+    if (!isObject(decision)) {
+      fail("coverage decision must be an object.");
+      continue;
+    }
+    const id = nonEmptyString(decision.id) ? decision.id : "(missing id)";
+    decisionIds.push(id);
+    if (!decisionById.has(id)) decisionById.set(id, decision);
+    const kind = decision.decision;
+    if (!DECISION_KINDS.has(kind)) {
+      fail(`${id}: unknown decision "${kind}".`);
+      continue;
+    }
+    const allowedKeys = new Set([...DECISION_COMMON_KEYS, ...DECISION_EXTRA_KEYS[kind]]);
+    for (const key of Object.keys(decision)) {
+      if (!allowedKeys.has(key)) fail(`${id}: unexpected key "${key}".`);
+    }
+    if (!nonEmptyString(decision.owner)) fail(`${id}: decision needs an owner.`);
+    if (!isValidReviewed(decision.reviewed)) fail(`${id}: decision is not reviewed.`);
+
+    if (COVERING_DECISIONS.has(kind)) {
+      if (!nonEmptyString(decision.shows)) fail(`${id}: ${kind} decision needs shows.`);
+      const hasPage = nonEmptyString(decision.page);
+      const hasSource = nonEmptyString(decision.source);
+      if (kind === "reference") {
+        if ((hasPage ? 1 : 0) + (hasSource ? 1 : 0) !== 1) {
+          fail(`${id}: ${kind} decision needs exactly one of page or source.`);
+        }
+      } else {
+        if (!hasPage) fail(`${id}: ${kind} decision needs a page.`);
+        else if (hasSource) fail(`${id}: ${kind} decision needs exactly one of page or source.`);
+      }
+    } else if (kind === "deferred") {
+      if (!nonEmptyString(decision.reason)) fail(`${id}: deferred decision needs a reason.`);
+      if (!nonEmptyString(decision.reconsider)) {
+        fail(`${id}: deferred decision needs a reconsider.`);
+      }
+    } else if (kind === "excluded") {
+      if (!nonEmptyString(decision.reason)) fail(`${id}: excluded decision needs a reason.`);
+    }
+  }
+  checkUniqueSorted(decisionIds, "coverage decisions", fail);
+
+  // Every capability has exactly one decision and the reverse.
+  for (const id of capabilityById.keys()) {
+    if (!decisionById.has(id)) fail(`${id}: released but has no coverage decision.`);
+  }
+  for (const id of decisionById.keys()) {
+    if (!capabilityById.has(id)) fail(`${id}: has a decision but is not in the release.`);
+  }
+
+  // Read pages once.
+  const pageData = new Map();
+  const pageEntries = pages instanceof Map ? [...pages.entries()] : Object.entries(pages ?? {});
+  for (const [route, html] of pageEntries) {
+    pageData.set(normalizeRoute(route), extractPageSections(html));
+  }
+
+  // Page checks, status rules and gated promotion.
+  for (const decision of decisionList) {
+    if (!isObject(decision) || !DECISION_KINDS.has(decision.decision)) continue;
+    const id = nonEmptyString(decision.id) ? decision.id : "(missing id)";
+    const kind = decision.decision;
+    const capability = capabilityById.get(id);
+    const status = capability?.status;
+
+    if (kind === "product" || kind === "guide") {
+      if (status === "gated") fail(`${id}: is gated in the release and cannot be promoted.`);
+    }
+    if (!COVERING_DECISIONS.has(kind) || !nonEmptyString(decision.page)) continue;
+
+    const pageKey = decision.page;
+    const { route, fragment } = splitPage(pageKey);
+    const data = pageData.get(route);
+    if (!data) {
+      fail(`${id}: ${pageKey} is not a built page.`);
+      continue;
+    }
+    let sectionText = data.mainText;
+    let sectionFound = true;
+    if (fragment !== null) {
+      if (!Object.prototype.hasOwnProperty.call(data.sections, fragment)) {
+        fail(`${id}: ${pageKey} has no section "${fragment}".`);
+        sectionFound = false;
+      } else {
+        sectionText = data.sections[fragment];
+      }
+    }
+    if (sectionFound && nonEmptyString(decision.shows)) {
+      const shows = collapseText(decision.shows);
+      if (!sectionText.includes(shows)) fail(`${id}: "${decision.shows}" is not in ${pageKey}.`);
+    }
+    if (status === "beta" && !/\bBeta\b/.test(data.mainText)) {
+      fail(`${id}: is beta in the release and ${pageKey} does not say Beta.`);
+    }
+  }
+
+  // Claims on the site: code/pre lines that look like ledgerful commands.
+  for (const [route, data] of pageData) {
+    for (const line of data.codeLines) {
+      const resolved = resolveCommand(line, capabilities, release.engineTag ?? null);
+      if (resolved.checked && !resolved.ok) {
+        fail(`${route}: shows "${resolved.line}", which the release does not have.`);
+      }
+    }
+  }
+
+  // MCP tools table in /docs/mcp#available-tools.
+  const mcpData = pageData.get("/docs/mcp");
+  if (!mcpData) {
+    fail("/docs/mcp is not a built page.");
+  } else {
+    const tables = mcpData.tablesBySection["available-tools"];
+    if (!tables || tables.length === 0) {
+      fail("/docs/mcp: available tools table is missing.");
+    } else {
+      const tableNames = [];
+      for (const table of tables) {
+        for (const row of table) {
+          if (row.length > 0) tableNames.push(row[0]);
+        }
+      }
+      const releasedTools = new Set(
+        capabilities
+          .filter((capability) => isObject(capability) && capability.interface === "mcp")
+          .map((capability) => capability.name),
+      );
+      for (const name of tableNames) {
+        if (!releasedTools.has(name)) {
+          fail(`/docs/mcp: available tools table lists "${name}", which is not a released MCP tool.`);
+        }
+      }
+      for (const tool of releasedTools) {
+        if (!tableNames.includes(tool)) {
+          fail(`/docs/mcp: released MCP tool "${tool}" is missing from the available tools table.`);
+        }
+      }
+    }
+  }
+
+  // Product entries must point at product, guide or reference decisions.
+  for (const entry of Array.isArray(productEntries) ? productEntries : []) {
+    if (!isObject(entry)) continue;
+    const entryId = nonEmptyString(entry.id) ? entry.id : "(missing id)";
+    for (const capabilityId of Array.isArray(entry.capabilityIds) ? entry.capabilityIds : []) {
+      const decision = decisionById.get(capabilityId);
+      if (!decision || !COVERING_DECISIONS.has(decision.decision)) {
+        fail(
+          `product entry ${entryId}: ${capabilityId} is not covered by a product, guide or reference decision.`,
+        );
+      }
+    }
+  }
+
+  return [...new Set(failures)].sort();
+}
+
+function checkUniqueSorted(ids, label, fail) {
+  const seen = new Set();
+  const duplicates = new Set();
+  for (const id of ids) {
+    if (seen.has(id)) duplicates.add(id);
+    else seen.add(id);
+  }
+  for (const id of duplicates) fail(`${label}: duplicate id ${id}.`);
+  for (let index = 1; index < ids.length; index += 1) {
+    if (String(ids[index - 1]) > String(ids[index])) {
+      fail(`${label}: ids are not sorted.`);
+      break;
+    }
+  }
+}

@@ -27,7 +27,7 @@ export type ProductEntry = {
   commands: string[];
   note?: ProductNote;
   links: ProductLink[];
-  /** Inventory row ids from track 0679. Never rendered. */
+  /** Ids from scripts/data/released-capabilities.json. Never rendered. */
   capabilityIds: string[];
 };
 
@@ -80,7 +80,7 @@ export const productGroups: ProductGroup[] = [
           { href: "/docs/search", label: "Open the code search guide" },
           { href: "#remember", label: "Search signed records" },
         ],
-        capabilityIds: [],
+        capabilityIds: ["cli.search", "cli-mode.search.regex", "cli-mode.search.auto-index"],
       },
       {
         id: "ask-repository",
@@ -90,7 +90,7 @@ export const productGroups: ProductGroup[] = [
         commands: [],
         note: { text: askCaveat, basis: "pillars.ts askCaveat" },
         links: [{ href: "/docs/mcp", label: "Open the MCP guide" }],
-        capabilityIds: [],
+        capabilityIds: ["mcp.ask"],
       },
     ],
   },
@@ -144,7 +144,7 @@ export const productGroups: ProductGroup[] = [
         summary: { kind: "tool", name: "hotspots" },
         commands: [],
         links: [{ href: "/docs/mcp", label: "Open the MCP guide" }],
-        capabilityIds: [],
+        capabilityIds: ["mcp.hotspots"],
       },
     ],
   },
@@ -189,7 +189,7 @@ export const productGroups: ProductGroup[] = [
         summary: { kind: "tool", name: "change_context" },
         commands: [],
         links: [{ href: "/docs/mcp", label: "Open the MCP guide" }],
-        capabilityIds: [],
+        capabilityIds: ["mcp.change_context"],
       },
     ],
   },
@@ -254,7 +254,7 @@ export const productGroups: ProductGroup[] = [
           { href: "/docs/search#decisions", label: "Read how code and ledger search differ" },
           { href: "#explore", label: "Search the local index" },
         ],
-        capabilityIds: [],
+        capabilityIds: ["cli.ledger.search", "mcp.ledger_search"],
       },
       {
         id: "verify-public-ledger",
@@ -322,7 +322,15 @@ export const productGroups: ProductGroup[] = [
         summary: { kind: "topic", title: "Local team sync" },
         commands: [],
         links: [{ href: "/docs/sync", label: "Open the local team sync guide" }],
-        capabilityIds: [],
+        capabilityIds: [
+          "cli.sync.setup",
+          "cli.sync.init",
+          "cli.sync.pair",
+          "cli.sync.run",
+          "cli.sync.status",
+          "cli.sync.verify",
+          "cli.sync.log",
+        ],
       },
     ],
   },

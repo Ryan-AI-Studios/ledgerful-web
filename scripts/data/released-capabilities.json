@@ -1,0 +1,1399 @@
+{
+  "schemaVersion": 1,
+  "release": {
+    "engineTag": "v0.2.25",
+    "engineCommit": "f9ae8007a75681b1c7e32e1ba68f944c8e7cb939",
+    "frontendCommit": "92714f21d1372060db691f65e1068a6096aae302",
+    "mcpPackageVersion": "0.1.34",
+    "mcpEngineTag": "v0.2.25",
+    "actionCommit": "d8edf2bb3ab8e06d8a2b9d5c95e19298f0a30ae8"
+  },
+  "capabilities": [
+    {
+      "id": "api.api.change-evidence",
+      "interface": "dashboard-api",
+      "name": "/api/change-evidence",
+      "status": "available"
+    },
+    {
+      "id": "api.api.changes",
+      "interface": "dashboard-api",
+      "name": "/api/changes",
+      "status": "available"
+    },
+    {
+      "id": "api.api.compliance.export",
+      "interface": "dashboard-api",
+      "name": "/api/compliance/export",
+      "status": "available"
+    },
+    {
+      "id": "api.api.compliance.signatures",
+      "interface": "dashboard-api",
+      "name": "/api/compliance/signatures",
+      "status": "available"
+    },
+    {
+      "id": "api.api.compliance.summary",
+      "interface": "dashboard-api",
+      "name": "/api/compliance/summary",
+      "status": "available"
+    },
+    {
+      "id": "api.api.config",
+      "interface": "dashboard-api",
+      "name": "/api/config",
+      "status": "available"
+    },
+    {
+      "id": "api.api.endpoints.changed",
+      "interface": "dashboard-api",
+      "name": "/api/endpoints/changed",
+      "status": "available"
+    },
+    {
+      "id": "api.api.events",
+      "interface": "dashboard-api",
+      "name": "/api/events",
+      "status": "available"
+    },
+    {
+      "id": "api.api.hotspots",
+      "interface": "dashboard-api",
+      "name": "/api/hotspots",
+      "status": "available"
+    },
+    {
+      "id": "api.api.hotspots.trend",
+      "interface": "dashboard-api",
+      "name": "/api/hotspots/trend",
+      "status": "available"
+    },
+    {
+      "id": "api.api.knowledge-graph",
+      "interface": "dashboard-api",
+      "name": "/api/knowledge-graph",
+      "status": "available"
+    },
+    {
+      "id": "api.api.ledger",
+      "interface": "dashboard-api",
+      "name": "/api/ledger",
+      "status": "available"
+    },
+    {
+      "id": "api.api.ledger.search",
+      "interface": "dashboard-api",
+      "name": "/api/ledger/search",
+      "status": "available"
+    },
+    {
+      "id": "api.api.ledger.{tx_id}",
+      "interface": "dashboard-api",
+      "name": "/api/ledger/{tx_id}",
+      "status": "available"
+    },
+    {
+      "id": "api.api.projects",
+      "interface": "dashboard-api",
+      "name": "/api/projects",
+      "status": "available"
+    },
+    {
+      "id": "api.api.reports.latest-impact.json",
+      "interface": "dashboard-api",
+      "name": "/api/reports/latest-impact.json",
+      "status": "available"
+    },
+    {
+      "id": "api.api.reports.latest-verify.json",
+      "interface": "dashboard-api",
+      "name": "/api/reports/latest-verify.json",
+      "status": "available"
+    },
+    {
+      "id": "api.api.security.boundaries",
+      "interface": "dashboard-api",
+      "name": "/api/security/boundaries",
+      "status": "available"
+    },
+    {
+      "id": "api.api.session",
+      "interface": "dashboard-api",
+      "name": "/api/session",
+      "status": "available"
+    },
+    {
+      "id": "api.api.session.exchange",
+      "interface": "dashboard-api",
+      "name": "/api/session/exchange",
+      "status": "available"
+    },
+    {
+      "id": "api.api.snapshot",
+      "interface": "dashboard-api",
+      "name": "/api/snapshot",
+      "status": "available"
+    },
+    {
+      "id": "api.api.status",
+      "interface": "dashboard-api",
+      "name": "/api/status",
+      "status": "available"
+    },
+    {
+      "id": "api.api.sync.status",
+      "interface": "dashboard-api",
+      "name": "/api/sync/status",
+      "status": "available"
+    },
+    {
+      "id": "api.api.trends",
+      "interface": "dashboard-api",
+      "name": "/api/trends",
+      "status": "available"
+    },
+    {
+      "id": "api.api.verify.health",
+      "interface": "dashboard-api",
+      "name": "/api/verify/health",
+      "status": "available"
+    },
+    {
+      "id": "api.api.verify.history",
+      "interface": "dashboard-api",
+      "name": "/api/verify/history",
+      "status": "available"
+    },
+    {
+      "id": "api.api.verify.steps",
+      "interface": "dashboard-api",
+      "name": "/api/verify/steps",
+      "status": "available"
+    },
+    {
+      "id": "api.health",
+      "interface": "dashboard-api",
+      "name": "/health",
+      "status": "available"
+    },
+    {
+      "id": "cli-mode.endpoints.changed",
+      "interface": "cli-mode",
+      "name": "ledgerful endpoints --changed",
+      "status": "available"
+    },
+    {
+      "id": "cli-mode.endpoints.include-fixtures",
+      "interface": "cli-mode",
+      "name": "ledgerful endpoints --include-fixtures",
+      "status": "available"
+    },
+    {
+      "id": "cli-mode.graph.export.cypher",
+      "interface": "cli-mode",
+      "name": "ledgerful graph export --format cypher",
+      "status": "available"
+    },
+    {
+      "id": "cli-mode.graph.export.graphml",
+      "interface": "cli-mode",
+      "name": "ledgerful graph export --format graphml",
+      "status": "available"
+    },
+    {
+      "id": "cli-mode.index.auto-scip",
+      "interface": "cli-mode",
+      "name": "ledgerful index --auto-scip",
+      "status": "available"
+    },
+    {
+      "id": "cli-mode.index.contracts",
+      "interface": "cli-mode",
+      "name": "ledgerful index --contracts",
+      "status": "available"
+    },
+    {
+      "id": "cli-mode.index.dependency-evidence",
+      "interface": "cli-mode",
+      "name": "ledgerful index --check --dependency-evidence",
+      "status": "available"
+    },
+    {
+      "id": "cli-mode.index.docs",
+      "interface": "cli-mode",
+      "name": "ledgerful index --docs",
+      "status": "available"
+    },
+    {
+      "id": "cli-mode.index.graph",
+      "interface": "cli-mode",
+      "name": "ledgerful index --analyze-graph",
+      "status": "available"
+    },
+    {
+      "id": "cli-mode.index.scip",
+      "interface": "cli-mode",
+      "name": "ledgerful index --scip",
+      "status": "available"
+    },
+    {
+      "id": "cli-mode.index.semantic",
+      "interface": "cli-mode",
+      "name": "ledgerful index --semantic",
+      "status": "available"
+    },
+    {
+      "id": "cli-mode.index.semantic-settings",
+      "interface": "cli-mode",
+      "name": "ledgerful index --semantic-dry-run",
+      "status": "available"
+    },
+    {
+      "id": "cli-mode.review.mentions",
+      "interface": "cli-mode",
+      "name": "ledgerful review --include-mentions",
+      "status": "available"
+    },
+    {
+      "id": "cli-mode.search.auto-index",
+      "interface": "cli-mode",
+      "name": "ledgerful search --auto-index",
+      "status": "available"
+    },
+    {
+      "id": "cli-mode.search.hybrid",
+      "interface": "cli-mode",
+      "name": "ledgerful search --hybrid",
+      "status": "available"
+    },
+    {
+      "id": "cli-mode.search.regex",
+      "interface": "cli-mode",
+      "name": "ledgerful search --regex",
+      "status": "available"
+    },
+    {
+      "id": "cli-mode.search.semantic",
+      "interface": "cli-mode",
+      "name": "ledgerful search --semantic",
+      "status": "available"
+    },
+    {
+      "id": "cli-mode.symbols.path",
+      "interface": "cli-mode",
+      "name": "ledgerful symbols --path",
+      "status": "available"
+    },
+    {
+      "id": "cli-mode.verify.fast.go",
+      "interface": "cli-mode",
+      "name": "ledgerful verify --scope fast (Go tests)",
+      "status": "available"
+    },
+    {
+      "id": "cli-mode.verify.fast.python",
+      "interface": "cli-mode",
+      "name": "ledgerful verify --scope fast (Python tests)",
+      "status": "available"
+    },
+    {
+      "id": "cli.architecture",
+      "interface": "cli",
+      "name": "ledgerful architecture",
+      "status": "available"
+    },
+    {
+      "id": "cli.architecture.check",
+      "interface": "cli",
+      "name": "ledgerful architecture check",
+      "status": "available"
+    },
+    {
+      "id": "cli.architecture.propose",
+      "interface": "cli",
+      "name": "ledgerful architecture propose",
+      "status": "available"
+    },
+    {
+      "id": "cli.ask",
+      "interface": "cli",
+      "name": "ledgerful ask",
+      "status": "available"
+    },
+    {
+      "id": "cli.audit",
+      "interface": "cli",
+      "name": "ledgerful audit",
+      "status": "available"
+    },
+    {
+      "id": "cli.baseline",
+      "interface": "cli",
+      "name": "ledgerful baseline",
+      "status": "available"
+    },
+    {
+      "id": "cli.baseline.compare",
+      "interface": "cli",
+      "name": "ledgerful baseline compare",
+      "status": "available"
+    },
+    {
+      "id": "cli.baseline.create",
+      "interface": "cli",
+      "name": "ledgerful baseline create",
+      "status": "available"
+    },
+    {
+      "id": "cli.baseline.list",
+      "interface": "cli",
+      "name": "ledgerful baseline list",
+      "status": "available"
+    },
+    {
+      "id": "cli.baseline.show",
+      "interface": "cli",
+      "name": "ledgerful baseline show",
+      "status": "available"
+    },
+    {
+      "id": "cli.bench",
+      "interface": "cli",
+      "name": "ledgerful bench",
+      "status": "available"
+    },
+    {
+      "id": "cli.change-context",
+      "interface": "cli",
+      "name": "ledgerful change-context",
+      "status": "available"
+    },
+    {
+      "id": "cli.change-evidence",
+      "interface": "cli",
+      "name": "ledgerful change-evidence",
+      "status": "available"
+    },
+    {
+      "id": "cli.change-evidence.attest-baseline",
+      "interface": "cli",
+      "name": "ledgerful change-evidence attest-baseline",
+      "status": "available"
+    },
+    {
+      "id": "cli.change-evidence.prepare",
+      "interface": "cli",
+      "name": "ledgerful change-evidence prepare",
+      "status": "available"
+    },
+    {
+      "id": "cli.ci",
+      "interface": "cli",
+      "name": "ledgerful ci",
+      "status": "available"
+    },
+    {
+      "id": "cli.ci.list",
+      "interface": "cli",
+      "name": "ledgerful ci list",
+      "status": "available",
+      "aliases": [
+        "ledgerful ci diff"
+      ]
+    },
+    {
+      "id": "cli.config",
+      "interface": "cli",
+      "name": "ledgerful config",
+      "status": "available"
+    },
+    {
+      "id": "cli.config.diff",
+      "interface": "cli",
+      "name": "ledgerful config diff",
+      "status": "available"
+    },
+    {
+      "id": "cli.config.schema",
+      "interface": "cli",
+      "name": "ledgerful config schema",
+      "status": "available"
+    },
+    {
+      "id": "cli.config.set",
+      "interface": "cli",
+      "name": "ledgerful config set",
+      "status": "available"
+    },
+    {
+      "id": "cli.config.unset",
+      "interface": "cli",
+      "name": "ledgerful config unset",
+      "status": "available"
+    },
+    {
+      "id": "cli.config.verify",
+      "interface": "cli",
+      "name": "ledgerful config verify",
+      "status": "available"
+    },
+    {
+      "id": "cli.config.view",
+      "interface": "cli",
+      "name": "ledgerful config view",
+      "status": "available",
+      "aliases": [
+        "ledgerful config show"
+      ]
+    },
+    {
+      "id": "cli.configure",
+      "interface": "cli",
+      "name": "ledgerful configure",
+      "status": "available"
+    },
+    {
+      "id": "cli.daemon",
+      "interface": "cli",
+      "name": "ledgerful daemon",
+      "status": "available"
+    },
+    {
+      "id": "cli.data-models",
+      "interface": "cli",
+      "name": "ledgerful data-models",
+      "status": "available"
+    },
+    {
+      "id": "cli.data-models.impact",
+      "interface": "cli",
+      "name": "ledgerful data-models impact",
+      "status": "available"
+    },
+    {
+      "id": "cli.data-models.list",
+      "interface": "cli",
+      "name": "ledgerful data-models list",
+      "status": "available"
+    },
+    {
+      "id": "cli.dead-code",
+      "interface": "cli",
+      "name": "ledgerful dead-code",
+      "status": "available"
+    },
+    {
+      "id": "cli.demo",
+      "interface": "cli",
+      "name": "ledgerful demo",
+      "status": "available"
+    },
+    {
+      "id": "cli.dependencies",
+      "interface": "cli",
+      "name": "ledgerful dependencies",
+      "status": "available"
+    },
+    {
+      "id": "cli.dependencies.audit",
+      "interface": "cli",
+      "name": "ledgerful dependencies audit",
+      "status": "available"
+    },
+    {
+      "id": "cli.dependencies.list",
+      "interface": "cli",
+      "name": "ledgerful dependencies list",
+      "status": "available"
+    },
+    {
+      "id": "cli.doctor",
+      "interface": "cli",
+      "name": "ledgerful doctor",
+      "status": "available"
+    },
+    {
+      "id": "cli.endpoints",
+      "interface": "cli",
+      "name": "ledgerful endpoints",
+      "status": "available"
+    },
+    {
+      "id": "cli.export",
+      "interface": "cli",
+      "name": "ledgerful export",
+      "status": "available"
+    },
+    {
+      "id": "cli.export.evidence",
+      "interface": "cli",
+      "name": "ledgerful export evidence",
+      "status": "available"
+    },
+    {
+      "id": "cli.export.head",
+      "interface": "cli",
+      "name": "ledgerful export head",
+      "status": "available"
+    },
+    {
+      "id": "cli.federate",
+      "interface": "cli",
+      "name": "ledgerful federate",
+      "status": "available"
+    },
+    {
+      "id": "cli.federate.export",
+      "interface": "cli",
+      "name": "ledgerful federate export",
+      "status": "available"
+    },
+    {
+      "id": "cli.federate.scan",
+      "interface": "cli",
+      "name": "ledgerful federate scan",
+      "status": "available"
+    },
+    {
+      "id": "cli.federate.status",
+      "interface": "cli",
+      "name": "ledgerful federate status",
+      "status": "available"
+    },
+    {
+      "id": "cli.gate",
+      "interface": "cli",
+      "name": "ledgerful gate",
+      "status": "available"
+    },
+    {
+      "id": "cli.gate.mode",
+      "interface": "cli",
+      "name": "ledgerful gate mode",
+      "status": "available",
+      "aliases": [
+        "ledgerful gate status"
+      ]
+    },
+    {
+      "id": "cli.graph",
+      "interface": "cli",
+      "name": "ledgerful graph",
+      "status": "available"
+    },
+    {
+      "id": "cli.graph.export",
+      "interface": "cli",
+      "name": "ledgerful graph export",
+      "status": "available"
+    },
+    {
+      "id": "cli.graph.path",
+      "interface": "cli",
+      "name": "ledgerful graph path",
+      "status": "available"
+    },
+    {
+      "id": "cli.hotspots",
+      "interface": "cli",
+      "name": "ledgerful hotspots",
+      "status": "available"
+    },
+    {
+      "id": "cli.hotspots.budget",
+      "interface": "cli",
+      "name": "ledgerful hotspots budget",
+      "status": "available"
+    },
+    {
+      "id": "cli.hotspots.explain",
+      "interface": "cli",
+      "name": "ledgerful hotspots explain",
+      "status": "available"
+    },
+    {
+      "id": "cli.hotspots.trend",
+      "interface": "cli",
+      "name": "ledgerful hotspots trend",
+      "status": "available"
+    },
+    {
+      "id": "cli.impact",
+      "interface": "cli",
+      "name": "ledgerful impact",
+      "status": "available"
+    },
+    {
+      "id": "cli.index",
+      "interface": "cli",
+      "name": "ledgerful index",
+      "status": "available"
+    },
+    {
+      "id": "cli.init",
+      "interface": "cli",
+      "name": "ledgerful init",
+      "status": "available"
+    },
+    {
+      "id": "cli.intent",
+      "interface": "cli",
+      "name": "ledgerful intent",
+      "status": "available"
+    },
+    {
+      "id": "cli.intent.demo",
+      "interface": "cli",
+      "name": "ledgerful intent demo",
+      "status": "available"
+    },
+    {
+      "id": "cli.ledger",
+      "interface": "cli",
+      "name": "ledgerful ledger",
+      "status": "available"
+    },
+    {
+      "id": "cli.ledger.adopt",
+      "interface": "cli",
+      "name": "ledgerful ledger adopt",
+      "status": "available"
+    },
+    {
+      "id": "cli.ledger.adr",
+      "interface": "cli",
+      "name": "ledgerful ledger adr",
+      "status": "available"
+    },
+    {
+      "id": "cli.ledger.adr.export",
+      "interface": "cli",
+      "name": "ledgerful ledger adr export",
+      "status": "available"
+    },
+    {
+      "id": "cli.ledger.adr.link",
+      "interface": "cli",
+      "name": "ledgerful ledger adr link",
+      "status": "available"
+    },
+    {
+      "id": "cli.ledger.adr.list",
+      "interface": "cli",
+      "name": "ledgerful ledger adr list",
+      "status": "available"
+    },
+    {
+      "id": "cli.ledger.adr.review",
+      "interface": "cli",
+      "name": "ledgerful ledger adr review",
+      "status": "available"
+    },
+    {
+      "id": "cli.ledger.adr.update-status",
+      "interface": "cli",
+      "name": "ledgerful ledger adr update-status",
+      "status": "available"
+    },
+    {
+      "id": "cli.ledger.atomic",
+      "interface": "cli",
+      "name": "ledgerful ledger atomic",
+      "status": "available"
+    },
+    {
+      "id": "cli.ledger.audit",
+      "interface": "cli",
+      "name": "ledgerful ledger audit",
+      "status": "available"
+    },
+    {
+      "id": "cli.ledger.commit",
+      "interface": "cli",
+      "name": "ledgerful ledger commit",
+      "status": "available"
+    },
+    {
+      "id": "cli.ledger.diagnose",
+      "interface": "cli",
+      "name": "ledgerful ledger diagnose",
+      "status": "available"
+    },
+    {
+      "id": "cli.ledger.export-provenance",
+      "interface": "cli",
+      "name": "ledgerful ledger export-provenance",
+      "status": "available"
+    },
+    {
+      "id": "cli.ledger.export-public",
+      "interface": "cli",
+      "name": "ledgerful ledger export-public",
+      "status": "available"
+    },
+    {
+      "id": "cli.ledger.gc",
+      "interface": "cli",
+      "name": "ledgerful ledger gc",
+      "status": "available"
+    },
+    {
+      "id": "cli.ledger.graph",
+      "interface": "cli",
+      "name": "ledgerful ledger graph",
+      "status": "available"
+    },
+    {
+      "id": "cli.ledger.hook-repair",
+      "interface": "cli",
+      "name": "ledgerful ledger hook-repair",
+      "status": "available"
+    },
+    {
+      "id": "cli.ledger.note",
+      "interface": "cli",
+      "name": "ledgerful ledger note",
+      "status": "available"
+    },
+    {
+      "id": "cli.ledger.re-sign",
+      "interface": "cli",
+      "name": "ledgerful ledger re-sign",
+      "status": "available"
+    },
+    {
+      "id": "cli.ledger.reconcile",
+      "interface": "cli",
+      "name": "ledgerful ledger reconcile",
+      "status": "available"
+    },
+    {
+      "id": "cli.ledger.recover-orphan",
+      "interface": "cli",
+      "name": "ledgerful ledger recover-orphan",
+      "status": "available"
+    },
+    {
+      "id": "cli.ledger.recovery",
+      "interface": "cli",
+      "name": "ledgerful ledger recovery",
+      "status": "available"
+    },
+    {
+      "id": "cli.ledger.recovery.apply",
+      "interface": "cli",
+      "name": "ledgerful ledger recovery apply",
+      "status": "available"
+    },
+    {
+      "id": "cli.ledger.recovery.plan",
+      "interface": "cli",
+      "name": "ledgerful ledger recovery plan",
+      "status": "available"
+    },
+    {
+      "id": "cli.ledger.register",
+      "interface": "cli",
+      "name": "ledgerful ledger register",
+      "status": "available"
+    },
+    {
+      "id": "cli.ledger.register.rule",
+      "interface": "cli",
+      "name": "ledgerful ledger register rule",
+      "status": "available"
+    },
+    {
+      "id": "cli.ledger.register.validator",
+      "interface": "cli",
+      "name": "ledgerful ledger register validator",
+      "status": "available"
+    },
+    {
+      "id": "cli.ledger.resume",
+      "interface": "cli",
+      "name": "ledgerful ledger resume",
+      "status": "available"
+    },
+    {
+      "id": "cli.ledger.rollback",
+      "interface": "cli",
+      "name": "ledgerful ledger rollback",
+      "status": "available"
+    },
+    {
+      "id": "cli.ledger.search",
+      "interface": "cli",
+      "name": "ledgerful ledger search",
+      "status": "available",
+      "aliases": [
+        "ledgerful ledger history"
+      ]
+    },
+    {
+      "id": "cli.ledger.stack",
+      "interface": "cli",
+      "name": "ledgerful ledger stack",
+      "status": "available"
+    },
+    {
+      "id": "cli.ledger.start",
+      "interface": "cli",
+      "name": "ledgerful ledger start",
+      "status": "available"
+    },
+    {
+      "id": "cli.ledger.status",
+      "interface": "cli",
+      "name": "ledgerful ledger status",
+      "status": "available",
+      "aliases": [
+        "ledgerful ledger list"
+      ]
+    },
+    {
+      "id": "cli.ledger.validator",
+      "interface": "cli",
+      "name": "ledgerful ledger validator",
+      "status": "available"
+    },
+    {
+      "id": "cli.ledger.validator.disable",
+      "interface": "cli",
+      "name": "ledgerful ledger validator disable",
+      "status": "available"
+    },
+    {
+      "id": "cli.ledger.validator.doctor",
+      "interface": "cli",
+      "name": "ledgerful ledger validator doctor",
+      "status": "available"
+    },
+    {
+      "id": "cli.ledger.validator.enable",
+      "interface": "cli",
+      "name": "ledgerful ledger validator enable",
+      "status": "available"
+    },
+    {
+      "id": "cli.ledger.validator.list",
+      "interface": "cli",
+      "name": "ledgerful ledger validator list",
+      "status": "available"
+    },
+    {
+      "id": "cli.ledger.validator.remove",
+      "interface": "cli",
+      "name": "ledgerful ledger validator remove",
+      "status": "available"
+    },
+    {
+      "id": "cli.mcp",
+      "interface": "cli",
+      "name": "ledgerful mcp",
+      "status": "available"
+    },
+    {
+      "id": "cli.mcp.install",
+      "interface": "cli",
+      "name": "ledgerful mcp install",
+      "status": "available"
+    },
+    {
+      "id": "cli.mcp.serve",
+      "interface": "cli",
+      "name": "ledgerful mcp serve",
+      "status": "available"
+    },
+    {
+      "id": "cli.mcp.status",
+      "interface": "cli",
+      "name": "ledgerful mcp status",
+      "status": "available"
+    },
+    {
+      "id": "cli.mcp.uninstall",
+      "interface": "cli",
+      "name": "ledgerful mcp uninstall",
+      "status": "available"
+    },
+    {
+      "id": "cli.openapi",
+      "interface": "cli",
+      "name": "ledgerful openapi",
+      "status": "available"
+    },
+    {
+      "id": "cli.policy",
+      "interface": "cli",
+      "name": "ledgerful policy",
+      "status": "available"
+    },
+    {
+      "id": "cli.policy.check",
+      "interface": "cli",
+      "name": "ledgerful policy check",
+      "status": "available"
+    },
+    {
+      "id": "cli.release",
+      "interface": "cli",
+      "name": "ledgerful release",
+      "status": "available"
+    },
+    {
+      "id": "cli.release.pins",
+      "interface": "cli",
+      "name": "ledgerful release pins",
+      "status": "available"
+    },
+    {
+      "id": "cli.reset",
+      "interface": "cli",
+      "name": "ledgerful reset",
+      "status": "available"
+    },
+    {
+      "id": "cli.review",
+      "interface": "cli",
+      "name": "ledgerful review",
+      "status": "available"
+    },
+    {
+      "id": "cli.scan",
+      "interface": "cli",
+      "name": "ledgerful scan",
+      "status": "available"
+    },
+    {
+      "id": "cli.schedule",
+      "interface": "cli",
+      "name": "ledgerful schedule",
+      "status": "available"
+    },
+    {
+      "id": "cli.schedule.run-nightly",
+      "interface": "cli",
+      "name": "ledgerful schedule run-nightly",
+      "status": "available"
+    },
+    {
+      "id": "cli.schedule.setup-nightly",
+      "interface": "cli",
+      "name": "ledgerful schedule setup-nightly",
+      "status": "available"
+    },
+    {
+      "id": "cli.search",
+      "interface": "cli",
+      "name": "ledgerful search",
+      "status": "available"
+    },
+    {
+      "id": "cli.security",
+      "interface": "cli",
+      "name": "ledgerful security",
+      "status": "available"
+    },
+    {
+      "id": "cli.security.boundaries",
+      "interface": "cli",
+      "name": "ledgerful security boundaries",
+      "status": "available"
+    },
+    {
+      "id": "cli.security.impact",
+      "interface": "cli",
+      "name": "ledgerful security impact",
+      "status": "available"
+    },
+    {
+      "id": "cli.session",
+      "interface": "cli",
+      "name": "ledgerful session",
+      "status": "available"
+    },
+    {
+      "id": "cli.setup",
+      "interface": "cli",
+      "name": "ledgerful setup",
+      "status": "available"
+    },
+    {
+      "id": "cli.status",
+      "interface": "cli",
+      "name": "ledgerful status",
+      "status": "available"
+    },
+    {
+      "id": "cli.surfaces",
+      "interface": "cli",
+      "name": "ledgerful surfaces",
+      "status": "available",
+      "aliases": [
+        "ledgerful tour"
+      ]
+    },
+    {
+      "id": "cli.symbols",
+      "interface": "cli",
+      "name": "ledgerful symbols",
+      "status": "available"
+    },
+    {
+      "id": "cli.sync",
+      "interface": "cli",
+      "name": "ledgerful sync",
+      "status": "beta"
+    },
+    {
+      "id": "cli.sync.cursor",
+      "interface": "cli",
+      "name": "ledgerful sync cursor",
+      "status": "beta"
+    },
+    {
+      "id": "cli.sync.init",
+      "interface": "cli",
+      "name": "ledgerful sync init",
+      "status": "beta"
+    },
+    {
+      "id": "cli.sync.log",
+      "interface": "cli",
+      "name": "ledgerful sync log",
+      "status": "beta"
+    },
+    {
+      "id": "cli.sync.pair",
+      "interface": "cli",
+      "name": "ledgerful sync pair",
+      "status": "beta"
+    },
+    {
+      "id": "cli.sync.run",
+      "interface": "cli",
+      "name": "ledgerful sync run",
+      "status": "beta"
+    },
+    {
+      "id": "cli.sync.setup",
+      "interface": "cli",
+      "name": "ledgerful sync setup",
+      "status": "beta"
+    },
+    {
+      "id": "cli.sync.status",
+      "interface": "cli",
+      "name": "ledgerful sync status",
+      "status": "beta"
+    },
+    {
+      "id": "cli.sync.verify",
+      "interface": "cli",
+      "name": "ledgerful sync verify",
+      "status": "beta"
+    },
+    {
+      "id": "cli.tests",
+      "interface": "cli",
+      "name": "ledgerful tests",
+      "status": "available"
+    },
+    {
+      "id": "cli.timings",
+      "interface": "cli",
+      "name": "ledgerful timings",
+      "status": "available"
+    },
+    {
+      "id": "cli.update",
+      "interface": "cli",
+      "name": "ledgerful update",
+      "status": "available"
+    },
+    {
+      "id": "cli.usage",
+      "interface": "cli",
+      "name": "ledgerful usage",
+      "status": "available"
+    },
+    {
+      "id": "cli.usage.disable",
+      "interface": "cli",
+      "name": "ledgerful usage disable",
+      "status": "available"
+    },
+    {
+      "id": "cli.usage.enable",
+      "interface": "cli",
+      "name": "ledgerful usage enable",
+      "status": "available"
+    },
+    {
+      "id": "cli.usage.show-payload",
+      "interface": "cli",
+      "name": "ledgerful usage show-payload",
+      "status": "available"
+    },
+    {
+      "id": "cli.usage.status",
+      "interface": "cli",
+      "name": "ledgerful usage status",
+      "status": "available"
+    },
+    {
+      "id": "cli.verify",
+      "interface": "cli",
+      "name": "ledgerful verify",
+      "status": "available"
+    },
+    {
+      "id": "cli.viz",
+      "interface": "cli",
+      "name": "ledgerful viz",
+      "status": "available"
+    },
+    {
+      "id": "cli.viz-server",
+      "interface": "cli",
+      "name": "ledgerful viz-server",
+      "status": "available"
+    },
+    {
+      "id": "cli.watch",
+      "interface": "cli",
+      "name": "ledgerful watch",
+      "status": "available"
+    },
+    {
+      "id": "cli.web",
+      "interface": "cli",
+      "name": "ledgerful web",
+      "status": "available"
+    },
+    {
+      "id": "cli.web.start",
+      "interface": "cli",
+      "name": "ledgerful web start",
+      "status": "available"
+    },
+    {
+      "id": "cli.web.status",
+      "interface": "cli",
+      "name": "ledgerful web status",
+      "status": "available"
+    },
+    {
+      "id": "cli.web.stop",
+      "interface": "cli",
+      "name": "ledgerful web stop",
+      "status": "available"
+    },
+    {
+      "id": "dashboard.changes",
+      "interface": "dashboard",
+      "name": "/changes",
+      "status": "available"
+    },
+    {
+      "id": "dashboard.compliance",
+      "interface": "dashboard",
+      "name": "/compliance",
+      "status": "available"
+    },
+    {
+      "id": "dashboard.dashboard",
+      "interface": "dashboard",
+      "name": "/dashboard",
+      "status": "available"
+    },
+    {
+      "id": "dashboard.docs",
+      "interface": "dashboard",
+      "name": "/docs",
+      "status": "available"
+    },
+    {
+      "id": "dashboard.graph",
+      "interface": "dashboard",
+      "name": "/graph",
+      "status": "available"
+    },
+    {
+      "id": "dashboard.hotspots",
+      "interface": "dashboard",
+      "name": "/hotspots",
+      "status": "available"
+    },
+    {
+      "id": "dashboard.ledger",
+      "interface": "dashboard",
+      "name": "/ledger",
+      "status": "available"
+    },
+    {
+      "id": "dashboard.ledger.detail",
+      "interface": "dashboard",
+      "name": "/ledger/detail",
+      "status": "available"
+    },
+    {
+      "id": "dashboard.pricing",
+      "interface": "dashboard",
+      "name": "/pricing",
+      "status": "available"
+    },
+    {
+      "id": "dashboard.profile",
+      "interface": "dashboard",
+      "name": "/profile",
+      "status": "available"
+    },
+    {
+      "id": "dashboard.projects",
+      "interface": "dashboard",
+      "name": "/projects",
+      "status": "available"
+    },
+    {
+      "id": "dashboard.root",
+      "interface": "dashboard",
+      "name": "/",
+      "status": "available"
+    },
+    {
+      "id": "dashboard.settings",
+      "interface": "dashboard",
+      "name": "/settings",
+      "status": "available"
+    },
+    {
+      "id": "dashboard.status",
+      "interface": "dashboard",
+      "name": "/status",
+      "status": "available"
+    },
+    {
+      "id": "dashboard.trends",
+      "interface": "dashboard",
+      "name": "/trends",
+      "status": "available"
+    },
+    {
+      "id": "dashboard.verify",
+      "interface": "dashboard",
+      "name": "/verify",
+      "status": "available"
+    },
+    {
+      "id": "integration.github-action",
+      "interface": "integration",
+      "name": "GitHub Action",
+      "status": "available"
+    },
+    {
+      "id": "integration.github-release",
+      "interface": "integration",
+      "name": "GitHub Release downloads",
+      "status": "available"
+    },
+    {
+      "id": "integration.homebrew",
+      "interface": "integration",
+      "name": "Homebrew",
+      "status": "available"
+    },
+    {
+      "id": "integration.mcp-wrapper",
+      "interface": "integration",
+      "name": "npm MCP server package",
+      "status": "available"
+    },
+    {
+      "id": "integration.scoop",
+      "interface": "integration",
+      "name": "Scoop",
+      "status": "available"
+    },
+    {
+      "id": "integration.winget",
+      "interface": "integration",
+      "name": "winget",
+      "status": "available"
+    },
+    {
+      "id": "mcp.architecture_propose",
+      "interface": "mcp",
+      "name": "architecture_propose",
+      "status": "available"
+    },
+    {
+      "id": "mcp.ask",
+      "interface": "mcp",
+      "name": "ask",
+      "status": "available"
+    },
+    {
+      "id": "mcp.change_context",
+      "interface": "mcp",
+      "name": "change_context",
+      "status": "available"
+    },
+    {
+      "id": "mcp.dead_code",
+      "interface": "mcp",
+      "name": "dead_code",
+      "status": "available"
+    },
+    {
+      "id": "mcp.endpoints_changed",
+      "interface": "mcp",
+      "name": "endpoints_changed",
+      "status": "available"
+    },
+    {
+      "id": "mcp.hotspots",
+      "interface": "mcp",
+      "name": "hotspots",
+      "status": "available"
+    },
+    {
+      "id": "mcp.ledger_search",
+      "interface": "mcp",
+      "name": "ledger_search",
+      "status": "available"
+    },
+    {
+      "id": "mcp.ledger_status",
+      "interface": "mcp",
+      "name": "ledger_status",
+      "status": "available"
+    },
+    {
+      "id": "mcp.scan",
+      "interface": "mcp",
+      "name": "scan",
+      "status": "available"
+    },
+    {
+      "id": "mcp.search",
+      "interface": "mcp",
+      "name": "search",
+      "status": "available"
+    },
+    {
+      "id": "mcp.security_boundaries",
+      "interface": "mcp",
+      "name": "security_boundaries",
+      "status": "available"
+    },
+    {
+      "id": "mcp.verify_plan",
+      "interface": "mcp",
+      "name": "verify_plan",
+      "status": "available"
+    }
+  ]
+}

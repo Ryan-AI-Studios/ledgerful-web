@@ -654,6 +654,14 @@ test("later releases pass both gates with a compatibility review and no relabell
       assert.match(output(runCaptureGates(dir)).hygiene, /^1\n/, file);
       await undo();
     }
+    // The historical wording of one JSON value does not excuse the next one, in any layout.
+    for (const indent of [undefined, 2]) {
+      undo = await edit("scripts/data/capability-decisions.json", (text) =>
+        JSON.stringify({ ...JSON.parse(text), note: ["It needs a fix before we show it.", `Check ${captured}.`] }, null, indent),
+      );
+      assert.match(output(runCaptureGates(dir)).hygiene, /^1\n/);
+      await undo();
+    }
     // So does a second version inside any label that names the capture.
     const captions = searchCaptures.map((capture) => capture.caption);
     // Rewrites the captured captions and versions where the source has them.

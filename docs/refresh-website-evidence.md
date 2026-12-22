@@ -204,18 +204,23 @@ after the page-weight check.
      `#L10-L20` line anchors). `product` and `guide` must use a page.
    - `deferred` needs `reason` and `reconsider`; `excluded` needs `reason`.
    - Every decision needs an `owner`, and a `reviewed` record
-     `{ "by": "<name>", "date": "YYYY-MM-DD" }` with a real calendar date once
-     a reviewer has compared it with the page or source. Name the reviewer as
+     `{ "by": "<name>", "date": "YYYY-MM-DD", "capability": "<label>" }` with a
+     real calendar date once a reviewer has compared it with the page or source.
+     The label repeats the interface, name, aliases and status that were
+     reviewed. When the release changes one of them the check fails and prints
+     the new label: review the decision again before you copy it. Name the reviewer as
      it is, including an AI agent. Unreviewed decisions fail the check.
    - A CLI mode with a page decision needs its flags in `shows`, so a renamed
-     flag cannot keep its old example.
+     flag cannot keep its old example. A product entry may name only flags
+     that one of its `capabilityIds` has.
    - `beta` capabilities with a page decision need the word "Beta" in that
      page's visible main text. `gated` capabilities cannot be `product` or
      `guide`, and no product entry may name one.
 5. If a page gained a new heading anchor, keep the section id in the page
    source (for example `<section className="content-band" id="available-tools">`)
    and point the decision's `page` at it. The MCP tool table in
-   `/docs/mcp#available-tools` must list exactly the released MCP tools.
+   `/docs/mcp#available-tools` must list exactly the MCP tools of the release
+   that are not `gated`.
 6. Run `node --test tests/capability-coverage.test.mjs` and, after a build,
    `npm run check:capability-coverage` (or the full `check:truth`). For a
    manual refresh against an engine checkout, run

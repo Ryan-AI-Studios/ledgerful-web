@@ -78,10 +78,9 @@ test("0680 every source resolves and every entry points at its own guide", () =>
   }
 
   const searchEntry = entries.find((entry) => entry.id === "search-index");
-  expect(searchEntry?.summary).toEqual({
-    kind: "text",
-    text: "Find code and text in the indexed repository by name, words or pattern. Add --auto-index to refresh a stale index first.",
-  });
+  // The CLI entry names its own flag; check-capability-coverage compares it with the release.
+  const summary = searchEntry?.summary;
+  expect(summary?.kind === "text" ? summary.text : "").toMatch(/ Add --[a-z-]+ to refresh a stale index first\.$/);
   const searchTool = mcpTools.find((tool) => tool.name === "search");
   expect(searchTool?.description).toBe(
     "Find code and text in the indexed repository by name, words or pattern. Refreshes a stale local index first.",

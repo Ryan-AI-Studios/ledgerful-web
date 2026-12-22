@@ -48,7 +48,7 @@ export const DEFAULT_REQUIRED_PATHS = Object.freeze([
   "/robots.txt",
   "/sitemap.xml",
   "/icon.svg",
-  "/apple-icon",
+  { path: "/apple-icon", kind: "icon" },
 ]);
 
 export async function writeInternalLinksReport(reportPath, report) {
@@ -102,7 +102,7 @@ export async function runRepositoryAudit({
   root = DEFAULT_ROOT,
   baseUrl = DEFAULT_BASE_URL,
   reportPath,
-  soc2Enabled = false,
+  soc2Enabled = process.env.ENABLE_SOC2_MAPPING === "true",
   ...overrides
 } = {}) {
   const config = loadSiteLinkAuditConfig(root, { soc2Enabled });
@@ -120,10 +120,13 @@ function parseArgs(argv) {
     root: DEFAULT_ROOT,
     baseUrl: DEFAULT_BASE_URL,
     reportPath: DEFAULT_REPORT_PATH,
-    soc2Enabled: false,
+    soc2Enabled: process.env.ENABLE_SOC2_MAPPING === "true",
   };
   for (let index = 0; index < argv.length; index += 1) {
     const arg = argv[index];
+    if (["--base-url", "--report", "--root"].includes(arg) && !argv[index + 1]) {
+      throw new Error(`${arg} needs a value`);
+    }
     if (arg === "--base-url") options.baseUrl = argv[++index];
     else if (arg === "--report") options.reportPath = argv[++index];
     else if (arg === "--root") options.root = path.resolve(argv[++index]);
@@ -151,7 +154,7 @@ async function main() {
     await writeInternalLinksReport(options.reportPath, {
       schemaVersion: 1,
       ok: false,
-      baseUrl: options.baseUrl,
+      baseUrl: null,
       summary: { pages: 0, references: 0, failures: 1, exceptions: 0, requests: 0, redirects: 0 },
       pages: [],
       failures: [message],

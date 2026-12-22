@@ -2681,7 +2681,7 @@ test("waitlist form shows error for invalid email", async ({ page }) => {
   await expect(errorMessage).toBeVisible({ timeout: 5_000 });
 });
 
-test("waitlist form with ESP configured shows double-opt-in confirmation (DoD-1 relay response)", async ({
+test("waitlist form with ESP configured asks to confirm by email (DoD-1 relay response)", async ({
   page,
 }) => {
   await page.route("**/api/waitlist", (route) => {
@@ -2706,7 +2706,7 @@ test("waitlist form with ESP configured shows double-opt-in confirmation (DoD-1 
 
   const statusMessage = page.locator('[role="status"]');
   await expect(statusMessage).toBeVisible({ timeout: 10_000 });
-  await expect(statusMessage).toContainText(/check your email.*double opt-in/i);
+  await expect(statusMessage).toContainText("Check your email to confirm your subscription to product updates.");
 });
 
 test("waitlist form relates errors, focuses an empty address, and clears invalid state on correction", async ({

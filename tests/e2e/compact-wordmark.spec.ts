@@ -188,13 +188,21 @@ async function readPalette(page: Page, selectors: string[]): Promise<Palette> {
   }, selectors);
 }
 
+/** Lightness, chroma and hue. The build may write 0.15 as 15% and 0.012 as .012. */
+function oklch(value: string) {
+  const parts = /^oklch\(\s*([\d.]+)(%?)\s+([\d.]+)\s+([\d.]+)\s*\)$/.exec(value);
+  if (!parts) throw new Error(`Not a plain oklch colour: "${value}"`);
+  const lightness = Number(parts[1]) / (parts[2] ? 100 : 1);
+  return [lightness, Number(parts[3]), Number(parts[4])].map((part) => Number(part.toFixed(5)));
+}
+
 function expectThemePalette(palette: Palette, theme: Theme) {
   const expected = expectedThemes[theme];
   expect(palette.colorScheme).toBe(expected.scheme);
-  expect(palette.tokens.canvas).toBe(expected.canvas);
-  expect(palette.tokens.inkPrimary).toBe(expected.ink);
-  expect(palette.tokens.terminalBg).toBe(expected.terminalBg);
-  expect(palette.tokens.terminalText).toBe(expected.terminalText);
+  expect(oklch(palette.tokens.canvas)).toEqual(oklch(expected.canvas));
+  expect(oklch(palette.tokens.inkPrimary)).toEqual(oklch(expected.ink));
+  expect(oklch(palette.tokens.terminalBg)).toEqual(oklch(expected.terminalBg));
+  expect(oklch(palette.tokens.terminalText)).toEqual(oklch(expected.terminalText));
   expect(palette.body.backgroundRgb).toEqual(palette.body.canvasRgb);
   expect(palette.body.colorRgb).toEqual(palette.body.inkRgb);
   const backgroundLuminance = relativeLuminance(palette.body.backgroundRgb);
@@ -669,9 +677,10 @@ for (const forcedColors of ["none", "active"] as const) {
       await expect(page.locator("html")).not.toHaveAttribute("data-theme", /.*/);
 
       const palette = await readPalette(page, ["#hero h1", ".hero-subhead", ".terminal-window"]);
-      expect(palette.colorScheme).toBe("light");
-      expect(palette.tokens.canvas).toBe("oklch(1 0 0)");
-      expect(palette.tokens.inkPrimary).toBe("oklch(0.12 0 0)");
+      // In forced colours the browser sets color-scheme to "light dark" itself.
+      expect(palette.colorScheme).toBe(forcedColors === "active" ? "light dark" : "light");
+      expect(oklch(palette.tokens.canvas)).toEqual(oklch("oklch(1 0 0)"));
+      expect(oklch(palette.tokens.inkPrimary)).toEqual(oklch("oklch(0.12 0 0)"));
       for (const entry of palette.text) {
         expect(entry.missing, `${entry.selector} exists in print`).toBe(false);
         expect(entry.contrast, `${entry.selector} print contrast (${forcedColors})`).toBeGreaterThanOrEqual(4.5);
@@ -715,12 +724,14 @@ for (const saved of themes) {
         .poll(() => page.evaluate(() => matchMedia("(prefers-color-scheme: dark)").matches))
         .toBe(system === "dark");
       await expect
-        .poll(() =>
-          page.evaluate(() =>
-            getComputedStyle(document.documentElement).getPropertyValue("--canvas").trim(),
+        .poll(async () =>
+          oklch(
+            await page.evaluate(() =>
+              getComputedStyle(document.documentElement).getPropertyValue("--canvas").trim(),
+            ),
           ),
         )
-        .toBe(expectedThemes[saved].canvas);
+        .toEqual(oklch(expectedThemes[saved].canvas));
 
       const palette = await readPalette(page, [
         "#hero h1",

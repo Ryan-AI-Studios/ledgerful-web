@@ -595,7 +595,11 @@ html[data-theme="light"] .brand-banner-img--light {
     border: 1px solid var(--rule);
     border-radius: var(--radius-panel);
     background: var(--surface-raised);
-    box-shadow: var(--shadow-panel);
+    /* Fade the page behind the open menu. The menu ends wherever the page
+       happens to be scrolled, so it can cut through a button below it. The clip
+       keeps the header itself at full strength. */
+    box-shadow: 0 0 0 200vmax color-mix(in oklab, var(--canvas) 85%, transparent);
+    clip-path: inset(0 -200vmax -200vmax);
   }
 
   .site-menu-panel .site-nav {

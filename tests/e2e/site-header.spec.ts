@@ -439,7 +439,37 @@ for (const width of [1280, 1440] as const) {
   });
 }
 
-// 12. With the menu open, no lower control shows through or beside the panel.
+/** Highest contrast between a painted pixel of the area and the page background. */
+async function strongestContrast(page: Page, clip: { x: number; y: number; width: number; height: number }) {
+  const image = (await page.screenshot({ clip, animations: "disabled" })).toString("base64");
+  return page.evaluate(async (data) => {
+    const bytes = Uint8Array.from(atob(data), (character) => character.charCodeAt(0));
+    const bitmap = await createImageBitmap(new Blob([bytes], { type: "image/png" }));
+    const canvas = document.createElement("canvas");
+    canvas.width = bitmap.width;
+    canvas.height = bitmap.height;
+    const context = canvas.getContext("2d", { willReadFrequently: true });
+    if (!context) throw new Error("2D canvas unavailable");
+    const linear = (channel: number) =>
+      channel <= 10 ? channel / 255 / 12.92 : ((channel / 255 + 0.055) / 1.055) ** 2.4;
+    const luminance = (pixels: Uint8ClampedArray, at: number) =>
+      0.2126 * linear(pixels[at]) + 0.7152 * linear(pixels[at + 1]) + 0.0722 * linear(pixels[at + 2]);
+    context.fillStyle = getComputedStyle(document.documentElement).getPropertyValue("--canvas");
+    context.fillRect(0, 0, 1, 1);
+    const base = luminance(context.getImageData(0, 0, 1, 1).data, 0);
+    context.drawImage(bitmap, 0, 0);
+    const { data: pixels } = context.getImageData(0, 0, bitmap.width, bitmap.height);
+    let strongest = 1;
+    for (let at = 0; at < pixels.length; at += 4) {
+      const value = luminance(pixels, at);
+      strongest = Math.max(strongest, (Math.max(value, base) + 0.05) / (Math.min(value, base) + 0.05));
+    }
+    return strongest;
+  }, image);
+}
+
+// 12. With the menu open, no lower control shows through or beside the panel,
+// and the page below it is faded.
 for (const theme of themes) {
   test(`0674 open menu covers lower controls along its edges in ${theme}`, async ({ page }) => {
     await openHome(page, 375, theme);
@@ -563,7 +593,19 @@ for (const theme of themes) {
     expect(analysis.backgroundAlpha, "the open panel must paint an opaque background").toBeGreaterThanOrEqual(254);
     expect(analysis.opacity).toBe(1);
     expect(analysis.edgeMisses, JSON.stringify(analysis)).toEqual([]);
-    expect(analysis.partial, JSON.stringify(analysis)).toEqual([]);
+    // The panel may cut through a control. What stays visible of the page must
+    // then be faded, so that it cannot look like part of the menu.
+    const below = await page.evaluate(() => {
+      const bottom = document.querySelector(".site-menu-panel")!.getBoundingClientRect().bottom;
+      return { x: 0, y: Math.ceil(bottom) + 1, width: innerWidth, height: innerHeight - Math.ceil(bottom) - 1 };
+    });
+    expect(below.height).toBeGreaterThan(200);
+    const open = await strongestContrast(page, below);
+    await page.locator(controls.menu).click();
+    await expect(page.locator(".site-menu-panel")).toBeHidden();
+    const closed = await strongestContrast(page, below);
+    expect(closed, "the same area is readable with the menu closed").toBeGreaterThan(7);
+    expect(open, `page below the open menu, closed ${closed}`).toBeLessThan(2);
     expect(analysis.beside, JSON.stringify(analysis)).toEqual([]);
     expect(analysis.through, JSON.stringify(analysis)).toEqual([]);
   });

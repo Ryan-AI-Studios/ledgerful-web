@@ -417,16 +417,19 @@ function longFlags(value) {
 
 /**
  * Resolve one line of text against the released capabilities. A checked line
- * starts with `ledgerful` and a blank (optionally after `$ ` or `PS> `). Flags alone pass; otherwise the command path is matched longest
+ * starts with `ledgerful` and a blank (optionally after `$ ` or `PS> `). With
+ * more than one blank it may be a row of another tool's table, so it counts only
+ * when the next word starts a released command. Flags alone pass; otherwise the command path is matched longest
  * first, and a nested word after a command that has subcommands must exist.
  */
 export function resolveCommand(text, capabilities, release = {}) {
   const line = String(text ?? "").trim();
   const stripped = line.replace(/^(?:\$ |PS> )/, "");
-  if (!/^ledgerful[ \t]+\S/.test(stripped)) {
+  const [, blanks, word] = /^ledgerful([ \t]+)(\S+)/.exec(stripped) ?? [];
+  const index = buildCommandIndex(capabilities);
+  if (!word || (blanks !== " " && !index.pathTokens.some(({ tokens }) => tokens[1] === word))) {
     return { line, checked: false, ok: true, matched: null, missing: null };
   }
-  const index = buildCommandIndex(capabilities);
   const rest = stripped.split(/\s+/).slice(1);
   // A version printout, such as `ledgerful <version> (<commit>)`, is output, not
   // a command. For the current release its commit must match. An older one is a

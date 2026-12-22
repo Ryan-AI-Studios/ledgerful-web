@@ -692,6 +692,9 @@ test("claims: flags pass, nested words after subcommand parents must exist, unkn
     const resolved = resolveCommand(line, renamedAlias.released.capabilities);
     assert.deepEqual([resolved.checked, resolved.ok], [true, false], line);
   }
+  // A row of another tool's table is not a command.
+  const row = resolveCommand("ledgerful  ledgerful  mcp   -    -    enabled", renamedAlias.released.capabilities);
+  assert.equal(row.checked, false);
 
   const chained = baseFixture();
   chained.pages["/docs/cli"] = chained.pages["/docs/cli"].replace(

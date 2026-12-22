@@ -246,7 +246,10 @@ function findStaleVersionHits(filePath, content) {
       delete data.release?.mcpPackageVersion;
     } else {
       delete data.engineTag;
-      for (const decision of data.decisions) if (decision.page) delete decision.shows;
+      // The same test of a page as check-capability-coverage: a blank one names no page.
+      for (const decision of data.decisions) {
+        if (typeof decision.page === "string" && decision.page.trim()) delete decision.shows;
+      }
     }
     historicalTexts = jsonStrings(data);
   }

@@ -34,7 +34,7 @@ function mcpTable(tools) {
         `<tr><th scope="row"><code>${name}</code></th><td>Description for ${name}</td></tr>`,
     )
     .join("");
-  return `<table><thead><tr><th scope="col">Tool</th><th scope="col">Description</th></tr></thead><tbody>${rows}</tbody></table>`;
+  return `<table aria-label="Ledgerful MCP tools"><thead><tr><th scope="col">Tool</th><th scope="col">Description</th></tr></thead><tbody>${rows}</tbody></table>`;
 }
 
 function baseFixture() {
@@ -768,6 +768,12 @@ test("claims: flags pass, nested words after subcommand parents must exist, unkn
   assert.deepEqual(run(renamedAlias), [
     '/docs/cli: shows "ledgerful ledger list", which the release does not have.',
   ]);
+  // The control: while the release has the `tour` alias, those spellings pass.
+  const withTour = clone(baseFixture().released.capabilities);
+  withTour.find((entry) => entry.id === "cli.scan").aliases = ["ledgerful tour"];
+  for (const line of ["PS C:\\repo> ledgerful.exe tour", "(ledgerful tour)", "ledgerful  tour"]) {
+    assert.equal(resolveCommand(line, withTour).ok, true, line);
+  }
   for (const line of [
     "ledgerful  ledger list",
     "ledgerful\tledger list",
@@ -1154,4 +1160,134 @@ test("a version printout of the current release must show its commit; an older o
   assert.equal(resolveCommand("ledgerful 0.2.25 (f9ae8007a756)", [], release).ok, true);
   assert.equal(resolveCommand("ledgerful 0.2.25 (f03a71ad8c9a)", [], release).ok, false);
   assert.equal(resolveCommand("ledgerful 0.2.24 (f03a71ad8c9a)", [], release).ok, true);
+});
+
+test("an old alias written with a path, an .exe in any case or a cmd prompt is still found", () => {
+  const withTour = clone(baseFixture().released.capabilities);
+  withTour.find((entry) => entry.id === "cli.scan").aliases = ["ledgerful tour"];
+  const renamed = clone(withTour);
+  renamed.find((entry) => entry.id === "cli.scan").aliases = ["ledgerful walkthrough"];
+  for (const line of [
+    "./ledgerful tour",
+    ".\\ledgerful.exe tour",
+    "PS> .\\ledgerful.exe tour",
+    "Ledgerful.exe tour",
+    "PS> Ledgerful.exe tour",
+    "./ledgerful.exe tour",
+    "(./ledgerful tour)",
+    "C:\\repo> ledgerful tour",
+    "C:\\repo>ledgerful tour",
+  ]) {
+    for (const [capabilities, ok] of [[withTour, true], [renamed, false]]) {
+      const resolved = resolveCommand(line, capabilities);
+      assert.deepEqual([resolved.checked, resolved.ok], [true, ok], line);
+    }
+  }
+  // Prose that starts with the product name is not a command.
+  assert.equal(resolveCommand("Ledgerful tour", renamed).checked, false);
+});
+
+/** The base fixture with one more code block on /docs/cli and one gated mode. */
+function gatedModeFixture(name, block) {
+  const fixture = baseFixture();
+  fixture.released.capabilities.push({ id: "cli-mode.scan.gated", interface: "cli-mode", name, status: "gated" });
+  fixture.decisions.decisions.push({
+    id: "cli-mode.scan.gated", decision: "deferred", owner: "engine CLI owner", reviewed: { ...REVIEWED }, reason: "Gated.", reconsider: "When it opens.",
+  });
+  for (const list of [fixture.released.capabilities, fixture.decisions.decisions]) {
+    list.sort((left, right) => (left.id < right.id ? -1 : 1));
+  }
+  fixture.pages["/docs/cli"] = fixture.pages["/docs/cli"].replace("</p></main>", () => `</p><pre><code>${block}</code></pre></main>`);
+  return fixture;
+}
+
+const gatedShown = (line) => [`/docs/cli: shows "${line}", but cli-mode.scan.gated is gated in the release.`];
+
+test("a command split over lines is read as one command", () => {
+  for (const mark of ["\\", "`"]) {
+    assert.deepEqual(
+      run(gatedModeFixture("ledgerful scan --format cypher", `ledgerful scan ${mark}\n  --format ${mark}\n  cypher`)),
+      gatedShown("ledgerful scan --format cypher"),
+      mark,
+    );
+    const wrapped = gatedModeFixture("ledgerful scan --deep", `ledgerful ${mark}\n  scan`);
+    assert.deepEqual(run(wrapped), [], mark);
+  }
+  // Two blocks that share their continuation line are both read whole.
+  const twice = gatedModeFixture("ledgerful scan --deep", "ledgerful scan \\\n  --json</code></pre><pre><code>ledgerful search \\\n  --json\nledgerful scan \\\n  --deep");
+  assert.deepEqual(run(twice), gatedShown("ledgerful scan --deep"));
+  // Another program's continuation does not swallow the command on the next line.
+  assert.deepEqual(run(gatedModeFixture("ledgerful scan --deep", "docker run image \\\nledgerful nope")), [
+    '/docs/cli: shows "ledgerful nope", which the release does not have.',
+  ]);
+  // A path that ends in a backslash is not a continuation.
+  assert.deepEqual(run(gatedModeFixture("ledgerful scan --deep", "ledgerful scan C:\\repo\\\nledgerful nope")), [
+    '/docs/cli: shows "ledgerful nope", which the release does not have.',
+  ]);
+});
+
+test("a flag in a shell comment is not used", () => {
+  const name = "ledgerful scan --format cypher";
+  for (const block of [
+    "ledgerful scan --format graphml # --format cypher is unavailable",
+    "ledgerful scan --format graphml; # ledgerful scan --format cypher",
+    "ledgerful scan # don't use --format cypher \\\nledgerful search x",
+  ]) {
+    assert.deepEqual(run(gatedModeFixture(name, block)), [], block);
+  }
+  // A # inside quotes or inside a word starts no comment.
+  for (const line of ['ledgerful search "a # b" --format cypher', "ledgerful search a#b --format cypher"]) {
+    assert.deepEqual(run(gatedModeFixture("ledgerful search --format cypher", line)), gatedShown(line), line);
+  }
+});
+
+test("a gated flag value with regex characters is matched as text", () => {
+  for (const [value, other] of [["c++", "c"], ["v1.2", "v132"]]) {
+    const name = `ledgerful scan --format ${value}`;
+    assert.deepEqual(run(gatedModeFixture(name, name)), gatedShown(name), value);
+    assert.deepEqual(run(gatedModeFixture(name, `ledgerful scan --format ${other}`)), [], value);
+  }
+});
+
+test("only the table labelled as the MCP tool list is read as the tool list", () => {
+  const settings = '<table aria-label="MCP settings"><tbody><tr><th><code>LEDGERFUL_NO_NETWORK=1</code></th><td>Disable model traffic</td></tr></tbody></table>';
+  const fixture = baseFixture();
+  fixture.pages["/docs/mcp"] = fixture.pages["/docs/mcp"].replace("</section>", `${settings}<table><tbody><tr><td>LEDGERFUL_X</td></tr></tbody></table></section>`);
+  assert.deepEqual(run(fixture), []);
+  fixture.pages["/docs/mcp"] = `<main><p>scan</p><section id="available-tools">${settings}</section></main>`;
+  assert.deepEqual(run(fixture), ["/docs/mcp: available tools table is missing."]);
+});
+
+test("a removed MCP tool that keeps its decision is named after the table is corrected", () => {
+  const fixture = baseFixture();
+  fixture.released.capabilities = fixture.released.capabilities.filter((entry) => entry.id !== "mcp.scan");
+  fixture.pages["/docs/mcp"] = `<main><p>scan</p><section id="available-tools">${mcpTable([])}</section></main>`;
+  assert.deepEqual(run(fixture), ["mcp.scan: has a decision but is not in the release."]);
+  fixture.decisions.decisions = fixture.decisions.decisions.filter((entry) => entry.id !== "mcp.scan");
+  assert.deepEqual(run(fixture), []);
+});
+
+test("text in an SVG description is not visible text", () => {
+  const data = extractPageSections('<main><section id="a"><svg><desc>ledgerful audit</desc><text>shown</text></svg></section></main>');
+  assert.equal(data.sections.a, "shown");
+  assert.equal(data.mainText, "shown");
+});
+
+test("a product entry's link labels name only flags that its capabilities have", () => {
+  const fixture = baseFixture();
+  fixture.productEntries = [
+    { id: "search-index", capabilityIds: ["cli.search"], links: [{ href: "/docs/cli", label: "Use --auto-index" }] },
+  ];
+  assert.deepEqual(run(fixture), ["product entry search-index: names --auto-index, which none of its capabilities has."]);
+});
+
+test("the product browser test expects the search tool description only while the release has the tool", async () => {
+  const { expectedSearchToolDescription } = await import("./e2e/search-tool.ts");
+  const tool = { id: "mcp.search", interface: "mcp", name: "search", status: "available" };
+  const described = "Find code and text in the indexed repository by name, words or pattern. Refreshes a stale local index first.";
+  assert.equal(expectedSearchToolDescription([tool]), described);
+  assert.equal(expectedSearchToolDescription([{ ...tool, status: "beta" }]), described);
+  assert.equal(expectedSearchToolDescription([{ ...tool, status: "gated" }]), undefined);
+  assert.equal(expectedSearchToolDescription([{ ...tool, interface: "cli", name: "ledgerful search" }]), undefined);
+  assert.equal(expectedSearchToolDescription([]), undefined);
 });

@@ -852,3 +852,22 @@ test("real capture gates reject tampered, missing and emptied v2 evidence", asyn
     }
   }
 });
+
+test("a source reference with a blank page does not exempt its shows text from the version check", async () => {
+  const dir = await copyGateRepo();
+  try {
+    const file = path.join(dir, "scripts/data/capability-decisions.json");
+    const data = JSON.parse(await readFile(file, "utf8"));
+    const decision = data.decisions.find((entry) => entry.source);
+    decision.shows = `ledgerful ledger status in v0.2.1`;
+    for (const page of [" ", 123]) {
+      decision.page = page;
+      await writeFile(file, JSON.stringify(data));
+      const { hygiene } = runCaptureGates(dir);
+      assert.equal(hygiene.status, 1, `${JSON.stringify(page)} ${hygiene.stdout}${hygiene.stderr}`);
+      assert.match(hygiene.stderr + hygiene.stdout, /capability-decisions\.json: stale engine version/);
+    }
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});

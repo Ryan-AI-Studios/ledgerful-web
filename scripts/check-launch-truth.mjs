@@ -499,7 +499,8 @@ export async function checkLaunchTruth({ launchTruth, launchFacts, now, live, fe
     return 0;
   } catch (err) {
     if (err instanceof UnverifiedError) {
-      output.error(`Launch truth: UNVERIFIED — ${err.message}`);
+      // No answer is not a mismatch. The workflow reporter decides whether it fails the run.
+      output.warn(`Launch truth: UNVERIFIED — ${err.message}`);
       return 2;
     }
     output.error(err instanceof Error ? err.message : err);

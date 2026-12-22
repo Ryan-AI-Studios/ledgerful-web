@@ -116,7 +116,7 @@ jobs:
       github.event_name == 'schedule' ||
       github.event_name == 'workflow_dispatch' ||
       (github.event_name == 'push' && github.ref == 'refs/heads/main')
-    timeout-minutes: 10
+    timeout-minutes: 15 # four attempts with waits take up to about nine minutes
     permissions:
       contents: read
     steps:

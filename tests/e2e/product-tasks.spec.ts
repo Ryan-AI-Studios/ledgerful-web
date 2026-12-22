@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { expect, test } from "./fixtures";
+import { expectedSearchToolDescription } from "./search-tool";
 import { docTopics } from "../../src/lib/content/docs";
 import { mcpTools } from "../../src/lib/content/docs-pages";
 import { featureStates } from "../../src/lib/content/features";
@@ -81,16 +82,14 @@ test("0680 every source resolves and every entry points at its own guide", () =>
   // The CLI entry names the refresh flag as the release has it.
   const { capabilities } = JSON.parse(
     readFileSync(path.join(process.cwd(), "scripts/data/released-capabilities.json"), "utf8"),
-  ) as { capabilities: { id: string; name: string }[] };
+  ) as { capabilities: { id: string; interface: string; name: string; status: string }[] };
   const refresh = capabilities.find((capability) => capability.id === "cli-mode.search.auto-index");
   const flag = refresh?.name.match(/--[a-z-]+/)?.[0];
   expect(flag).toBeDefined();
   const summary = searchEntry?.summary;
   expect(summary?.kind === "text" ? summary.text : "").toContain(` Add ${flag} to refresh a stale index first.`);
   const searchTool = mcpTools.find((tool) => tool.name === "search");
-  expect(searchTool?.description).toBe(
-    "Find code and text in the indexed repository by name, words or pattern. Refreshes a stale local index first.",
-  );
+  expect(searchTool?.description).toBe(expectedSearchToolDescription(capabilities));
 });
 
 test("0680 Local team sync shared statuses stay Beta", () => {

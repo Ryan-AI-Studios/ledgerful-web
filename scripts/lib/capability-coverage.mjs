@@ -8,7 +8,8 @@
 
 import { parse } from "parse5";
 
-const SKIPPED_TAGS = new Set(["head", "script", "style", "template", "noscript"]);
+// `desc` is the description inside an SVG drawing, which is not shown.
+const SKIPPED_TAGS = new Set(["head", "script", "style", "template", "noscript", "desc"]);
 const BLOCK_TAGS = new Set([
   "html",
   "body",
@@ -148,8 +149,10 @@ function rawVisibleText(node) {
  * check needs:
  *   - sections: element id -> section text (menus in a navigation landmark do not count)
  *   - mainText: visible text of the first <main>
- *   - codeLines: trimmed, distinct lines inside visible <code>/<pre>
+ *   - codeLines: trimmed, distinct lines inside visible <code>/<pre>; a `ledgerful`
+ *     command split over lines is one line
  *   - tablesBySection: element id -> tables inside that same section (array of rows of cell text)
+ *   - tableLabelsBySection: element id -> the aria-label of each of those tables, in the same order
  *
  * Hidden means the HTML says so: `hidden`, `aria-hidden`, a closed dialog, a
  * popover, `sr-only` or an inline style. Other stylesheet rules are not evaluated.
@@ -277,8 +280,7 @@ export function extractPageSections(html) {
   const seenLines = new Set();
   for (const node of codeNodes) {
     const raw = rawVisibleText(node);
-    for (const rawLine of raw.split(/\r?\n/)) {
-      const line = rawLine.trim();
+    for (const line of joinContinuedLines(raw.split(/\r?\n/))) {
       if (line && !seenLines.has(line)) {
         seenLines.add(line);
         codeLines.push(line);
@@ -287,6 +289,7 @@ export function extractPageSections(html) {
   }
 
   const tablesBySection = {};
+  const tableLabelsBySection = {};
   for (const { node, openIndex } of visibleTables) {
     const sectionIds = Object.keys(ranges).filter((id) =>
       ranges[id].some(([start, end]) => start <= openIndex && openIndex < end),
@@ -338,12 +341,38 @@ export function extractPageSections(html) {
     }
     visitTable(node, false);
     for (const id of sectionIds) {
-      if (!Object.hasOwn(tablesBySection, id)) tablesBySection[id] = [];
+      if (!Object.hasOwn(tablesBySection, id)) {
+        tablesBySection[id] = [];
+        tableLabelsBySection[id] = [];
+      }
       tablesBySection[id].push(rows);
+      tableLabelsBySection[id].push(attributesOf(node).get("aria-label") ?? "");
     }
   }
 
-  return { sections, mainText, codeLines, tablesBySection };
+  return { sections, mainText, codeLines, tablesBySection, tableLabelsBySection };
+}
+
+/**
+ * Trim each line and join a `ledgerful` command that ends in `\` or a backtick,
+ * after a blank, with the line that continues it. Other lines stay apart, so
+ * that another program's arguments cannot swallow a command.
+ */
+function joinContinuedLines(rawLines) {
+  const lines = [];
+  let pending = null;
+  for (const rawLine of rawLines) {
+    const line = pending === null ? rawLine.trim() : `${pending} ${rawLine.trim()}`.trim();
+    const statement = splitStatements(line).at(-1) ?? "";
+    if (/\s[\\`]$/.test(line) && /\s[\\`]$/.test(statement) && resolveCommand(statement, []).checked) {
+      pending = line.slice(0, -1).trimEnd();
+    } else {
+      lines.push(line);
+      pending = null;
+    }
+  }
+  if (pending !== null) lines.push(pending);
+  return lines;
 }
 
 function commandPathFromName(value, { requireFull = false } = {}) {
@@ -388,7 +417,8 @@ function buildCommandIndex(capabilities) {
 }
 
 /**
- * Split a line of shell text at `;`, `|`, `&&` and `||`, outside quotes.
+ * Split a line of shell text at `;`, `|`, `&&` and `||`, outside quotes. A `#`
+ * that starts a word outside quotes begins a comment, which is left out.
  */
 export function splitStatements(text) {
   const statements = [];
@@ -399,6 +429,8 @@ export function splitStatements(text) {
       if (character === quote) quote = null;
     } else if (character === '"' || character === "'") {
       quote = character;
+    } else if (character === "#" && (current === "" || /\s$/.test(current))) {
+      break;
     } else if (character === ";" || character === "|" || character === "&") {
       statements.push(current);
       current = "";
@@ -426,15 +458,17 @@ function flagPatterns(command) {
   return tokens.flatMap((token, position) => {
     if (!token.startsWith("--")) return [];
     const value = tokens[position + 1];
-    const tail = value && !value.startsWith("-") ? `(?:=|\\s+)["']?${value}` : "";
+    const literal = value?.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const tail = value && !value.startsWith("-") ? `(?:=|\\s+)["']?${literal}` : "";
     return [new RegExp(`(?<![\\w-])${token}${tail}(?![\\w-])`)];
   });
 }
 
 /**
  * Resolve one line of text against the released capabilities. A checked line
- * starts with `ledgerful` or `ledgerful.exe` and a blank, optionally after a
- * `$` or PowerShell prompt or an opening parenthesis. A line without a prompt and with three or more wide gaps is a row of another tool's
+ * starts with `ledgerful` or `ledgerful.exe` (the latter in any case), either
+ * one also after `./` or `.\`, and a blank, optionally after a `$`, PowerShell
+ * or `C:\...>` prompt or an opening parenthesis. A line without a prompt and with three or more wide gaps is a row of another tool's
  * table. Flags alone pass; otherwise the command path is matched longest
  * first, and a nested word after a command that has subcommands must exist.
  */
@@ -442,8 +476,10 @@ export function resolveCommand(text, capabilities, release = {}) {
   const line = String(text ?? "").trim();
   const stripped = line
     .replace(/^(?:\$|PS(?: [^>]*)?>)[ \t]+/, "")
-    .replace(/^\([ \t]*(?=ledgerful)/, "")
-    .replace(/^ledgerful\.exe(?=[ \t])/, "ledgerful");
+    .replace(/^[A-Za-z]:\\[^>]*>[ \t]*/, "")
+    .replace(/^\([ \t]*(?=(?:\.[\\/])?ledgerful)/i, "")
+    .replace(/^(?:\.[\\/])?ledgerful\.exe(?=[ \t])/i, "ledgerful")
+    .replace(/^\.[\\/]ledgerful(?=[ \t])/, "ledgerful");
   const tableRow = stripped === line && /^ledgerful {2,}\S/.test(line) && line.match(/ {2,}/g).length >= 3;
   if (tableRow || !/^ledgerful[ \t]+\S/.test(stripped)) {
     return { line, checked: false, ok: true, matched: null, missing: null };
@@ -804,8 +840,11 @@ export function checkCapabilityCoverage({
   if (!mcpData) {
     fail("/docs/mcp is not a built page.");
   } else {
-    const tables = mcpData.tablesBySection["available-tools"];
-    if (!tables || tables.length === 0) {
+    // Only the tool list counts; the section may hold other tables.
+    const tables = (mcpData.tablesBySection["available-tools"] ?? []).filter(
+      (_, position) => mcpData.tableLabelsBySection["available-tools"][position] === "Ledgerful MCP tools",
+    );
+    if (tables.length === 0) {
       fail("/docs/mcp: available tools table is missing.");
     } else {
       const tableNames = [];
@@ -844,7 +883,8 @@ export function checkCapabilityCoverage({
     for (const capabilityId of Array.isArray(entry.capabilityIds) ? entry.capabilityIds : []) {
       for (const flag of longFlags(capabilityById.get(capabilityId)?.name)) released.add(flag);
     }
-    const words = [entry.task, entry.summary?.text, entry.note?.text, ...(entry.commands ?? [])];
+    const labels = (entry.links ?? []).map((link) => link.label);
+    const words = [entry.task, entry.summary?.text, entry.note?.text, ...(entry.commands ?? []), ...labels];
     for (const flag of longFlags(words.filter(Boolean).join("\n"))) {
       if (!released.has(flag)) {
         fail(`product entry ${entryId}: names ${flag}, which none of its capabilities has.`);

@@ -334,6 +334,32 @@ html[data-theme="light"] .brand-banner-img--light {
   }
 }
 
+/* Forced colours paint the system's own background whatever theme was saved, so
+   the wordmark follows the system scheme there. Same specificity as the rules above. */
+@media (forced-colors: active) and (prefers-color-scheme: light) {
+  html:root .brand-mark .brand-banner-img--dark,
+  html:root .footer-brand .brand-banner-img--dark {
+    display: none;
+  }
+
+  html:root .brand-mark .brand-banner-img--light,
+  html:root .footer-brand .brand-banner-img--light {
+    display: block;
+  }
+}
+
+@media (forced-colors: active) and (prefers-color-scheme: dark) {
+  html:root .brand-mark .brand-banner-img--dark,
+  html:root .footer-brand .brand-banner-img--dark {
+    display: block;
+  }
+
+  html:root .brand-mark .brand-banner-img--light,
+  html:root .footer-brand .brand-banner-img--light {
+    display: none;
+  }
+}
+
 /* Legacy aliases */
 .brand-glyph,
 .brand-logo,

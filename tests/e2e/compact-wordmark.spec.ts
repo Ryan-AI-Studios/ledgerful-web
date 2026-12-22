@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import type { Page, TestInfo } from "@playwright/test";
 import sharp from "sharp";
 import { expect, test } from "./fixtures";
 
@@ -562,37 +562,74 @@ for (const theme of themes) {
   }
 }
 
+/** The one shown mark has ink that stands out from its background: light on dark, or dark on light. */
+async function expectLegibleMark(page: Page, scope: string, theme: Theme, testInfo: TestInfo, name: string) {
+  const image = page.locator(`${scope} img:visible`);
+  await expect(image).toHaveCount(1);
+  await expect.poll(() => image.evaluate((element: HTMLImageElement) => element.complete && element.naturalWidth > 0)).toBe(true);
+
+  const shot = await page.locator(scope).screenshot();
+  await testInfo.attach(`${name}.png`, { body: shot, contentType: "image/png" });
+  const { data, info } = await sharp(shot).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+  const channels = info.channels;
+  const pixels = info.width * info.height;
+  const luminances = new Float64Array(pixels);
+  for (let index = 0; index < pixels; index += 1) {
+    const offset = index * channels;
+    luminances[index] = (0.2126 * data[offset] + 0.7152 * data[offset + 1] + 0.0722 * data[offset + 2]) / 255;
+  }
+  const sorted = Array.from(luminances).sort((a, b) => a - b);
+  const background = sorted[Math.floor(sorted.length * 0.5)];
+  const ink = Array.from(luminances).filter((value) => Math.abs(value - background) > 0.12);
+  expect(ink.length / pixels, `the ${theme} mark must paint visible ink`).toBeGreaterThan(0.03);
+  const inkMean = ink.reduce((sum, value) => sum + value, 0) / ink.length;
+  if (theme === "dark") {
+    expect(background).toBeLessThan(0.25);
+    expect(inkMean).toBeGreaterThan(background + 0.2);
+  } else {
+    expect(background).toBeGreaterThan(0.75);
+    expect(inkMean).toBeLessThan(background - 0.2);
+  }
+}
+
 // 7. The painted mark has contrast in the expected direction for each theme.
 for (const theme of themes) {
   test(`0672b painted header wordmark is legible in ${theme} at 375px`, async ({ page }, testInfo) => {
     await openHome(page, 375, theme);
-    const image = page.locator(".site-header .brand-mark img:visible");
-    await expect(image).toHaveCount(1);
-    await expect.poll(() => image.evaluate((element: HTMLImageElement) => element.complete && element.naturalWidth > 0)).toBe(true);
-
-    const shot = await page.locator(".site-header .brand-mark").screenshot();
-    await testInfo.attach(`header-wordmark-${theme}.png`, { body: shot, contentType: "image/png" });
-    const { data, info } = await sharp(shot).removeAlpha().raw().toBuffer({ resolveWithObject: true });
-    const channels = info.channels;
-    const pixels = info.width * info.height;
-    const luminances = new Float64Array(pixels);
-    for (let index = 0; index < pixels; index += 1) {
-      const offset = index * channels;
-      luminances[index] = (0.2126 * data[offset] + 0.7152 * data[offset + 1] + 0.0722 * data[offset + 2]) / 255;
-    }
-    const sorted = Array.from(luminances).sort((a, b) => a - b);
-    const background = sorted[Math.floor(sorted.length * 0.5)];
-    const ink = Array.from(luminances).filter((value) => Math.abs(value - background) > 0.12);
-    expect(ink.length / pixels, `the ${theme} mark must paint visible ink`).toBeGreaterThan(0.03);
-    const inkMean = ink.reduce((sum, value) => sum + value, 0) / ink.length;
-    if (theme === "dark") {
-      expect(background).toBeLessThan(0.25);
-      expect(inkMean).toBeGreaterThan(background + 0.2);
-    } else {
-      expect(background).toBeGreaterThan(0.75);
-      expect(inkMean).toBeLessThan(background - 0.2);
-    }
+    await expectLegibleMark(page, ".site-header .brand-mark", theme, testInfo, `header-wordmark-${theme}`);
   });
+}
+
+// Forced colours replace the page background by the system's own. The wordmark is
+// an image, which the browser does not recolour, so it has to follow the system.
+for (const system of themes) {
+  for (const saved of [...themes, null]) {
+    test(`0714 forced colors: the wordmark is legible with a ${system} system and ${saved ? `a saved ${saved} theme` : "no script"}`, async ({
+      browser,
+    }, testInfo) => {
+      const context = await browser.newContext({
+        javaScriptEnabled: saved !== null,
+        colorScheme: system,
+        forcedColors: "active",
+        viewport: { width: 1280, height: 900 },
+      });
+      try {
+        const page = await context.newPage();
+        if (saved) await page.addInitScript((value) => localStorage.setItem("ledgerful-theme", value), saved);
+        await page.goto("/");
+        if (saved) await expect(page.locator("html")).toHaveAttribute("data-theme", saved);
+        else await expect(page.locator("html")).not.toHaveAttribute("data-theme", /.*/);
+        expect(await page.evaluate(() => matchMedia("(forced-colors: active)").matches)).toBe(true);
+
+        const name = `forced-${system}-${saved ?? "noscript"}`;
+        await expectLegibleMark(page, ".site-header .brand-mark", system, testInfo, `${name}-header`);
+        await page.locator(".footer-brand").scrollIntoViewIfNeeded();
+        await expectLegibleMark(page, ".footer-brand", system, testInfo, `${name}-footer`);
+      } finally {
+        await context.close();
+      }
+    });
+  }
 }
 
 // 8. Without JavaScript the theme bootstrap in layout.tsx never runs, so

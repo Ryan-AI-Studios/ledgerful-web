@@ -62,9 +62,12 @@ export function extractInitialScriptUrls(html) {
  */
 export function scriptPathBelowStatic(src) {
   if (typeof src !== "string") return null;
+  const buildOrigin = "http://127.0.0.1";
   let pathname;
   try {
-    pathname = new URL(src, "http://127.0.0.1").pathname;
+    const url = new URL(src, buildOrigin);
+    if (url.origin !== buildOrigin) return null;
+    pathname = url.pathname;
   } catch {
     return null;
   }
@@ -76,7 +79,7 @@ export function scriptPathBelowStatic(src) {
   } catch {
     return null;
   }
-  if (!relative || relative.startsWith("/") || relative.split("/").includes("..")) {
+  if (!relative || /[\\\0]/.test(relative) || relative.startsWith("/") || relative.split("/").includes("..")) {
     return null;
   }
   return relative;
@@ -94,9 +97,13 @@ export function measurePageScriptWeight({
   const scriptUrls = extractInitialScriptUrls(html);
   const scripts = [];
   const missing = [];
+  const counted = new Set();
   let totalBytes = 0;
   for (const url of scriptUrls) {
     const relativePath = scriptPathBelowStatic(url);
+    // Two URLs that differ only in their query load the same file.
+    if (relativePath !== null && counted.has(relativePath)) continue;
+    counted.add(relativePath);
     let content;
     if (relativePath !== null) {
       content = scriptFiles.get(url);
@@ -123,15 +130,16 @@ function entriesFrom(input) {
 
 /**
  * Evaluate every listed page against its recorded limit.
- * limits maps a route to a byte limit or null. A null limit is reported as
- * "no limit recorded yet" and is not an error. A missing page or script file
- * is always an error.
+ * limits maps a route to a byte limit or null. A page without a limit is an
+ * error, unless requireLimits is false because another build is only being
+ * measured. A missing page or script file is always an error.
  */
 export function evaluatePageWeights({
   pages,
   limits,
   scriptFiles = new Map(),
   compression = DEFAULT_COMPRESSION,
+  requireLimits = true,
 }) {
   const htmlByRoute = new Map();
   const rawPages = pages instanceof Map ? [...pages.entries()] : entriesFrom(pages);
@@ -199,6 +207,7 @@ export function evaluatePageWeights({
     if (limit === null) {
       status = "no limit recorded yet";
       message = `${route}: initial scripts ${measured.totalBytes} bytes (${kib} KiB, ${compression}). no limit recorded yet.`;
+      if (requireLimits) errors.push(`${route}: no limit is recorded in scripts/data/page-weight.json.`);
     } else if (measured.totalBytes > limit) {
       status = "over limit";
       message = `${route}: initial JS ${kib} KiB (${measured.totalBytes} bytes) exceeds the recorded limit of ${limit} bytes (${(
@@ -224,5 +233,6 @@ export function evaluatePageWeights({
     });
   }
 
+  if (limitEntries.length === 0) errors.push("No page is listed, so nothing was checked.");
   return { results, errors, ok: errors.length === 0 };
 }

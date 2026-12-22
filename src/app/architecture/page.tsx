@@ -53,7 +53,7 @@ const surfaces: Surface[] = [
     role: "Engine",
     title: "Local CLI and engine",
     icon: "monitor",
-    body: "The Ledgerful binary runs entirely on your machine. The default build owns the ledger, scan, audit, verify, web (daemon), and MCP command surfaces. The standard CLI includes local sync, which stays disabled until you configure it and opt in. No remote service is required for normal operation.",
+    body: "Use the CLI to scan changes, run checks and record decisions locally. The standard download includes MCP and team sync. Sync stays off until you configure it and opt in.",
     meta: "Runs on host · local analysis and storage",
     maturity: "available",
     deployment: "runs-locally",
@@ -63,7 +63,7 @@ const surfaces: Surface[] = [
     role: "Dashboard",
     title: "Embedded loopback dashboard",
     icon: "globe",
-    body: "The dashboard is a local web UI served by the Ledgerful daemon, which binds to 127.0.0.1:52001 by default and uses a session bearer token.",
+    body: "The release download includes the dashboard. Run ledgerful web start to serve it locally. Source builds need the web feature for the server and embed-spa to include the interface.",
     meta: "Default bind 127.0.0.1:52001 · one-use handoff → Bearer auth",
     maturity: "available",
     deployment: "runs-locally",
@@ -73,10 +73,10 @@ const surfaces: Surface[] = [
     role: "Public web",
     title: "Public marketing and docs",
     icon: "cloud",
-    body: "This site. Static, deployable on Vercel, no hosted backend. Public docs describe the local product; they do not run a hosted control plane.",
-    meta: "Static · Vercel deployable · no authenticated state",
+    body: "Vercel hosts the public guides and the waitlist form. If you sign up, a server on this site sends your email and optional design-partner preference to Kit.",
+    meta: "Public website · No hosted product control plane",
     maturity: "available",
-    deployment: "runs-locally",
+    deployment: "hosted",
   },
 ];
 
@@ -95,7 +95,7 @@ const stateRows: StateRow[] = [
   },
   {
     scope: "Local team sync",
-    body: "After you opt in, sync writes signed, encrypted bundles to a directory you choose. You control the transport (a shared drive, a USB stick, or any other dir://-compatible path). Nothing broadcasts.",
+    body: "After you opt in, Ledgerful writes signed, encrypted bundles to the dir:// shared folder you choose. Each device uses its own sync key.",
     maturity: "beta",
     deployment: "runs-locally",
   },
@@ -130,7 +130,7 @@ export default function ArchitecturePage() {
           Ledgerful compares a Git diff with a local code index and a base
           revision, then writes an impact report to disk. This page shows what
           it reads, what it saves and where, and which optional settings send
-          data. Hosted features are planned.
+          data. A hosted product control plane is planned.
         </p>
       </section>
 
@@ -158,7 +158,7 @@ export default function ArchitecturePage() {
             <p>
               Ledgerful reads the working tree, the diff against a base ref or
               parent commit, and the local index under{" "}
-              <code>.ledgerful/index/</code>. It also reads ledger state and
+              <code>.ledgerful/search_index/</code>. It also reads ledger state and
               configuration under <code>.ledgerful/</code> and user-level keys
               or settings outside the repository.
             </p>
@@ -187,7 +187,7 @@ export default function ArchitecturePage() {
             <p>
               Impact and verify reports are JSON files under{" "}
               <code>.ledgerful/reports/</code>. Ledger entries and verification
-              history stay in <code>.ledgerful/ledger.db</code>. Signing keys
+              history stay in <code>.ledgerful/state/ledger.db</code>. Signing keys
               are stored at <code>~/.ledgerful/keys/</code>. The commit flow
               writes a signed provenance record to the ledger, and the SOC
               2-style evidence export is a ZIP generated from local data.
@@ -212,9 +212,9 @@ export default function ArchitecturePage() {
           className="section-heading--full"
           title="Architecture at a glance"
         >
-          The host runs the engine and dashboard. The public web is static and
-          does not host a control plane. The hosted mode is planned and is
-          shown dashed.
+          The engine and dashboard run on your machine. The public website
+          serves the guides and sends waitlist signups to Kit. The dashed
+          outline shows the planned hosted service.
         </SectionHeading>
         <figure className="arch-diagram" aria-label="Three Ledgerful surfaces diagram">
           <ArchitectureDiagram />
@@ -224,7 +224,7 @@ export default function ArchitecturePage() {
             dashboard binds by default to <code>127.0.0.1</code> and uses a session
             bearer token. Model calls, opt-in telemetry, and release
             checks have separate network behavior. Outside the
-            boundary, the public web is a static site with no hosted backend.
+            boundary, the public website runs a waitlist relay for Kit.
             The hosted control plane, shown with a dashed border and labeled
             &ldquo;planned · not live,&rdquo; does not exist yet.
           </figcaption>
@@ -234,8 +234,8 @@ export default function ArchitecturePage() {
       {/* Surfaces strip */}
       <section className="split-band" id="surfaces">
         <SectionHeading className="section-heading--full" title="The three surfaces">
-          Each surface has an explicit state. The hosted control plane is
-          planned and not shown here — see{" "}
+          The CLI and dashboard run on your machine. The public website
+          runs separately. See{" "}
           <Link href="/editions" className="inline-link">editions</Link> for
           what is coming.
         </SectionHeading>
@@ -335,15 +335,15 @@ export default function ArchitecturePage() {
         <div className="surface-strip surface-strip--2">
           <article className="surface-card">
             <div className="surface-head">
-              <span className="surface-role">DETAIL · DAEMON BIND</span>
+              <span className="surface-role">DETAIL · DASHBOARD SERVER</span>
             </div>
             <h3>The dashboard binds to loopback by default.</h3>
             <p>
-              The daemon defaults to <code>http://127.0.0.1:52001</code>.
+              The web server defaults to <code>http://127.0.0.1:52001</code>.
               Foreground <code>--open</code> uses a one-use fragment that the
               browser clears before exchange. The browser keeps the bearer token
               in memory and sends it in the <code>Authorization</code> header.
-              The daemon writes a token file by default. See the{" "}
+              The dashboard daemon writes a token file by default. See the{" "}
               <Link href="/docs/dashboard">dashboard guide</Link> for sign-in.
             </p>
           </article>
@@ -354,10 +354,12 @@ export default function ArchitecturePage() {
             <h3>Keys and evidence export stay on disk.</h3>
             <p>
               An Ed25519 key pair is generated on first use via OS entropy.
-              The signing key and verifying key are stored as hex-encoded
+              The ledger signing and verifying keys are stored as hex-encoded
               files at <code>~/.ledgerful/keys/private.key</code> and{" "}
               <code>~/.ledgerful/keys/public.pem</code> (Windows:{" "}
-              <code>%USERPROFILE%\.ledgerful\keys\</code>). The SOC 2-style
+              <code>%USERPROFILE%\.ledgerful\keys\</code>). Team sync uses
+              separate device keys in <code>.ledgerful/sync/</code>.
+              The SOC 2-style
               evidence ZIP is generated entirely from local data; the
               manifest, signature, hashes, ledger CSV, verification history,
               and ADR files never leave the host during export.
@@ -368,7 +370,7 @@ export default function ArchitecturePage() {
                 planned for enterprise
               </em>
               . They require the future hosted control plane and are not
-              implemented in the local daemon.
+              implemented in the local dashboard.
             </p>
           </article>
         </div>

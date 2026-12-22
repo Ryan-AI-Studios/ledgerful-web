@@ -169,6 +169,11 @@ function findStaleVersionHits(filePath, content) {
       '$1""',
     );
   }
+  if (filePath === join(root, "scripts", "data", "web-exhibits.json")) {
+    // An exhibit keeps the version it was captured with, and check-proof-assets
+    // binds each one to its source. Exempt only that field.
+    historicalText = historicalText.replace(/"originalVersion":\s*("[^"]*"|\{[^{}]*\})/g, '"originalVersion": ""');
+  }
   if (filePath === join(root, "src", "lib", "content", "changelog.ts")) {
     const arrStart = content.indexOf("const rawEntries");
     const firstOpen = arrStart === -1 ? -1 : content.indexOf("  {", arrStart);

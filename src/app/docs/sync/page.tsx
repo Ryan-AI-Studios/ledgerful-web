@@ -49,10 +49,9 @@ export default function DocsSyncPage() {
       {/* ── Section 1: How sync works ─────────────────────────── */}
       <section className="content-band">
         <SectionHeading title="How local sync works">
-          Sync uses a <code>dir://</code> transport — a local directory path.
-          Each run produces a signed and encrypted bundle written to that path.
-          Team members with access to the same directory can verify and apply
-          bundles locally.
+          Paired devices exchange signed, encrypted bundles through a{" "}
+          <code>dir://</code> shared folder. Each device checks incoming
+          bundles against its paired peers’ public keys.
         </SectionHeading>
         <div className="disclosure-notice">
           <p>
@@ -83,10 +82,9 @@ export default function DocsSyncPage() {
         data-sync-activation="opt-in"
       >
         <SectionHeading title="Initialize sync">
-          Run <code>ledgerful sync init</code> from the repository root to
-          prepare the local sync configuration. Initialization leaves sync
-          disabled. Configure your shared folder and pair devices before
-          enabling sync with <code>ledgerful sync setup --enable</code>.
+          Run <code>ledgerful sync init</code> in each repository. Enter the
+          same team secret on both devices. Initialization creates a device
+          identity and leaves sync disabled.
         </SectionHeading>
         <div className="terminal-window">
           <div className="terminal-bar">
@@ -96,15 +94,24 @@ export default function DocsSyncPage() {
           </div>
           <pre>
             <code>
-              {`# Initialize sync with a local directory transport
-ledgerful sync init`}
+              {`# Create this device’s sync keys
+ledgerful sync init
+
+# Replace this example with your shared folder
+ledgerful config set sync.target="dir:///absolute/path/to/shared"
+
+# Check what remains before you enable sync
+ledgerful sync setup`}
             </code>
           </pre>
         </div>
         <p className="doc-caption">
-          The init command creates or updates the sync configuration in{" "}
-          <code>config.toml</code> and prepares the local{" "}
-          <code>.ledgerful/sync/</code> directory for bundle output.
+          To pair devices, set <code>LEDGERFUL_SYNC_SECRET</code> securely
+          in each shell. Run <code>ledgerful sync pair</code> on one device
+          and pass its invite to <code>ledgerful sync pair &lt;invite&gt;</code>{" "}
+          on the other. Repeat in reverse for two-way trust. Check readiness
+          with <code>ledgerful sync setup</code>, then opt in with{" "}
+          <code>ledgerful sync setup --enable</code>.
         </p>
       </section>
 
@@ -148,14 +155,14 @@ ledgerful sync init`}
           </div>
           <pre>
             <code>
-              {`# Write a signed, encrypted bundle to the transport directory
+              {`# Exchange bundles with paired devices
 ledgerful sync run
 
-# Check sync health and last bundle timestamp
+# Check readiness
 ledgerful sync status
 
-# Verify all local bundles against their Ed25519 signatures
-ledgerful sync verify
+# Replace the example path with one bundle
+ledgerful sync verify "path/to/bundle.lfbundle"
 
 # Show sync history
 ledgerful sync log`}
@@ -190,8 +197,10 @@ ledgerful sync log`}
               <tr>
                 <th scope="row">Signing</th>
                 <td>
-                  Ed25519 signature over bundle contents, using the project
-                  signing key at <code>~/.ledgerful/keys/private.key</code>.
+                  Each device signs the bundle manifest with its own Ed25519
+                  key. Initialization creates <code>.ledgerful/sync/device.key</code>{" "}
+                  and <code>.ledgerful/sync/device.pub</code>. Ledger entries
+                  use a separate key in <code>~/.ledgerful/keys/</code>.
                 </td>
               </tr>
               <tr>
@@ -205,8 +214,8 @@ ledgerful sync log`}
               <tr>
                 <th scope="row">Verification</th>
                 <td>
-                  <code>ledgerful sync verify</code> checks Ed25519 signatures
-                  on all local bundles and reports any that fail.
+                  <code>ledgerful sync verify &lt;path&gt;</code> checks one
+                  bundle against the paired device’s public key.
                 </td>
               </tr>
               <tr>

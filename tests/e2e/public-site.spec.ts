@@ -5,7 +5,8 @@ import { primaryNavigation, publicRoutes } from "./routes";
 import { expectScrollableTables } from "./scrollable-tables";
 import { goldenPathBash, goldenPathPowerShell } from "../../src/lib/content/golden-path";
 import { codingAgentsCheck, codingAgentsRule } from "../../src/lib/content/coding-agents";
-import { SOURCE_INSTALL_COMMAND } from "../../src/lib/content/install";
+import { SOURCE_INSTALL_COMMAND, SOURCE_TOOLCHAIN_URL } from "../../src/lib/content/install";
+import { expectReadableCopyFailure } from "./copy-status";
 
 const viewportWidths = [320, 375, 768, 1280, 1440] as const;
 const expectIndexing = process.env.EXPECT_INDEXING === "true";
@@ -646,8 +647,9 @@ test("homepage install command shows a visible copy failure and clears it after 
   await expect(status).toHaveCount(1);
   await expect(status).toHaveAttribute("aria-live", "polite");
 
+  await expect(status).toHaveClass("visually-hidden");
   await copyButton.click();
-  await expect(status).toBeVisible();
+  await expectReadableCopyFailure(status);
   await expect(status).toHaveText("Copy failed. Select the command and copy it.");
   await expect(copyButton).toBeEnabled();
   await expect(copyButton).toHaveAttribute("aria-label", "Copy install command");
@@ -672,6 +674,7 @@ test("homepage install command shows a visible copy failure and clears it after 
   await expect(hero.getByRole("button", { name: "Install command copied" })).toBeVisible();
   await expect(status).toHaveText("Install command copied to clipboard.");
   await expect(status).not.toContainText("Copy failed");
+  await expect(status).toHaveClass("visually-hidden");
   expect(await page.locator("html").getAttribute("data-clipboard-write")).toBe(
     SOURCE_INSTALL_COMMAND,
   );
@@ -701,6 +704,393 @@ test("homepage hero example facts match the recorded sample and link to the walk
     "Open the full change review",
   );
 });
+
+const heroReviewThemes = ["dark", "light"] as const;
+
+async function openHomeHero(
+  page: Page,
+  width: number,
+  height: number,
+  theme: (typeof heroReviewThemes)[number],
+) {
+  await page.addInitScript((value) => localStorage.setItem("ledgerful-theme", value), theme);
+  await page.setViewportSize({ width, height });
+  await page.goto("/");
+  await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+  await page.locator(".theme-toggle--compact[data-theme-choice]").waitFor({ state: "attached" });
+  await page.evaluate(async () => {
+    await document.fonts.ready;
+  });
+}
+
+test("0667 homepage hero diagram is decorative, derived and omitted from the docs summary", async ({
+  page,
+}) => {
+  await openHomeHero(page, 1440, 900, "dark");
+  const hero = page.locator("#hero");
+  const diagram = hero.locator(".change-example-diagram");
+  await expect(diagram).toBeVisible();
+  await expect(diagram).toHaveAttribute("aria-hidden", "true");
+  const svg = diagram.locator("svg");
+  await expect(svg).toHaveAttribute("aria-hidden", "true");
+  await expect(svg).toHaveAttribute("focusable", "false");
+  await expect(svg).toHaveAttribute("viewBox", "0 0 520 236");
+  await expect(diagram.locator("a, button, input, select, textarea, img, image, script, iframe, [tabindex], [style]")).toHaveCount(0);
+
+  await expect(diagram.locator(".change-diagram-node--caller")).toHaveCount(2);
+  await expect(diagram.locator(".change-diagram-node--edited")).toHaveCount(1);
+  await expect(diagram.locator(".change-diagram-node--target")).toHaveCount(1);
+  await expect(diagram.locator(".change-diagram-edge--caller")).toHaveCount(2);
+  await expect(diagram.locator(".change-diagram-edge--added")).toHaveCount(1);
+  await expect(diagram.locator(".change-diagram-arrowhead--caller")).toHaveCount(2);
+  await expect(diagram.locator(".change-diagram-arrowhead--added")).toHaveCount(1);
+  await expect(diagram.locator(".change-diagram-added-marker")).toHaveCount(1);
+  await expect(diagram.locator(".change-diagram-added-label")).toHaveText("added");
+  expect(
+    await diagram.locator(".change-diagram-node--caller .change-diagram-node-name").allTextContents(),
+  ).toEqual(["report.ts", "server.ts"]);
+  await expect(diagram.locator(".change-diagram-node--edited .change-diagram-node-name")).toHaveText("invoice.ts");
+  await expect(diagram.locator(".change-diagram-node--target .change-diagram-node-name")).toHaveText("discount.ts");
+  expect(
+    await diagram.locator(".change-diagram-node-dir").allTextContents(),
+  ).toEqual(["src/", "src/", "src/", "src/"]);
+
+  // The accessible text summary and its link stay intact.
+  await expect(hero.locator(".change-example-summary")).toContainText("4 planned, 4 recorded, 4 passed");
+  await expect(hero.locator(".change-example-summary-link")).toBeVisible();
+
+  await page.goto("/docs/change-review");
+  await expect(page.locator(".change-example-summary")).toBeVisible();
+  await expect(page.locator(".change-example-diagram, .change-example-summary svg")).toHaveCount(0);
+});
+
+for (const theme of heroReviewThemes) {
+  test(`0667 homepage hero diagram aligns, balances the card and keeps guidance in view at 1440x900 in ${theme}`, async ({
+    page,
+  }, testInfo) => {
+    await openHomeHero(page, 1440, 900, theme);
+    const hero = page.locator("#hero");
+    const diagram = hero.locator(".change-example-diagram");
+    await expect(diagram).toBeVisible();
+
+    const geometry = await page.evaluate(() => {
+      const heroEl = document.querySelector("#hero");
+      if (!heroEl) throw new Error("missing hero");
+      const box = (element: Element) => {
+        const rect = element.getBoundingClientRect();
+        return {
+          left: rect.left,
+          top: rect.top,
+          right: rect.right,
+          bottom: rect.bottom,
+          width: rect.width,
+          height: rect.height,
+        };
+      };
+      const overlap = (
+        a: { left: number; top: number; right: number; bottom: number },
+        b: { left: number; top: number; right: number; bottom: number },
+      ) =>
+        Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) *
+        Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
+      const nodes = [...heroEl.querySelectorAll(".change-diagram-node")].map((element) => ({
+        kind: element.classList.contains("change-diagram-node--caller")
+          ? "caller"
+          : element.classList.contains("change-diagram-node--edited")
+            ? "edited"
+            : "target",
+        rect: box(element.querySelector(".change-diagram-node-rect") as Element),
+        texts: [...element.querySelectorAll("text")].map((text) => ({
+          text: text.textContent ?? "",
+          rect: box(text),
+        })),
+      }));
+      const edges = [...heroEl.querySelectorAll(".change-diagram-edge")].map((element) => ({
+        kind: element.classList.contains("change-diagram-edge--added") ? "added" : "caller",
+        rect: box(element),
+      }));
+      const arrowheads = [...heroEl.querySelectorAll(".change-diagram-arrowhead")].map(
+        (element) => ({
+          kind: element.classList.contains("change-diagram-arrowhead--added") ? "added" : "caller",
+          rect: box(element),
+        }),
+      );
+      const copy = box(heroEl.querySelector(".hero-copy") as Element);
+      const install = box(heroEl.querySelector(".hero-install .install-command--expanded") as Element);
+      const card = box(heroEl.querySelector(".hero-example .change-example-summary") as Element);
+      const diagramRect = box(heroEl.querySelector(".change-example-diagram") as Element);
+      const cardEl = heroEl.querySelector(".hero-example .change-example-summary") as HTMLElement;
+      const copyEl = heroEl.querySelector(".hero-copy") as HTMLElement;
+      const style = (selector: string) =>
+        getComputedStyle(heroEl.querySelector(selector) as Element);
+      return {
+        nodes,
+        edges,
+        arrowheads,
+        boxes: { copy, install, card, diagram: diagramRect },
+        cardScrollHeight: cardEl.scrollHeight,
+        cardClientHeight: cardEl.clientHeight,
+        copyScrollHeight: copyEl.scrollHeight,
+        copyClientHeight: copyEl.clientHeight,
+        overlaps: {
+          nodePairs: nodes
+            .flatMap((a, i) =>
+              nodes.slice(i + 1).map((b) => ({ pair: `${a.kind}-${b.kind}`, area: overlap(a.rect, b.rect) })),
+            )
+            .filter((entry) => entry.area > 0.5),
+          edgeNode: edges.flatMap((edge) =>
+            nodes
+              .filter((node) => overlap(edge.rect, node.rect) > 0.5)
+              .map((node) => `${edge.kind}-${node.kind}`),
+          ),
+          edgePairs: edges
+            .flatMap((a, i) =>
+              edges.slice(i + 1).map((b) => ({ pair: `${a.kind}-${b.kind}`, area: overlap(a.rect, b.rect) })),
+            )
+            .filter((entry) => entry.area > 0.5),
+          markerTarget: overlap(
+            box(heroEl.querySelector(".change-diagram-added-marker") as Element),
+            nodes.find((node) => node.kind === "target")!.rect,
+          ),
+        },
+        styles: {
+          editedFill: style(".change-diagram-node--edited .change-diagram-node-rect").getPropertyValue("fill"),
+          callerFill: style(".change-diagram-node--caller .change-diagram-node-rect").getPropertyValue("fill"),
+          editedStroke: style(".change-diagram-node--edited .change-diagram-node-rect").getPropertyValue("stroke"),
+          linkColor: style(".change-example-summary-link").getPropertyValue("color"),
+          callerEdge: style(".change-diagram-edge--caller").getPropertyValue("stroke"),
+          addedEdge: style(".change-diagram-edge--added").getPropertyValue("stroke"),
+          addedArrow: style(".change-diagram-arrowhead--added").getPropertyValue("fill"),
+          editedRole: style(".change-diagram-node--edited .change-diagram-node-role").getPropertyValue("fill"),
+          editedNameFont: style(".change-diagram-node--edited .change-diagram-node-name").fontFamily,
+          roleFont: style(".change-diagram-node-role").fontFamily,
+          addedLabelFill: style(".change-diagram-added-label").getPropertyValue("fill"),
+        },
+      };
+    });
+
+    const callers = geometry.nodes.filter((node) => node.kind === "caller");
+    const edited = geometry.nodes.find((node) => node.kind === "edited")!;
+    const target = geometry.nodes.find((node) => node.kind === "target")!;
+    expect(callers).toHaveLength(2);
+    expect(Math.abs(callers[0].rect.left - callers[1].rect.left)).toBeLessThanOrEqual(0.5);
+    expect(Math.abs(callers[0].rect.width - callers[1].rect.width)).toBeLessThanOrEqual(0.5);
+    expect(callers[1].rect.top).toBeGreaterThan(callers[0].rect.bottom);
+    expect(
+      Math.abs(
+        (edited.rect.top + edited.rect.bottom) / 2 -
+          (target.rect.top + target.rect.bottom) / 2,
+      ),
+    ).toBeLessThanOrEqual(1);
+    expect(callers[0].rect.right).toBeLessThan(edited.rect.left);
+    expect(edited.rect.right).toBeLessThan(target.rect.left);
+
+    for (const node of geometry.nodes) {
+      expect(node.texts.length).toBeGreaterThanOrEqual(3);
+      for (const text of node.texts) {
+        expect(text.text.trim().length).toBeGreaterThan(0);
+        expect(text.rect.left).toBeGreaterThanOrEqual(node.rect.left - 0.5);
+        expect(text.rect.right).toBeLessThanOrEqual(node.rect.right + 0.5);
+        expect(text.rect.top).toBeGreaterThanOrEqual(node.rect.top - 0.5);
+        expect(text.rect.bottom).toBeLessThanOrEqual(node.rect.bottom + 0.5);
+      }
+      for (let i = 0; i < node.texts.length; i += 1) {
+        for (let j = i + 1; j < node.texts.length; j += 1) {
+          const a = node.texts[i].rect;
+          const b = node.texts[j].rect;
+          const area =
+            Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) *
+            Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
+          expect(area).toBeLessThanOrEqual(1);
+        }
+      }
+    }
+
+    const callerArrows = geometry.arrowheads.filter((arrow) => arrow.kind === "caller");
+    const addedArrow = geometry.arrowheads.find((arrow) => arrow.kind === "added")!;
+    expect(callerArrows).toHaveLength(2);
+    for (const arrow of callerArrows) {
+      expect(Math.abs(arrow.rect.right - edited.rect.left)).toBeLessThanOrEqual(1.5);
+    }
+    expect(Math.abs(addedArrow.rect.right - target.rect.left)).toBeLessThanOrEqual(1.5);
+
+    expect(geometry.overlaps.nodePairs).toEqual([]);
+    expect(geometry.overlaps.edgeNode).toEqual([]);
+    expect(geometry.overlaps.edgePairs).toEqual([]);
+    expect(geometry.overlaps.markerTarget).toBeLessThanOrEqual(0.5);
+
+    expect(geometry.boxes.card.left).toBeGreaterThanOrEqual(geometry.boxes.copy.right - 1);
+    expect(Math.abs(geometry.boxes.card.top - geometry.boxes.copy.top)).toBeLessThanOrEqual(1.5);
+    expect(
+      Math.abs(geometry.boxes.card.bottom - geometry.boxes.install.bottom),
+    ).toBeLessThanOrEqual(4);
+    expect(geometry.cardScrollHeight).toBeLessThanOrEqual(geometry.cardClientHeight + 1);
+    expect(geometry.copyScrollHeight).toBeLessThanOrEqual(geometry.copyClientHeight + 1);
+    expect(geometry.boxes.diagram.left).toBeGreaterThanOrEqual(geometry.boxes.card.left);
+    expect(geometry.boxes.diagram.right).toBeLessThanOrEqual(geometry.boxes.card.right);
+    expect(geometry.boxes.diagram.top).toBeGreaterThanOrEqual(geometry.boxes.card.top);
+    expect(geometry.boxes.diagram.bottom).toBeLessThanOrEqual(geometry.boxes.card.bottom);
+
+    const linkBox = await hero.locator(".change-example-summary-link").boundingBox();
+    const factsBox = await hero.locator(".change-example-summary-grid").boundingBox();
+    expect(linkBox).not.toBeNull();
+    expect(factsBox).not.toBeNull();
+    expect(linkBox!.y).toBeGreaterThanOrEqual(factsBox!.y + factsBox!.height - 1);
+    expect(linkBox!.y + linkBox!.height).toBeLessThanOrEqual(geometry.boxes.card.bottom + 0.5);
+
+    expect(geometry.styles.editedStroke).toBe(geometry.styles.linkColor);
+    expect(geometry.styles.editedFill).not.toBe(geometry.styles.callerFill);
+    expect(geometry.styles.addedEdge).not.toBe(geometry.styles.callerEdge);
+    expect(geometry.styles.addedArrow).toBe(geometry.styles.addedEdge);
+    expect(geometry.styles.editedRole).toBe(geometry.styles.editedStroke);
+    expect(geometry.styles.editedNameFont).toMatch(/JetBrains Mono/);
+    expect(geometry.styles.roleFont).toMatch(/Archivo/);
+    expect(geometry.styles.addedLabelFill).not.toBe("rgba(0, 0, 0, 0)");
+
+    const guidance = hero.locator(".install-command-guidance");
+    await expect(guidance).toBeVisible();
+    await expect(guidance.locator("code")).toHaveText("VERSION");
+    await expect(guidance).toContainText(
+      "Before running this command, replace VERSION with the Rust toolchain channel in rust-toolchain.toml.",
+    );
+    const toolchainLink = guidance.getByRole("link", { name: "rust-toolchain.toml" });
+    await expect(toolchainLink).toHaveAttribute("href", SOURCE_TOOLCHAIN_URL);
+    await expect(toolchainLink).toHaveAttribute("target", "_blank");
+    await expect(toolchainLink).toHaveAttribute("rel", "noopener noreferrer");
+
+    const viewport = { width: 1440, height: 900 };
+    expectInsideViewport(await guidance.boundingBox(), viewport, "toolchain guidance");
+    expectInsideViewport(
+      await hero.locator(".install-command--expanded pre code").boundingBox(),
+      viewport,
+      "source install command",
+    );
+    const copyButton = hero.getByRole("button", { name: /Copy install command/ });
+    await expect(copyButton).toBeVisible();
+    expectInsideViewport(await copyButton.boundingBox(), viewport, "copy install button");
+    const order = await page.evaluate(() => {
+      const guidanceEl = document.querySelector("#hero .install-command-guidance");
+      const commandEl = document.querySelector("#hero .install-command--expanded pre");
+      const buttonEl = document.querySelector("#hero .install-command-copy");
+      if (!guidanceEl || !commandEl || !buttonEl) return null;
+      return {
+        guidanceBeforeCommand: Boolean(
+          guidanceEl.compareDocumentPosition(commandEl) & Node.DOCUMENT_POSITION_FOLLOWING,
+        ),
+        guidanceBeforeButton: Boolean(
+          guidanceEl.compareDocumentPosition(buttonEl) & Node.DOCUMENT_POSITION_FOLLOWING,
+        ),
+      };
+    });
+    expect(order).toEqual({ guidanceBeforeCommand: true, guidanceBeforeButton: true });
+
+    const screenshot = await page.screenshot();
+    await testInfo.attach(`hero-1440-${theme}.png`, {
+      body: screenshot,
+      contentType: "image/png",
+    });
+  });
+}
+
+test("0667 homepage hero diagram follows the dark and light theme tokens", async ({ page }) => {
+  const collect = async (theme: (typeof heroReviewThemes)[number]) => {
+    await openHomeHero(page, 1440, 900, theme);
+    return page.evaluate(() => {
+      const style = (selector: string) =>
+        getComputedStyle(document.querySelector(selector) as Element);
+      return {
+        bodyBg: style("body").backgroundColor,
+        cardBg: style(".change-example-summary").backgroundColor,
+        callerFill: style(".change-diagram-node--caller .change-diagram-node-rect").getPropertyValue("fill"),
+        editedFill: style(".change-diagram-node--edited .change-diagram-node-rect").getPropertyValue("fill"),
+        editedStroke: style(".change-diagram-node--edited .change-diagram-node-rect").getPropertyValue("stroke"),
+        addedEdge: style(".change-diagram-edge--added").getPropertyValue("stroke"),
+        addedLabel: style(".change-diagram-added-label").getPropertyValue("fill"),
+      };
+    });
+  };
+  const dark = await collect("dark");
+  const light = await collect("light");
+  expect(light.bodyBg).not.toBe(dark.bodyBg);
+  expect(light.cardBg).not.toBe(dark.cardBg);
+  expect(light.callerFill).not.toBe(dark.callerFill);
+  expect(light.editedFill).not.toBe(dark.editedFill);
+  expect(light.editedStroke).not.toBe(dark.editedStroke);
+  expect(light.addedEdge).not.toBe(dark.addedEdge);
+  expect(light.addedLabel).not.toBe(dark.addedLabel);
+});
+
+for (const theme of heroReviewThemes) {
+  test(`0667 phone hero keeps compact facts, hides the diagram and orders guidance at 375x812 in ${theme}`, async ({
+    page,
+  }, testInfo) => {
+    await openHomeHero(page, 375, 812, theme);
+    const hero = page.locator("#hero");
+    await expect(hero.locator(".change-example-diagram")).toBeHidden();
+    await expect(hero.locator(".change-example-diagram svg")).toBeHidden();
+    const diagramDisplay = await hero
+      .locator(".change-example-diagram")
+      .evaluate((element) => getComputedStyle(element).display);
+    expect(diagramDisplay).toBe("none");
+
+    const card = hero.locator(".change-example-summary");
+    await expect(card).toBeVisible();
+    for (const fact of [
+      "Sample invoice service, recorded run",
+      "Adding an optional invoice discount",
+      "src/invoice.ts",
+      "src/report.ts",
+      "src/server.ts",
+      "src/discount.ts",
+      "4 planned, 4 recorded, 4 passed",
+    ]) {
+      await expect(card).toContainText(fact);
+    }
+    await expect(hero.locator(".change-example-summary-link")).toHaveAttribute(
+      "href",
+      "/docs/change-review",
+    );
+
+    const dimensions = await page.evaluate(() => ({
+      clientWidth: document.documentElement.clientWidth,
+      scrollWidth: document.documentElement.scrollWidth,
+    }));
+    expect(dimensions.scrollWidth, JSON.stringify(dimensions)).toBeLessThanOrEqual(
+      dimensions.clientWidth,
+    );
+
+    const copyBox = await hero.locator(".hero-copy").boundingBox();
+    const cardBox = await card.boundingBox();
+    const installBox = await hero.locator(".hero-install").boundingBox();
+    expect(copyBox).not.toBeNull();
+    expect(cardBox).not.toBeNull();
+    expect(installBox).not.toBeNull();
+    expect(cardBox!.y).toBeGreaterThanOrEqual(copyBox!.y + copyBox!.height - 1);
+    expect(installBox!.y).toBeGreaterThanOrEqual(cardBox!.y + cardBox!.height - 1);
+    expect(installBox!.y - (cardBox!.y + cardBox!.height)).toBeLessThanOrEqual(24);
+
+    const screenshot = await page.screenshot();
+    await testInfo.attach(`hero-375-${theme}.png`, {
+      body: screenshot,
+      contentType: "image/png",
+    });
+
+    const guidance = hero.locator(".install-command-guidance");
+    await guidance.scrollIntoViewIfNeeded();
+    await expect(guidance).toBeVisible();
+    await expect(guidance.locator("code")).toHaveText("VERSION");
+    await expect(guidance).toContainText(
+      "Before running this command, replace VERSION with the Rust toolchain channel in rust-toolchain.toml.",
+    );
+    const toolchainLink = guidance.getByRole("link", { name: "rust-toolchain.toml" });
+    await expect(toolchainLink).toHaveAttribute("href", SOURCE_TOOLCHAIN_URL);
+    await expect(toolchainLink).toHaveAttribute("target", "_blank");
+    await expect(toolchainLink).toHaveAttribute("rel", "noopener noreferrer");
+    const copyButton = hero.getByRole("button", { name: /Copy install command/ });
+    await copyButton.scrollIntoViewIfNeeded();
+    await expect(copyButton).toBeVisible();
+  });
+}
 
 test("homepage coding agent section uses recorded rule, exit code and command facts", async ({
   page,
@@ -767,11 +1157,12 @@ test("homepage heading and landmark structure matches the specified section orde
   await expect(h2s).toHaveText(homepageH2Order);
 });
 
-// At 320px vertical scrolling is allowed; content stays readable without
-// truncation or page-wide sideways movement, and the install link is reachable.
+// On short phones the install link must fit before scrolling, even when
+// the example card continues below the fold.
 const narrowViewports = [
   { width: 320, height: 568 },
   { width: 320, height: 812 },
+  { width: 375, height: 667 },
 ] as const;
 
 for (const theme of ["dark", "light"] as const) {
@@ -799,7 +1190,8 @@ for (const theme of ["dark", "light"] as const) {
       expect(subhead.scrollHeight).toBeLessThanOrEqual(subhead.clientHeight);
 
       const install = page.locator("#hero").getByRole("link", { name: "Install Ledgerful" });
-      await install.scrollIntoViewIfNeeded();
+      await page.evaluate(() => document.fonts.ready.then(() => undefined));
+      expect(await page.evaluate(() => window.scrollY)).toBe(0);
       const box = await install.boundingBox();
       expect(box).not.toBeNull();
       expect(box!.x).toBeGreaterThanOrEqual(0);
@@ -919,6 +1311,7 @@ for (const viewport of [
       { kind: "link", label: "See an example change", href: "/docs/change-review" },
       { kind: "link", label: "Install Ledgerful", href: "/install" },
       { kind: "link", label: "Open the full change review", href: "/docs/change-review" },
+      { kind: "link", label: "rust-toolchain.toml", href: SOURCE_TOOLCHAIN_URL },
       { kind: "button", label: "Copy install command" },
       { kind: "link", label: "Public source on GitHub", href: "https://github.com/Ryan-AI-Studios/Ledgerful" },
       { kind: "link", label: "release notes and verification", href: "/docs/releases" },
@@ -987,6 +1380,13 @@ test("homepage serves the review hero, example facts and links without JavaScrip
     ]) {
       await expect(hero.locator(".change-example-summary")).toContainText(fact);
     }
+    await expect(hero.locator(".install-command-guidance")).toContainText(
+      "Before running this command, replace VERSION with the Rust toolchain channel in rust-toolchain.toml.",
+    );
+    await expect(hero.locator(".install-command-guidance a")).toHaveAttribute(
+      "href",
+      SOURCE_TOOLCHAIN_URL,
+    );
     await expect(hero.locator(".install-command--expanded pre code")).toHaveText(
       SOURCE_INSTALL_COMMAND,
     );
@@ -998,8 +1398,15 @@ test("homepage serves the review hero, example facts and links without JavaScrip
     );
     await expect(page.locator("#audience #capabilities")).toBeVisible();
     await expect(page.locator("#public-ledger-proof")).toContainText(
-      "The browser can fully check all",
+      "The browser can fully check all signed version 1 entries",
     );
+    await expect(page.locator("#public-ledger-proof")).toContainText(
+      "Entries are signed with Ed25519 by default",
+    );
+    await expect(page.locator("#public-ledger-proof")).toContainText(
+      "An entry without a signature is not verified",
+    );
+    await expect(page.locator("#public-ledger-proof")).not.toContainText("Every entry carries");
     await expect(page.locator("#public-ledger-proof")).toContainText(
       "version 2 entries cannot be fully checked from the public copy because some signed fields are removed",
     );
@@ -1031,7 +1438,14 @@ test("architecture page explains diff to impact report, keeps facts and links th
     "/docs/change-review",
   );
   await expect(page.locator("#workflow")).toContainText(".ledgerful/reports/");
-  await expect(page.locator("#workflow")).toContainText(".ledgerful/ledger.db");
+  await expect(page.locator("#workflow")).toContainText(".ledgerful/state/ledger.db");
+  await expect(page.locator("#workflow")).toContainText(".ledgerful/search_index/");
+  await expect(page.locator("#surfaces")).toContainText("waitlist form");
+  await expect(page.locator("#surfaces")).toContainText("Kit");
+  await expect(page.locator("#surfaces")).toContainText("No hosted product control plane");
+  await expect(page.locator("main")).not.toContainText("no hosted backend");
+  await expect(page.locator("#diagram")).toContainText("sends waitlist signups to Kit");
+  await expect(page.locator("#diagram")).not.toContainText(/\bstatic\b/i);
   await expect(page.locator("#modes")).toContainText("Sync is off by default.");
   await expect(page.locator("#modes table.arch-state-table tbody tr")).toHaveCount(5);
   await expect(page.locator("#modes table.arch-state-table")).toContainText("Planned · Hosted");
@@ -1041,6 +1455,21 @@ test("architecture page explains diff to impact report, keeps facts and links th
   );
   await expect(page.locator("#bindings")).toContainText("daemon writes a token file by default");
   await expect(page.locator("#bindings")).toContainText("~/.ledgerful/keys/private.key");
+});
+
+test("team sync distinguishes setup, device identity and single-bundle verification", async ({ page }) => {
+  await page.goto("/docs/sync");
+  const guide = page.locator('[data-feature="sync"]').filter({ hasText: "Initialize sync" });
+  await expect(guide).toContainText("leaves sync disabled");
+  await expect(guide).toContainText("ledgerful sync setup --enable");
+  const security = page.getByRole("table", { name: "Sync security properties" });
+  const signing = security.getByRole("row").filter({ hasText: "Signing" });
+  await expect(signing).toContainText(".ledgerful/sync/device.key");
+  await expect(signing).toContainText(".ledgerful/sync/device.pub");
+  await expect(signing).toContainText("~/.ledgerful/keys/");
+  await expect(security).toContainText("ledgerful sync verify <path>");
+  const commands = page.getByRole("table", { name: "Ledgerful sync commands" });
+  await expect(commands.getByText("ledgerful sync verify <path>", { exact: true })).toBeVisible();
 });
 
 test("architecture page keeps its sections without JavaScript", async ({ browser }) => {
@@ -1126,11 +1555,27 @@ test("trust page states default Ed25519 signing and the public ledger limits", a
   await page.goto("/trust");
   const body = page.locator("body");
   await expect(body).toContainText("Entries are signed with Ed25519 by default");
+  await expect(body).toContainText(
+    "If signing fails and signing is not required, the entry is recorded without a signature.",
+  );
   await expect(body).toContainText("UNSIGNED");
+  await expect(body).toContainText("editorial snapshot");
+  await expect(body).toContainText("signed version 1 entries");
+  await expect(body).toContainText("An entry without a signature is not verified.");
   await expect(body).toContainText("does not check the downloaded bundle");
   await expect(body).toContainText("December 18, 2026");
   await expect(body).not.toContainText("Every ledger entry is Ed25519-signed");
+  await expect(body).not.toContainText("Every entry carries");
   await expect(body).not.toContainText(/bypass-proof/i);
+});
+
+test("the CLI guide describes audit as a change activity report", async ({ page }) => {
+  await page.goto("/docs/cli");
+  const example = page.locator("pre code").filter({ hasText: "ledgerful audit" });
+  await expect(example).toContainText(
+    /# See how often changes are recorded and which files change most\s+ledgerful audit/,
+  );
+  await expect(example).not.toContainText(/full audit of the ledger/i);
 });
 
 test("docs/releases and docs/cli describe ledgerful doctor from the captured report", async ({ page }) => {
@@ -2228,7 +2673,7 @@ test("waitlist form with ESP configured shows double-opt-in confirmation (DoD-1 
 test("waitlist form relates errors, focuses an empty address, and clears invalid state on correction", async ({
   page,
 }) => {
-  let mode: "reject" | "accept" = "reject";
+  let mode: "reject" | "refuse-address" | "accept" = "reject";
   const requests: string[] = [];
   await page.route("**/api/waitlist", async (route) => {
     requests.push(route.request().postData() ?? "");
@@ -2240,6 +2685,12 @@ test("waitlist form relates errors, focuses an empty address, and clears invalid
           ok: false,
           message: "We could not process your request right now. Please try again later.",
         }),
+      });
+    } else if (mode === "refuse-address") {
+      await route.fulfill({
+        status: 422,
+        contentType: "application/json",
+        body: JSON.stringify({ ok: false, message: "Email address is invalid" }),
       });
     } else {
       await route.fulfill({
@@ -2268,6 +2719,15 @@ test("waitlist form relates errors, focuses an empty address, and clears invalid
   await expect(email).toBeFocused();
   expect(requests).toHaveLength(0);
 
+  await email.fill("reader@example");
+  await expect(alert).toHaveCount(0);
+  await submit.click();
+  await expect(alert).toHaveText("Please enter a valid email address.");
+  await expect(email).toHaveAttribute("aria-invalid", "true");
+  await expect(email).toHaveAttribute("aria-describedby", (await alert.getAttribute("id"))!);
+  await expect(email).toBeFocused();
+  expect(requests).toHaveLength(0);
+
   await email.fill("reader@example.com");
   await expect(alert).toHaveCount(0);
   expect(await email.getAttribute("aria-invalid")).toBeNull();
@@ -2289,9 +2749,21 @@ test("waitlist form relates errors, focuses an empty address, and clears invalid
   expect(await email.getAttribute("aria-invalid")).toBeNull();
   expect(await email.getAttribute("aria-describedby")).toBeNull();
 
-  mode = "accept";
+  mode = "refuse-address";
   await submit.click();
   await expect.poll(() => requests.length).toBe(2);
+  await expect(alert).toHaveText("Email address is invalid");
+  await expect(email).toHaveAttribute("aria-invalid", "true");
+  await expect(email).toHaveAttribute("aria-describedby", (await alert.getAttribute("id"))!);
+  await expect(email).toBeFocused();
+
+  await email.fill("reader+corrected@example.com");
+  await expect(alert).toHaveCount(0);
+  expect(await email.getAttribute("aria-invalid")).toBeNull();
+
+  mode = "accept";
+  await submit.click();
+  await expect.poll(() => requests.length).toBe(3);
   const statusMessage = page.locator('[role="status"]');
   await expect(statusMessage).toBeVisible();
   await expect(statusMessage).toHaveText(
@@ -2327,12 +2799,39 @@ test("public ledger index renders h1, what this does not show, entry table, and 
     page.locator("a").filter({ hasText: /verify entries/i }).first(),
   ).toBeVisible();
   const body = page.locator("body");
-  await expect(body).toContainText("The browser can fully check all");
+  await expect(body).toContainText("editorial snapshot");
+  await expect(body).toContainText("Entries are signed with Ed25519 by default");
+  await expect(body).toContainText(
+    "If signing fails and signing is not required, the entry is recorded without a signature.",
+  );
+  await expect(body).toContainText("The browser can fully check signed version 1 entries");
+  await expect(body).toContainText("An entry without a signature is not verified.");
   await expect(body).toContainText("version 2 entries cannot be fully checked from the public copy because some signed fields are removed");
   await expect(body).toContainText("checks the ledger of the repository you run it in");
   await expect(body).toContainText("does not check the downloaded bundle");
   await expect(body).toContainText("that no entry is missing");
   await expect(body).toContainText("compare the key through another channel");
+  await expect(body).not.toContainText("Every entry carries");
+});
+
+test("docs/public-ledger qualifies default signing and keeps the v1 and v2 limits", async ({ page }) => {
+  await page.goto("/docs/public-ledger");
+  const body = page.locator("body");
+  await expect(body).toContainText("editorial snapshot");
+  await expect(body).toContainText("Entries are signed with Ed25519 by default.");
+  await expect(body).toContainText(
+    "If signing fails and signing is not required, the entry is recorded without a signature.",
+  );
+  await expect(body).toContainText(
+    "The browser can fully check signed version 1 entries over the published five fields.",
+  );
+  await expect(body).toContainText("An entry without a signature is not verified.");
+  await expect(body).toContainText(
+    "version 2 entries cannot be fully checked from the public copy because some signed fields are removed",
+  );
+  await expect(body).toContainText("does not check the downloaded bundle");
+  await expect(body).not.toContainText("Every entry carries");
+  await expect(body).not.toContainText("Every ledger entry is Ed25519-signed");
 });
 
 test("public ledger entry page renders entry details", async ({ page }) => {
@@ -2345,7 +2844,10 @@ test("public ledger entry page renders entry details", async ({ page }) => {
   await expect(page.locator(".ledger-detail-list")).toContainText("Public key");
   const body = page.locator("body");
   await expect(body).toContainText("Signature version");
-  await expect(body).toContainText("This entry is version 1, so the browser runs the full Ed25519 check offline.");
+  await expect(body).toContainText(
+    "This entry is version 1. If it carries a signature, the browser runs the full Ed25519 check offline. An entry without a signature is not verified.",
+  );
+  await expect(body).toContainText("Entries are signed with Ed25519 by default");
   await expect(body).toContainText("does not check the downloaded bundle");
 });
 
@@ -2384,6 +2886,35 @@ test("public ledger verifier rejects tampered signed data", async ({ page }) => 
   await expect(page.locator(".ledger-verify-result")).toBeVisible({ timeout: 15000 });
   await expect(page.locator(".ledger-verify-ok")).toBeVisible();
   await expect(page.locator(".ledger-verify-ok")).toContainText(/1 of 1 entries verified as valid/);
+});
+
+test("public ledger version 2 entry page explains the public-copy limit and verifier result", async ({ page }) => {
+  await page.goto("/ledger/5428c35d-b4ad-4ba3-94f5-e2f6278e554e");
+
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  const versionRow = page
+    .locator(".ledger-detail-list div")
+    .filter({ hasText: "Signature version" });
+  await expect(versionRow.locator("dd")).toHaveText("2");
+  const body = page.locator("body");
+  await expect(body).toContainText(
+    "This entry is version 2, so the browser cannot fully check it from the public copy. Only someone with the original ledger can fully check it.",
+  );
+  await expect(body).toContainText("Entries are signed with Ed25519 by default");
+  await expect(body).toContainText(
+    "version 2 entries cannot be fully checked from the public copy because some signed fields are removed",
+  );
+
+  const verifyButton = page.getByRole("button", { name: /verify all entries/i });
+  await verifyButton.click();
+  const result = page.locator(".ledger-verify-result");
+  await expect(result).toBeVisible({ timeout: 15000 });
+  await expect(page.locator(".ledger-verify-ok")).toHaveCount(0);
+  await expect(page.locator(".ledger-verify-bad")).toBeVisible();
+  await expect(result).toContainText(
+    "This entry cannot be fully checked from the public copy because some signed fields are removed.",
+  );
+  await expect(result).not.toContainText("0 of 1 entries verified as valid");
 });
 
 test("public ledger offline verifier page loads and has verify controls", async ({
@@ -2535,4 +3066,48 @@ test("/docs/soc2-mapping is noindex, draft-labeled, and renders the control map 
   expect(bodyText).not.toMatch(/\bcertified\b/i);
   expect(bodyText).not.toMatch(/\btamper-proof\b/i);
   expect(bodyText).not.toMatch(/\bis audited\b/i);
+});
+
+test("waitlist form keeps keyboard focus while sending, after a rejection and on success", async ({
+  page,
+}) => {
+  let requests = 0;
+  let respond: (() => void) | undefined;
+  let accept = false;
+  await page.route("**/api/waitlist", async (route) => {
+    requests += 1;
+    await new Promise<void>((resolve) => {
+      respond = resolve;
+    });
+    await route.fulfill({
+      status: accept ? 200 : 503,
+      contentType: "application/json",
+      body: JSON.stringify({ ok: accept, message: accept ? "Check your email." : "Try again later." }),
+    });
+  });
+
+  await page.goto("/waitlist");
+  await page.getByLabel("Email address").fill("reader@example.com");
+  await page.keyboard.press("Tab");
+  const submit = page.locator(".waitlist-submit");
+  await expect(submit).toBeFocused();
+
+  await page.keyboard.press("Enter");
+  await expect.poll(() => requests).toBe(1);
+  await expect(submit).toHaveAttribute("aria-disabled", "true");
+  await expect(submit).toBeFocused();
+  await page.keyboard.press("Enter");
+  respond?.();
+  await expect(page.locator('.waitlist-form [role="alert"]')).toHaveText("Try again later.");
+  await expect(submit).toBeFocused();
+  expect(await submit.getAttribute("aria-disabled")).toBeNull();
+  expect(requests).toBe(1);
+
+  accept = true;
+  await page.keyboard.press("Enter");
+  await expect.poll(() => requests).toBe(2);
+  respond?.();
+  const confirmation = page.locator('[role="status"]');
+  await expect(confirmation).toHaveText("Check your email.");
+  await expect(confirmation).toBeFocused();
 });

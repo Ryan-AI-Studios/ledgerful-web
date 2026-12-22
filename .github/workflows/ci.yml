@@ -22,7 +22,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  # A manual comparison takes long, so it gets its own group.
+  group: ${{ github.workflow }}-${{ github.ref }}${{ github.event.inputs.measure_baseline && '-comparison' || '' }}
   cancel-in-progress: true
 
 jobs:
@@ -212,7 +213,7 @@ jobs:
     steps:
       - name: Validate baseline commit input
         run: |
-          if ! printf '%s' "$MEASURE_BASELINE" | grep -Eq '^[0-9a-f]{40}$'; then
+          if [[ ! "$MEASURE_BASELINE" =~ ^[0-9a-f]{40}$ ]]; then
             echo "measure_baseline must be 40 lowercase hex characters" >&2
             exit 1
           fi
@@ -257,6 +258,18 @@ jobs:
         env:
           ENABLE_SOC2_MAPPING: "false"
         run: npm run build
+
+      - name: Record initial script weight for both builds
+        working-directory: candidate
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/web-performance-results"
+          {
+            echo "baseline $MEASURE_BASELINE"
+            node scripts/check-page-weight.mjs --measure ../baseline
+            echo "candidate $MEASURE_CANDIDATE"
+            node scripts/check-page-weight.mjs --measure .
+          } | tee "$RUNNER_TEMP/web-performance-results/script-weight.txt"
 
       - name: Install candidate Playwright Chromium
         working-directory: candidate

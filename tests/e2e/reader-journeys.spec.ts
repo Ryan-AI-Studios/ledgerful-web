@@ -48,6 +48,8 @@ async function guardServerOnly(
     }
     if (!["GET", "HEAD", "OPTIONS"].includes(request.method())) {
       guard.submissions.push(`${request.method()} ${url}`);
+      await route.abort("blockedbyclient");
+      return;
     }
     await route.fallback();
   });

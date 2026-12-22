@@ -143,6 +143,25 @@ export function groupLayoutShifts(shifts, options = {}) {
   }));
 }
 
+/** End of the long-task window: a fixed time after load, or the snapshot if that came first. */
+export function longTaskWindowEndMs({ now, loadEventEnd }, afterLoadMs) {
+  if (!Number.isFinite(loadEventEnd) || loadEventEnd <= 0) return now;
+  return Math.min(now, loadEventEnd + afterLoadMs);
+}
+
+/** Why a visit cannot be used, or null. A metric nobody observed must never read as zero. */
+export function visitProblem({ unobserved, lcp, loadEventEnd }) {
+  if (unobserved.length > 0) return `The browser cannot observe: ${unobserved.join(", ")}`;
+  if (!lcp) return "No largest paint was reported";
+  if (!Number.isFinite(loadEventEnd) || loadEventEnd <= 0) return "No load event time was reported";
+  return null;
+}
+
+/** Long tasks that start inside the window. */
+export function longTasksWithin(tasks, endMs) {
+  return tasks.filter((task) => task.startTime <= endMs);
+}
+
 /** Standard session-window layout shift: the largest session window total. */
 export function cumulativeLayoutShift(shifts) {
   return groupLayoutShifts(shifts).reduce(
@@ -198,6 +217,19 @@ export function evaluateRule(rule, baselineValue, candidateValue) {
   const base = hasBaseline ? baselineValue : null;
   const candidate = hasCandidate ? candidateValue : null;
   if (!hasBaseline || !hasCandidate) {
+    // An absolute limit needs no baseline, so it still applies to a new page.
+    if (hasCandidate && Number.isFinite(rule.absoluteMax) && candidateValue - rule.absoluteMax > EPSILON) {
+      return {
+        metric: rule.metric,
+        label: rule.label,
+        baseline: base,
+        candidate,
+        delta: null,
+        status: VERDICTS.LOOK,
+        reason: `candidate ${metricValueText(rule, candidateValue)} is above ${numberText(rule.absoluteMax)}`,
+        threshold: describeRule(rule),
+      };
+    }
     return {
       metric: rule.metric,
       label: rule.label,
@@ -740,7 +772,7 @@ export function renderReport({
           `| ${profileId} | \`${page}\` | ${entry.label} | ${formatRangeBytes(
             script,
           )} | ${formatRangeBytes(image)} | ${
-            Number.isFinite(fonts.median) ? formatMetric({ unit: "" }, fonts.median) : VERDICTS.NO_COUNTERPART
+            Number.isFinite(fonts.median) ? numberText(fonts.median) : VERDICTS.NO_COUNTERPART
           } | ${lcpElement ?? VERDICTS.NO_COUNTERPART} | ${visitsCell(
             entry.samples,
           )} | ${requestErrors} |`,

@@ -119,22 +119,30 @@ export type SyncCommand = {
 export const syncCommands: SyncCommand[] = [
   {
     command: "ledgerful sync init",
-    description: "Initialize the sync configuration and generate a local transport entry.",
+    description: "Create a device identity and keys. Sync stays off.",
+  },
+  {
+    command: "ledgerful sync pair",
+    description: "Create a pairing invite. Pass a peer’s invite as an argument to accept it.",
+  },
+  {
+    command: "ledgerful sync setup",
+    description: "Check readiness. Add --enable to opt in once you have a peer and a reachable shared folder.",
   },
   {
     command: "ledgerful sync run",
-    description: "Write a signed, encrypted sync bundle to the configured transport directory.",
+    description: "Exchange signed, encrypted bundles through the configured shared folder.",
   },
   {
     command: "ledgerful sync status",
-    description: "Report the last sync timestamp, bundle count, and transport health.",
+    description: "Check readiness and see the next setup step.",
   },
   {
-    command: "ledgerful sync verify",
-    description: "Verify all local sync bundles against their Ed25519 signatures.",
+    command: "ledgerful sync verify <path>",
+    description: "Check the signature and integrity of one bundle.",
   },
   {
     command: "ledgerful sync log",
-    description: "Show the sync history in chronological order.",
+    description: "Show recent sync events.",
   },
 ];

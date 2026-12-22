@@ -188,7 +188,7 @@
         "engineOverride": "launchTruth.facts.release.tag",
         "mcpPackage": "0.1.34",
         "mcpEngineTag": "v0.2.25",
-        "wingetObserved": "0.2.24"
+        "wingetObserved": "0.2.25"
       },
       "facts": {
         "actionUsagePin": "d8edf2bb3ab8e06d8a2b9d5c95e19298f0a30ae8",

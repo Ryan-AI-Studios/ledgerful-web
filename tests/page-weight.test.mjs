@@ -40,7 +40,16 @@ test("initial script URLs are distinct, ordered, and ignore inline scripts and p
   ]);
   assert.equal(scriptPathBelowStatic("/_next/static/chunks/shared.js?v=1"), "chunks/shared.js");
   assert.equal(scriptPathBelowStatic("https://example.test/app.js"), null);
-  assert.equal(scriptPathBelowStatic("/_next/static/../secret.js"), null);
+  for (const src of [
+    "https://cdn.example/_next/static/chunks/shared.js",
+    "//cdn.example/_next/static/chunks/shared.js",
+    "/_next/static/../secret.js",
+    "/_next/static/%2e%2e%2fsecret.js",
+    "/_next/static/..%5c..%5csecret.js",
+    "/_next/static/chunks/a%00.js",
+  ]) {
+    assert.equal(scriptPathBelowStatic(src), null, src);
+  }
 });
 
 test("gzip-9 compressed bytes are deterministic and match Node's gzip", () => {
@@ -63,6 +72,23 @@ test("a shared script loaded twice on one page is counted once", () => {
   assert.equal(measured.totalBytes, expected);
 });
 
+test("one file loaded under two query strings is counted once, and another site's copy is never counted", () => {
+  const twice = html.replace("</body>", '<script src="/_next/static/chunks/shared.js?v=2"></script></body>');
+  assert.notEqual(twice, html);
+  assert.equal(
+    measurePageScriptWeight({ html: twice, scriptFiles: files }).totalBytes,
+    measurePageScriptWeight({ html, scriptFiles: files }).totalBytes,
+  );
+  const external = "https://cdn.example/_next/static/chunks/shared.js";
+  const outcome = evaluatePageWeights({
+    pages: { "/": `<html><body><script src="${external}"></script></body></html>` },
+    limits: { "/": 1_000_000 },
+    scriptFiles: files,
+  });
+  assert.equal(outcome.ok, false);
+  assert.deepEqual(outcome.results[0].missing, [external]);
+});
+
 test("a missing script file is reported by URL and is an error even with no limit", () => {
   const partial = new Map([["chunks/shared.js", Buffer.from(shared)]]);
   const measured = measurePageScriptWeight({ html, scriptFiles: partial });
@@ -72,6 +98,7 @@ test("a missing script file is reported by URL and is an error even with no limi
     pages: { "/": html },
     limits: { "/": null },
     scriptFiles: partial,
+    requireLimits: false,
   });
   assert.equal(outcome.ok, false);
   assert.equal(outcome.results[0].status, "no limit recorded yet");
@@ -83,11 +110,19 @@ test("a missing script file is reported by URL and is an error even with no limi
   );
 });
 
-test("null limits print the measured size and say no limit recorded yet", () => {
+test("a page without a limit, or an empty page list, fails the pull request check", () => {
+  for (const limits of [{ "/": null }, { "/": undefined }, {}]) {
+    const outcome = evaluatePageWeights({ pages: { "/": html }, limits, scriptFiles: files });
+    assert.equal(outcome.ok, false, JSON.stringify(limits));
+  }
+});
+
+test("measuring another build prints sizes without limits", () => {
   const outcome = evaluatePageWeights({
     pages: { "/": html, "/install": html },
     limits: { "/": null, "/install": null },
     scriptFiles: files,
+    requireLimits: false,
   });
   assert.equal(outcome.ok, true);
   assert.equal(outcome.errors.length, 0);
@@ -147,8 +182,8 @@ test("the build output reader finds built pages and static chunks without a real
       JSON.stringify({
         compression: "gzip-9",
         pages: [
-          { route: "/", limitBytes: null },
-          { route: "/docs", limitBytes: null },
+          { route: "/", limitBytes: 100_000 },
+          { route: "/docs", limitBytes: 100_000 },
         ],
       }),
     );
@@ -168,18 +203,33 @@ test("the build output reader finds built pages and static chunks without a real
     assert.equal(outcome.results.length, 2);
     const home = outcome.results.find((result) => result.route === "/");
     const docs = outcome.results.find((result) => result.route === "/docs");
-    assert.equal(home.status, "no limit recorded yet");
-    assert.equal(docs.status, "no limit recorded yet");
+    assert.equal(home.status, "within limit");
+    assert.equal(docs.status, "within limit");
     const sharedBytes = gzipSync(Buffer.from(shared), { level: 9 }).length;
     const homeBytes = gzipSync(Buffer.from(pageScript), { level: 9 }).length;
     assert.equal(docs.totalBytes, sharedBytes);
     assert.equal(home.totalBytes, sharedBytes + homeBytes);
+
+    // Another checkout is measured with this repository's page list and no limits.
+    await rm(path.join(root, "scripts"), { recursive: true });
+    const measured = await runPageWeightCheck(root, { measureOnly: true });
+    assert.equal(measured.ok, true);
+    assert.deepEqual(
+      measured.results.map(({ route, status, totalBytes }) => [route, status, totalBytes]),
+      [
+        ["/", "no limit recorded yet", sharedBytes + homeBytes],
+        ["/docs", "no limit recorded yet", sharedBytes],
+      ],
+    );
+    assert.deepEqual(measured.absentPages, ["/install", "/architecture", "/docs/change-review"]);
+    await rm(path.join(root, ".next", "static", "chunks", "home.js"));
+    assert.equal((await runPageWeightCheck(root, { measureOnly: true })).ok, false);
   } finally {
     await rm(root, { recursive: true, force: true });
   }
 });
 
-test("the recorded limits file lists the five measured pages with null or numeric limits", async () => {
+test("the recorded limits file lists the five measured pages, each with a limit", async () => {
   const data = JSON.parse(
     await readFile(path.join(root, "scripts", "data", "page-weight.json"), "utf8"),
   );
@@ -194,9 +244,8 @@ test("the recorded limits file lists the five measured pages with null or numeri
   ]);
   for (const entry of data.pages) {
     assert.ok(
-      entry.limitBytes === null ||
-        (typeof entry.limitBytes === "number" && Number.isFinite(entry.limitBytes) && entry.limitBytes > 0),
-      `${entry.route}: limitBytes must be null or a positive number`,
+      typeof entry.limitBytes === "number" && Number.isFinite(entry.limitBytes) && entry.limitBytes > 0,
+      `${entry.route}: limitBytes must be a positive number`,
     );
   }
 });

@@ -2,7 +2,8 @@
 
 Track 0677 keeps timing comparison out of required pull request checks. Timing
 is measured by hand in a manually started GitHub Actions job. Pull requests
-check deterministic script weight and run three short browser journeys.
+check deterministic script weight and run three short reader journeys and one
+dashboard picture check.
 
 ## Manual comparison job
 
@@ -41,7 +42,13 @@ The job reports:
 - `raw-samples.json` with every visit, `report.md`, and one viewport screenshot
   per candidate page and profile under `screenshots/`.
 
-The job exits nonzero if a page does not load or cannot be measured. Every
+- `script-weight.txt` with the initial script weight of every listed page
+  that exists in each build, measured the same way as the pull request budget below. Use
+  these baseline numbers for the limits. Transferred bytes in `report.md` are a
+  different measure.
+
+The job exits nonzero if a page does not load or the browser does not report
+its largest paint, layout shift, long tasks or load time. Every
 sample is kept. A cancelled or refused request is listed with the visit and
 counted in the report, but does not void its timings.
 
@@ -52,7 +59,8 @@ The rules are data in `scripts/lib/web-performance.mjs`:
 - Largest paint: look into this when the candidate median is worse by more
   than 15% and more than 300 ms.
 - Layout shift: look into this when the candidate median is above 0.10 or more
-  than 0.03 above the baseline.
+  than 0.03 above the baseline. The 0.10 limit also applies to a page without
+  a baseline.
 - Long-task time: look into this when the candidate median is worse by more
   than 20% and more than 50 ms.
 
@@ -66,20 +74,20 @@ rates.
 `scripts/check-page-weight.mjs` runs in `npm run check:truth` after the build.
 For each page in `scripts/data/page-weight.json` it reads the built HTML, finds
 the scripts loaded first, counts each distinct script file once per page and
-sums gzip level 9 compressed bytes. It prints the measured size. While a page
-limit is `null` it prints **no limit recorded yet** and does not fail on size.
-It always fails if a listed page or script file is missing.
+sums gzip level 9 compressed bytes. It prints the measured size. It
+fails if a page is over its limit or has none, if no page is listed, or if a
+listed page or script file is missing.
 
-After the first hosted comparison, the coordinator fills `limitBytes` for each
-page in `scripts/data/page-weight.json`. Use the recorded baseline script
-total plus the greater of 10% or 15 KiB (15,360 bytes) for shared routes. For
-`/docs/change-review`, use the larger of the `/docs` and `/architecture`
-baselines plus 15 KiB, reviewed before adoption.
+The limits in `scripts/data/page-weight.json` come from the first hosted
+comparison, run 50936622694 on December 21, 2026. To set them again, use the baseline total from
+`script-weight.txt` plus the greater of 10% or 15 KiB (15,360 bytes) for shared
+routes. For `/docs/change-review`, use the larger of the `/docs` and
+`/architecture` baselines plus 15 KiB, reviewed before adoption.
 
 ## Reader journeys
 
-`tests/e2e/reader-journeys.spec.ts` runs each journey at 1440 px by keyboard
-and at 375 px by touch:
+`tests/e2e/reader-journeys.spec.ts` runs three journeys and one picture check
+(number 4) at 1440 px by keyboard and at 375 px by touch:
 
 1. Home to the worked example in one step, open one path and see the recorded
    result.

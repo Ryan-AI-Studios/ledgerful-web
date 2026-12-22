@@ -10,6 +10,10 @@
  * "no limit recorded yet". A missing listed page, a missing script file or a
  * measured size above a recorded limit makes the check exit nonzero.
  *
+ * `--measure <folder>` prints the same totals for another built checkout, such
+ * as the baseline of a comparison. It applies no limits and names the listed
+ * pages that build does not have.
+ *
  * The validation functions live in scripts/lib/page-weight.mjs and take data
  * directly so tests need no build output.
  */
@@ -55,11 +59,12 @@ async function collectBuiltPages(serverAppDir) {
   return pages;
 }
 
-export async function runPageWeightCheck(root = DEFAULT_ROOT) {
-  const dataPath = path.join(root, "scripts", "data", "page-weight.json");
+export async function runPageWeightCheck(root = DEFAULT_ROOT, { measureOnly = false } = {}) {
+  const dataRoot = measureOnly ? DEFAULT_ROOT : root;
+  const dataPath = path.join(dataRoot, "scripts", "data", "page-weight.json");
   const data = JSON.parse(await readFile(dataPath, "utf8"));
   const compression = data.compression ?? DEFAULT_COMPRESSION;
-  const limits = Array.isArray(data.pages)
+  let limits = Array.isArray(data.pages)
     ? data.pages.map((entry) => ({
         route: entry.route,
         limitBytes: entry.limitBytes ?? null,
@@ -84,6 +89,14 @@ export async function runPageWeightCheck(root = DEFAULT_ROOT) {
     };
   }
 
+  let absentPages = [];
+  if (measureOnly) {
+    absentPages = limits.filter(({ route }) => !pages.has(route)).map(({ route }) => route);
+    limits = limits
+      .filter(({ route }) => pages.has(route))
+      .map(({ route }) => ({ route, limitBytes: null }));
+  }
+
   const scriptFiles = new Map();
   const wantedUrls = new Set();
   for (const html of pages.values()) {
@@ -97,14 +110,30 @@ export async function runPageWeightCheck(root = DEFAULT_ROOT) {
     scriptFiles.set(url, await readFile(file));
   }
 
-  const result = evaluatePageWeights({ pages, limits, scriptFiles, compression });
-  return { ...result, compression };
+  const result = evaluatePageWeights({
+    pages,
+    limits,
+    scriptFiles,
+    compression,
+    requireLimits: !measureOnly,
+  });
+  if (measureOnly && result.results.length === 0) {
+    return { ...result, absentPages, compression, ok: false, errors: ["No listed page is in this build."] };
+  }
+  return { ...result, absentPages, compression };
 }
 
 async function main() {
   let outcome;
   try {
-    outcome = await runPageWeightCheck(DEFAULT_ROOT);
+    const args = process.argv.slice(2);
+    if (args.length > 0 && (args.length !== 2 || args[0] !== "--measure")) {
+      throw new Error("usage: check-page-weight.mjs [--measure <built folder>]");
+    }
+    outcome =
+      args.length === 0
+        ? await runPageWeightCheck(DEFAULT_ROOT)
+        : await runPageWeightCheck(path.resolve(args[1]), { measureOnly: true });
   } catch (error) {
     console.error(
       `check-page-weight: ${error instanceof Error ? error.message : String(error)}`,
@@ -115,6 +144,7 @@ async function main() {
   for (const result of outcome.results) {
     console.log(result.message);
   }
+  for (const route of outcome.absentPages ?? []) console.log(`${route}: not in this build.`);
   if (!outcome.ok) {
     console.error("\ncheck-page-weight: failed");
     const seen = new Set();

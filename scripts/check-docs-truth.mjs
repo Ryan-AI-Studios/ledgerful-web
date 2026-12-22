@@ -157,11 +157,22 @@ function hasAncestor(node, predicate) {
       "Assert 21 FAIL [home]: do not claim 'releases are checksum-verified' as a blanket statement",
     );
   }
+  const lines = collectElements(parseHtml(homepageHtml), (node) =>
+    getAttr(node, "class")?.split(/\s+/).includes("hero-launch-line"),
+  );
+  const [line] = lines;
+  const statements = collectElements(line, (node) => node.tagName === "strong");
+  const links = collectElements(
+    line,
+    (node) => node.tagName === "a" && getAttr(node, "href") === "/docs/releases",
+  );
   if (
-    !lower.includes("sha-256 checksums") ||
-    !lower.includes("cosign") ||
-    !lower.includes("sbom") ||
-    !homepageHtml.includes('href="/docs/releases"')
+    lines.length !== 1 ||
+    statements.length !== 1 ||
+    !/^v\d+\.\d+\.\d+ with SHA-256 checksums, SBOM, and cosign signing\.$/.test(
+      getText(statements[0]).replace(/\s+/g, " ").trim(),
+    ) ||
+    !links.some((link) => getText(link).trim() === "release notes and verification")
   ) {
     failures.push(
       "Assert 21 FAIL [home]: release line must state the published checksum, SBOM and cosign facts and link /docs/releases",
@@ -1035,8 +1046,45 @@ if (!pages["github-action"].includes("Ryan-AI-Studios/ledgerful-action@")) {
   if (!page.includes("1,000-byte")) {
     failures.push("Assert 25 FAIL [docs/search]: the 1,000-byte long-line limit is not disclosed");
   }
+  const pageText = getText(parseHtml(page)).replace(/\s+/g, " ").toLowerCase();
+  if (
+    !pageText.includes("older releases, v0.2.24 and earlier") ||
+    !pageText.includes("v0.2.25 fixes this")
+  ) {
+    failures.push(
+      'Assert 25 FAIL [docs/search]: the long-line limit must say "Older releases, v0.2.24 and earlier" and say v0.2.25 fixes it',
+    );
+  }
   if (!page.includes("ledgerful --version")) {
     failures.push("Assert 25 FAIL [docs/search]: version check command missing");
+  }
+  const staleLimit = "includes examples, limits, and the 1,000-byte line limit";
+  const indexPath = getText(parseHtml(pages["index"])).replace(/\s+/g, " ").toLowerCase();
+  if (!indexPath.includes("includes examples and version-specific limits")) {
+    failures.push(
+      "Assert 25 FAIL [docs]: the search index card must describe version-specific limits",
+    );
+  }
+  if (indexPath.includes(staleLimit)) {
+    failures.push(
+      "Assert 25 FAIL [docs]: the search index card still presents the 1,000-byte line limit as current",
+    );
+  }
+  const searchDescription = (
+    collectElements(
+      parseHtml(page),
+      (node) => node.tagName === "meta" && getAttr(node, "name") === "description",
+    ).map((node) => getAttr(node, "content") ?? "")[0] ?? ""
+  ).toLowerCase();
+  if (!searchDescription.includes("includes examples and version-specific limits")) {
+    failures.push(
+      "Assert 25 FAIL [docs/search]: metadata must describe version-specific limits",
+    );
+  }
+  if (searchDescription.includes(staleLimit)) {
+    failures.push(
+      "Assert 25 FAIL [docs/search]: metadata still presents the 1,000-byte line limit as current",
+    );
   }
 }
 
@@ -1197,6 +1245,36 @@ if (!pages["github-action"].includes("Ryan-AI-Studios/ledgerful-action@")) {
       if (!text.includes(phrase)) {
         failures.push(`Assert 28 FAIL [${route}]: public ledger copy is missing "${phrase}"`);
       }
+    }
+  }
+}
+
+// ── Assert 29: /docs/public-ledger qualifies default signing and the snapshot limits ──
+
+{
+  const text = getText(parseHtml(pages["public-ledger"])).replace(/\s+/g, " ").toLowerCase();
+  for (const phrase of [
+    "editorial snapshot",
+    "signed with ed25519 by default",
+    "if signing fails and signing is not required",
+    "recorded without a signature",
+    "signed version 1 entries",
+    "entry without a signature is not verified",
+    "cannot be fully checked from the public copy because some signed fields are removed",
+    "does not check the downloaded bundle",
+  ]) {
+    if (!text.includes(phrase)) {
+      failures.push(`Assert 29 FAIL [docs/public-ledger]: required statement "${phrase}" missing`);
+    }
+  }
+  for (const oldClaim of [
+    "every entry carries",
+    "every entry is signed",
+    "every ledger entry is ed25519-signed",
+    "each ledger entry is ed25519-signed",
+  ]) {
+    if (text.includes(oldClaim)) {
+      failures.push(`Assert 29 FAIL [docs/public-ledger]: unqualified signing claim "${oldClaim}" returned`);
     }
   }
 }

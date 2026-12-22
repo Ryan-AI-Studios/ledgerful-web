@@ -164,10 +164,14 @@ export default function TrustPage() {
       {/* ── Public ledger ─────────────────────────────────────── */}
       <section className="content-band trust-landing-band" id="public-ledger">
         <SectionHeading title="Public ledger">
-          Ledgerful publishes its own development change ledger as a redacted,
-          signed bundle you can inspect in the browser. The public copy has{" "}
-          {ledgerCounts.total} entries. The browser can fully check all{" "}
-          {ledgerCounts.version1} version 1 entries. The {ledgerCounts.version2}{" "}
+          Ledgerful publishes an editorial snapshot of its own development
+          change ledger as a redacted static bundle you can inspect in the
+          browser. Entries are signed with Ed25519 by default. If signing fails
+          and signing is not required, the entry is recorded without a
+          signature. The public copy has {ledgerCounts.total} entries:{" "}
+          {ledgerCounts.version1} version 1 entries and {ledgerCounts.version2}{" "}
+          version 2 entries. The browser can fully check signed version 1
+          entries over the published five fields. The {ledgerCounts.version2}{" "}
           version 2 entries cannot be fully checked from the public copy because
           some signed fields are removed.
         </SectionHeading>
@@ -184,11 +188,11 @@ export default function TrustPage() {
         </p>
         <div className="disclosure-notice disclosure-notice--follow">
           <p>
-            <strong>What this proves:</strong> for each version 1 entry, the
-            Ed25519 signature over the published five fields. For version 2
-            entries, only that a signature is present. The browser cannot fully
-            check version 2 entries from the public copy because some signed
-            fields are removed.
+            <strong>What this proves:</strong> for each signed version 1 entry,
+            the Ed25519 signature over the published five fields. An entry
+            without a signature is not verified. For version 2 entries, only
+            that a signature is present. The browser cannot fully check version 2
+            entries from the public copy because some signed fields are removed.
           </p>
           <p className="disclosure-notice-gap">
             <strong>What this does not show:</strong> that no entry is missing,

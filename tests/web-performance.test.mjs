@@ -8,11 +8,14 @@ import {
   cumulativeLayoutShift,
   evaluateRule,
   groupLayoutShifts,
+  longTaskWindowEndMs,
+  longTasksWithin,
   maximum,
   median,
   minimum,
   renderReport,
   summarize,
+  visitProblem,
 } from "../scripts/lib/web-performance.mjs";
 
 const profile = {
@@ -284,4 +287,28 @@ test("comparability checks browser, profiles and page list", () => {
 
   const missingSetup = { samples: [] };
   assert.equal(checkComparability(baseline, missingSetup).ok, false);
+});
+
+test("a visit whose metrics nobody observed is never counted as zero", () => {
+  const good = { unobserved: [], lcp: { startTime: 900 }, loadEventEnd: 1200 };
+  assert.equal(visitProblem(good), null);
+  assert.match(visitProblem({ ...good, unobserved: ["layout-shift"] }), /layout-shift/);
+  assert.match(visitProblem({ ...good, lcp: null }), /largest paint/);
+  for (const loadEventEnd of [null, 0]) assert.match(visitProblem({ ...good, loadEventEnd }), /load event/);
+});
+
+test("the absolute layout shift limit also applies to a page without a baseline", () => {
+  const rule = COMPARISON_RULES.layoutShift;
+  assert.equal(evaluateRule(rule, null, 0.5).status, VERDICTS.LOOK);
+  assert.equal(evaluateRule(rule, null, 0.1).status, VERDICTS.NO_COUNTERPART);
+  assert.equal(evaluateRule(rule, null, null).status, VERDICTS.NO_COUNTERPART);
+});
+
+test("long tasks after the stated window are not counted, however late the snapshot is", () => {
+  const tasks = [{ startTime: 900 }, { startTime: 4000 }, { startTime: 4001 }, { startTime: 9000 }];
+  const slowNetwork = longTaskWindowEndMs({ now: 16000, loadEventEnd: 1000 }, 3000);
+  assert.equal(slowNetwork, 4000);
+  assert.deepEqual(longTasksWithin(tasks, slowNetwork).map((task) => task.startTime), [900, 4000]);
+  assert.equal(longTaskWindowEndMs({ now: 3500, loadEventEnd: 1000 }, 3000), 3500);
+  assert.equal(longTaskWindowEndMs({ now: 3500, loadEventEnd: null }, 3000), 3500);
 });

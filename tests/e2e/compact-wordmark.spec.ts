@@ -88,8 +88,18 @@ for (const theme of themes) {
 // 3. The footer keeps the full 960 banner on phones.
 for (const theme of themes) {
   test(`0672b phone footer keeps the 960 ${theme} wordmark at 375px`, async ({ page }) => {
+    const fullSize: string[] = [];
+    page.on("request", (request) => {
+      const { pathname } = new URL(request.url());
+      if (/^\/brand\/banner-(dark|light)-960\.webp$/.test(pathname)) fullSize.push(pathname);
+    });
     await openHome(page, 375, theme);
+    await page.waitForLoadState("load");
+    expect(fullSize, "a phone must not download the full-size mark before the footer is near").toEqual(
+      [],
+    );
 
+    await page.locator(".footer-brand").scrollIntoViewIfNeeded();
     await expect
       .poll(async () => visible(await wordmarks(page, ".footer-brand")).map((mark) => mark.naturalWidth))
       .toContain(960);
@@ -100,6 +110,9 @@ for (const theme of themes) {
     expect(new URL(shown[0].currentSrc).pathname, JSON.stringify(marks)).toBe(
       `/brand/banner-${theme}-960.webp`,
     );
+    expect(fullSize, "only the shown theme's footer mark may download").toEqual([
+      `/brand/banner-${theme}-960.webp`,
+    ]);
   });
 }
 

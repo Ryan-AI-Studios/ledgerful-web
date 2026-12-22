@@ -174,6 +174,21 @@ test("the build output reader finds built pages and static chunks without a real
     const homeBytes = gzipSync(Buffer.from(pageScript), { level: 9 }).length;
     assert.equal(docs.totalBytes, sharedBytes);
     assert.equal(home.totalBytes, sharedBytes + homeBytes);
+
+    // Another checkout is measured with this repository's page list and no limits.
+    await rm(path.join(root, "scripts"), { recursive: true });
+    const measured = await runPageWeightCheck(root, { measureOnly: true });
+    assert.equal(measured.ok, true);
+    assert.deepEqual(
+      measured.results.map(({ route, status, totalBytes }) => [route, status, totalBytes]),
+      [
+        ["/", "no limit recorded yet", sharedBytes + homeBytes],
+        ["/docs", "no limit recorded yet", sharedBytes],
+      ],
+    );
+    assert.deepEqual(measured.absentPages, ["/install", "/architecture", "/docs/change-review"]);
+    await rm(path.join(root, ".next", "static", "chunks", "home.js"));
+    assert.equal((await runPageWeightCheck(root, { measureOnly: true })).ok, false);
   } finally {
     await rm(root, { recursive: true, force: true });
   }

@@ -243,6 +243,18 @@ jobs:
           ENABLE_SOC2_MAPPING: "false"
         run: npm run build
 
+      - name: Record initial script weight for both builds
+        working-directory: candidate
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/web-performance-results"
+          {
+            echo "baseline $MEASURE_BASELINE"
+            node scripts/check-page-weight.mjs --measure ../baseline
+            echo "candidate $MEASURE_CANDIDATE"
+            node scripts/check-page-weight.mjs --measure .
+          } | tee "$RUNNER_TEMP/web-performance-results/script-weight.txt"
+
       - name: Install candidate Playwright Chromium
         working-directory: candidate
         run: npx playwright install --with-deps chromium

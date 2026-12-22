@@ -41,6 +41,11 @@ The job reports:
 - `raw-samples.json` with every visit, `report.md`, and one viewport screenshot
   per candidate page and profile under `screenshots/`.
 
+- `script-weight.txt` with the initial script weight of every listed page in
+  both builds, measured the same way as the pull request budget below. Use
+  these baseline numbers for the limits. Transferred bytes in `report.md` are a
+  different measure.
+
 The job exits nonzero if a page does not load or cannot be measured. Every
 sample is kept. A cancelled or refused request is listed with the visit and
 counted in the report, but does not void its timings.
@@ -71,10 +76,10 @@ limit is `null` it prints **no limit recorded yet** and does not fail on size.
 It always fails if a listed page or script file is missing.
 
 After the first hosted comparison, the coordinator fills `limitBytes` for each
-page in `scripts/data/page-weight.json`. Use the recorded baseline script
-total plus the greater of 10% or 15 KiB (15,360 bytes) for shared routes. For
-`/docs/change-review`, use the larger of the `/docs` and `/architecture`
-baselines plus 15 KiB, reviewed before adoption.
+page in `scripts/data/page-weight.json`. Use the baseline total from
+`script-weight.txt` plus the greater of 10% or 15 KiB (15,360 bytes) for shared
+routes. For `/docs/change-review`, use the larger of the `/docs` and
+`/architecture` baselines plus 15 KiB, reviewed before adoption.
 
 ## Reader journeys
 

@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { spawnSync } from "node:child_process";
 import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -527,6 +528,79 @@ test("loadCapturedEvidence preserves dollar replacement patterns from imported J
     const loaded = await loadCapturedEvidence(dir);
     assert.equal(loaded.value, tricky.value);
     assert.equal(loaded.matchedIsUntouched, "const tricky = ");
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("the next release passes both gates with a compatibility review and no relabelling", async () => {
+  const dir = await copyGateRepo();
+  const edit = async (file, change) => {
+    const target = path.join(dir, ...file.split("/"));
+    const before = await readFile(target, "utf8");
+    const after = change(before);
+    assert.notEqual(after, before, `${file} must change`);
+    await writeFile(target, after);
+    return () => writeFile(target, before);
+  };
+  const output = ({ hygiene, proofAssets }) => ({
+    hygiene: `${hygiene.status}\n${hygiene.stdout}${hygiene.stderr}`,
+    proof: `${proofAssets.status}\n${proofAssets.stdout}${proofAssets.stderr}`,
+  });
+  try {
+    const facts = await readFile(path.join(dir, "src/lib/content/launch-facts.ts"), "utf8");
+    const current = facts.match(/localSourceVersion:\s*"([^"]+)"/)[1];
+    const next = current.replace(/\d+$/, (patch) => String(Number(patch) + 1));
+    await edit("src/lib/content/launch-facts.ts", (text) => text.replaceAll(current, next));
+    await edit("src/lib/content/changelog.ts", (text) =>
+      text.replace(
+        "const rawEntries: Omit<ChangelogEntry, \"slug\">[] = [\n",
+        (start) =>
+          `${start}  {\n    date: "2099-01-01",\n    area: "Public web",\n    title: "Launch facts refreshed for v${next}",\n    state: "completed",\n    details: "Rehearsal",\n  },\n`,
+      ),
+    );
+
+    const unreviewed = output(runCaptureGates(dir));
+    assert.match(unreviewed.hygiene, /^0\n/, unreviewed.hygiene);
+    assert.match(unreviewed.proof, /^1\n/);
+    assert.match(unreviewed.proof, /requires recapture or a compatibility review/);
+
+    const receipt = await readFile(path.join(dir, "public/evidence/invoice-capture.json"));
+    const captured = JSON.parse(receipt).release.tag;
+    await edit("scripts/data/web-exhibits.json", (text) => {
+      const inventory = JSON.parse(text);
+      inventory.groups.find((group) => group.id === "invoice").compatibilityReview = {
+        decision: "compatible",
+        release: `v${next}`,
+        originalEvidenceDigest: createHash("sha256").update(receipt).digest("hex"),
+        scope: "rehearsal",
+        reviewer: "test",
+        rationale: "rehearsal",
+      };
+      // The recorded package and catalog facts move with launch-facts.
+      inventory.groups = inventory.groups.map((group) =>
+        group.id === "distribution-facts"
+          ? JSON.parse(JSON.stringify(group).replaceAll(current, next))
+          : group,
+      );
+      return `${JSON.stringify(inventory, null, 2)}\n`;
+    });
+    const reviewed = output(runCaptureGates(dir));
+    assert.match(reviewed.hygiene, /^0\n/, reviewed.hygiene);
+    assert.match(reviewed.proof, /^0\n/, reviewed.proof);
+
+    // Relabelling a card without a new capture still fails.
+    let undo = await edit("src/app/trust/page.tsx", (text) => text.replace(captured, `v${next}`));
+    assert.match(output(runCaptureGates(dir)).proof, /^1\n/);
+    await undo();
+    // An old release anywhere else in the same files still fails.
+    for (const file of ["src/app/trust/page.tsx", "src/lib/content/search.ts", "src/lib/content/coding-agents.ts"]) {
+      undo = await edit(file, (text) => `${text}\nexport const claim = "Install ${captured} today";\n`);
+      const { hygiene } = output(runCaptureGates(dir));
+      assert.match(hygiene, /^1\n/, file);
+      assert.ok(hygiene.includes(path.join(...file.split("/"))), hygiene);
+      await undo();
+    }
   } finally {
     await rm(dir, { recursive: true, force: true });
   }

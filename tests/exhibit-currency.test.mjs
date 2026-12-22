@@ -372,6 +372,11 @@ test("an empty capture list or a prerelease label fails", async () => {
         `invoice: displayed ${label} differs from captured v0.2.25.`,
       ]);
     }
+    // Another tool's version in a description fails too, as the refresh guide says.
+    await writeFile(page, pageSource.replace("Ledgerful v0.2.25 ", "Ledgerful v0.2.25 on Node 22.4.0 "));
+    assert.deepEqual(await verifyInvoiceDisplayedVersions(dir, { capturedTag: "v0.2.25" }), [
+      "invoice: displayed 22.4.0 differs from captured v0.2.25.",
+    ]);
     await writeFile(page, pageSource.replace("Ledgerful v0.2.25 ", "Ledgerful v0.2.25. "));
     assert.deepEqual(await verifyInvoiceDisplayedVersions(dir, { capturedTag: "v0.2.25" }), []);
   });
@@ -384,6 +389,10 @@ test("blank pins, blank dates and paths outside the checkout fail", async () => 
     change(inventory.groups.find((group) => group.id === id));
     return (await verifyExhibitCurrency(root, { inventory, launchModule, ...options })).join("\n");
   };
+  assert.match(
+    await errorsAfter("generated-illustration", (group) => { group.originalVersion = "v0.2.20"; }),
+    /generated-illustration has no captured release/,
+  );
   // Relabelling the search guide needs new fixtures, not two edited labels.
   assert.match(
     await errorsAfter("search-guide", (group) => { group.originalVersion = "v0.2.26"; }),

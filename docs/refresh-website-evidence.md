@@ -98,7 +98,12 @@ against the retained SHA-256 table in
 the existing line-selection tests in `tests/search-guide-captures.test.mjs`.
 When recapturing the search guide, replace the fixture files, update
 `searchCaptures` and its captions in `src/lib/content/search.ts`, and replace
-the retained digest table together.
+the retained digest table and `SEARCH_GUIDE_CAPTURE_VERSION` together. Never
+change the version on its own.
+
+`scripts/check-capture-hygiene.mjs` rejects any release older than the current
+one, except the captured version in the labels listed in its `CAPTURE_LABELS`.
+A new page that names a captured version needs an entry there.
 
 ## Refresh workflow
 
@@ -108,6 +113,8 @@ the retained digest table together.
    Keep historical labels and dates separate from current-release claims.
 3. Update the inventory's `originalVersion` (or structured version fields),
    source paths and evidence references.
+   When `launch-facts.ts` moves to a new release, update the
+   `distribution-facts` group in the same change.
 4. For a newer release without recapture, add a human-reviewed
    `compatibilityReview` with the exact release, receipt digest, scope,
    reviewer and rationale.
@@ -125,8 +132,8 @@ the visitor was blocked, a 404 means the link is broken.
 
 A reviewer must inspect the actual pixels and cropped social cards, confirm
 that excerpts convey the same meaning as their sources, and approve any
-compatibility decision. Records should include the reviewed artifact digest,
-pages inspected, decision and any limitations. Public readback remains a
+compatibility decision. A record's `scope` should name the pages inspected and
+its `rationale` any limitations. Public readback remains a
 separate, authorized step.
 
 These offline checks do not add a screenshot generator, rewrite evidence

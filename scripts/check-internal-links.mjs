@@ -154,7 +154,7 @@ async function main() {
     await writeInternalLinksReport(options.reportPath, {
       schemaVersion: 1,
       ok: false,
-      baseUrl: options.baseUrl,
+      baseUrl: null,
       summary: { pages: 0, references: 0, failures: 1, exceptions: 0, requests: 0, redirects: 0 },
       pages: [],
       failures: [message],

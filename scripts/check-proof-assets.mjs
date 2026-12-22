@@ -46,7 +46,13 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const root = process.argv[2] ? path.resolve(process.argv[2]) : path.join(__dirname, "..");
+const withoutTestFixtures = process.argv.includes("--without-test-fixtures");
+const rootArgument = process.argv.slice(2).find((arg) => arg !== "--without-test-fixtures");
+const root = rootArgument ? path.resolve(rootArgument) : path.join(__dirname, "..");
+if (withoutTestFixtures && existsSync(path.join(root, "tests"))) {
+  console.error("--without-test-fixtures is only for a tree without tests/.");
+  process.exit(1);
+}
 
 const hardErrors = [];
 const notes = [];
@@ -602,8 +608,7 @@ failIf(ogErrors, "OG social cards verified against hotspot crop, captured values
 console.log("\n== 7b. Exhibit inventory and release currency ==");
 
 const launchFactsModule = await loadLaunchFacts(root);
-// Only a copy of the tree without tests/ may ask for this.
-const hasTestFixtures = !process.argv.includes("--without-test-fixtures");
+const hasTestFixtures = !withoutTestFixtures;
 if (!hasTestFixtures) console.log("  [SKIP] --without-test-fixtures: retained fixture digests were not checked");
 const exhibitCurrencyErrors = await verifyExhibitCurrency(root, {
   launchModule: launchFactsModule,

@@ -66,7 +66,7 @@ function resolvesInsideRoot(root, relativePath) {
 
 function isSkippableTestPath(relativePath, requireTestFixtures) {
   if (requireTestFixtures) return false;
-  const normalized = String(relativePath).replaceAll("\\", "/");
+  const normalized = path.posix.normalize(String(relativePath).replaceAll("\\", "/"));
   return normalized === "tests" || normalized.startsWith("tests/");
 }
 
@@ -241,6 +241,10 @@ export async function validateExhibitInventory(root, inventory, options = {}) {
     }
     if (!Object.prototype.hasOwnProperty.call(group, "originalVersion")) {
       errors.push(`inventory: ${group.id} must identify its original version or null.`);
+    } else if (group.id === "generated-illustration") {
+      if (group.originalVersion !== null) {
+        errors.push("inventory: generated-illustration has no captured release; originalVersion must be null.");
+      }
     } else if (group.originalVersion !== null) {
       const validVersion =
         nonEmptyString(group.originalVersion) ||
@@ -248,7 +252,7 @@ export async function validateExhibitInventory(root, inventory, options = {}) {
       if (!validVersion) {
         errors.push(`inventory: ${group.id} originalVersion must be a non-empty string, object or null.`);
       }
-    } else if (group.id !== "generated-illustration") {
+    } else {
       errors.push(`inventory: ${group.id} must record its known original version.`);
     }
 
@@ -310,7 +314,7 @@ function requireCaptures(captures, name) {
 
 function displayedVersionErrors(groupId, label, text, capturedTag, required) {
   const expected = capturedTag.replace(/^v/, "");
-  // Take the whole word, so 0.2.25+build.1 or 0.2.25.1 is not read as 0.2.25.
+  // Take the whole word, so a build suffix or a fourth part is not cut off.
   const tokens = [...String(text).matchAll(/\bv?\d+\.\d+\.\d+[\w.+-]*/g)]
     .map((match) => match[0].replace(/[.-]+$/, ""))
     .map((displayed) => ({ displayed, version: displayed.replace(/^v/, "") }));

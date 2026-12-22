@@ -15,7 +15,7 @@
     "build:links": "cross-env NEXT_PUBLIC_SITE_URL=http://127.0.0.1:4180 npm run build",
     "check:links": "npm run build:links && npm run check:links:run",
     "check:links:run": "cross-env NEXT_PUBLIC_SITE_URL=http://127.0.0.1:4180 start-server-and-test start:links http://127.0.0.1:4180 \"node scripts/run-link-checks.mjs\"",
-    "check:links:external": "npm run build:links && start-server-and-test start:links http://127.0.0.1:4180 \"linkinator http://127.0.0.1:4180 --recurse --skip ^mailto: --skip github.com/Ryan-AI-Studios/Ledgerful\"",
+    "check:links:external": "npm run build:links && cross-env NEXT_PUBLIC_SITE_URL=http://127.0.0.1:4180 start-server-and-test start:links http://127.0.0.1:4180 \"linkinator http://127.0.0.1:4180 --recurse --skip ^mailto: --skip github.com/Ryan-AI-Studios/Ledgerful\"",
     "check:internal-links": "cross-env NEXT_PUBLIC_SITE_URL=http://127.0.0.1:4180 node scripts/check-internal-links.mjs",
     "check:trust": "npm run build && node scripts/check-trust-truth.mjs",
     "check:docs": "npm run build && node scripts/check-docs-truth.mjs",

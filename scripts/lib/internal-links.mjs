@@ -54,13 +54,14 @@ export function assertLoopbackBaseUrl(baseUrl) {
   try {
     url = new URL(baseUrl);
   } catch {
-    throw new Error(`Invalid candidate base URL: ${baseUrl}`);
+    throw new Error("Invalid candidate base URL");
+  }
+  // These messages reach the uploaded report, so they never repeat credentials.
+  if (url.username || url.password) {
+    throw new Error("Candidate base URL must not contain credentials");
   }
   if (!["http:", "https:"].includes(url.protocol) || !LOOPBACK_HOSTS.has(url.hostname)) {
-    throw new Error(`Candidate base URL must be loopback: ${baseUrl}`);
-  }
-  if (url.username || url.password) {
-    throw new Error(`Candidate base URL must not contain credentials: ${baseUrl}`);
+    throw new Error(`Candidate base URL must be loopback: ${url.origin}`);
   }
   return url;
 }
@@ -381,6 +382,22 @@ export async function runInternalLinkAudit(options = {}) {
     );
   };
 
+  // "/pricing/" and "/%70ricing" are the old address "/pricing" too.
+  const aliasFor = (pathname) => {
+    let decoded = pathname;
+    try {
+      decoded = decodeURIComponent(pathname);
+    } catch {
+      // Not decodable: compare the text as it is.
+    }
+    return aliases.find(
+      ({ from, to }) =>
+        decoded === from ||
+        (normalizeRoute(from) !== normalizeRoute(to) &&
+          normalizeRoute(decoded) === normalizeRoute(from)),
+    );
+  };
+
   const records = [];
   const failures = [];
   const recordKeys = new Set();
@@ -616,7 +633,7 @@ export async function runInternalLinkAudit(options = {}) {
       return;
     }
 
-    const alias = aliases.find((entry) => entry.from === resolution.pathname);
+    const alias = aliasFor(resolution.pathname);
     if (alias) {
       const failure = `Source ${sourcePage} links to the old address ${alias.from}; link to ${alias.to}.`;
       addFailure(failure);
@@ -807,6 +824,8 @@ export async function runInternalLinkAudit(options = {}) {
       let failure = null;
       if (disabledResult.error) {
         failure = `Disabled route ${disabledRoute} request failed (${disabledResult.error}).`;
+      } else if (disabledResult.chain.length > 0) {
+        failure = `Disabled route ${disabledRoute} redirects to ${disabledResult.chain.at(-1).destination}, expected a direct 404.`;
       } else if (disabledResult.status !== 404) {
         failure = `Disabled route ${disabledRoute} returned HTTP ${disabledResult.status}, expected 404.`;
       }

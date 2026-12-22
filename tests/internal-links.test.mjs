@@ -522,6 +522,13 @@ test("old addresses and non-canonical redirects fail; own protocol-relative link
   assert.deepEqual((await auditPage('<a href="/pricing">Pricing</a>')).failures, [
     "Source / links to the old address /pricing; link to /editions.",
   ]);
+  for (const spelling of ["/pricing/", "/%70ricing", "/pricing?plan=team", "/pricing#top"]) {
+    assert.match(
+      (await auditPage(`<a href="${spelling}">Pricing</a>`)).failures.join(),
+      /links to the old address \/pricing/,
+      spelling,
+    );
+  }
   for (const origin of ["http://www.ledgerful.dev", "https://ledgerful.dev"]) {
     const report = await auditPage('<a href="/moved">Moved</a>', { "/moved": redirectTo(`${origin}/product`) });
     assert.match(report.failures.join(), /external redirect to .* was disabled/, origin);
@@ -658,6 +665,9 @@ test("audit requests and pages are bounded", async () => {
 
 test("the candidate base URL must be loopback", () => {
   assert.throws(() => assertLoopbackBaseUrl("https://example.com"), /loopback/);
+  for (const secret of ["http://user:hunter2@127.0.0.1:4180", "http://user:hunter2@example.com", "http://user:hunter2@bad host"]) {
+    assert.throws(() => assertLoopbackBaseUrl(secret), (error) => !error.message.includes("hunter2"));
+  }
   assert.throws(() => assertLoopbackBaseUrl("http://192.168.1.10:4180"), /loopback/);
   assert.equal(assertLoopbackBaseUrl("http://127.0.0.1:4180").origin, "http://127.0.0.1:4180");
 });

@@ -102,8 +102,9 @@ the retained digest table and `SEARCH_GUIDE_CAPTURE_VERSION` together. Never
 change the version on its own.
 
 `scripts/check-capture-hygiene.mjs` rejects any release older than the current
-one, except the captured version in the labels listed in its `CAPTURE_LABELS`.
-A new page that names a captured version needs an entry there.
+one, except in the exact labels that `readCapturedLabels` in
+`scripts/lib/exhibit-currency.mjs` returns. A new page that names a captured
+version needs an entry there and a check of that version in the same module.
 
 ## Refresh workflow
 

@@ -26,7 +26,7 @@
 // comes from how you capture, not from editing.
 
 import { readFile, readdir } from "node:fs/promises";
-import { basename, join } from "node:path";
+import { basename, join, relative } from "node:path";
 import {
   PRODUCT_DERIVATIVE_DIGESTS,
   RAW_FILE_DIGESTS,
@@ -43,6 +43,7 @@ import {
   verifyScanImpactSelection,
   verifyVerbatimExcerpt,
 } from "./lib/capture-evidence.mjs";
+import { readCapturedLabels } from "./lib/exhibit-currency.mjs";
 import { buildCaptureLines } from "./generate-capture-lines.mjs";
 
 const root = process.cwd();
@@ -85,70 +86,8 @@ const HISTORICAL_ALLOW =
 const DATED_CAPTURE_PATH =
   /(?:captured-evidence\.ts|golden-path\.ts|[\\/]public[\\/]evidence[\\/])/i;
 
-/**
- * Labels that name the release an exhibit was captured with. They must keep
- * that release when launch-facts moves on: scripts/lib/exhibit-currency.mjs
- * fails if they change without a new capture. Only the version recorded for
- * the exhibit in web-exhibits.json is accepted, and only in these places; the
- * rest of each file is scanned as usual.
- */
-const cardDescription = /\balt:\s*"[^"]*"/g;
-const CAPTURE_LABELS = [
-  { file: "src/lib/content/navigation.ts", group: "invoice", places: [cardDescription] },
-  { file: "src/app/editions/page.tsx", group: "invoice", places: [cardDescription] },
-  { file: "src/app/install/page.tsx", group: "invoice", places: [cardDescription] },
-  { file: "src/app/trust/page.tsx", group: "invoice", places: [cardDescription] },
-  {
-    file: "scripts/check-proof-assets.mjs",
-    group: "invoice",
-    places: [/receipt\.release\?\.tag !== "[^"]*"/g],
-  },
-  {
-    file: "src/lib/content/search.ts",
-    group: "search-guide",
-    places: [
-      /\b(?:caption|version):\s*"[^"]*"/g,
-      /\bcaptures-v\d+\.\d+\.\d+/g,
-      /\bv\d+\.\d+\.\d+ fixes this\b/g,
-    ],
-  },
-  {
-    file: "scripts/lib/exhibit-currency.mjs",
-    group: "search-guide",
-    places: [/SEARCH_GUIDE_CAPTURE_VERSION = "[^"]*"/g, /\bcaptures-v\d+\.\d+\.\d+/g],
-  },
-  {
-    file: "src/lib/content/coding-agents.ts",
-    group: "coding-agents",
-    places: [/^ledgerful \d+\.\d+\.\d+ \([0-9a-f]+\)$/gm],
-  },
-];
-
-/** Release recorded for each exhibit, without a leading "v". */
-const capturedVersions = new Map();
-try {
-  const inventory = JSON.parse(
-    await readFile(join(root, "scripts", "data", "web-exhibits.json"), "utf8"),
-  );
-  for (const group of inventory.groups) {
-    const version = group.originalVersion?.engineVersion ?? group.originalVersion;
-    if (typeof version === "string") capturedVersions.set(group.id, version.replace(/^v/, ""));
-  }
-} catch (error) {
-  // The isolated launch-truth fixture has no inventory; then nothing is exempt.
-  if (error?.code !== "ENOENT") throw error;
-}
-
-function withoutCaptureLabels(filePath, text) {
-  const label = CAPTURE_LABELS.find((entry) => filePath === join(root, ...entry.file.split("/")));
-  const captured = label && capturedVersions.get(label.group);
-  if (!captured) return text;
-  const token = new RegExp(`\\bv?${captured.replaceAll(".", "\\.")}(?![\\w.+-]*\\w)`, "g");
-  return label.places.reduce(
-    (result, place) => result.replace(place, (match) => match.replace(token, "")),
-    text,
-  );
-}
+/** True of a past release for good: a fix it brought, or the folder of a capture. */
+const RELEASE_HISTORY = /\bv\d+\.\d+\.\d+ fixes this\b|\bevidence\/captures-v\d+\.\d+\.\d+/g;
 
 const FORBIDDEN_PATTERNS = [
   { pattern: /C:\\Users\\RyanB/gi, label: "personal Windows path (C:\\Users\\RyanB)" },
@@ -213,6 +152,24 @@ const SCAN_EXTENSIONS = new Set([".ts", ".tsx", ".js", ".mjs", ".txt", ".md", ".
 let scanned = 0;
 const violations = [];
 
+// Labels that name the release an exhibit was captured with keep that release
+// when launch-facts moves on. exhibit-currency reads and checks exactly these
+// strings, so each is skipped once here and the rest of the file is scanned.
+let capturedLabels = new Map();
+try {
+  capturedLabels = await readCapturedLabels(root);
+} catch (error) {
+  violations.push(`captured labels could not be read (${error.message})`);
+}
+
+function withoutCapturedLabels(filePath, text) {
+  const file = relative(root, filePath).replaceAll("\\", "/");
+  return (capturedLabels.get(file) ?? []).reduce(
+    (result, label) => result.replace(label, () => " "),
+    text,
+  );
+}
+
 /**
  * @param {string} filePath
  * @param {string} content
@@ -225,7 +182,7 @@ function findStaleVersionHits(filePath, content) {
   // Only the newest entry speaks in the present tense, so only it must agree
   // with launch-facts. Scanning the whole array forced a per-release special
   // case for every retired entry.
-  let historicalText = withoutCaptureLabels(filePath, content);
+  let historicalText = withoutCapturedLabels(filePath, content).replace(RELEASE_HISTORY, " ");
   if (filePath === join(root, "src", "lib", "content", "launch-facts.ts")) {
     // The indexed catalog version can lag the current engine release. Exempt
     // only its quoted numeric version field; scan every other claim normally.

@@ -594,13 +594,40 @@ test("the next release passes both gates with a compatibility review and no rela
     assert.match(output(runCaptureGates(dir)).proof, /^1\n/);
     await undo();
     // An old release anywhere else in the same files still fails.
-    for (const file of ["src/app/trust/page.tsx", "src/lib/content/search.ts", "src/lib/content/coding-agents.ts"]) {
-      undo = await edit(file, (text) => `${text}\nexport const claim = "Install ${captured} today";\n`);
+    // That includes a picture or caption that the currency check does not read.
+    for (const [file, claim] of [
+      ["src/app/trust/page.tsx", `"Install ${captured} today"`],
+      ["src/app/install/page.tsx", `{ alt: "Ledgerful ${captured} dashboard" }`],
+      ["src/lib/content/navigation.ts", `{ alt: "Ledgerful ${captured} dashboard" }`],
+      ["src/lib/content/search.ts", `{ caption: "Output from ledgerful ${captured}.", version: "${captured}" }`],
+      ["src/lib/content/coding-agents.ts", `"ledgerful ${captured.slice(1)} (0123abc)"`],
+    ]) {
+      undo = await edit(file, (text) => `${text}\nexport const claim = ${claim};\n`);
       const { hygiene } = output(runCaptureGates(dir));
       assert.match(hygiene, /^1\n/, file);
       assert.ok(hygiene.includes(path.join(...file.split("/"))), hygiene);
       await undo();
     }
+
+    // Recapturing the search guide later: the sentence that names the release
+    // with the long-line fix stays true and stays allowed.
+    await edit("src/lib/content/search.ts", (text) => {
+      const recaptured = text
+        .replaceAll(`version: "${captured}"`, `version: "v${next}"`)
+        .replaceAll(`ledgerful ${captured} on`, `ledgerful v${next} on`);
+      assert.ok(recaptured.includes(" fixes this."), "expected the long-line sentence");
+      return recaptured;
+    });
+    await edit("scripts/lib/exhibit-currency.mjs", (text) =>
+      text.replace(/SEARCH_GUIDE_CAPTURE_VERSION = "[^"]*"/, `SEARCH_GUIDE_CAPTURE_VERSION = "v${next}"`),
+    );
+    await edit("scripts/data/web-exhibits.json", (text) => {
+      const inventory = JSON.parse(text);
+      inventory.groups.find((group) => group.id === "search-guide").originalVersion = `v${next}`;
+      return JSON.stringify(inventory, null, 2);
+    });
+    const recaptured = output(runCaptureGates(dir)).hygiene;
+    assert.match(recaptured, /^0\n/, recaptured);
   } finally {
     await rm(dir, { recursive: true, force: true });
   }

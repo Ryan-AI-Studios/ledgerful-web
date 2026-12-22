@@ -326,6 +326,49 @@ function displayedVersionErrors(groupId, label, text, capturedTag, required) {
     .map((token) => `${groupId}: displayed ${token.displayed} differs from captured ${capturedTag}.`);
 }
 
+const CARD_PAGES = [
+  ["src/app/editions/page.tsx", "editions social-card description", true],
+  ["src/app/install/page.tsx", "install social-card description", true],
+  ["src/app/trust/page.tsx", "trust social-card description", true],
+  ["src/app/architecture/page.tsx", "architecture social-card description", false],
+];
+
+/**
+ * The exact source text of every label below that must keep its captured
+ * release, by file. scripts/check-capture-hygiene.mjs skips these and nothing
+ * else, so list a label here only if this module also checks its version.
+ */
+export async function readCapturedLabels(root) {
+  const labels = new Map();
+  // The isolated launch-truth fixture has no inventory and no exhibits.
+  if (!existsSync(path.join(root, INVENTORY_PATH))) return labels;
+
+  const navigation = await loadContentModule(root, "src/lib/content/navigation.ts");
+  labels.set("src/lib/content/navigation.ts", [JSON.stringify(navigation.homeOgImage?.alt ?? "")]);
+  for (const [file] of CARD_PAGES) {
+    const alt = extractOpenGraphImageAlt(await readFile(path.join(root, file), "utf8"));
+    if (alt) labels.set(file, [`"${alt}"`]);
+  }
+  const search = await loadContentModule(root, "src/lib/content/search.ts");
+  labels.set(
+    "src/lib/content/search.ts",
+    (search.searchCaptures ?? []).flatMap(({ caption, version }) => [
+      JSON.stringify(caption),
+      `version: ${JSON.stringify(version)}`,
+    ]),
+  );
+  const agents = await loadContentModule(root, "src/lib/content/coding-agents.ts");
+  labels.set("src/lib/content/coding-agents.ts", [
+    `ledgerful ${agents.codingAgentsEngineVersion} (${agents.codingAgentsEngineBuild})`,
+  ]);
+  const receipt = await readJson(root, "public/evidence/invoice-capture.json");
+  labels.set("scripts/check-proof-assets.mjs", [`receipt.release?.tag !== "${receipt.release?.tag}"`]);
+  labels.set("scripts/lib/exhibit-currency.mjs", [
+    `SEARCH_GUIDE_CAPTURE_VERSION = "${groupById(await loadInventory(root), "search-guide")?.originalVersion}"`,
+  ]);
+  return labels;
+}
+
 export async function verifyInvoiceDisplayedVersions(root, options = {}) {
   const errors = [];
   let capturedTag = options.capturedTag;
@@ -352,13 +395,7 @@ export async function verifyInvoiceDisplayedVersions(root, options = {}) {
     errors.push(`invoice: could not read home social-card description (${error.message}).`);
   }
 
-  const pageSites = [
-    ["src/app/editions/page.tsx", "editions social-card description", true],
-    ["src/app/install/page.tsx", "install social-card description", true],
-    ["src/app/trust/page.tsx", "trust social-card description", true],
-    ["src/app/architecture/page.tsx", "architecture social-card description", false],
-  ];
-  for (const [relativePath, label, required] of pageSites) {
+  for (const [relativePath, label, required] of CARD_PAGES) {
     try {
       const source = await readFile(path.join(root, relativePath), "utf8");
       const alt = extractOpenGraphImageAlt(source);

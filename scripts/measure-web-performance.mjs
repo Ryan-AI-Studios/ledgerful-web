@@ -28,6 +28,7 @@ import {
   renderReport,
   longTaskWindowEndMs,
   longTasksWithin,
+  visitProblem,
 } from "./lib/web-performance.mjs";
 
 export const PAGES = ["/", "/docs", "/install", "/architecture", "/docs/change-review"];
@@ -110,6 +111,12 @@ function attachNetworkCapture(client) {
     const url = event.request?.url;
     if (!url || url.startsWith("data:") || url.startsWith("blob:")) return;
     if (firstWallTime === null) firstWallTime = event.wallTime;
+    // A redirect reuses the request id, so close the first request here.
+    const redirected = event.redirectResponse ? byId.get(event.requestId) : undefined;
+    if (redirected) {
+      redirected.status = event.redirectResponse.status ?? null;
+      redirected.encodedBytes = event.redirectResponse.encodedDataLength || 0;
+    }
     const entry = {
       requestId: event.requestId,
       url,
@@ -163,6 +170,7 @@ function installPerformanceCollectors() {
     lcpEntries: [],
     layoutShifts: [],
     longTasks: [],
+    unobserved: [],
   };
 
   function serializeElement(element) {
@@ -179,6 +187,11 @@ function installPerformanceCollectors() {
   }
 
   function observe(type, callback) {
+    // An unsupported type does not throw, it is ignored.
+    if (!PerformanceObserver.supportedEntryTypes?.includes(type)) {
+      state.unobserved.push(type);
+      return null;
+    }
     try {
       const observer = new PerformanceObserver((list) => {
         for (const entry of list.getEntries()) callback(entry);
@@ -186,6 +199,7 @@ function installPerformanceCollectors() {
       observer.observe({ type, buffered: true });
       return observer;
     } catch {
+      state.unobserved.push(type);
       return null;
     }
   }
@@ -230,6 +244,7 @@ function installPerformanceCollectors() {
       lcpCandidates: state.lcpEntries.slice(),
       layoutShifts: state.layoutShifts.slice(),
       longTasks: state.longTasks.slice(),
+      unobserved: state.unobserved.slice(),
       resources,
       scrollY: window.scrollY,
       scrollHeight: document.documentElement.scrollHeight,
@@ -476,11 +491,11 @@ async function measureVisit({
 
     const failedRequests = [
       ...allRequests
-        .filter((request) => request.error)
+        .filter((request) => request.error || request.status === null)
         .map((request) => ({
           url: request.url,
           resourceType: request.resourceType,
-          error: request.error,
+          error: request.error ?? "no response",
         })),
       ...allRequests
         .filter(
@@ -499,7 +514,8 @@ async function measureVisit({
     // Browsers cancel some requests, such as link prefetches, on a normal visit.
     // Request and page errors are recorded and reported. They do not void the
     // timings of a page that loaded.
-    sample.ok = true;
+    sample.error = visitProblem(firstSnapshot);
+    sample.ok = sample.error === null;
   } catch (error) {
     sample.ok = false;
     sample.error = error instanceof Error ? error.message : String(error);

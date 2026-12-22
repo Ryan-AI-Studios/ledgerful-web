@@ -110,7 +110,13 @@ export async function runPageWeightCheck(root = DEFAULT_ROOT, { measureOnly = fa
     scriptFiles.set(url, await readFile(file));
   }
 
-  const result = evaluatePageWeights({ pages, limits, scriptFiles, compression });
+  const result = evaluatePageWeights({
+    pages,
+    limits,
+    scriptFiles,
+    compression,
+    requireLimits: !measureOnly,
+  });
   if (measureOnly && result.results.length === 0) {
     return { ...result, absentPages, compression, ok: false, errors: ["No listed page is in this build."] };
   }

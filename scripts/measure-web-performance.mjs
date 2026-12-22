@@ -26,6 +26,8 @@ import {
   cumulativeLayoutShift,
   groupLayoutShifts,
   renderReport,
+  longTaskWindowEndMs,
+  longTasksWithin,
 } from "./lib/web-performance.mjs";
 
 export const PAGES = ["/", "/docs", "/install", "/architecture", "/docs/change-review"];
@@ -389,9 +391,9 @@ async function measureVisit({
       "first-load",
     );
 
-    const firstLoadLongTasks = firstSnapshot.longTasks.filter(
-      (task) => task.startTime <= firstSnapshot.now,
-    );
+    // Waiting for the network can take longer than the window, so cut at its end.
+    const longTaskWindowEnd = longTaskWindowEndMs(firstSnapshot, LONG_TASK_AFTER_LOAD_MS);
+    const firstLoadLongTasks = longTasksWithin(firstSnapshot.longTasks, longTaskWindowEnd);
     const layoutShiftWindows = groupLayoutShifts(firstSnapshot.layoutShifts, LAYOUT_SHIFT_WINDOW);
     const fontRequests = firstLoadRequests
       .filter((request) => request.resourceType === "font")
@@ -424,7 +426,7 @@ async function measureVisit({
       description: LONG_TASK_WINDOW_DESCRIPTION,
       afterLoadMs: LONG_TASK_AFTER_LOAD_MS,
       startMs: 0,
-      endMs: firstSnapshot.now,
+      endMs: longTaskWindowEnd,
       loadEventEndMs: firstSnapshot.loadEventEnd,
     };
     sample.scriptBytes = sumEncoded(firstLoadRequests, "script");

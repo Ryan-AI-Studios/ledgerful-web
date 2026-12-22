@@ -143,6 +143,17 @@ export function groupLayoutShifts(shifts, options = {}) {
   }));
 }
 
+/** End of the long-task window: a fixed time after load, or the snapshot if that came first. */
+export function longTaskWindowEndMs({ now, loadEventEnd }, afterLoadMs) {
+  if (!Number.isFinite(loadEventEnd) || loadEventEnd <= 0) return now;
+  return Math.min(now, loadEventEnd + afterLoadMs);
+}
+
+/** Long tasks that start inside the window. */
+export function longTasksWithin(tasks, endMs) {
+  return tasks.filter((task) => task.startTime <= endMs);
+}
+
 /** Standard session-window layout shift: the largest session window total. */
 export function cumulativeLayoutShift(shifts) {
   return groupLayoutShifts(shifts).reduce(

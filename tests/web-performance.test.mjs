@@ -8,6 +8,8 @@ import {
   cumulativeLayoutShift,
   evaluateRule,
   groupLayoutShifts,
+  longTaskWindowEndMs,
+  longTasksWithin,
   maximum,
   median,
   minimum,
@@ -284,4 +286,13 @@ test("comparability checks browser, profiles and page list", () => {
 
   const missingSetup = { samples: [] };
   assert.equal(checkComparability(baseline, missingSetup).ok, false);
+});
+
+test("long tasks after the stated window are not counted, however late the snapshot is", () => {
+  const tasks = [{ startTime: 900 }, { startTime: 4000 }, { startTime: 4001 }, { startTime: 9000 }];
+  const slowNetwork = longTaskWindowEndMs({ now: 16000, loadEventEnd: 1000 }, 3000);
+  assert.equal(slowNetwork, 4000);
+  assert.deepEqual(longTasksWithin(tasks, slowNetwork).map((task) => task.startTime), [900, 4000]);
+  assert.equal(longTaskWindowEndMs({ now: 3500, loadEventEnd: 1000 }, 3000), 3500);
+  assert.equal(longTaskWindowEndMs({ now: 3500, loadEventEnd: null }, 3000), 3500);
 });

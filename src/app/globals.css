@@ -99,6 +99,40 @@
   --border-subtle: oklch(0.88 0.01 216);
 }
 
+/* System light without script. Keep these declarations identical to
+   [data-theme="light"] above; tests/theme-tokens.test.mjs enforces it.
+   :root:not([data-theme]) outranks :root, and the inline theme script sets an
+   explicit data-theme before first paint when script runs. */
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme]) {
+    color-scheme: light;
+    --canvas: oklch(0.985 0.004 210);
+    --surface-raised: oklch(0.955 0.008 210);
+    --surface-strong: oklch(0.91 0.014 210);
+    --ink-primary: oklch(0.15 0.014 216);
+    --ink-muted: oklch(0.18 0.014 216);
+    --brand: oklch(0.48 0.095 210);
+    --brand-strong: oklch(0.37 0.085 212);
+    --on-brand: oklch(0.99 0 0);
+    --evidence: oklch(0.56 0.11 78);
+    --evidence-soft: oklch(0.91 0.064 82);
+    --state-available: oklch(0.45 0.112 145);
+    --state-beta: oklch(0.49 0.101 250);
+    --state-planned: oklch(0.46 0.04 250);
+    --state-runs-locally: oklch(0.43 0.09 200);
+    --state-hosted: oklch(0.44 0.10 300);
+    --state-unresolved: oklch(0.5 0.12 34);
+    --rule: oklch(0.84 0.012 216);
+    --shadow-panel: 0 4px 8px oklch(0.2 0.03 216 / 0.08);
+    --terminal-bg: oklch(0.145 0.012 216);
+    --terminal-text: oklch(0.91 0.012 180);
+    --terminal-border: oklch(0.3 0.015 216);
+
+    /* Border restraint: used only on product output / code / comparisons / warnings. */
+    --border-subtle: oklch(0.88 0.01 216);
+  }
+}
+
 /* Density modes */
 .density-marketing {
   --max: var(--density-marketing-width);
@@ -283,6 +317,21 @@ html[data-theme="light"] .brand-mark .brand-banner-img--light,
 html[data-theme="light"] .footer-brand .brand-banner-img--light,
 html[data-theme="light"] .brand-banner-img--light {
   display: block;
+}
+
+/* System light without script: same wordmark swap for unthemed pages. */
+@media (prefers-color-scheme: light) {
+  html:not([data-theme]) .brand-mark .brand-banner-img--dark,
+  html:not([data-theme]) .footer-brand .brand-banner-img--dark,
+  html:not([data-theme]) .brand-banner-img--dark {
+    display: none;
+  }
+
+  html:not([data-theme]) .brand-mark .brand-banner-img--light,
+  html:not([data-theme]) .footer-brand .brand-banner-img--light,
+  html:not([data-theme]) .brand-banner-img--light {
+    display: block;
+  }
 }
 
 /* Legacy aliases */
@@ -1358,6 +1407,53 @@ code {
   }
 }
 
+/* Unthemed system dark gets the same status pill treatments as explicit dark. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+    .status-pill {
+      color: var(--ink);
+    }
+
+    .status-available,
+    .status-resolved,
+    .status-completed {
+      background: oklch(0.94 0.05 145);
+      color: oklch(0.15 0.07 145);
+    }
+
+    .status-beta,
+    .status-in-progress {
+      background: oklch(0.94 0.05 250);
+      color: oklch(0.15 0.07 250);
+    }
+
+    .status-planned {
+      background: oklch(0.94 0.03 270);
+      color: oklch(0.16 0.06 270);
+    }
+
+    .status-runs-locally {
+      background: oklch(0.94 0.045 200);
+      color: oklch(0.15 0.07 200);
+    }
+
+    .status-hosted {
+      background: oklch(0.94 0.045 300);
+      color: oklch(0.15 0.07 300);
+    }
+
+    .status-planned.status-hosted {
+      background: oklch(0.94 0.03 270);
+      color: oklch(0.13 0.06 270);
+    }
+
+    .status-unresolved {
+      background: oklch(0.94 0.055 34);
+      color: oklch(0.15 0.09 34);
+    }
+  }
+}
+
 @media (max-width: 900px) {
   .site-footer,
   .footer-grid {
@@ -1428,6 +1524,7 @@ code {
   }
 
   :root,
+  :root:not([data-theme]),
   [data-theme="dark"],
   [data-theme="light"] {
     color-scheme: light;
@@ -5777,25 +5874,26 @@ a.web-text-accent {
   stroke-width: 1;
 }
 
+/* The drawing is 520 units wide and shrinks with its card. 16 units stay at
+   12 px or more at a 1024 px window; public-site.spec.ts measures it. */
 .change-diagram-node-role {
   fill: var(--ink-muted);
   font-family: var(--font-archivo), ui-sans-serif, system-ui, sans-serif;
-  font-size: 8.5px;
+  font-size: 16px;
   font-weight: 650;
-  letter-spacing: 0.08em;
   text-transform: uppercase;
 }
 
 .change-diagram-node-dir {
   fill: var(--ink-muted);
   font-family: var(--font-jetbrains-mono), ui-monospace, monospace;
-  font-size: 9.5px;
+  font-size: 16px;
 }
 
 .change-diagram-node-name {
   fill: var(--ink-primary);
   font-family: var(--font-jetbrains-mono), ui-monospace, monospace;
-  font-size: 13px;
+  font-size: 16px;
   font-weight: 600;
 }
 
@@ -5812,7 +5910,6 @@ a.web-text-accent {
 }
 
 .change-diagram-node--edited .change-diagram-node-name {
-  font-size: 15px;
   font-weight: 700;
 }
 
@@ -5832,9 +5929,8 @@ a.web-text-accent {
 .change-diagram-added-label {
   fill: var(--ink-primary);
   font-family: var(--font-jetbrains-mono), ui-monospace, monospace;
-  font-size: 8.5px;
+  font-size: 16px;
   font-weight: 600;
-  letter-spacing: 0.04em;
 }
 
 @media (min-width: 901px) {

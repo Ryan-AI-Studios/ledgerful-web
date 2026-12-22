@@ -764,6 +764,35 @@ test("0667 homepage hero diagram is decorative, derived and omitted from the doc
   await expect(page.locator(".change-example-diagram, .change-example-summary svg")).toHaveCount(0);
 });
 
+for (const width of [1024, 1280]) {
+  test(`0714 homepage hero diagram text is at least 12px and separate at ${width}px`, async ({ page }) => {
+    await openHomeHero(page, width, 900, "light");
+    const texts = await page.locator("#hero .change-diagram text").evaluateAll((elements) =>
+      elements.map((element) => {
+        const text = element as SVGTextElement;
+        const { left, top, right, bottom } = text.getBoundingClientRect();
+        const node = text.closest(".change-diagram-node")?.querySelector("rect")?.getBoundingClientRect();
+        return {
+          text: text.textContent,
+          size: Number.parseFloat(getComputedStyle(text).fontSize) * (text.getScreenCTM()?.a ?? 0),
+          inside: !node || (left >= node.left && right <= node.right && top >= node.top && bottom <= node.bottom),
+          box: { left, top, right, bottom },
+        };
+      }),
+    );
+    expect(texts).toHaveLength(13);
+    for (const [index, entry] of texts.entries()) {
+      expect(entry.size, `${entry.text} size`).toBeGreaterThanOrEqual(11.95);
+      expect(entry.inside, `${entry.text} stays in its box`).toBe(true);
+      for (const other of texts.slice(index + 1)) {
+        const x = Math.min(entry.box.right, other.box.right) - Math.max(entry.box.left, other.box.left);
+        const y = Math.min(entry.box.bottom, other.box.bottom) - Math.max(entry.box.top, other.box.top);
+        expect(x > 0.5 && y > 0.5, `${entry.text} overlaps ${other.text}`).toBe(false);
+      }
+    }
+  });
+}
+
 for (const theme of heroReviewThemes) {
   test(`0667 homepage hero diagram aligns, balances the card and keeps guidance in view at 1440x900 in ${theme}`, async ({
     page,

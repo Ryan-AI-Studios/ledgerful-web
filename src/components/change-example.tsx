@@ -84,10 +84,10 @@ export function buildChangeExampleDiagram(
 
 function ChangeExampleDiagram({ model }: { model: ChangeExampleDiagramModel }) {
   const nodes = [
-    { node: model.callers[0], x: 1, y: 22, width: 146 },
-    { node: model.callers[1], x: 1, y: 150, width: 146 },
-    { node: model.edited, x: 187, y: 86, width: 148 },
-    { node: model.added, x: 373, y: 86, width: 146 },
+    { node: model.callers[0], x: 1, y: 8, width: 146 },
+    { node: model.callers[1], x: 1, y: 156, width: 146 },
+    { node: model.edited, x: 187, y: 82, width: 148 },
+    { node: model.added, x: 373, y: 82, width: 146 },
   ];
   const labels = { caller: "Caller", edited: "Edited file", target: "Dependency" };
 
@@ -108,50 +108,50 @@ function ChangeExampleDiagram({ model }: { model: ChangeExampleDiagramModel }) {
           <line
             className="change-diagram-guide change-diagram-guide--axis"
             x1="0"
-            y1="112"
+            y1="118"
             x2="520"
-            y2="112"
+            y2="118"
           />
         </g>
 
         <g className="change-diagram-edges">
           <path
             className="change-diagram-edge change-diagram-edge--caller"
-            d="M 147 48 H 163 Q 167 48 167 52 V 99 Q 167 103 171 103 H 179"
+            d="M 147 44 H 163 Q 167 44 167 48 V 105 Q 167 109 171 109 H 179"
           />
           <path
             className="change-diagram-edge change-diagram-edge--caller"
-            d="M 147 176 H 163 Q 167 176 167 172 V 125 Q 167 121 171 121 H 179"
+            d="M 147 192 H 163 Q 167 192 167 188 V 131 Q 167 127 171 127 H 179"
           />
           <path
             className="change-diagram-edge change-diagram-edge--added"
-            d="M 335 112 H 365"
+            d="M 335 118 H 365"
           />
         </g>
 
         <g className="change-diagram-arrowheads">
           <path
             className="change-diagram-arrowhead change-diagram-arrowhead--caller"
-            d="M 187 103 L 179 99 L 179 107 Z"
+            d="M 187 109 L 179 105 L 179 113 Z"
           />
           <path
             className="change-diagram-arrowhead change-diagram-arrowhead--caller"
-            d="M 187 121 L 179 117 L 179 125 Z"
+            d="M 187 127 L 179 123 L 179 131 Z"
           />
           <path
             className="change-diagram-arrowhead change-diagram-arrowhead--added"
-            d="M 373 112 L 365 108 L 365 116 Z"
+            d="M 373 118 L 365 114 L 365 122 Z"
           />
         </g>
 
         <g className="change-diagram-added-marker">
-          <circle cx="354" cy="112" r="8.5" />
-          <path d="M 350.5 112 H 357.5 M 354 108.5 V 115.5" />
+          <circle cx="354" cy="118" r="8.5" />
+          <path d="M 350.5 118 H 357.5 M 354 114.5 V 121.5" />
         </g>
         <text
           className="change-diagram-added-label"
           x="354"
-          y="133"
+          y="173"
           textAnchor="middle"
         >
           {model.addedClass}
@@ -167,23 +167,18 @@ function ChangeExampleDiagram({ model }: { model: ChangeExampleDiagramModel }) {
               x={x}
               y={y}
               width={width}
-              height="52"
+              height="72"
               rx="6"
             />
-            <text className="change-diagram-node-role" x={x + 12} y={y + 16}>
+            <text className="change-diagram-node-role" x={x + 12} y={y + 19}>
               {labels[node.role]}
             </text>
             {node.directory ? (
-              <text
-                className="change-diagram-node-dir"
-                x={x + width - 12}
-                y={y + 16}
-                textAnchor="end"
-              >
+              <text className="change-diagram-node-dir" x={x + 12} y={y + 40}>
                 {node.directory}
               </text>
             ) : null}
-            <text className="change-diagram-node-name" x={x + 12} y={y + 37}>
+            <text className="change-diagram-node-name" x={x + 12} y={y + 62}>
               {node.name}
             </text>
           </g>

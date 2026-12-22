@@ -152,7 +152,7 @@ export default function TrustPage() {
 
           <dt>Public ledger</dt>
           <dd>
-            Signed change ledger; version 1 entries can be verified in the
+            Change ledger; signed version 1 entries can be verified in the
             browser at{" "}
             <Link href="/ledger" className="inline-link">
               /ledger

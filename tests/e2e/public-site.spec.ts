@@ -774,7 +774,8 @@ test("0667 homepage hero diagram is decorative, derived and omitted from the doc
   await expect(page.locator(".change-example-diagram, .change-example-summary svg")).toHaveCount(0);
 });
 
-for (const width of [1024, 1280]) {
+// 901 is the narrowest window with the card beside the copy; 1007 is 1024 with a scrollbar.
+for (const width of [901, 960, 1007, 1024, 1280]) {
   test(`0714 homepage hero diagram text is at least 12px and separate at ${width}px`, async ({ page }) => {
     await openHomeHero(page, width, 900, "light");
     const texts = await page.locator("#hero .change-diagram text").evaluateAll((elements) =>
@@ -1700,7 +1701,7 @@ test("trust policy-as-code section states honest limit and base-branch constrain
   await expect(section).toContainText("presented");
   await expect(section).toContainText("base branch");
   await expect(section).toContainText("A pull request cannot change the policy it is checked against");
-  await expect(section).toContainText("protect the workflow and make the check required");
+  await expect(section).toContainText("protect the workflow and make the check required in the branch protection rules");
   await expect(section).not.toContainText(/bypass-proof/i);
   await expect(section.getByRole("link", { name: /policy check docs/i })).toBeVisible();
 });
@@ -1718,7 +1719,7 @@ test("docs/policy-check documents rules, permissions, and machine contract", asy
   await expect(page.locator("body")).toContainText("declared");
   await expect(page.locator("body")).toContainText("presented");
   await expect(page.locator("body")).toContainText("A pull request cannot change the policy it is checked against");
-  await expect(page.locator("body")).toContainText("protect the workflow and make the check required");
+  await expect(page.locator("body")).toContainText("protect the workflow and make the check required in the branch protection rules");
   await expect(page.locator("body")).not.toContainText(/bypass-proof/i);
 });
 
@@ -2709,6 +2710,24 @@ test("waitlist form with ESP configured asks to confirm by email (DoD-1 relay re
   await expect(statusMessage).toContainText("Check your email to confirm your subscription to product updates.");
 });
 
+test("waitlist form and the real sign-up route give the same confirmation", async ({ page }) => {
+  const message = "Thanks. Check your email to confirm your subscription to product updates.";
+  // The honeypot branch answers without calling the mail provider.
+  const answer = await page.request.post("/api/waitlist", {
+    data: { email: "test-waitlist@example.com", website: "https://example.com" },
+  });
+  expect(await answer.json()).toEqual({ ok: true, message });
+
+  // A success without a message shows the form's own text.
+  await page.route("**/api/waitlist", (route) =>
+    route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ok: true }) }),
+  );
+  await page.goto("/waitlist");
+  await page.getByLabel("Email address").fill("test-waitlist@example.com");
+  await page.getByRole("button", { name: "Get updates" }).click();
+  await expect(page.locator('[role="status"]')).toContainText(message);
+});
+
 test("waitlist form relates errors, focuses an empty address, and clears invalid state on correction", async ({
   page,
 }) => {
@@ -2962,6 +2981,12 @@ test("public ledger version 2 entry page explains the public-copy limit and veri
   // Not checked is not the same as invalid.
   await expect(page.locator(".ledger-verify-bad")).toHaveCount(0);
   await expect(page.locator(".ledger-verify-partial")).toBeVisible();
+  const lines = page.locator(".ledger-verify-errors p");
+  await expect(lines).toHaveCount(1);
+  await expect(lines).toHaveClass(/ledger-verify-note/);
+  expect(await lines.evaluate((line) => getComputedStyle(line).color)).toBe(
+    await page.locator(".ledger-verify-partial").evaluate((line) => getComputedStyle(line).color),
+  );
   await expect(result).toContainText(
     "This entry cannot be fully checked from the public copy because some signed fields are removed.",
   );

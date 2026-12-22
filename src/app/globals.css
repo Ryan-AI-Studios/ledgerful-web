@@ -602,6 +602,21 @@ html[data-theme="light"] .brand-banner-img--light {
     clip-path: inset(0 -200vmax -200vmax);
   }
 
+  /* Forced colors drop the shadow. Keep it, with the reader's own palette; the
+     panel's contents go on using the forced colors. */
+  @media (forced-colors: active) {
+    .site-menu[open] ~ .site-menu-panel {
+      forced-color-adjust: none;
+      border-color: CanvasText;
+      background: Canvas;
+      box-shadow: 0 0 0 200vmax color-mix(in srgb, Canvas 85%, transparent);
+    }
+
+    .site-menu[open] ~ .site-menu-panel > * {
+      forced-color-adjust: auto;
+    }
+  }
+
   .site-menu-panel .site-nav {
     flex: 1 1 100%;
     flex-direction: column;
@@ -678,6 +693,14 @@ html[data-theme="light"] .brand-banner-img--light {
 
 .hero-section--review + .content-band {
   padding-top: clamp(12px, 1.8vw, 20px);
+}
+
+/* Just above the stacking width the card needs a little more room, so that the
+   drawing's labels stay at 12 px. */
+@media (min-width: 901px) and (max-width: 1000px) {
+  .hero-section--review {
+    grid-template-columns: minmax(0, 0.96fr) minmax(0, 1.04fr);
+  }
 }
 
 .hero-section--review .hero-copy {
@@ -5293,6 +5316,11 @@ code {
   color: var(--unresolved);
 }
 
+/* An entry that was not checked is not a failure. */
+.ledger-verify-errors p.ledger-verify-note {
+  color: var(--muted);
+}
+
 .ledger-entry-detail {
   max-width: 840px;
   overflow-x: auto;
@@ -5883,12 +5911,13 @@ a.web-text-accent {
   stroke-width: 1;
 }
 
-/* The drawing is 520 units wide and shrinks with its card. 16 units stay at
-   12 px or more at a 1024 px window; public-site.spec.ts measures it. */
+/* The drawing is 520 units wide and shrinks with its card. 17 units stay at
+   12 px or more wherever the card sits beside the copy; public-site.spec.ts
+   measures it. */
 .change-diagram-node-role {
   fill: var(--ink-muted);
   font-family: var(--font-archivo), ui-sans-serif, system-ui, sans-serif;
-  font-size: 16px;
+  font-size: 17px;
   font-weight: 650;
   text-transform: uppercase;
 }
@@ -5896,13 +5925,13 @@ a.web-text-accent {
 .change-diagram-node-dir {
   fill: var(--ink-muted);
   font-family: var(--font-jetbrains-mono), ui-monospace, monospace;
-  font-size: 16px;
+  font-size: 17px;
 }
 
 .change-diagram-node-name {
   fill: var(--ink-primary);
   font-family: var(--font-jetbrains-mono), ui-monospace, monospace;
-  font-size: 16px;
+  font-size: 17px;
   font-weight: 600;
 }
 
@@ -5938,7 +5967,7 @@ a.web-text-accent {
 .change-diagram-added-label {
   fill: var(--ink-primary);
   font-family: var(--font-jetbrains-mono), ui-monospace, monospace;
-  font-size: 16px;
+  font-size: 17px;
   font-weight: 600;
 }
 

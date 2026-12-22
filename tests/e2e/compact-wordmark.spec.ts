@@ -390,6 +390,39 @@ for (const theme of themes) {
   }
 }
 
+// 4b. The shown header file is requested while the stylesheets are still on their way.
+for (const theme of themes) {
+  for (const { width, height } of headerCases) {
+    test(`0714 the ${theme} header wordmark does not wait for the stylesheet at ${width}px`, async ({ page }) => {
+      const requests = trackBannerRequests(page);
+      let release: () => void = () => {};
+      const gate = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      let held = 0;
+      await page.route(/\.css(\?|$)/, async (route) => {
+        held += 1;
+        await gate;
+        await route.continue();
+      });
+      // The system prefers the other theme: the saved choice decides.
+      await page.emulateMedia({ colorScheme: theme === "dark" ? "light" : "dark" });
+      await page.addInitScript((value) => localStorage.setItem("ledgerful-theme", value), theme);
+      await page.setViewportSize({ width, height });
+      try {
+        await page.goto("/", { waitUntil: "commit" });
+        await expect.poll(() => held).toBeGreaterThan(0);
+        await expect.poll(() => requests).toEqual([headerAsset(theme, width)]);
+      } finally {
+        release();
+      }
+      await page.waitForLoadState("load");
+      await expect.poll(async () => (await visibleHeaderMark(page))?.naturalWidth ?? 0).toBeGreaterThan(0);
+      expect(requests, "the page must use the early request").toEqual([headerAsset(theme, width)]);
+    });
+  }
+}
+
 // 5. A deliberate theme or width change fetches and paints the newly selected file.
 test("0672b theme and width changes fetch and paint the newly selected header wordmark", async ({ page }) => {
   const requests = trackBannerRequests(page);

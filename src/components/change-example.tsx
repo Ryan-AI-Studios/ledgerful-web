@@ -170,7 +170,7 @@ function ChangeExampleDiagram({ model }: { model: ChangeExampleDiagramModel }) {
               height="72"
               rx="6"
             />
-            <text className="change-diagram-node-role" x={x + 12} y={y + 19}>
+            <text className="change-diagram-node-role" x={x + 12} y={y + 18}>
               {labels[node.role]}
             </text>
             {node.directory ? (
@@ -178,7 +178,7 @@ function ChangeExampleDiagram({ model }: { model: ChangeExampleDiagramModel }) {
                 {node.directory}
               </text>
             ) : null}
-            <text className="change-diagram-node-name" x={x + 12} y={y + 62}>
+            <text className="change-diagram-node-name" x={x + 12} y={y + 63}>
               {node.name}
             </text>
           </g>

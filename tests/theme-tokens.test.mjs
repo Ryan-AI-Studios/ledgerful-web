@@ -224,6 +224,25 @@ export function analyzeThemeRules(source) {
     }
   }
 
+  // The other direction: a rule for unthemed pages without an explicit twin would
+  // give a visitor without script a page that nobody else sees.
+  for (const rule of rules) {
+    if (isPrintRule(rule) || !rule.selectors.some((selector) => selector.includes(":not([data-theme])"))) continue;
+    const systemThemes = [
+      ...(rule.atRules.includes(systemLightAtRule) ? ["light"] : []),
+      ...(rule.atRules.includes(systemDarkAtRule) ? ["dark"] : []),
+    ];
+    const twin = rules.some(
+      (candidate) =>
+        !isPrintRule(candidate) &&
+        systemThemes.length === 1 &&
+        candidate.selectors.every((selector) => themesInSelector(selector).join() === systemThemes[0]) &&
+        sameSelectorSet(candidate.selectors.map(toSystemSelector), rule.selectors) &&
+        sameDeclarations(candidate.declarations, rule.declarations),
+    );
+    if (!twin) errors.push(`System theme rule without an explicit twin: ${rule.selectors.join(", ")}`);
+  }
+
   if (explicitThemeRuleCount === 0) errors.push("No explicit theme rules were found");
   if (printThemeRuleCount === 0) errors.push("No print override for an explicit theme was found");
   return { rules, errors, explicitThemeRuleCount, printThemeRuleCount };
@@ -260,6 +279,13 @@ test("the theme mirror check fails when a system token drifts or print misses un
     @media (prefers-color-scheme: light) { :root:not([data-theme]) { --canvas: black; } }
   `;
   assert.ok(analyzeThemeRules(drifted).errors.some((error) => error.includes("prefers-color-scheme: light")));
+
+  const laterOverride = `
+    [data-theme="light"] { --canvas: white; }
+    @media (prefers-color-scheme: light) { :root:not([data-theme]) { --canvas: white; } }
+    @media (prefers-color-scheme: light) { :root:not([data-theme]) { --canvas: black; } }
+  `;
+  assert.ok(analyzeThemeRules(laterOverride).errors.some((error) => error.includes("without an explicit twin")));
 
   const uncoveredPrint = `
     [data-theme="light"] { --canvas: white; }

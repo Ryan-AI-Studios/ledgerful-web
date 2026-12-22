@@ -120,7 +120,11 @@ const organizationJsonLd: WithContext<Organization> = {
   ...(sameAs.length > 0 ? { sameAs } : {}),
 };
 
-const themeScript = `(function(){var r=document.documentElement;try{var p=localStorage.getItem("ledgerful-theme")||"system";if(!/^(system|dark|light)$/.test(p))p="system";var t=p==="system"?(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"):p;r.dataset.theme=t;r.dataset.themePreference=p;r.style.colorScheme=t}catch(e){r.dataset.theme="dark";r.dataset.themePreference="system";r.style.colorScheme="dark"}})();`;
+// Sets the theme before the first paint, then requests the header wordmark for that
+// theme and width. The wordmarks are lazy images, so that the hidden theme's file is
+// not fetched; without this request the shown one would wait for the stylesheets.
+// The file names and the width must match src/components/brand-mark.tsx.
+const themeScript = `(function(){var r=document.documentElement;try{var p=localStorage.getItem("ledgerful-theme")||"system";if(!/^(system|dark|light)$/.test(p))p="system";var t=p==="system"?(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"):p;r.dataset.theme=t;r.dataset.themePreference=p;r.style.colorScheme=t}catch(e){r.dataset.theme="dark";r.dataset.themePreference="system";r.style.colorScheme="dark"}try{var l=document.createElement("link");l.rel="preload";l.as="image";l.type="image/webp";l.fetchPriority="high";l.href="/brand/banner-"+r.dataset.theme+(matchMedia("(max-width: 900px)").matches?"-compact":"-960")+".webp";document.head.appendChild(l)}catch(e){}})();`;
 
 export default function RootLayout({
   children,

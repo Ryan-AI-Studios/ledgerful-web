@@ -411,7 +411,7 @@ export function resolveCommand(text, capabilities, engineTag = null) {
   if (rest.length === 0) {
     return { line, checked: true, ok: false, matched: null, missing: null };
   }
-  // A version printout, such as `ledgerful 0.2.25 (f9ae8007a756)`, must show the released version.
+  // A version printout, such as `ledgerful <version> (<commit>)`, must show the released version.
   if (/^v?\d+\.\d+\.\d+$/.test(rest[0])) {
     const ok = engineTag !== null && rest[0].replace(/^v/, "") === String(engineTag).replace(/^v/, "");
     return { line, checked: true, ok, matched: ok ? "ledgerful" : null, missing: null };

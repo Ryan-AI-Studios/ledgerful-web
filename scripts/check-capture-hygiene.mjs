@@ -124,6 +124,11 @@ const FORBIDDEN_PATTERNS = [
   { pattern: /kind:\s*unknown/gi, label: "legacy verification field (kind: unknown)" },
 ];
 
+const CAPABILITY_FILES = new Set([
+  join(root, "scripts", "data", "capability-decisions.json"),
+  join(root, "scripts", "data", "released-capabilities.json"),
+]);
+
 const EXHIBIT_FILES = new Set([
   join(root, "src", "components", "captured-evidence.ts"),
   join(root, "src", "app", "page.tsx"),
@@ -220,6 +225,11 @@ function findStaleVersionHits(filePath, content) {
     const inventory = JSON.parse(content);
     for (const group of inventory.groups) delete group.originalVersion;
     historicalText = JSON.stringify(inventory);
+  }
+  if (CAPABILITY_FILES.has(filePath)) {
+    // The release a snapshot was taken from. check-capability-coverage fails
+    // until it is the current one, so exempt only these fields.
+    historicalText = historicalText.replace(/("(?:engineTag|mcpEngineTag)"\s*:\s*)"v\d+\.\d+\.\d+"/g, '$1""');
   }
   if (filePath === join(root, "src", "lib", "content", "changelog.ts")) {
     const arrStart = content.indexOf("const rawEntries");

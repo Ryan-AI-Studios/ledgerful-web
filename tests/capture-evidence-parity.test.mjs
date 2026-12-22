@@ -644,6 +644,12 @@ test("later releases pass both gates with a compatibility review and no relabell
       assert.ok(hygiene.includes(path.join(...file.split("/"))), hygiene);
       await undo();
     }
+    // Only the release that the capability files name for themselves is exempt.
+    for (const file of ["scripts/data/capability-decisions.json", "scripts/data/released-capabilities.json"]) {
+      undo = await edit(file, (text) => JSON.stringify({ ...JSON.parse(text), note: `Install ${captured} today` }));
+      assert.match(output(runCaptureGates(dir)).hygiene, /^1\n/, file);
+      await undo();
+    }
     // So does a second version inside any label that names the capture.
     const captions = searchCaptures.map((capture) => capture.caption);
     // Rewrites the captured captions and versions where the source has them.

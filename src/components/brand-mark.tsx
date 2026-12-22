@@ -27,6 +27,9 @@ function WordmarkImage({ theme, footer }: { theme: ThemeName; footer: boolean })
         // its existing hint (CSS sets the painted height for both).
         height={footer ? 411 : 406}
         decoding="async"
+        // The footer mark loads near the end of the page, and only for the
+        // shown theme. Phones would otherwise fetch both 960 files at once.
+        loading={footer ? "lazy" : undefined}
         className={`brand-banner-img brand-banner-img--${theme}`}
       />
     </>

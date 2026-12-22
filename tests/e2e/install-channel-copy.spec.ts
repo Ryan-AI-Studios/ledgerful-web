@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { expectReadableCopyFailure } from "./copy-status";
 
 const availableChannelIds = [
   "homebrew",
@@ -103,8 +104,9 @@ test("clipboard denial is shown, announced, and cleared by the next successful c
   const button = card.getByRole("button", { name: "Copy command for Homebrew" });
   const status = card.getByRole("status");
   const expected = "brew install Ryan-AI-Studios/tap/ledgerful";
+  await expect(status).toHaveClass("visually-hidden");
   await button.click();
-  await expect(status).toBeVisible();
+  await expectReadableCopyFailure(status);
   await expect(status).toHaveText("Copy failed. Select the command and copy it.");
   await expect(button).toBeEnabled();
   await expect(card.locator("pre code")).toHaveText(expected);
@@ -118,6 +120,7 @@ test("clipboard denial is shown, announced, and cleared by the next successful c
   await expect(card.getByRole("button", { name: "Copied for Homebrew" })).toBeVisible();
   await expect(status).toHaveText("Homebrew command copied to clipboard.");
   await expect(status).not.toContainText("Copy failed");
+  await expect(status).toHaveClass("visually-hidden");
   expect(await page.locator("html").getAttribute("data-clipboard-write")).toBe(expected);
 });
 

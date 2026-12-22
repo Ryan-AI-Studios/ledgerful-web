@@ -79,7 +79,13 @@ export function WaitlistForm() {
 
       const message =
         body.message ?? "Something went wrong. Please try again.";
-      setStatus({ kind: "error", message, invalidField: false });
+      // 422 means the mail service refused this address, so it is a field error.
+      const invalidField = response.status === 422;
+      setStatus({ kind: "error", message, invalidField });
+      const active = document.activeElement;
+      if (invalidField && (!active || active === document.body || form.contains(active))) {
+        emailInputRef.current?.focus();
+      }
     } catch {
       setStatus({
         kind: "error",

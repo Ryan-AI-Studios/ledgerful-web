@@ -565,9 +565,11 @@ for (const theme of ["dark", "light"] as const) {
           copyBox!.x + copyBox!.width - 1,
         );
         const installCommand = hero.locator(".install-command--expanded");
-        await expect(
-          installCommand.getByRole("button", { name: /Copy install command/ }),
-        ).toBeVisible();
+        for (const system of ["macOS and Linux", "Windows"]) {
+          await expect(
+            installCommand.getByRole("button", { name: `Copy install command for ${system}` }),
+          ).toBeVisible();
+        }
         expectInsideViewport(await installCommand.boundingBox(), viewport, "install command");
       } else {
         expect(cardBox!.y, "card sits below the copy on a phone").toBeGreaterThanOrEqual(
@@ -1556,7 +1558,7 @@ test("trust disclosure and license sections reflect resolved state", async ({ pa
   await page.goto("/trust");
   // Repo is now public — the disclosure and license sections contain links to the repo
   await expect(page.locator("#disclosure")).toContainText("security@ledgerful.dev");
-  await expect(page.locator("#disclosure")).toContainText("active");
+  await expect(page.locator("#disclosure")).toContainText("GitHub private vulnerability reporting");
   await expect(page.locator("#license")).toContainText("PolyForm Noncommercial");
   await expect(page.locator("#license")).toContainText("in force");
 });

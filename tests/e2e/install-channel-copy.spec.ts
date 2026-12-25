@@ -60,16 +60,16 @@ test("adjacent channel copy controls follow tab order and activate from the keyb
   await recordClipboardWrites(page);
   await page.goto("/install");
   const homebrewCard = page.locator('.install-channel-card[data-channel="homebrew"]');
-  const binstallCard = page.locator('.install-channel-card[data-channel="cargo-binstall"]');
+  const scoopCard = page.locator('.install-channel-card[data-channel="scoop"]');
   const homebrewButton = homebrewCard.getByRole("button", { name: "Copy command for Homebrew" });
-  const binstallButton = binstallCard.getByRole("button", { name: "Copy command for cargo binstall" });
+  const scoopButton = scoopCard.getByRole("button", { name: "Copy command for Scoop" });
 
   await expect(homebrewButton).toBeEnabled();
-  await expect(binstallButton).toBeEnabled();
+  await expect(scoopButton).toBeEnabled();
   await homebrewButton.focus();
   await expect(homebrewButton).toBeFocused();
   await page.keyboard.press("Tab");
-  await expect(binstallButton).toBeFocused();
+  await expect(scoopButton).toBeFocused();
   await page.keyboard.press("Shift+Tab");
   await expect(homebrewButton).toBeFocused();
   await page.keyboard.press("Enter");

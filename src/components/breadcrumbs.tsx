@@ -22,11 +22,10 @@ export function Breadcrumbs({ name, href }: { name: string; href: string }) {
           ))}
         </ol>
       </nav>
-      {/* JSON-LD is a non-executable script type, so the CSP hashes are unaffected. */}
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{
-          __html: JSON.stringify(breadcrumbJsonLd(trail, siteUrl)),
+          __html: JSON.stringify(breadcrumbJsonLd(trail, siteUrl)).replace(/</g, "\\u003c"),
         }}
       />
     </>

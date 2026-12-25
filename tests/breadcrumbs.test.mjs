@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { breadcrumbErrors } from "../scripts/check-jsonld.mjs";
+import { breadcrumbErrors, isBuiltGuide } from "../scripts/check-jsonld.mjs";
+import { breadcrumbJsonLd, docsTrail } from "../src/lib/breadcrumbs.ts";
 
 const SITE = "https://www.ledgerful.dev";
 
@@ -39,4 +40,57 @@ test("pages outside /docs/ need no trail", () => {
     breadcrumbErrors(`<!doctype html><html><head><link rel="canonical" href="${SITE}/docs"></head><body></body></html>`),
     [],
   );
+});
+
+const crumb = (name, href) => ({ name, href });
+const entry = (name, item, position, type = "ListItem") => ({ "@type": type, position, name, item });
+
+/** A page from raw parts, for broken data. */
+function raw({ trail, items, canonical = `${SITE}/docs/search` }) {
+  const lis = trail
+    .map(({ name, href }) => `<li>${href === undefined ? name : `<a href="${href}">${name}</a>`}</li>`)
+    .join("");
+  const link = canonical ? `<link rel="canonical" href="${canonical}">` : "";
+  const data = JSON.stringify({ "@context": "https://schema.org", "@type": "BreadcrumbList", itemListElement: items });
+  return `<!doctype html><html><head>${link}</head><body><nav aria-label="Breadcrumb"><ol>${lis}</ol></nav><script type="application/ld+json">${data}</script></body></html>`;
+}
+
+const TRAIL = [crumb("Docs", "/docs"), crumb("Code search")];
+const ITEMS = [entry("Docs", `${SITE}/docs`, 1), entry("Code search", `${SITE}/docs/search`, 2)];
+
+test("the raw page used below is right before it is broken", () => {
+  assert.deepEqual(breadcrumbErrors(raw({ trail: TRAIL, items: ITEMS })), []);
+});
+
+for (const [what, page, expected] of [
+  ["another host", { trail: TRAIL, items: [entry("Docs", "http://127.0.0.1:4180/docs", 1), ITEMS[1]] }, /does not match/],
+  ["a query", { trail: TRAIL, items: [entry("Docs", `${SITE}/docs?x=1`, 1), ITEMS[1]] }, /full address/],
+  ["a relative address", { trail: TRAIL, items: [entry("Docs", "/docs", 1), ITEMS[1]] }, /full address/],
+  ["an empty trail", { trail: [], items: [] }, /at least two/],
+  ["another last page", { trail: [TRAIL[0], crumb("Other", "/docs/other")], items: [ITEMS[0], entry("Other", `${SITE}/docs/other`, 2)] }, /page itself/],
+  ["a wrong entry type", { trail: TRAIL, items: [entry("Docs", `${SITE}/docs`, 1, "Thing"), ITEMS[1]] }, /ListItem/],
+  ["wrong positions", { trail: TRAIL, items: [ITEMS[0], entry("Code search", `${SITE}/docs/search`, 3)] }, /count up/],
+  ["data that is not a list", { trail: TRAIL, items: {} }, /must be a list/],
+  ["an empty entry", { trail: TRAIL, items: [null, ITEMS[1]] }, /full address/],
+  ["a link without an address", { trail: [crumb("Docs", ""), TRAIL[1]], items: ITEMS }, /full address/],
+  ["a link that is no address", { trail: [crumb("Docs", "http://["), TRAIL[1]], items: ITEMS }, /full address/],
+  ["no canonical link", { trail: TRAIL, items: ITEMS, canonical: "" }, /canonical/],
+]) {
+  test(`breadcrumbs with ${what} fail`, () => {
+    assert.match(breadcrumbErrors(raw(page)).join("\n"), expected);
+  });
+}
+
+test("a built guide without a canonical link still needs breadcrumbs", () => {
+  const bare = "<!doctype html><html><head></head><body><h1>Guide</h1></body></html>";
+  assert.equal(isBuiltGuide(".next/server/app/docs/search.html", bare), true);
+  assert.equal(isBuiltGuide(".next\\server\\app\\docs\\search.html", bare), true);
+  assert.equal(isBuiltGuide(".next/server/app/docs.html", bare), false);
+  assert.equal(isBuiltGuide(".next/server/app/docs/soc2-mapping.html", "<h1>This page does not exist.</h1>"), false);
+  assert.match(breadcrumbErrors(bare, { isGuide: true })[0], /expected one visible/);
+});
+
+test("the site's own trail and data have the expected shape", () => {
+  const data = breadcrumbJsonLd(docsTrail("Code search", "/docs/search"), SITE);
+  assert.deepEqual(data.itemListElement, ITEMS);
 });

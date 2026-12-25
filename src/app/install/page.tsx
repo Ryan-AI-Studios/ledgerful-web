@@ -10,7 +10,7 @@ import {
   BINSTALL_COMMAND,
   BREW_COMMAND,
   QUARANTINE_BYPASS,
-  SCOOP_COMMANDS,
+  WINGET_COMMAND,
   SOURCE_TOOLCHAIN_SETUP,
   SOURCE_TOOLCHAIN_URL,
   packageChannels,
@@ -18,7 +18,7 @@ import {
   type InstallChannel,
 } from "@/lib/content/install";
 import { capturedEvidence, captureDate, captureReceiptUrl, captureRunUrl, captureTag } from "@/components/captured-evidence";
-import { launchTruth } from "@/lib/content/launch-facts";
+import { launchTruth, wingetCatalogNote } from "@/lib/content/launch-facts";
 import { pageDescriptions } from "@/lib/content/navigation";
 
 export const metadata: Metadata = {
@@ -181,12 +181,12 @@ const platformRows = [
   {
     platform: "Windows",
     shell: "PowerShell / Git Bash",
-    recommended: SCOOP_COMMANDS.join("\n"),
-    recommendedLabel: "Scoop (portable zip)",
+    recommended: WINGET_COMMAND,
+    recommendedLabel: "winget",
     altCommand: BINSTALL_COMMAND,
-    installPath: "Scoop shims or %USERPROFILE%\\.cargo\\bin\\ledgerful.exe",
+    installPath: "winget package folder or %USERPROFILE%\\.cargo\\bin\\ledgerful.exe",
     keyPath: "%USERPROFILE%\\.ledgerful\\keys\\",
-    note: "",
+    note: wingetCatalogNote,
   },
 ];
 

@@ -1029,7 +1029,7 @@ if (!pages["github-action"].includes("Ryan-AI-Studios/ledgerful-action@")) {
       failures.push(`Assert 25 FAIL [docs/search]: section heading "${heading}" missing`);
     }
   }
-  if (page.includes("1,000-byte") || /v0\.2\.2[0-5]\b/.test(page)) {
+  if (page.includes("1,000-byte") || /\bv?0\.(?:[01]\.\d+|2\.(?:1?\d|2[0-5]))\b/.test(page)) {
     failures.push("Assert 25 FAIL [docs/search]: a limit or release from before v0.2.26 is shown as current");
   }
   const staleLimit = "includes examples, limits, and the 1,000-byte line limit";

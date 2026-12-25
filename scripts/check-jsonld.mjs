@@ -157,18 +157,32 @@ const attr = (node, name) => node.attrs?.find((entry) => entry.name === name)?.v
 const text = (node) =>
   node.nodeName === "#text" ? node.value : (node.childNodes ?? []).map(text).join("");
 
+/** An absolute http(s) address without query, fragment or trailing slash. */
+function pageAddress(url, base) {
+  if (typeof url !== "string" || url.trim() === "") return null;
+  try {
+    const parsed = new URL(url, base);
+    if (!/^https?:$/.test(parsed.protocol) || parsed.search || parsed.hash) return null;
+    return parsed.origin + (parsed.pathname.replace(/\/$/, "") || "/");
+  } catch {
+    return null;
+  }
+}
+
 /**
  * The visible breadcrumb trail and the BreadcrumbList data must say the same
- * thing: same names, same order, same pages. A guide under /docs/ needs both.
- * Returns a list of problems for one HTML document.
+ * thing: same names, same order, same full addresses, and the page itself
+ * last. A guide under /docs/ needs both. `isGuide` says so for a page whose
+ * canonical link is missing. Returns a list of problems for one document.
  */
-export function breadcrumbErrors(html) {
+export function breadcrumbErrors(html, { isGuide = false } = {}) {
   const document = parse(html);
   const canonical = collectNodes(
     document,
-    (node) => node.tagName === "link" && attr(node, "rel") === "canonical",
+    (node) =>
+      node.tagName === "link" && (attr(node, "rel") ?? "").toLowerCase().split(/\s+/).includes("canonical"),
   )[0];
-  const canonicalPath = canonical ? pathOf(attr(canonical, "href")) : null;
+  const self = canonical ? pageAddress(attr(canonical, "href")) : null;
   const navs = collectNodes(
     document,
     (node) => node.tagName === "nav" && attr(node, "aria-label") === "Breadcrumb",
@@ -180,41 +194,61 @@ export function breadcrumbErrors(html) {
   )) {
     try {
       const data = JSON.parse(text(script));
-      if (data["@type"] === "BreadcrumbList") lists.push(data);
+      if (data?.["@type"] === "BreadcrumbList") lists.push(data);
     } catch {
       // validateBlock reports invalid JSON.
     }
   }
 
-  const needed = canonicalPath?.startsWith("/docs/") ?? false;
+  const needed = isGuide || (self !== null && new URL(self).pathname.startsWith("/docs/"));
   if (!needed && navs.length === 0 && lists.length === 0) return [];
   if (navs.length !== 1 || lists.length !== 1) {
     return [
       `expected one visible breadcrumb trail and one BreadcrumbList, found ${navs.length} and ${lists.length}`,
     ];
   }
+  if (self === null) return ["a page with breadcrumbs needs a full canonical address"];
 
-  const visible = collectNodes(navs[0], (node) => node.tagName === "li").map((item) => {
+  const entries = lists[0].itemListElement;
+  if (!Array.isArray(entries)) return ["BreadcrumbList itemListElement must be a list"];
+  const crumbs = collectNodes(navs[0], (node) => node.tagName === "li");
+  const visible = crumbs.map((item, index) => {
     const link = collectNodes(item, (node) => node.tagName === "a")[0];
+    const isLast = index === crumbs.length - 1;
     return {
       name: text(item).trim(),
-      path: link ? pathOf(new URL(attr(link, "href"), "https://site.invalid").href) : canonicalPath,
+      address: link ? pageAddress(attr(link, "href"), self) : isLast ? self : null,
     };
   });
-  const listed = (lists[0].itemListElement ?? []).map((entry) => ({
-    name: entry.name,
-    path: pathOf(entry.item),
+  const listed = entries.map((entry) => ({
+    name: entry?.name,
+    address: pageAddress(entry?.item),
   }));
   const problems = [];
+  if (visible.length < 2) problems.push("a breadcrumb trail needs at least two entries");
+  if ([...visible, ...listed].some((crumb) => !crumb.name || crumb.address === null)) {
+    problems.push("every breadcrumb needs a name and a full address without query or fragment");
+  }
   if (JSON.stringify(visible) !== JSON.stringify(listed)) {
     problems.push(
       `BreadcrumbList ${JSON.stringify(listed)} does not match the visible trail ${JSON.stringify(visible)}`,
     );
   }
-  if ((lists[0].itemListElement ?? []).some((entry, index) => entry.position !== index + 1)) {
+  if (visible.length > 0 && visible.at(-1).address !== self) {
+    problems.push("the last breadcrumb must be the page itself");
+  }
+  if (entries.some((entry) => entry?.["@type"] !== "ListItem")) {
+    problems.push("every BreadcrumbList entry must be a ListItem");
+  }
+  if (entries.some((entry, index) => entry?.position !== index + 1)) {
     problems.push("BreadcrumbList positions must count up from 1");
   }
   return problems;
+}
+
+/** A built page under docs/ that is not the "not found" page of a switched-off route. */
+export function isBuiltGuide(file, html) {
+  return /(^|\/)docs\/[^/]+\.html$/.test(file.replaceAll("\\", "/")) && !html.includes("This page does not exist.");
 }
 
 async function main() {
@@ -229,7 +263,8 @@ async function main() {
       count++;
     }
     validateOgUrlDrift(content, file);
-    for (const problem of breadcrumbErrors(content)) errors.push(`${file}: ${problem}`);
+    const isGuide = isBuiltGuide(file, content);
+    for (const problem of breadcrumbErrors(content, { isGuide })) errors.push(`${file}: ${problem}`);
   }
 
   console.log(`Checked JSON-LD in ${filesChecked.length} HTML file(s).`);

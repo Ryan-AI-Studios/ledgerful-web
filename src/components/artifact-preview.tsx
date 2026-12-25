@@ -16,7 +16,7 @@ export function ArtifactPreview({
   return (
     <div
       className={windowClassName}
-      aria-label={`${panel.caption} — ${panel.sourceLabel}`}
+      aria-label={`${panel.caption}: ${panel.sourceLabel}`}
     >
       <div className="terminal-bar" aria-hidden="true">
         <span />

@@ -44,7 +44,7 @@
         "src/lib/content/search.ts",
         "tests/fixtures/search-guide"
       ],
-      "originalVersion": "v0.2.25",
+      "originalVersion": "v0.2.26",
       "consumingPages": ["/docs/search"],
       "evidence": [
         { "path": "src/lib/content/search.ts", "key": "searchCaptures" },
@@ -63,11 +63,11 @@
         "tests/fixtures/coding-agents"
       ],
       "originalVersion": {
-        "engine": "ledgerful 0.2.25 (f9ae8007a756)",
-        "engineVersion": "0.2.25",
-        "engineBuild": "f9ae8007a756",
-        "claudeCode": "2.1.352",
-        "codexCli": "0.177.4"
+        "engine": "ledgerful 0.2.26 (755abb2b9a40)",
+        "engineVersion": "0.2.26",
+        "engineBuild": "755abb2b9a40",
+        "claudeCode": "2.1.358",
+        "codexCli": "0.179.0"
       },
       "consumingPages": ["/docs/coding-agents"],
       "evidence": [
@@ -123,24 +123,6 @@
       "compatibilityReview": null
     },
     {
-      "id": "golden-path-timings",
-      "title": "Golden-path timings",
-      "owner": "Ledgerful website maintainers",
-      "classification": "historical-measurement",
-      "source": [
-        "src/lib/content/golden-path.ts"
-      ],
-      "originalVersion": "0.1.9",
-      "originalDate": "2026-07-21",
-      "environment": "Windows x64 (host with Scoop + cargo-binstall)",
-      "consumingPages": ["/docs/golden-path"],
-      "evidence": [
-        { "path": "src/lib/content/golden-path.ts", "key": "goldenPathTimings" }
-      ],
-      "refreshTrigger": "Re-measure on a recorded host, date and binary version and update the pinned values deliberately; never average T_proof with T_first or rewrite old measurements in place.",
-      "compatibilityReview": null
-    },
-    {
       "id": "public-ledger-sample",
       "title": "Public ledger sample",
       "owner": "Ledgerful website maintainers",
@@ -175,7 +157,7 @@
     },
     {
       "id": "distribution-facts",
-      "title": "GitHub Action default, engine override, MCP package and winget observation",
+      "title": "GitHub Action default, engine override, MCP package and winget package",
       "owner": "Ledgerful website maintainers",
       "classification": "distribution-fact",
       "source": [
@@ -184,18 +166,16 @@
         "src/app/docs/github-action/page.tsx"
       ],
       "originalVersion": {
-        "actionDefault": "v0.2.20",
+        "actionDefault": "v0.2.26",
         "engineOverride": "launchTruth.facts.release.tag",
         "mcpPackage": "0.1.35",
-        "mcpEngineTag": "v0.2.26",
-        "wingetObserved": "0.2.25"
+        "mcpEngineTag": "v0.2.26"
       },
       "facts": {
-        "actionUsagePin": "d8edf2bb3ab8e06d8a2b9d5c95e19298f0a30ae8",
-        "actionGuideLinkPin": "601e092f10f3b3f22480b4f483df51a8d3f9215f",
+        "actionUsagePin": "7f58755c2f71527fd8f53c8af955c0f16d4da3c4",
+        "actionGuideLinkPin": "7f58755c2f71527fd8f53c8af955c0f16d4da3c4",
         "mcpPackageName": "@ledgerful/mcp-server",
-        "wingetPackage": "Ledgerful.Ledgerful",
-        "wingetObservedAt": "2026-12-25"
+        "wingetPackage": "Ledgerful.Ledgerful"
       },
       "consumingPages": ["/trust", "/install", "/docs/cli", "/docs/github-action", "/docs/mcp", "/docs/releases"],
       "evidence": [
@@ -204,7 +184,7 @@
         { "path": "src/lib/content/docs-pages.ts", "key": "githubActionInputs" },
         { "path": "src/app/docs/github-action/page.tsx", "key": "ACTION_USES_PIN" }
       ],
-      "refreshTrigger": "Refresh independently from launch facts and the Action guide when the Action default, Action pins, npm package, engine override example or winget catalog observation changes; never force historical captures to match these facts.",
+      "refreshTrigger": "Refresh independently from launch facts and the Action guide when the Action default, Action pins, npm package, engine override example or winget package name changes; never force historical captures to match these facts.",
       "compatibilityReview": null
     },
     {

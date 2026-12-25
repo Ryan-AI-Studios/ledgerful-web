@@ -226,10 +226,10 @@ export const productGroups: ProductGroup[] = [
       {
         id: "golden-path",
         task: "Prove it yourself on a disposable repository",
-        topic: "Golden path (prove it yourself)",
-        summary: { kind: "topic", title: "Golden path (prove it yourself)" },
+        topic: "Run the demo and check the evidence",
+        summary: { kind: "topic", title: "Run the demo and check the evidence" },
         commands: ["ledgerful demo"],
-        links: [{ href: "/docs/golden-path", label: "Run the golden path" }],
+        links: [{ href: "/docs/golden-path", label: "Run the demo" }],
         capabilityIds: ["cli.demo"],
       },
     ],
@@ -285,7 +285,7 @@ export const productGroups: ProductGroup[] = [
     question: "How do I connect it to my tools?",
     intro: {
       text: "Connect AI assistants and CI to the local engine.",
-      basis: "src/app/docs/page.tsx:41, Integrate group description, with its team-sync clause left out because Local team sync has its own entry below",
+      basis: "docs.ts MCP setup and GitHub Action setup topic summaries",
     },
     entries: [
       {

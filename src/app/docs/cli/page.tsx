@@ -1,5 +1,6 @@
 ﻿import type { Metadata } from "next";
 import Link from "next/link";
+import { Breadcrumbs } from "@/components/breadcrumbs";
 import { PageShell } from "@/components/page-shell";
 import { SectionHeading } from "@/components/section-heading";
 import { ScrollableTable } from "@/components/scrollable-table";
@@ -16,7 +17,7 @@ import {
 } from "@/lib/content/install";
 
 export const metadata: Metadata = {
-  title: { absolute: "CLI install and first scan — Ledgerful Docs" },
+  title: "Install the CLI and run a first scan",
   description: pageDescriptions.docsCli,
   alternates: { canonical: "/docs/cli" },
   openGraph: { url: "/docs/cli", images: [homeOgImage] },
@@ -30,19 +31,18 @@ export default function DocsCliPage() {
     <PageShell>
       {/* ── Hero ─────────────────────────────────────────────── */}
       <section className="page-hero compact">
-        <p className="hero-kicker">Docs · CLI</p>
+        <Breadcrumbs name="Install the CLI and run a first scan" href="/docs/cli" />
         <h1>Install and run Ledgerful.</h1>
         <p>
-          Install the <code>ledgerful</code> CLI from a pre-built{" "}
-          {release.tag} release binary or build from source using Cargo.
+          Install the <code>ledgerful</code> CLI with a package manager, from a{" "}
+          {release.tag} release binary, or from source with Cargo.
         </p>
       </section>
 
       {/* ── Section 1: Prerequisites ─────────────────────────── */}
       <section className="content-band">
         <SectionHeading title="Prerequisites">
-          The source install requires the Rust toolchain. Pre-built release
-          binaries ({release.tag}) do not require Rust.
+          Only a source build needs the Rust toolchain.
         </SectionHeading>
         <div className="disclosure-notice">
           <p>
@@ -72,9 +72,8 @@ export default function DocsCliPage() {
       {/* ── Section 2: Install ───────────────────────────────── */}
       <section className="content-band">
         <SectionHeading title="Install">
-          Prefer a package manager or prebuilt path when you want a release
-          binary without a full workspace compile. Full options and platform
-          notes live on the{" "}
+          A package manager is the quickest way in. Build from source if you
+          want to change the code. More options are on the{" "}
           <Link href="/install" className="inline-link">
             install guide
           </Link>
@@ -125,8 +124,8 @@ export default function DocsCliPage() {
           </pre>
         </div>
         <p className="doc-caption">
-          Official Scoop bucket for the portable Windows x86_64 zip. Manifest
-          version/hash track published GitHub release sidecars.
+          Official Scoop bucket for the portable Windows x86_64 zip. It takes
+          its version and hash from the release&apos;s <code>.sha256</code> files.
         </p>
         <h3 className="doc-subhead">winget (Windows, community)</h3>
         <div className="terminal-window">
@@ -274,19 +273,17 @@ ledgerful search <name>`}
                 <td>
                   <code>%USERPROFILE%\.cargo\bin</code> on PATH. Key storage at{" "}
                   <code>%USERPROFILE%\.ledgerful\keys\</code>. Use PowerShell
-                  or Git Bash. Windows Authenticode signing is not yet
-                  implemented — you may see a SmartScreen prompt on first run.
+                  or Git Bash.
                 </td>
               </tr>
             </tbody>
           </table>
         </ScrollableTable>
         <div className="disclosure-notice u-space-top-24">
-          <strong>OS code signing:</strong> Windows Authenticode and macOS
-          Developer ID / Gatekeeper notarization are not yet implemented.
-          Binaries built from source or downloaded from a release artifact may
-          trigger OS security prompts on first launch. Code signing for both
-          platforms is a planned enhancement for a future release.
+          <strong>No OS code signing yet.</strong> Windows has no Authenticode
+          signature (SmartScreen may prompt on first run) and macOS binaries are
+          not notarized (Gatekeeper may block them). This applies to downloaded
+          release binaries and source builds. Signing is planned.
         </div>
       </section>
 

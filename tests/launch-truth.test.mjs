@@ -40,15 +40,15 @@ test("release facts and newest launch entry share the verified release pair", ()
   assert.match(changelogEntries[0].details, /npm @ledgerful\/mcp-server 0\.1\.35 with its v0\.2\.26 engine pin/);
   assert.match(mcpPackage.note, /ledgerful-mcp-server-0\.1\.35\.tgz wrapper/);
   assert.doesNotMatch(changelogEntries[0].details, /installs the pinned CLI/);
-  assert.match(changelogEntries[0].details, /On December 25 \(UTC\), the WinGet catalog still listed Ledgerful\.Ledgerful 0\.2\.25/);
+  assert.match(changelogEntries[0].details, /Early on December 25 \(UTC\), the WinGet catalog still listed Ledgerful\.Ledgerful 0\.2\.25\. It listed 0\.2\.26 later that day\./);
   const previousLaunch = changelogEntries.find((entry) => entry.title === "Launch facts refreshed for v0.2.21");
   assert.ok(previousLaunch);
   assert.match(previousLaunch.details, /Earlier on December 11, 2026, the community winget catalog was measured on 0\.2\.20/);
   assert.match(previousLaunch.details, /#503659 merged, the catalog listed Ledgerful\.Ledgerful 0\.2\.21/);
-  assert.match(release.note, /community winget catalog showed Ledgerful\.Ledgerful 0\.2\.25 on 2026-12-25/);
+  assert.doesNotMatch(release.note, /winget/i);
 });
 
-test("capture hygiene exempts only the indexed version and still rejects stale engine claims", async () => {
+test("capture hygiene passes a current tree and rejects stale engine claims", async () => {
   const root = await mkdtemp(join(tmpdir(), "ledgerful-capture-hygiene-"));
   try {
     await mkdir(join(root, "src", "lib", "content"), { recursive: true });
@@ -56,16 +56,15 @@ test("capture hygiene exempts only the indexed version and still rejects stale e
     await mkdir(join(root, "scripts"), { recursive: true });
     await writeFile(
       join(root, "src", "lib", "content", "launch-facts.ts"),
-      'export const launchTruth = { facts: { release: { localSourceVersion: "0.2.21" } } };\n' +
-        'const wingetCatalog = { version: "0.2.20", observedAt: "2026-12-11" };\n',
+      'export const launchTruth = { facts: { release: { localSourceVersion: "0.2.21" } } };\n',
     );
 
-    const measuredCatalog = spawnSync(process.execPath, [captureHygieneScript], {
+    const currentTree = spawnSync(process.execPath, [captureHygieneScript], {
       cwd: root,
       encoding: "utf8",
     });
-    assert.ifError(measuredCatalog.error);
-    assert.equal(measuredCatalog.status, 0, measuredCatalog.stdout + measuredCatalog.stderr);
+    assert.ifError(currentTree.error);
+    assert.equal(currentTree.status, 0, currentTree.stdout + currentTree.stderr);
 
     await writeFile(join(root, "src", "current-engine-claim.ts"),
       'export const currentVersion = "v0.2.20";\n');

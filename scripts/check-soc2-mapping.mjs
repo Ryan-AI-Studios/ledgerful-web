@@ -308,9 +308,10 @@ const soc2MappingEnabled = process.env.ENABLE_SOC2_MAPPING === "true";
 
 if (!soc2MappingEnabled) {
   // Default-OFF: the route must 404. The built HTML is the not-found page.
+  // Next marks it on <html>; the 404 text is in the script data of every page.
   assert.match(
     html,
-    /This public page is not available/,
+    /<html[^>]*\sid="__next_error__"/,
     "with ENABLE_SOC2_MAPPING off, /docs/soc2-mapping must render the 404 page",
   );
   console.log("SOC 2 mapping check passed (route 404s by default; ENABLE_SOC2_MAPPING off).");
@@ -325,7 +326,7 @@ assert.match(robotsContent, /\bnoindex\b/, "robots content must contain noindex"
 assert.match(robotsContent, /\bnofollow\b/, "robots content must contain nofollow");
 
 assert.ok(
-  html.includes("Draft — pending design-partner validation"),
+  html.includes("Draft: pending design-partner validation"),
   "built page must display the draft label",
 );
 

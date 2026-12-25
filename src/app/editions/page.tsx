@@ -30,7 +30,7 @@ import {
 } from "@/lib/content/commercial-pricing";
 
 export const metadata: Metadata = {
-  title: "Editions — licenses and feature states",
+  title: "Editions and licenses",
   description: pageDescriptions.pricing,
   alternates: {
     canonical: "/editions",
@@ -42,7 +42,7 @@ export const metadata: Metadata = {
         url: "/og/pricing.png",
         width: 1200,
         height: 630,
-        alt: "Editions — licenses and feature states, with Ledgerful v0.2.26 Hotspots dashboard risk table for a sample invoice-service repo.",
+        alt: "Editions and licenses, with Ledgerful v0.2.26 Hotspots dashboard risk table for a sample invoice-service repo.",
       },
     ],
   },
@@ -70,8 +70,7 @@ export default function EditionsPage() {
           Local and Commercial License describe the same current software
           under the in-force PolyForm Noncommercial License with the
           Small-Entity Commercial Exception. Hosted and Enterprise are
-          planned and require a future control plane, with no announced
-          prices or timelines.
+          planned, with no announced prices or timelines.
         </SectionHeading>
 
         {/* Layer 1 — eligibility (revenue / QSE / eval / written auth), not headcount */}
@@ -147,13 +146,6 @@ export default function EditionsPage() {
           <div className="available-today-head">
             <h2 id="available-today-heading">Implemented in the current build</h2>
           </div>
-          <p>
-            The local capabilities below ship in the current build. The
-            license is in force (Ledgerful, LLC formed, IP assigned, Exception
-            counsel-reviewed). Commercial License introductory pricing is
-            published below; Hosted and Enterprise remain Pricing not
-            announced.
-          </p>
           <ul className="available-today-list">
             {availableToday.map((item) => (
               <li key={item.label}>
@@ -190,8 +182,8 @@ export default function EditionsPage() {
           </div>
           <p className="commercial-price-section-lead">
             Flat annual USD license for Internal Business Use when you are
-            outside free eligibility. Same software capabilities as Local —
-            the license changes who may run it, not what it does. These bands
+            outside free eligibility. Same software capabilities as Local.
+            The license changes who may run it, not what it does. These bands
             are not the free/paid line; revenue and use type are.
           </p>
           <ul className="commercial-price-bands">
@@ -248,8 +240,8 @@ export default function EditionsPage() {
                 <li>
                   <strong>90-day transition:</strong> when you cross the
                   threshold or on Change of Control, a transition grant may
-                  apply so you can obtain a commercial license — see the
-                  Exception.
+                  apply so you can obtain a commercial license (see the
+                  Exception).
                 </li>
                 <li>
                   <strong>OEM / hosting / resale:</strong> separate written
@@ -258,7 +250,7 @@ export default function EditionsPage() {
                 </li>
               </ul>
               <p>
-                Plain-language summary — not legal advice. The{" "}
+                Plain-language summary, not legal advice. The{" "}
                 <a
                   href={commercialPricing.exceptionHref}
                   className="inline-link"
@@ -351,8 +343,8 @@ export default function EditionsPage() {
 
       <section className="content-band">
         <SectionHeading kicker="License boundary" title="Who qualifies for what">
-          A plain-English read of the free/paid boundary, plus concrete
-          examples matching the Small-Entity Commercial Exception text.
+          Where free use ends and paid use begins, with examples that
+          match the Small-Entity Commercial Exception text.
         </SectionHeading>
         <LicenseExamples />
         <p className="edition-disclaimer web-note-muted-top-16">
@@ -367,7 +359,7 @@ export default function EditionsPage() {
           <a href={buildCommercialLicenseMailto()} className="inline-link">
             legal@ledgerful.dev
           </a>{" "}
-          for commercial license and OEM inquiries. Not legal advice — the{" "}
+          for commercial license and OEM inquiries. Not legal advice. The{" "}
           <a
             href={commercialPricing.exceptionHref}
             className="inline-link"
@@ -382,8 +374,7 @@ export default function EditionsPage() {
 
       <section className="content-band">
         <SectionHeading kicker="Comparison" title="Feature matrix">
-          Every row carries an explicit state. Planned features are not built
-          yet and have no announced timeline.
+          Planned features are not built yet.
         </SectionHeading>
         <p className="matrix-scroll-hint" aria-hidden="true">
           Scroll the table →
@@ -441,7 +432,7 @@ export default function EditionsPage() {
                       ) : (
                         <td key={matrixEditionHeaders[i]}>
                           <span className="matrix-empty" aria-label="not included">
-                            —
+                            none
                           </span>
                         </td>
                       ),
@@ -462,7 +453,7 @@ export default function EditionsPage() {
       <section className="content-band">
         <SectionHeading kicker="FAQ" title="Common questions">
           Threshold definition, Evaluation Use, 90-day transition, contractors,
-          hosting, OEM, and commercial price bands — plain-English answers.
+          hosting, OEM, and commercial price bands.
           Not legal advice; the Exception text controls.
         </SectionHeading>
         <div className="pricing-faq">

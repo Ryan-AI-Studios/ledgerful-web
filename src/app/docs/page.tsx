@@ -5,11 +5,10 @@ import { PageShell } from "@/components/page-shell";
 import { SectionHeading } from "@/components/section-heading";
 import { StatusPill } from "@/components/status-pill";
 import { docTopics } from "@/lib/content/docs";
-import { launchTruth } from "@/lib/content/launch-facts";
 import { homeOgImage, pageDescriptions } from "@/lib/content/navigation";
 
 export const metadata: Metadata = {
-  title: "Docs — CLI, dashboard, MCP, GitHub Action, compliance, sync",
+  title: "Documentation",
   description: pageDescriptions.docs,
   alternates: {
     canonical: "/docs",
@@ -26,19 +25,17 @@ export const metadata: Metadata = {
 const taskGroups = [
   {
     label: "Get started",
-    description: "Install the CLI, review a worked change, try the golden-path demo, run the local dashboard, and check dependency baselines.",
     topics: [
       "CLI install and smoke test",
       "Code search",
       "Worked example: review one change",
-      "Golden path (prove it yourself)",
+      "Run the demo and check the evidence",
       "Local dashboard and Change Evidence",
       "Dependency baselines and architecture checks",
     ],
   },
   {
     label: "Integrate",
-    description: "Connect AI assistants and CI, and set up beta local team sync with the local engine.",
     topics: [
       "MCP setup",
       "Use Ledgerful with coding agents",
@@ -49,7 +46,6 @@ const taskGroups = [
   },
   {
     label: "Evidence & security",
-    description: "Export local evidence, verify releases, check the public ledger, and read the security architecture.",
     topics: [
       "SOC 2-style evidence export",
       "Security architecture",
@@ -60,7 +56,6 @@ const taskGroups = [
 ] as const;
 
 export default function DocsPage() {
-  const { release } = launchTruth.facts;
   const liveTopics = docTopics.filter((t) => t.maturity !== "planned");
   const pendingTopics = docTopics.filter((t) => t.maturity === "planned");
 
@@ -107,22 +102,16 @@ export default function DocsPage() {
         <p className="hero-kicker">Documentation</p>
         <h1>Install and operate Ledgerful.</h1>
         <p>
-          These guides show how to install, run, and connect Ledgerful. Each
-          guide is marked when it covers a beta or planned capability so you can
-          tell what is available today.
+          If you are new, install the CLI first, then follow the worked example.
         </p>
       </section>
       <section className="content-band">
-        <SectionHeading title="Documentation index">
-          Find a guide by the task you need to do. Each guide shows whether it
-          is available, beta, or planned.
-        </SectionHeading>
+        <SectionHeading title="Guides" />
         {taskGroups.map((group) => {
           const groupTopics = topicsForTask(group.topics);
           return (
             <div key={group.label} className="doc-pillar-group">
               <h3 className="doc-pillar-heading">{group.label}</h3>
-              <p className="doc-pillar-desc">{group.description}</p>
               <div className="doc-grid">{groupTopics.map(renderCard)}</div>
             </div>
           );
@@ -132,9 +121,7 @@ export default function DocsPage() {
             <p
               className="web-note-muted-large-inset"
             >
-              {release.value}. Surfaces marked planned below are not
-              installable today, for example a future hosted GitHub App. The
-              public self-hosted GitHub Action is available; see Integrate.
+              Planned, and not available yet:
             </p>
             <div className="doc-grid">{pendingTopics.map(renderCard)}</div>
           </>

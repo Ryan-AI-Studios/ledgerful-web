@@ -7,6 +7,9 @@
  *   - exactly one nonempty meta description
  *   - exactly one canonical link to the page's own path on siteUrl
  *   - no title or description shared with another indexable page
+ *   - titles that read "<topic> | Ledgerful" (the home page leads with
+ *     "Ledgerful:") and fit TITLE_LIMIT, and descriptions that fit
+ *     DESCRIPTION_LIMIT
  *
  * The validation logic is exported and takes a map of route to HTML so tests
  * need no build output. Run with `npm run check:page-metadata` after a build.
@@ -19,6 +22,11 @@ import { parse } from "parse5";
 import ts from "typescript";
 
 export const DEFAULT_SITE_URL = "https://www.ledgerful.dev";
+
+export const TITLE_LIMIT = 60;
+export const DESCRIPTION_LIMIT = 160;
+const TITLE_SUFFIX = " | Ledgerful";
+const HOME_TITLE_PREFIX = "Ledgerful: ";
 
 const HTML_NAMESPACE = "http://www.w3.org/1999/xhtml";
 
@@ -199,7 +207,18 @@ export function validatePageMetadata(
     } else if (metadata.titles[0] === "") {
       errors.push(`${route}: title is empty`);
     } else {
-      titleEntries.push([route, metadata.titles[0]]);
+      const title = metadata.titles[0];
+      titleEntries.push([route, title]);
+      if (route === "/") {
+        if (!title.startsWith(HOME_TITLE_PREFIX)) {
+          errors.push(`${route}: title must start with ${JSON.stringify(HOME_TITLE_PREFIX)}`);
+        }
+      } else if (!title.endsWith(TITLE_SUFFIX) || title.indexOf(TITLE_SUFFIX) !== title.length - TITLE_SUFFIX.length) {
+        errors.push(`${route}: title must end with ${JSON.stringify(TITLE_SUFFIX)}, once`);
+      }
+      if (title.length > TITLE_LIMIT) {
+        errors.push(`${route}: title is ${title.length} characters, limit ${TITLE_LIMIT}`);
+      }
     }
 
     if (metadata.descriptions.length === 0) {
@@ -211,7 +230,11 @@ export function validatePageMetadata(
     } else if (metadata.descriptions[0] === "") {
       errors.push(`${route}: description is empty`);
     } else {
-      descriptionEntries.push([route, metadata.descriptions[0]]);
+      const description = metadata.descriptions[0];
+      descriptionEntries.push([route, description]);
+      if (description.length > DESCRIPTION_LIMIT) {
+        errors.push(`${route}: description is ${description.length} characters, limit ${DESCRIPTION_LIMIT}`);
+      }
     }
 
     if (metadata.canonicals.length === 0) {

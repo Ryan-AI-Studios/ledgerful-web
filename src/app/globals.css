@@ -4789,24 +4789,9 @@ code {
   gap: 16px;
 }
 
-.install-command-guidance {
-  margin: 0;
-  max-width: 68ch;
-  color: var(--ink-muted);
-  font-size: 0.84rem;
-  line-height: 1.45;
-  overflow-wrap: anywhere;
-  text-wrap: pretty;
-}
-
-.install-command-guidance code {
-  color: var(--ink-primary);
-  font-size: 0.95em;
-  font-weight: 650;
-}
-
-.install-command-guidance .inline-link {
-  font-weight: 650;
+.install-command-option {
+  align-self: stretch;
+  min-width: 0;
 }
 
 .install-command-copy {
@@ -6259,4 +6244,26 @@ a.web-text-accent {
   .change-example-diagram {
     display: none !important;
   }
+}
+
+.breadcrumbs ol {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 8px;
+  margin: 0 0 18px;
+  padding: 0;
+  list-style: none;
+  color: var(--ink-muted);
+  font-size: 0.86rem;
+}
+
+.breadcrumbs li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+}
+
+.breadcrumbs li + li::before {
+  content: "/" / "";
 }

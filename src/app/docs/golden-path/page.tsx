@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Breadcrumbs } from "@/components/breadcrumbs";
 import { PageShell } from "@/components/page-shell";
 import { SectionHeading } from "@/components/section-heading";
 import { StatusPill } from "@/components/status-pill";
-import { ScrollableTable } from "@/components/scrollable-table";
 import { ArtifactPreview } from "@/components/artifact-preview";
 import { captureReceiptUrl, captureRunUrl, captureTag } from "@/components/captured-evidence";
 import {
@@ -18,12 +18,11 @@ import {
   goldenPathPage,
   goldenPathPowerShell,
   goldenPathSkepticChecklist,
-  goldenPathTimings,
 } from "@/lib/content/golden-path";
 import { homeOgImage, pageDescriptions } from "@/lib/content/navigation";
 
 export const metadata: Metadata = {
-  title: { absolute: "Golden path — prove it yourself — Ledgerful Docs" },
+  title: "Run the demo and check the evidence",
   description: pageDescriptions.docsGoldenPath,
   alternates: { canonical: "/docs/golden-path" },
   openGraph: { url: "/docs/golden-path", images: [homeOgImage] },
@@ -31,17 +30,15 @@ export const metadata: Metadata = {
 };
 
 export default function DocsGoldenPathPage() {
-  const { tProof, tFirst } = goldenPathTimings;
-
   return (
     <PageShell>
       <section className="page-hero compact">
-        <p className="hero-kicker">{goldenPathPage.kicker}</p>
+        <Breadcrumbs name="Run the demo and check the evidence" href="/docs/golden-path" />
         <h1>{goldenPathPage.title}</h1>
         <StatusPill maturity="available" deployment="runs-locally" />
         <p>{goldenPathPage.lead}</p>
         <p className="hero-subhead">
-          {goldenPathPage.successCriterion} Default path is{" "}
+          {goldenPathPage.successCriterion} The path is{" "}
           <strong>CLI-only</strong>: no dashboard required.
         </p>
       </section>
@@ -49,9 +46,7 @@ export default function DocsGoldenPathPage() {
       {/* ── What this demo is and is not ─────────────────────── */}
       <section className="content-band" id="honesty">
         <SectionHeading title="What this demo is and is not">
-          The demo uses the same Ed25519 signature and chain mechanics as
-          production, with synthetic data, disposable keys, and observe mode. It
-          is not a compliance verdict.
+          The demo builds its own sample repository and signs records in it.
         </SectionHeading>
         <div className="disclosure-notice">
           <ul className="doc-step-list web-doc-bullet-list">
@@ -69,63 +64,11 @@ export default function DocsGoldenPathPage() {
         </p>
       </section>
 
-      {/* ── Two clocks ───────────────────────────────────────── */}
-      <section className="content-band" id="two-clocks">
-        <SectionHeading title="Two clocks (never average)">
-          The proof-loop time is reported separately from the cold install time.
-          Both timings were measured on {goldenPathTimings.measuredOn} on{" "}
-          {goldenPathTimings.environment}. Never average them.
-        </SectionHeading>
-        <ScrollableTable
-          label="Golden path two clocks, horizontally scrollable"
-          variant="wrapper"
-        >
-          <table className="trust-table" aria-label="Golden path two clocks">
-            <thead>
-              <tr>
-                <th scope="col">Clock and what it measures</th>
-                <th scope="col">Measured (this host)</th>
-                <th scope="col">How we ship it</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <th scope="row">
-                  {tProof.meaning} <strong>{tProof.label}</strong>
-                </th>
-                <td>
-                  Release median <strong>{tProof.releaseMedianSeconds}s</strong>{" "}
-                  (max {tProof.releaseMaxSeconds}s). Debug median{" "}
-                  {tProof.debugMedianSeconds}s.
-                </td>
-                <td>
-                  Main claim: {tProof.shipClaim}. {tProof.note}{" "}
-                  {tProof.remeasureNote}
-                </td>
-              </tr>
-              <tr>
-                <th scope="row">
-                  {tFirst.meaning} <strong>{tFirst.label}</strong>
-                </th>
-                <td>
-                  cargo-binstall + demo ≈{" "}
-                  <strong>{tFirst.binstallPlusDemoSeconds}s</strong> on a warm
-                  host (install {tFirst.installSeconds}s + demo{" "}
-                  {tFirst.demoSeconds}s).
-                </td>
-                <td>{tFirst.honestDisclosure}</td>
-              </tr>
-            </tbody>
-          </table>
-        </ScrollableTable>
-      </section>
-
-      {/* ── Install link (T_first / cold start) ───────────────── */}
+      {/* ── Install link ──────────────────────────────────────── */}
       <section className="content-band" id="install">
-        <SectionHeading title="Already installed? Skip to the proof.">
-          Cold start begins on the install guide (Homebrew, Scoop, cargo
-          binstall, release installer, or source). After the binary is on{" "}
-          <code>PATH</code>, start at the demo step below.
+        <SectionHeading title="Already installed? Start at the demo.">
+          If not, the install guide covers Homebrew, Scoop, winget, cargo
+          binstall, the release installer and source builds.
         </SectionHeading>
         <p>
           <Link href="/install" className="button-primary">
@@ -139,10 +82,10 @@ export default function DocsGoldenPathPage() {
 
       {/* ── Canonical path ───────────────────────────────────── */}
       <section className="content-band" id="canonical-path">
-        <SectionHeading title="Canonical path (already-installed → VALID)">
-          Exact steps mirrored from the engine golden-path narration.{" "}
-          <code>demo --keep</code> retains the zip; HOME/CWD are restored after
-          demo — follow-up verify must run <strong>inside</strong> the kept dir.
+        <SectionHeading title="Run the demo">
+          <code>demo --keep</code> keeps the zip, then restores your HOME and
+          working directory, so run the verify commands{" "}
+          <strong>inside</strong> the kept directory.
         </SectionHeading>
 
         <h3 className="doc-subhead">PowerShell</h3>
@@ -183,9 +126,9 @@ export default function DocsGoldenPathPage() {
 
       {/* ── What demo already does ───────────────────────────── */}
       <section className="content-band" id="what-demo-does">
-        <SectionHeading title="What automated demo already does">
+        <SectionHeading title="What the demo does">
           The result that matters is CRYPTO VALID, which checks signatures,
-          chain, and export binding. Optional project checks are secondary.
+          chain and export binding.
         </SectionHeading>
         <ol className="doc-step-list">
           {goldenPathDemoDoes.map((step) => (
@@ -212,8 +155,7 @@ export default function DocsGoldenPathPage() {
       <section className="content-band" id="evidence-preview">
         <SectionHeading title="What the retained evidence looks like">
           This preview shows the real, redacted export-manifest shape from the
-          July 2026 sample-soc2 export. It does not come from the December 2026
-          hosted capture. Your DEMO zip is generated live by{" "}
+          July 2026 sample-soc2 export. Your DEMO zip is generated live by{" "}
           <code>ledgerful demo --keep</code>.
         </SectionHeading>
         <ArtifactPreview id="evidenceExport" />
@@ -226,37 +168,11 @@ export default function DocsGoldenPathPage() {
         </p>
       </section>
 
-      {/* ── Not in this stopwatch ────────────────────────────── */}
-      <section className="content-band" id="not-in-stopwatch">
-        <SectionHeading title="Not in this stopwatch">
-          These are separate from the T_proof clock. Do not fold them into it.
-        </SectionHeading>
-        <ul className="doc-step-list web-doc-bullet-list">
-          <li>
-            <strong>Public ledger</strong>: use browser WebCrypto on
-            Ledgerful&apos;s published development history at{" "}
-            <Link href="/ledger" className="inline-link">
-              /ledger
-            </Link>
-            . This is an optional check after the proof loop succeeds.
-          </li>
-          <li>
-            <strong>Dashboard</strong> (<code>ledgerful web start</code>):
-            optional. The default proof path is CLI-only.
-          </li>
-          <li>
-            <strong>Control-mapping and certification claims</strong>: these are
-            not on this path. The bundle is signed evidence only. This is not a
-            certification and not a compliance verdict.
-          </li>
-        </ul>
-      </section>
-
       {/* ── Post-success: public ledger sidebar ──────────────── */}
       <section className="content-band" id="also-public-ledger">
         <SectionHeading title="Also: check our public ledger">
-          After your local DEMO path succeeds, you can separately check
-          Ledgerful&apos;s published development ledger.
+          After the demo succeeds, you can also check Ledgerful&apos;s
+          published development ledger in your browser.
         </SectionHeading>
         <p>
           <Link href="/ledger" className="button-secondary">
@@ -270,7 +186,7 @@ export default function DocsGoldenPathPage() {
 
       {/* ── Next step / commercial CTA (0069 shipped) ────────── */}
       <section className="content-band" id="next-step">
-        <SectionHeading title="Convinced? Next step">
+        <SectionHeading title="Licensing">
           Local and noncommercial use stay free under the Exception where you
           qualify. Broader commercial Internal Business Use needs a commercial
           license.

@@ -5,6 +5,7 @@ import {
   ChangeExamplePaths,
   ChangeExampleSummary,
 } from "@/components/change-example";
+import { Breadcrumbs } from "@/components/breadcrumbs";
 import { PageShell } from "@/components/page-shell";
 import { SectionHeading } from "@/components/section-heading";
 import { StatusPill } from "@/components/status-pill";
@@ -37,7 +38,7 @@ const changeExample = buildChangeExample(
 );
 
 export const metadata: Metadata = {
-  title: { absolute: "Change review worked example | Ledgerful Docs" },
+  title: "Change review worked example",
   description: pageDescriptions.docsChangeReview,
   alternates: { canonical: "/docs/change-review" },
   openGraph: { url: "/docs/change-review", images: [homeOgImage] },
@@ -77,7 +78,7 @@ export default function DocsChangeReviewPage() {
   return (
     <PageShell>
       <section className="page-hero compact">
-        <p className="hero-kicker">{changeReviewHero.kicker}</p>
+        <Breadcrumbs name="Change review worked example" href="/docs/change-review" />
         <h1>{changeReviewHero.title}</h1>
         <StatusPill maturity="available" deployment="runs-locally" />
         <p>{changeReviewHero.summary}</p>
@@ -324,7 +325,7 @@ export default function DocsChangeReviewPage() {
       <section className="content-band">
         <div className="doc-nav">
           <Link href="/docs/dashboard#change-evidence">← Change Evidence walkthrough</Link>
-          <Link href="/docs/golden-path">Golden path →</Link>
+          <Link href="/docs/golden-path">Run the demo and check the evidence →</Link>
         </div>
       </section>
     </PageShell>

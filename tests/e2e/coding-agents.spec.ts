@@ -144,10 +144,7 @@ test("0666 /docs/coding-agents states the recorded run and its limits plainly", 
   );
   await expect(main).toContainText("The answer is advice.");
   await expect(main).toContainText("permission is always unknown");
-  await expect(main).toContainText("STORAGE_UNAVAILABLE");
-  await expect(main).toContainText("ARCHITECTURE_STORAGE_UNAVAILABLE");
-  await expect(main).toContainText("No new session is needed.");
-  await expect(main).toContainText("right before this check");
+  await expect(main).not.toContainText("STORAGE_UNAVAILABLE");
   await expect(main).toContainText("Ledgerful reports that gap instead of hiding it.");
   await expect(main).toContainText("monthlyReport");
   await expect(main).toContainText('"mappingKind": "none"');

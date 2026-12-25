@@ -68,7 +68,7 @@ export const policyCiPermissions: PolicyCiPermission[] = [
   },
   {
     permission: "checks: write",
-    why: "Optional: native check-run from the 0047 Action wrapper. Not required for policy check itself.",
+    why: "Optional: lets the Action wrapper post a native check run. policy check itself does not need it.",
   },
 ];
 
@@ -110,7 +110,7 @@ jobs:
   policy:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
         with:
           fetch-depth: 0
 

@@ -35,20 +35,19 @@ for (const route of ["/", "/product", "/docs", "/docs/cli", "/docs/mcp"]) {
   });
 }
 
-test("0681 /docs/search names the affected release and the 1,000-byte limit", async ({ page }) => {
+test("/docs/search shows no limit of an older release", async ({ page }) => {
   await page.goto("/docs/search");
   const body = page.locator("body");
-  await expect(body).toContainText("v0.2.24");
-  await expect(body).toContainText("1,000-byte");
-  await expect(body).toContainText("v0.2.25");
-  await expect(body).toContainText("v0.2.25 fixes this");
+  await expect(body).toContainText("v0.2.26");
+  await expect(body).not.toContainText("1,000-byte");
+  await expect(body).not.toContainText("v0.2.25");
 });
 
-test("0681 the search index card and description keep the line limit historical", async ({ page }) => {
+test("0681 the search index card and description leave out the old line limit", async ({ page }) => {
   const summary = docTopics.find((topic) => topic.title === "Code search")?.summary;
   expect(summary).toBeDefined();
   expect(summary).toBe(pageDescriptions.docsSearch);
-  expect(summary).toContain("Includes examples and version-specific limits.");
+  expect(summary).toContain("Includes examples and limits.");
   expect(summary).not.toMatch(/Includes examples, limits, and the 1,000-byte line limit\./);
 
   await page.goto("/docs");

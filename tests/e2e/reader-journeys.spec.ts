@@ -2,7 +2,7 @@ import type { BrowserContext, Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import { codingAgentsConnect } from "../../src/lib/content/coding-agents";
 import {
-  SOURCE_INSTALL_COMMAND,
+  BREW_COMMAND,
   SOURCE_TOOLCHAIN_SETUP,
 } from "../../src/lib/content/install";
 
@@ -268,9 +268,9 @@ async function workedExampleToInstall(
 
   const heroCommand = page.locator(".install-hero .install-command--expanded");
   const commandText = heroCommand.locator("pre code");
-  await expect(commandText).toHaveText(SOURCE_INSTALL_COMMAND);
-  const copyButton = heroCommand.locator("button.install-command-copy");
-  const status = heroCommand.locator('[role="status"]');
+  await expect(commandText.first()).toHaveText(BREW_COMMAND);
+  const copyButton = heroCommand.locator("button.install-command-copy").first();
+  const status = heroCommand.locator('[role="status"]').first();
   await expect(copyButton).toBeEnabled();
 
   if (modality === "keyboard") {
@@ -288,11 +288,11 @@ async function workedExampleToInstall(
     await copyButton.tap();
   }
 
-  await expect(copyButton).toHaveAccessibleName("Install command copied");
-  await expect(status).toHaveText("Install command copied to clipboard.");
+  await expect(copyButton).toHaveAccessibleName("Install command for macOS and Linux copied");
+  await expect(status).toHaveText("Install command for macOS and Linux copied to clipboard.");
   expect(
     await page.locator("html").getAttribute("data-clipboard-write"),
-  ).toBe(SOURCE_INSTALL_COMMAND);
+  ).toBe(BREW_COMMAND);
 
   await setClipboardDenied(page, true);
   if (modality === "keyboard") {
@@ -303,8 +303,8 @@ async function workedExampleToInstall(
 
   await expect(status).toBeVisible();
   await expect(status).toHaveText("Copy failed. Select the command and copy it.");
-  await expect(copyButton).toHaveAccessibleName("Copy install command");
-  await expect(commandText).toHaveText(SOURCE_INSTALL_COMMAND);
+  await expect(copyButton).toHaveAccessibleName("Copy install command for macOS and Linux");
+  await expect(commandText.first()).toHaveText(BREW_COMMAND);
   expectOnlyTestServer(guard);
 }
 

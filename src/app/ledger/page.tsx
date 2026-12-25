@@ -15,7 +15,7 @@ import { homeOgImage, pageDescriptions } from "@/lib/content/navigation";
 export const dynamic = "force-static";
 
 export const metadata: Metadata = {
-  title: "Public ledger — Ledgerful's development change ledger",
+  title: "Public ledger",
   description: pageDescriptions.ledger,
   alternates: {
     canonical: "/ledger",
@@ -30,7 +30,7 @@ export const metadata: Metadata = {
 };
 
 function formatDate(iso: string | null): string {
-  if (!iso) return "—";
+  if (!iso) return "none";
   const d = new Date(iso);
   return d.toLocaleDateString("en-US", {
     year: "numeric",
@@ -40,13 +40,13 @@ function formatDate(iso: string | null): string {
 }
 
 function truncateHex(hex: string | null, n = 8): string {
-  if (!hex) return "—";
+  if (!hex) return "none";
   if (hex.length <= n + 5) return hex;
   return `${hex.slice(0, n)}…${hex.slice(-4)}`;
 }
 
 function displayMask(text: string | null): string {
-  if (!text) return "—";
+  if (!text) return "none";
   return text
     .replace(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g, "[REDACTED_EMAIL]")
     .replace(/((?:Signed-off-by|Co-Authored-by):\s*)([^\u003c\n\r]+)/gi, "$1[REDACTED_NAME]");
@@ -76,7 +76,7 @@ export default function LedgerPage() {
         <h1>Ledgerful&apos;s development ledger, an editorial snapshot.</h1>
         <p>
           An editorial snapshot of the Ledgerful engine&apos;s own change
-          ledger, published as a redacted static sample. The public copy has{" "}
+          ledger, redacted and published as static files. It has{" "}
           {counts.total} entries: {counts.version1} version 1 entries and{" "}
           {counts.version2} version 2 entries. Entries are signed with Ed25519
           by default. If signing fails and signing is not required, the entry is
@@ -84,7 +84,7 @@ export default function LedgerPage() {
           version 1 entries over the published five fields. The {counts.version2}{" "}
           version 2 entries cannot be fully checked from the public copy because
           some signed fields are removed. An entry without a signature is not
-          verified. No backend call.
+          verified.
         </p>
       </section>
 
@@ -92,10 +92,9 @@ export default function LedgerPage() {
         <div className="ledger-honest-ceiling disclosure-notice">
           <p>
             <strong>What this proves:</strong> for each signed version 1 entry,
-            the Ed25519 signature over the published five fields. An entry
-            without a signature is not verified. For version 2 entries, only
-            that a signature is present. The browser cannot fully check version 2
-            entries from the public copy because some signed fields are removed.
+            the Ed25519 signature over the published five fields, checked in
+            your browser with no backend call. For version 2 entries, only that
+            a signature is present.
           </p>
           <p className="u-space-top-12">
             <strong>What this does not show:</strong> that no entry is missing,
@@ -110,10 +109,9 @@ export default function LedgerPage() {
             the downloaded bundle.
           </p>
           <p className="u-space-top-12">
-            This is the engine&apos;s development ledger published as a static
-            bundle (refreshed by export, not live-streamed). The signed chain
-            head is included in the manifest when present; per-entry identity
-            still requires out-of-band fingerprint comparison.
+            The bundle is refreshed by export, not live-streamed. The signed
+            chain head is included in the manifest when present; per-entry
+            identity still requires out-of-band fingerprint comparison.
           </p>
           <p className="u-space-top-12">
             <strong>Redaction note:</strong> published signed fields are
@@ -202,12 +200,12 @@ export default function LedgerPage() {
                         {truncateHex(entry.tx_id, 12)}
                       </a>
                     </td>
-                    <td>{entry.category ?? "—"}</td>
+                    <td>{entry.category ?? "none"}</td>
                     <td className="ledger-summary-cell">
                       {displayMask(entry.summary)}
                     </td>
                     <td>{formatDate(entry.committed_at)}</td>
-                    <td>{entry.risk_level ?? "—"}</td>
+                    <td>{entry.risk_level ?? "none"}</td>
                     <td className="mono" title={entry.author_pseudonym ?? ""}>
                       {truncateHex(entry.author_pseudonym, 10)}
                     </td>
@@ -232,13 +230,8 @@ export default function LedgerPage() {
 
       <section className="content-band">
         <SectionHeading title="Verify and download">
-          Open the offline verifier to check signed version 1 entry signatures
-          in your browser. An entry without a signature is not verified. Version
-          2 entries cannot be fully checked from the public copy because some
-          signed fields are removed.{" "}
-          <code>ledgerful verify --signatures</code> checks the ledger of the
-          repository you run it in. It does not check the downloaded bundle. You
-          can also download the raw bundle.
+          Open the offline verifier to check version 1 signatures in your
+          browser, or download the raw bundle.
         </SectionHeading>
         <div className="ledger-actions">
           <a

@@ -117,7 +117,7 @@ test("0680 /product states availability for every entry, taken from its docs top
 
 test("0680 /product metadata and sitemap agree and it has one robots tag", async ({ page, request }) => {
   await page.goto("/product");
-  await expect(page).toHaveTitle("What Ledgerful does, by task");
+  await expect(page).toHaveTitle("Features by task | Ledgerful");
   const canonical = await page.locator('link[rel="canonical"]').getAttribute("href");
   expect(new URL(canonical!).pathname).toBe("/product");
   const ogUrl = await page.locator('meta[property="og:url"]').getAttribute("content");

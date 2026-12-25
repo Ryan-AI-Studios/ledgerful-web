@@ -7,7 +7,7 @@ import { primaryNavigation, publicRoutes } from "./routes";
 import { expectScrollableTables } from "./scrollable-tables";
 import { goldenPathBash, goldenPathPowerShell } from "../../src/lib/content/golden-path";
 import { codingAgentsCheck, codingAgentsRule } from "../../src/lib/content/coding-agents";
-import { SOURCE_INSTALL_COMMAND, SOURCE_TOOLCHAIN_URL } from "../../src/lib/content/install";
+import { BREW_COMMAND, WINGET_COMMAND } from "../../src/lib/content/install";
 import { expectReadableCopyFailure } from "./copy-status";
 
 const viewportWidths = [320, 375, 768, 1280, 1440] as const;
@@ -565,9 +565,11 @@ for (const theme of ["dark", "light"] as const) {
           copyBox!.x + copyBox!.width - 1,
         );
         const installCommand = hero.locator(".install-command--expanded");
-        await expect(
-          installCommand.getByRole("button", { name: /Copy install command/ }),
-        ).toBeVisible();
+        for (const system of ["macOS and Linux", "Windows"]) {
+          await expect(
+            installCommand.getByRole("button", { name: `Copy install command for ${system}` }),
+          ).toBeVisible();
+        }
         expectInsideViewport(await installCommand.boundingBox(), viewport, "install command");
       } else {
         expect(cardBox!.y, "card sits below the copy on a phone").toBeGreaterThanOrEqual(
@@ -614,14 +616,22 @@ test("homepage hero install link opens the guide and the copy command gives feed
   await page.goto("/");
   const hero = page.locator("#hero");
   await page.locator(".theme-toggle--compact[data-theme-choice]").waitFor({ state: "attached" });
-  const copyButton = hero.getByRole("button", { name: "Copy install command" });
-  await expect(copyButton).toBeEnabled();
-  await expect(hero.locator(".install-command--expanded pre code")).toHaveText(
-    SOURCE_INSTALL_COMMAND,
-  );
-  await copyButton.click();
-  await expect(hero.getByRole("button", { name: "Install command copied" })).toBeVisible();
-  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(SOURCE_INSTALL_COMMAND);
+  await expect(hero.locator(".install-command--expanded pre code")).toHaveText([
+    BREW_COMMAND,
+    WINGET_COMMAND,
+  ]);
+  for (const [system, command] of [
+    ["macOS and Linux", BREW_COMMAND],
+    ["Windows", WINGET_COMMAND],
+  ]) {
+    const copyButton = hero.getByRole("button", { name: `Copy install command for ${system}` });
+    await expect(copyButton).toBeEnabled();
+    await copyButton.click();
+    await expect(
+      hero.getByRole("button", { name: `Install command for ${system} copied` }),
+    ).toBeVisible();
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(command);
+  }
   await hero.getByRole("link", { name: "Install Ledgerful" }).click();
   await expect(page).toHaveURL(/\/install$/);
   await expect(page.getByText("rustup toolchain install VERSION", { exact: true })).toBeVisible();
@@ -651,10 +661,10 @@ test("homepage install command shows a visible copy failure and clears it after 
   await page.locator(".theme-toggle--compact[data-theme-choice]").waitFor({ state: "attached" });
 
   const hero = page.locator("#hero");
-  const status = hero.locator('.install-command [role="status"]');
-  const copyButton = hero.getByRole("button", { name: "Copy install command" });
+  const status = hero.locator('.install-command [role="status"]').first();
+  const copyButton = hero.getByRole("button", { name: "Copy install command for macOS and Linux" });
   await expect(copyButton).toBeEnabled();
-  await expect(status).toHaveCount(1);
+  await expect(hero.locator('.install-command [role="status"]')).toHaveCount(2);
   await expect(status).toHaveAttribute("aria-live", "polite");
 
   await expect(status).toHaveClass("visually-hidden");
@@ -662,9 +672,12 @@ test("homepage install command shows a visible copy failure and clears it after 
   await expectReadableCopyFailure(status);
   await expect(status).toHaveText("Copy failed. Select the command and copy it.");
   await expect(copyButton).toBeEnabled();
-  await expect(copyButton).toHaveAttribute("aria-label", "Copy install command");
-  const command = hero.locator(".install-command--expanded pre code");
-  await expect(command).toHaveText(SOURCE_INSTALL_COMMAND);
+  await expect(copyButton).toHaveAttribute(
+    "aria-label",
+    "Copy install command for macOS and Linux",
+  );
+  const command = hero.locator(".install-command--expanded pre code").first();
+  await expect(command).toHaveText(BREW_COMMAND);
   const selectedText = await command.evaluate((element) => {
     const range = document.createRange();
     range.selectNodeContents(element);
@@ -673,7 +686,7 @@ test("homepage install command shows a visible copy failure and clears it after 
     selection?.addRange(range);
     return selection?.toString();
   });
-  expect(selectedText).toBe(SOURCE_INSTALL_COMMAND);
+  expect(selectedText).toBe(BREW_COMMAND);
 
   await page.evaluate(() => {
     (
@@ -681,13 +694,13 @@ test("homepage install command shows a visible copy failure and clears it after 
     ).__setClipboardDenied(false);
   });
   await copyButton.click();
-  await expect(hero.getByRole("button", { name: "Install command copied" })).toBeVisible();
-  await expect(status).toHaveText("Install command copied to clipboard.");
+  await expect(
+    hero.getByRole("button", { name: "Install command for macOS and Linux copied" }),
+  ).toBeVisible();
+  await expect(status).toHaveText("Install command for macOS and Linux copied to clipboard.");
   await expect(status).not.toContainText("Copy failed");
   await expect(status).toHaveClass("visually-hidden");
-  expect(await page.locator("html").getAttribute("data-clipboard-write")).toBe(
-    SOURCE_INSTALL_COMMAND,
-  );
+  expect(await page.locator("html").getAttribute("data-clipboard-write")).toBe(BREW_COMMAND);
 });
 
 test("homepage hero example facts match the recorded sample and link to the walkthrough", async ({
@@ -987,42 +1000,15 @@ for (const theme of heroReviewThemes) {
     expect(geometry.styles.roleFont).toMatch(/Archivo/);
     expect(geometry.styles.addedLabelFill).not.toBe("rgba(0, 0, 0, 0)");
 
-    const guidance = hero.locator(".install-command-guidance");
-    await expect(guidance).toBeVisible();
-    await expect(guidance.locator("code")).toHaveText("VERSION");
-    await expect(guidance).toContainText(
-      "Before running this command, replace VERSION with the Rust toolchain channel in rust-toolchain.toml.",
-    );
-    const toolchainLink = guidance.getByRole("link", { name: "rust-toolchain.toml" });
-    await expect(toolchainLink).toHaveAttribute("href", SOURCE_TOOLCHAIN_URL);
-    await expect(toolchainLink).toHaveAttribute("target", "_blank");
-    await expect(toolchainLink).toHaveAttribute("rel", "noopener noreferrer");
-
     const viewport = { width: 1440, height: 900 };
-    expectInsideViewport(await guidance.boundingBox(), viewport, "toolchain guidance");
-    expectInsideViewport(
-      await hero.locator(".install-command--expanded pre code").boundingBox(),
-      viewport,
-      "source install command",
-    );
-    const copyButton = hero.getByRole("button", { name: /Copy install command/ });
-    await expect(copyButton).toBeVisible();
-    expectInsideViewport(await copyButton.boundingBox(), viewport, "copy install button");
-    const order = await page.evaluate(() => {
-      const guidanceEl = document.querySelector("#hero .install-command-guidance");
-      const commandEl = document.querySelector("#hero .install-command--expanded pre");
-      const buttonEl = document.querySelector("#hero .install-command-copy");
-      if (!guidanceEl || !commandEl || !buttonEl) return null;
-      return {
-        guidanceBeforeCommand: Boolean(
-          guidanceEl.compareDocumentPosition(commandEl) & Node.DOCUMENT_POSITION_FOLLOWING,
-        ),
-        guidanceBeforeButton: Boolean(
-          guidanceEl.compareDocumentPosition(buttonEl) & Node.DOCUMENT_POSITION_FOLLOWING,
-        ),
-      };
-    });
-    expect(order).toEqual({ guidanceBeforeCommand: true, guidanceBeforeButton: true });
+    const commands = hero.locator(".install-command--expanded pre code");
+    await expect(commands).toHaveText([BREW_COMMAND, WINGET_COMMAND]);
+    for (let index = 0; index < 2; index += 1) {
+      expectInsideViewport(await commands.nth(index).boundingBox(), viewport, "install command");
+      const copyButton = hero.getByRole("button", { name: /Copy install command/ }).nth(index);
+      await expect(copyButton).toBeVisible();
+      expectInsideViewport(await copyButton.boundingBox(), viewport, "copy install button");
+    }
 
     const screenshot = await page.screenshot();
     await testInfo.attach(`hero-1440-${theme}.png`, {
@@ -1115,20 +1101,10 @@ for (const theme of heroReviewThemes) {
       contentType: "image/png",
     });
 
-    const guidance = hero.locator(".install-command-guidance");
-    await guidance.scrollIntoViewIfNeeded();
-    await expect(guidance).toBeVisible();
-    await expect(guidance.locator("code")).toHaveText("VERSION");
-    await expect(guidance).toContainText(
-      "Before running this command, replace VERSION with the Rust toolchain channel in rust-toolchain.toml.",
-    );
-    const toolchainLink = guidance.getByRole("link", { name: "rust-toolchain.toml" });
-    await expect(toolchainLink).toHaveAttribute("href", SOURCE_TOOLCHAIN_URL);
-    await expect(toolchainLink).toHaveAttribute("target", "_blank");
-    await expect(toolchainLink).toHaveAttribute("rel", "noopener noreferrer");
-    const copyButton = hero.getByRole("button", { name: /Copy install command/ });
-    await copyButton.scrollIntoViewIfNeeded();
-    await expect(copyButton).toBeVisible();
+    for (const button of await hero.getByRole("button", { name: /Copy install command/ }).all()) {
+      await button.scrollIntoViewIfNeeded();
+      await expect(button).toBeVisible();
+    }
   });
 }
 
@@ -1176,7 +1152,7 @@ const homepageH2Order = [
   "Working with a coding agent",
   "From change risk to evidence",
   "Local by default",
-  "Start where you sit",
+  "Where to start",
   "See the public ledger",
   "Get product updates",
   "Install now, or read the docs first",
@@ -1340,7 +1316,7 @@ for (const viewport of [
     await page.setViewportSize(viewport);
     await page.goto("/");
     await page.locator(".theme-toggle--compact[data-theme-choice]").waitFor({ state: "attached" });
-    await expect(page.locator("#hero .install-command-copy")).toBeEnabled();
+    await expect(page.locator("#hero .install-command-copy").first()).toBeEnabled();
 
     await page
       .locator("#hero")
@@ -1351,8 +1327,8 @@ for (const viewport of [
       { kind: "link", label: "See an example change", href: "/docs/change-review" },
       { kind: "link", label: "Install Ledgerful", href: "/install" },
       { kind: "link", label: "Open the full change review", href: "/docs/change-review" },
-      { kind: "link", label: "rust-toolchain.toml", href: SOURCE_TOOLCHAIN_URL },
-      { kind: "button", label: "Copy install command" },
+      { kind: "button", label: "Copy install command for macOS and Linux" },
+      { kind: "button", label: "Copy install command for Windows" },
       { kind: "link", label: "Public source on GitHub", href: "https://github.com/Ryan-AI-Studios/Ledgerful" },
       { kind: "link", label: "release notes and verification", href: "/docs/releases" },
       { kind: "link", label: "code search guide", href: "/docs/search" },
@@ -1420,17 +1396,13 @@ test("homepage serves the review hero, example facts and links without JavaScrip
     ]) {
       await expect(hero.locator(".change-example-summary")).toContainText(fact);
     }
-    await expect(hero.locator(".install-command-guidance")).toContainText(
-      "Before running this command, replace VERSION with the Rust toolchain channel in rust-toolchain.toml.",
-    );
-    await expect(hero.locator(".install-command-guidance a")).toHaveAttribute(
-      "href",
-      SOURCE_TOOLCHAIN_URL,
-    );
-    await expect(hero.locator(".install-command--expanded pre code")).toHaveText(
-      SOURCE_INSTALL_COMMAND,
-    );
-    await expect(hero.getByRole("button", { name: /Copy install command/ })).toBeDisabled();
+    await expect(hero.locator(".install-command--expanded pre code")).toHaveText([
+      BREW_COMMAND,
+      WINGET_COMMAND,
+    ]);
+    for (const button of await hero.getByRole("button", { name: /Copy install command/ }).all()) {
+      await expect(button).toBeDisabled();
+    }
     await expect(page.locator("#coding-agents")).toContainText(codingAgentsRule.id);
     await expect(page.locator("#problem .concept-figure")).toBeVisible();
     await expect(page.locator("#stays-local")).toContainText(
@@ -1586,7 +1558,7 @@ test("trust disclosure and license sections reflect resolved state", async ({ pa
   await page.goto("/trust");
   // Repo is now public — the disclosure and license sections contain links to the repo
   await expect(page.locator("#disclosure")).toContainText("security@ledgerful.dev");
-  await expect(page.locator("#disclosure")).toContainText("active");
+  await expect(page.locator("#disclosure")).toContainText("GitHub private vulnerability reporting");
   await expect(page.locator("#license")).toContainText("PolyForm Noncommercial");
   await expect(page.locator("#license")).toContainText("in force");
 });
@@ -1724,11 +1696,11 @@ test("docs/policy-check documents rules, permissions, and machine contract", asy
 });
 
 // Track 0070 DoD-5 — golden-path proof loop page
-test("docs/golden-path shows two clocks, crypto commands, honesty, and commercial CTA", async ({
+test("docs/golden-path shows crypto commands, honesty, and commercial CTA", async ({
   page,
 }) => {
   await page.goto("/docs/golden-path");
-  await expect(page.getByRole("heading", { level: 1 })).toContainText("Golden path");
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("Run the demo and check the evidence");
   for (const [label, commands] of [
     ["Golden path PowerShell commands", goldenPathPowerShell],
     ["Golden path Bash commands", goldenPathBash],
@@ -1737,16 +1709,10 @@ test("docs/golden-path shows two clocks, crypto commands, honesty, and commercia
     await expect(code).toBeVisible();
     expect(await code.textContent()).toBe(commands);
   }
-  await expect(page.locator("body")).toContainText("T_proof");
-  await expect(page.locator("body")).toContainText("T_first");
-  await expect(page.locator("body")).toContainText("5.31");
-  await expect(page.locator("body")).toContainText("12.92");
-  await expect(page.locator("body")).toContainText("2026-07-21");
-  await expect(page.locator("body")).toContainText("Windows x64");
-  await expect(page.locator("body")).toContainText("Never average them");
+  await expect(page.locator("main")).not.toContainText(/T_proof|T_first/);
   await expect(page.locator("body")).toContainText("CRYPTO VALID");
   await expect(page.locator("body")).toContainText("CLI-only");
-  await expect(page.locator("body")).toContainText("disposable");
+  await expect(page.locator("body")).toContainText(/disposable keys/i);
   await expect(page.locator("body")).toContainText("observe");
   await expect(page.locator("body")).not.toContainText("Honesty (load-bearing)");
   await expect(page.locator("body")).not.toContainText("Skeptic exit-criteria");
@@ -1765,7 +1731,7 @@ test("docs/golden-path shows two clocks, crypto commands, honesty, and commercia
 
 test("docs index links to golden-path guide", async ({ page }) => {
   await page.goto("/docs");
-  const card = page.getByRole("link", { name: /golden path/i });
+  const card = page.getByRole("link", { name: /Run the demo and check the evidence/i });
   await expect(card).toBeVisible();
   await card.click();
   await expect(page).toHaveURL(/\/docs\/golden-path/);
@@ -2324,14 +2290,15 @@ test("install page copy button ships server-rendered disabled — no dead UI whe
 
   const copyButton = page
     .locator(".install-command--expanded")
-    .getByRole("button", { name: /Copy install command/ });
+    .getByRole("button", { name: /Copy install command/ })
+    .first();
   await expect(copyButton).toBeVisible();
   await expect(copyButton).toBeDisabled();
 
   await context.close();
 });
 
-test("install page copies only the locked source command in the hero and source card", async ({
+test("install page copies the package command in the hero and the locked source command in the source card", async ({
   page,
   context,
 }) => {
@@ -2340,18 +2307,20 @@ test("install page copies only the locked source command in the hero and source 
 
   const copyButton = page
     .locator(".install-command--expanded")
-    .getByRole("button", { name: "Copy install command" });
+    .getByRole("button", { name: "Copy install command for macOS and Linux" });
   await expect(copyButton).toBeEnabled();
   await copyButton.click();
   await expect(
-    page.locator(".install-command--expanded").getByRole("button", { name: "Install command copied" }),
+    page
+      .locator(".install-command--expanded")
+      .getByRole("button", { name: "Install command for macOS and Linux copied" }),
   ).toBeVisible();
 
   const expected = "cargo +VERSION install --git https://github.com/Ryan-AI-Studios/Ledgerful --bin ledgerful --locked";
   const readClipboard = () => page.evaluate(() => navigator.clipboard.readText());
   const writeClipboard = (text: string) =>
     page.evaluate((value) => navigator.clipboard.writeText(value), text);
-  expect(await readClipboard()).toBe(expected);
+  expect(await readClipboard()).toBe(BREW_COMMAND);
   const sourceCard = page.locator('[data-channel="cargo-source"]');
   await expect(sourceCard.getByRole("link")).toHaveAttribute(
     "href",
@@ -2568,7 +2537,7 @@ test("waitlist page renders the interest-capture form with one email field", asy
     "Get product updates",
   );
   await expect(page.locator(".page-hero")).toContainText(
-    "Ledgerful is available now. You do not need to sign up to use it.",
+    "You don't need to sign up to use Ledgerful.",
   );
   await expect(page.locator("body")).toContainText("Double opt-in");
 

@@ -27,7 +27,7 @@ export type Soc2Mapping = {
   controls: Soc2Control[];
 };
 
-export const soc2MappingDraftLabel = "Draft — pending design-partner validation";
+export const soc2MappingDraftLabel = "Draft: pending design-partner validation";
 
 const VENDOR_MAPPINGS_PATH = path.join(
   process.cwd(),

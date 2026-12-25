@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Breadcrumbs } from "@/components/breadcrumbs";
 import { PageShell } from "@/components/page-shell";
 import { SectionHeading } from "@/components/section-heading";
 import { StatusPill } from "@/components/status-pill";
@@ -20,7 +21,7 @@ import {
 } from "@/lib/content/search";
 
 export const metadata: Metadata = {
-  title: { absolute: "Code search | Ledgerful Docs" },
+  title: "Code search",
   description: pageDescriptions.docsSearch,
   alternates: { canonical: "/docs/search" },
   openGraph: { url: "/docs/search", images: [homeOgImage] },
@@ -66,7 +67,7 @@ export default function DocsSearchPage() {
   return (
     <PageShell>
       <section className="page-hero compact">
-        <p className="hero-kicker">{searchGuideHero.kicker}</p>
+        <Breadcrumbs name="Code search" href="/docs/search" />
         <h1>{searchGuideHero.title}</h1>
         <StatusPill maturity="available" deployment="runs-locally" />
         <p>{searchGuideHero.summary}</p>
@@ -178,12 +179,6 @@ export default function DocsSearchPage() {
         <SectionHeading title={searchLimitsCopy.heading}>
           {searchLimitsCopy.intro}
         </SectionHeading>
-        <div className="disclosure-notice">
-          <p>
-            <strong>{searchLimitsCopy.longLines.label}</strong>{" "}
-            <CopyText parts={searchLimitsCopy.longLines.parts} />
-          </p>
-        </div>
         <ul className="web-doc-bullet-list">
           {searchLimitsCopy.items.map((item, index) => (
             <li key={index}>

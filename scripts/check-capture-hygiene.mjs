@@ -220,14 +220,6 @@ function findStaleVersionHits(filePath, content) {
   let historicalText = withoutCapturedLabels(filePath, content).replace(RELEASE_HISTORY, " ");
   /** @type {string[] | undefined} */
   let historicalTexts;
-  if (filePath === join(root, "src", "lib", "content", "launch-facts.ts")) {
-    // The indexed catalog version can lag the current engine release. Exempt
-    // only its quoted numeric version field; scan every other claim normally.
-    historicalText = historicalText.replace(
-      /(const wingetCatalog\s*=\s*\{[^}]*?\bversion\s*:\s*)"(\d+\.\d+\.\d+)"/s,
-      '$1""',
-    );
-  }
   if (filePath === join(root, "scripts", "data", "web-exhibits.json")) {
     // An exhibit keeps the version it was captured with, and check-proof-assets
     // binds each one to its source. Exempt that field.

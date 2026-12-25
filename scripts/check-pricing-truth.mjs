@@ -237,11 +237,11 @@ assert.match(
   "Enterprise (planned) card must wire 'Contact us' to a mailto: destination",
 );
 
-// Planned-card mailto CTAs — inbox is now provisioned
-assert.match(
+// The mailto CTAs above are the whole claim; mailbox status notes are not page copy
+assert.doesNotMatch(
   pricing,
-  /Inbox is provisioned/,
-  "Planned-card CTAs must disclose that the inbox is provisioned and delivery is verified",
+  /inbox is provisioned|delivery is verified/i,
+  "Planned-card CTAs must not carry internal mailbox status notes",
 );
 
 // License examples must carry the "not legal advice" disclaimer (not a DRAFT banner — license is in force)

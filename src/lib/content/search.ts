@@ -1,7 +1,7 @@
 /**
  * Copy and captured examples for /docs/search (track 0681).
  *
- * Capture output is copied from evidence/captures-v0.2.25. Lines may be cut
+ * Capture output is copied from the retained capture set. Lines may be cut
  * only by a line containing exactly "...". tests/search-guide-captures.test.mjs
  * checks every displayed output line against tests/fixtures/search-guide/.
  */
@@ -12,7 +12,7 @@ export type Copy = CopySegment[];
 export type SearchGuideCapture = {
   /** Stable key used by the page and the capture test. */
   id: string;
-  /** Capture file name under evidence/captures-v0.2.25 and tests/fixtures/search-guide. */
+  /** Capture file name in the retained capture set and tests/fixtures/search-guide. */
   file: string;
   command: string;
   output: string;
@@ -22,7 +22,6 @@ export type SearchGuideCapture = {
 };
 
 export const searchGuideHero = {
-  kicker: "Docs · Code search",
   title: "Find a definition, its uses, or a recorded decision.",
   summary:
     "Search the indexed repository for code and text by name, words or pattern. Search the signed ledger for recorded decisions. Code and decisions live in separate places.",
@@ -127,8 +126,8 @@ src/invoice.rs:2: pub fn invoice_total(lines: &[u64], discount: u64) -> u64 {
 src/invoice.rs:13: assert_eq!(invoice_total(&[100], 500), 0);
 
 `,
-    caption: "Output from ledgerful v0.2.25 on the capture fixture.",
-    version: "v0.2.25",
+    caption: "Output from ledgerful v0.2.26 on the capture fixture.",
+    version: "v0.2.26",
   } satisfies SearchGuideCapture,
 };
 
@@ -152,8 +151,8 @@ No matches found.
 HINT Check your regex syntax or run ledgerful index if changes are missing.
 
 `,
-    caption: "Code search with --regex, ledgerful v0.2.25 on the capture fixture.",
-    version: "v0.2.25",
+    caption: "Code search with --regex, ledgerful v0.2.26 on the capture fixture.",
+    version: "v0.2.26",
   } satisfies SearchGuideCapture,
   ledgerCapture: {
     id: "decision-ledger",
@@ -165,13 +164,13 @@ HINT Check your regex syntax or run ledgerful index if changes are missing.
 +----------+----------------+----------+---------------+----------+----------------------------------------+
 | ID       | Committed      | Category | Entity        | Change   | Summary                                |
 +==========================================================================================================+
-| 1f48d7e6 | 2026-12-18     | Feature  | src/refund.rs | ~ Modify | Keep the processing fee out of refunds |
-|          | 13:04          |          |               |          |                                        |
+| 2a6a6163 | 2026-12-25     | Feature  | src/refund.rs | ~ Modify | Keep the processing fee out of refunds |
+|          | 03:43          |          |               |          |                                        |
 +----------+----------------+----------+---------------+----------+----------------------------------------+
 `,
     caption:
-      "Ledger search, ledgerful v0.2.25 on the same repository. The record is signed.",
-    version: "v0.2.25",
+      "Ledger search, ledgerful v0.2.26 on the same repository. The record is signed.",
+    version: "v0.2.26",
   } satisfies SearchGuideCapture,
 };
 
@@ -220,8 +219,8 @@ WARN Search index was empty; rebuilt to 6 document(s).
 ...
 `,
     caption:
-      "First search on an empty index, ledgerful v0.2.25 on the capture fixture. Cut lines are marked with a line containing only three dots.",
-    version: "v0.2.25",
+      "First search on an empty index, ledgerful v0.2.26 on the capture fixture. Cut lines are marked with a line containing only three dots.",
+    version: "v0.2.26",
   } satisfies SearchGuideCapture,
   staleLabel: "Without a refresh",
   autoLabel: "With --auto-index",
@@ -235,8 +234,8 @@ No matches found.
 HINT: No exact symbols found. Try --regex or ledgerful index.
       Alternatively, try semantic search instead: ledgerful ask "refund_cents"
 `,
-    caption: "Before a refresh, ledgerful v0.2.25 on the capture fixture.",
-    version: "v0.2.25",
+    caption: "Before a refresh, ledgerful v0.2.26 on the capture fixture.",
+    version: "v0.2.26",
   } satisfies SearchGuideCapture,
   autoCapture: {
     id: "index-auto",
@@ -255,22 +254,14 @@ Hybrid Search Results (BM25 + Regex):
 INFO Index content drift detected (1 changed/unindexed file). Running auto-index...
 `,
     caption:
-      "With --auto-index, ledgerful v0.2.25 on the capture fixture. The INFO line is written to stderr.",
-    version: "v0.2.25",
+      "With --auto-index, ledgerful v0.2.26 on the capture fixture. The INFO line is written to stderr.",
+    version: "v0.2.26",
   } satisfies SearchGuideCapture,
 };
 
 export const searchLimitsCopy = {
   heading: "Limits",
   intro: "These bounds decide when a result list is partial or empty.",
-  longLines: {
-    label: "Long lines:",
-    parts: [
-      "Older releases, v0.2.24 and earlier, have a 1,000-byte line limit: they miss regex and hybrid matches on lines longer than 1,000 bytes. v0.2.25 fixes this. Check your version with ",
-      { code: "ledgerful --version" },
-      ".",
-    ] as Copy,
-  },
   items: [
     ["Results depend on which files the index admits and how fresh the index is."],
     [

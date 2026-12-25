@@ -16,16 +16,15 @@ compatibility decision.
 | Group | Classification | Original version | Currency treatment |
 | --- | --- | --- | --- |
 | Invoice capture, dashboard pictures and change walkthrough | `current-demonstration` | `v0.2.26` | Compared with the released tag; refresh or review when they differ |
-| Search-guide captures | `independent-fixture` | `v0.2.25` | Independent fixture with retained file digests |
-| Coding-agent captures | `scripted-capture` | ledgerful `0.2.25`, Claude Code `2.1.352`, codex-cli `0.177.4` | Independent scripted capture; versions come from the fixtures |
+| Search-guide captures | `independent-fixture` | `v0.2.26` | Independent fixture with retained file digests |
+| Coding-agent captures | `scripted-capture` | ledgerful `0.2.26`, Claude Code `2.1.358`, codex-cli `0.179.0` | Independent scripted capture; versions come from the fixtures |
 | Dashboard derivatives and social cards | `derived-artifact` | `v0.2.26` | Derived from the invoice capture and approved page copy |
 | July signed evidence ZIP | `historical-byte-preserved` | `ledgerful 0.1.9` (2026-07-13) | Historical, byte-preserved; no current-release comparison |
-| Golden-path timings | `historical-measurement` | `0.1.9` (2026-07-21) | Historical host measurement; no current-release comparison |
 | Public ledger sample | `separately-versioned-sample` | allowlist version 2 | Separately versioned bundle with its stated signature limits |
-| GitHub Action default, engine override, MCP package and winget observation | `distribution-fact` | see inventory | Independently sourced facts; never force captures to match them |
+| GitHub Action default, engine override and MCP package | `distribution-fact` | see inventory | Independently sourced facts; never force captures to match them |
 | Generated illustration | `editorial-artwork` | none | Editorial artwork with the existing manifest and byte checks |
 
-The golden-path and winget records are examples of why there is no universal
+The July evidence ZIP is an example of why there is no universal
 "all exhibits must show the current release" rule. Search guides, coding-agent
 captures, historical records, distribution observations and artwork keep their
 own source versions and triggers.

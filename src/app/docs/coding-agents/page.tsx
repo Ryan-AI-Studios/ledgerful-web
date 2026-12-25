@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Breadcrumbs } from "@/components/breadcrumbs";
 import { PageShell } from "@/components/page-shell";
 import { SectionHeading } from "@/components/section-heading";
 import { StatusPill } from "@/components/status-pill";
@@ -18,7 +19,7 @@ import {
 import { homeOgImage, pageDescriptions } from "@/lib/content/navigation";
 
 export const metadata: Metadata = {
-  title: { absolute: "Coding agents | Ledgerful Docs" },
+  title: "Use Ledgerful with coding agents",
   description: pageDescriptions.docsCodingAgents,
   alternates: { canonical: "/docs/coding-agents" },
   openGraph: { url: "/docs/coding-agents", images: [homeOgImage] },
@@ -76,7 +77,7 @@ export default function DocsCodingAgentsPage() {
   return (
     <PageShell>
       <section className="page-hero compact">
-        <p className="hero-kicker">{hero.kicker}</p>
+        <Breadcrumbs name="Use Ledgerful with coding agents" href="/docs/coding-agents" />
         <h1>{hero.title}</h1>
         <StatusPill maturity="available" deployment="runs-locally" />
         <p>{hero.summary}</p>
@@ -205,7 +206,6 @@ export default function DocsCodingAgentsPage() {
         <Capture capture={ask.secondCall.capture} />
         <div className="disclosure-notice u-space-top-24">
           <p>{ask.advice}</p>
-          <p className="u-space-top-12">{ask.windowsNote}</p>
         </div>
       </section>
 
@@ -262,11 +262,6 @@ export default function DocsCodingAgentsPage() {
         </div>
         <p className="doc-caption">{check.commitNote}</p>
         <h3 className="doc-subhead">{check.check.label}</h3>
-        <p className="doc-caption">
-          {check.check.windowsReminder.before}
-          <code>{check.check.windowsReminder.command}</code>
-          {check.check.windowsReminder.after}
-        </p>
         <Capture capture={check.check.capture} command={check.check.command} />
         <h3 className="doc-subhead">{check.verify.label}</h3>
         <p className="web-section-heading-compact">

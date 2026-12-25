@@ -16,7 +16,7 @@ import {
 } from "@/lib/content/product-tasks";
 
 export const metadata: Metadata = {
-  title: { absolute: "What Ledgerful does, by task" },
+  title: "Features by task",
   description: pageDescriptions.product,
   alternates: { canonical: "/product" },
   openGraph: { url: "/product", images: [homeOgImage] },
@@ -91,8 +91,7 @@ export default function ProductPage() {
         <p className="hero-kicker">Product</p>
         <h1>Start from the task you have.</h1>
         <p>
-          Pick a task to see what Ledgerful does for it, whether it is available today and which
-          guide to open.
+          Each task shows what Ledgerful does for it, the commands, and the guide to open.
         </p>
         <nav className="product-jump-nav" aria-label="Product tasks">
           <ul className="product-jump">
@@ -119,10 +118,9 @@ export default function ProductPage() {
 
       <section className="content-band" id="get-started">
         <SectionHeading title="Install and first commands">
-          {release.tag} is the current release. The CLI guide covers install and first commands. Commands
-          that no guide covers are not described on this page; <code>ledgerful --help</code> shows the
-          command list of the binary you installed, and <code>ledgerful surfaces</code> lists the gated
-          and empty ones.
+          {release.tag} is the current release. This page leaves out commands that no guide covers.{" "}
+          <code>ledgerful --help</code> lists every command in the binary you installed, and{" "}
+          <code>ledgerful surfaces</code> lists the gated and empty ones.
         </SectionHeading>
         <div className="hero-actions">
           <Link href="/install" className="button-primary">

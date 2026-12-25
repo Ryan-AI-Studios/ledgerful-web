@@ -874,8 +874,8 @@ if (!pages["github-action"].includes("Ryan-AI-Studios/ledgerful-action@")) {
 }
 
 // ── Assert 24: /docs/golden-path — 0070 DoD-5 ────────────────────────────────
-// Canonical commands, two clocks, DEMO honesty, no compliance overclaim,
-// install link, commercial CTA after 0069, public ledger out of stopwatch.
+// Canonical commands, no retired timings, DEMO honesty, no compliance
+// overclaim, install link, commercial CTA, public ledger after the demo.
 
 {
   const page = pages["golden-path"];
@@ -898,23 +898,12 @@ if (!pages["github-action"].includes("Ryan-AI-Studios/ledgerful-action@")) {
     failures.push(`Assert 24 FAIL [docs/golden-path]: ${error.message}`);
   }
 
-  // Two clocks, never averaged
-  if (!page.includes("T_proof") || !page.includes("T_first")) {
-    failures.push(
-      "Assert 24 FAIL [docs/golden-path]: T_proof and T_first clocks must both appear",
-    );
-  }
-  if (!lower.includes("never average") && !lower.includes("never averaged")) {
-    failures.push(
-      "Assert 24 FAIL [docs/golden-path]: never-average two-clocks language missing",
-    );
-  }
-
-  // Pin real measured numbers from review.md (no invented figures)
-  for (const pin of ["5.31", "12.92", "2026-07-21"]) {
-    if (!page.includes(pin)) {
+  // The July 2026 timings were measured on 0.1.9 and must not come back as
+  // claims about the current release. New timings need a new measurement.
+  for (const retired of ["T_proof", "T_first", "5.31", "12.92", "under 3 minutes"]) {
+    if (page.includes(retired)) {
       failures.push(
-        `Assert 24 FAIL [docs/golden-path]: pinned timing/date "${pin}" missing`,
+        `Assert 24 FAIL [docs/golden-path]: retired timing claim "${retired}" returned`,
       );
     }
   }
@@ -972,13 +961,10 @@ if (!pages["github-action"].includes("Ryan-AI-Studios/ledgerful-action@")) {
     );
   }
 
-  // Public ledger is post-success / not in stopwatch
-  if (
-    !lower.includes("not in this stopwatch") &&
-    !lower.includes("post-success")
-  ) {
+  // The public ledger check is an extra step, not part of the demo's result
+  if (!lower.includes("after the demo succeeds")) {
     failures.push(
-      "Assert 24 FAIL [docs/golden-path]: public-ledger-out-of-stopwatch framing missing",
+      "Assert 24 FAIL [docs/golden-path]: public ledger must be framed as a step after the demo",
     );
   }
 
@@ -1043,26 +1029,14 @@ if (!pages["github-action"].includes("Ryan-AI-Studios/ledgerful-action@")) {
       failures.push(`Assert 25 FAIL [docs/search]: section heading "${heading}" missing`);
     }
   }
-  if (!page.includes("1,000-byte")) {
-    failures.push("Assert 25 FAIL [docs/search]: the 1,000-byte long-line limit is not disclosed");
-  }
-  const pageText = getText(parseHtml(page)).replace(/\s+/g, " ").toLowerCase();
-  if (
-    !pageText.includes("older releases, v0.2.24 and earlier") ||
-    !pageText.includes("v0.2.25 fixes this")
-  ) {
-    failures.push(
-      'Assert 25 FAIL [docs/search]: the long-line limit must say "Older releases, v0.2.24 and earlier" and "v0.2.25 fixes this"',
-    );
-  }
-  if (!page.includes("ledgerful --version")) {
-    failures.push("Assert 25 FAIL [docs/search]: version check command missing");
+  if (page.includes("1,000-byte") || /(?<![\d.])v?0\.(?:[01]\.\d+|2\.(?:1?\d|2[0-5]))(?![\d.]*\d)/.test(page)) {
+    failures.push("Assert 25 FAIL [docs/search]: a limit or release from before v0.2.26 is shown as current");
   }
   const staleLimit = "includes examples, limits, and the 1,000-byte line limit";
   const indexPath = getText(parseHtml(pages["index"])).replace(/\s+/g, " ").toLowerCase();
-  if (!indexPath.includes("includes examples and version-specific limits")) {
+  if (!indexPath.includes("includes examples and limits")) {
     failures.push(
-      "Assert 25 FAIL [docs]: the search index card must describe version-specific limits",
+      "Assert 25 FAIL [docs]: the search index card must say that the guide covers limits",
     );
   }
   if (indexPath.includes(staleLimit)) {
@@ -1076,9 +1050,9 @@ if (!pages["github-action"].includes("Ryan-AI-Studios/ledgerful-action@")) {
       (node) => node.tagName === "meta" && getAttr(node, "name") === "description",
     ).map((node) => getAttr(node, "content") ?? "")[0] ?? ""
   ).toLowerCase();
-  if (!searchDescription.includes("includes examples and version-specific limits")) {
+  if (!searchDescription.includes("includes examples and limits")) {
     failures.push(
-      "Assert 25 FAIL [docs/search]: metadata must describe version-specific limits",
+      "Assert 25 FAIL [docs/search]: metadata must say that the guide covers limits",
     );
   }
   if (searchDescription.includes(staleLimit)) {
@@ -1145,10 +1119,6 @@ if (!pages["github-action"].includes("Ryan-AI-Studios/ledgerful-action@")) {
     "does not test the connection",
     "example prompt you can try",
     "always unknown",
-    "STORAGE_UNAVAILABLE",
-    "ARCHITECTURE_STORAGE_UNAVAILABLE",
-    "no new session is needed",
-    "right before this check",
     "Ledgerful reports that gap instead of hiding it.",
     "boundary check still fails",
     "No MCP tool ran the tests here",
@@ -1163,6 +1133,9 @@ if (!pages["github-action"].includes("Ryan-AI-Studios/ledgerful-action@")) {
     if (!lowerPage.includes(phrase.toLowerCase())) {
       failures.push(`Assert 27 FAIL [docs/coding-agents]: required statement "${phrase}" missing`);
     }
+  }
+  if (page.includes("STORAGE_UNAVAILABLE")) {
+    failures.push("Assert 27 FAIL [docs/coding-agents]: the workaround for releases before v0.2.26 is back");
   }
   if (!page.includes("mappingKind") || !page.includes("monthlyReport")) {
     failures.push("Assert 27 FAIL [docs/coding-agents]: missing test mapping context not shown");

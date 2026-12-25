@@ -2601,7 +2601,7 @@
         "capability": "integration: GitHub Action (available)"
       },
       "page": "/docs/github-action",
-      "shows": "uses: Ryan-AI-Studios/ledgerful-action@d8edf2bb3ab8e06d8a2b9d5c95e19298f0a30ae8"
+      "shows": "uses: Ryan-AI-Studios/ledgerful-action@7f58755c2f71527fd8f53c8af955c0f16d4da3c4"
     },
     {
       "id": "integration.github-release",

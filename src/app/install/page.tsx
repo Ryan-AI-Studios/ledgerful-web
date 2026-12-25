@@ -10,7 +10,7 @@ import {
   BINSTALL_COMMAND,
   BREW_COMMAND,
   QUARANTINE_BYPASS,
-  SCOOP_COMMANDS,
+  WINGET_COMMAND,
   SOURCE_TOOLCHAIN_SETUP,
   SOURCE_TOOLCHAIN_URL,
   packageChannels,
@@ -22,7 +22,7 @@ import { launchTruth, wingetCatalogNote } from "@/lib/content/launch-facts";
 import { pageDescriptions } from "@/lib/content/navigation";
 
 export const metadata: Metadata = {
-  title: { absolute: "Install the Ledgerful CLI" },
+  title: "Install on macOS, Linux and Windows",
   description: pageDescriptions.install,
   alternates: { canonical: "/install" },
   openGraph: {
@@ -32,7 +32,7 @@ export const metadata: Metadata = {
         url: "/og/install.png",
         width: 1200,
         height: 630,
-        alt: "Install the Ledgerful CLI. Ledgerful v0.2.26 with a Hotspots dashboard risk table and a Ledgerful doctor command showing its first result line for a sample invoice-service repo.",
+        alt: "Install on macOS, Linux and Windows. Ledgerful v0.2.26 with a Hotspots dashboard risk table and a Ledgerful doctor command showing its first result line for a sample invoice-service repo.",
       },
     ],
   },
@@ -66,7 +66,7 @@ function DoctorResultsPreview() {
   return (
     <div
       className="terminal-window annotated"
-      aria-label={`${panel.description} — ${panel.command}`}
+      aria-label={`${panel.description}: ${panel.command}`}
     >
       <div className="terminal-bar" aria-hidden="true">
         <span />
@@ -146,8 +146,8 @@ function ChannelCard({ channel }: { channel: InstallChannel }) {
         </>
       ) : (
         <p className="install-channel-coming" role="status">
-          Install command ships when this channel is live — not yet installable
-          via this package manager.
+          Not yet installable through this package manager. The command will
+          appear when the channel is live.
         </p>
       )}
       {channel.notes ? (
@@ -166,7 +166,7 @@ const platformRows = [
     altCommand: BINSTALL_COMMAND,
     installPath: "$HOME/.cargo/bin/ledgerful (cargo) or brew prefix",
     keyPath: "$HOME/.ledgerful/keys/",
-    note: "Prefer brew or cargo binstall for a prebuilt binary; use the source cargo install when you need a custom feature build.",
+    note: "",
   },
   {
     platform: "macOS",
@@ -176,17 +176,17 @@ const platformRows = [
     altCommand: BINSTALL_COMMAND,
     installPath: "brew prefix or $HOME/.cargo/bin/ledgerful",
     keyPath: "$HOME/.ledgerful/keys/",
-    note: "Apple Silicon and Intel are both supported. If Gatekeeper blocks a downloaded binary, use the quarantine bypass in the Homebrew card notes.",
+    note: "Apple Silicon and Intel are both supported.",
   },
   {
     platform: "Windows",
     shell: "PowerShell / Git Bash",
-    recommended: SCOOP_COMMANDS.join("\n"),
-    recommendedLabel: "Scoop (portable zip)",
+    recommended: WINGET_COMMAND,
+    recommendedLabel: "winget",
     altCommand: BINSTALL_COMMAND,
-    installPath: "Scoop shims or %USERPROFILE%\\.cargo\\bin\\ledgerful.exe",
+    installPath: "winget package folder or %USERPROFILE%\\.cargo\\bin\\ledgerful.exe",
     keyPath: "%USERPROFILE%\\.ledgerful\\keys\\",
-    note: `Authenticode signing is unavailable. SmartScreen may prompt on first run. For a prebuilt Windows binary, use Scoop or winget. ${wingetCatalogNote}`,
+    note: wingetCatalogNote,
   },
 ];
 
@@ -206,41 +206,19 @@ export default function InstallPage() {
         <p className="hero-kicker">Install</p>
         <h1>Install Ledgerful locally</h1>
         <p className="install-hero-lead">
-          {launchTruth.facts.release.tag} · macOS, Linux, Windows · package managers and prebuilt binaries
-          · no hosted account required.
+          {launchTruth.facts.release.tag} for macOS, Linux and Windows, with no
+          account needed. A package manager is the quickest way in. Build from
+          source if you want to change the code.
         </p>
         <div className="install-hero-meta">
           <span className="status-pill status-available">Available</span>
           <span className="status-pill status-runs-locally">Runs locally</span>
-          <span className="install-hero-prereq">
-            To build from source, use{" "}
-            <a
-              href="https://rustup.rs"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-link"
-            >
-              rustup<span className="sr-only"> (opens in new tab)</span>
-            </a>
-            . Run <code>{SOURCE_TOOLCHAIN_SETUP}</code> first. Replace{" "}
-            <code>VERSION</code> in each command with the Rust version in{" "}
-            <a
-              href={SOURCE_TOOLCHAIN_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-link"
-            >
-              Ledgerful&apos;s toolchain file<span className="sr-only"> (opens in new tab)</span>
-            </a>
-            .
-          </span>
         </div>
         <div className="install-hero-command">
           <InstallCommand />
         </div>
         <p className="install-hero-result">
-          Expected result: a <code>ledgerful</code> binary on your PATH, ready to
-          scan repos and start the local dashboard.
+          Either command puts <code>ledgerful</code> on your PATH.
         </p>
         <div className="hero-actions">
           <Link className="button-secondary" href="/architecture">
@@ -271,12 +249,10 @@ export default function InstallPage() {
         aria-label="Package managers and prebuilt installs"
       >
         <SectionHeading title="Package managers and prebuilt installs">
-          These package managers install a real release binary, or you can use
-          a source build. Only verified public packages show install commands,
-          so every listed command points to a real package.
+          Pick the one you already use.
         </SectionHeading>
         <div className="install-channel-grid">
-          {packageChannels.map((channel) => (
+          {packageChannels.filter((channel) => channel.id !== "cargo-source").map((channel) => (
             <ChannelCard key={channel.id} channel={channel} />
           ))}
         </div>
@@ -293,14 +269,10 @@ export default function InstallPage() {
             </a>
             . Before extraction, both scripts verify the archive’s Sigstore
             bundle against the Ledgerful release workflow for the selected tag
-            and the GitHub Actions OIDC issuer. See the{" "}
+            and the GitHub Actions OIDC issuer. A missing archive or failed
+            verification stops the install. To check an archive by hand, see the{" "}
             <Link href="/docs/releases" className="inline-link">
               release checksum instructions
-            </Link>{" "}
-            for a manual SHA-256 check. A missing archive or failed verification
-            stops the direct install. To build from source, follow the{" "}
-            <Link href="/docs/cli#cargo-source" className="inline-link">
-              Cargo source-install instructions
             </Link>
             .
           </p>
@@ -311,20 +283,57 @@ export default function InstallPage() {
           </div>
         </div>
 
+        <div className="install-script-block">
+          <h3 id="build-from-source">Build from source</h3>
+          <p>
+            Install{" "}
+            <a
+              href="https://rustup.rs"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-link"
+            >
+              rustup<span className="sr-only"> (opens in new tab)</span>
+            </a>{" "}
+            and run <code>{SOURCE_TOOLCHAIN_SETUP}</code>. Replace{" "}
+            <code>VERSION</code> in both commands with the Rust version in{" "}
+            <a
+              href={SOURCE_TOOLCHAIN_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-link"
+            >
+              Ledgerful&apos;s toolchain file<span className="sr-only"> (opens in new tab)</span>
+            </a>
+            . More detail is in the{" "}
+            <Link href="/docs/cli#cargo-source" className="inline-link">
+              Cargo source-install instructions
+            </Link>
+            .
+          </p>
+          <div className="install-channel-grid install-channel-grid--scripts">
+            {packageChannels.filter((channel) => channel.id === "cargo-source").map((channel) => (
+              <ChannelCard key={channel.id} channel={channel} />
+            ))}
+          </div>
+        </div>
+
         <div className="disclosure-notice u-space-top-20">
-          <strong>macOS Gatekeeper (interim):</strong> release macOS binaries are
-          not yet Apple-codesigned or notarized. If a downloaded binary reports
-          “developer cannot be verified”:
-          <CodeBlock caption="macOS · quarantine bypass (interim)">{QUARANTINE_BYPASS}</CodeBlock>
-          The durable fix is codesign + notarize in the engine release pipeline.
+          <strong>No OS code signing yet.</strong> The Windows binary has no
+          Authenticode signature, so SmartScreen may prompt on first run. The
+          macOS binaries are not codesigned or notarized. Homebrew installs
+          usually avoid browser quarantine, but if macOS says the developer
+          cannot be verified, clear the flag:
+          <CodeBlock caption="macOS · quarantine bypass">{QUARANTINE_BYPASS}</CodeBlock>
+          Signing is planned.
         </div>
       </section>
 
       {/* ── OS tabs ─────────────────────────────────────────── */}
       <section className="content-band">
         <SectionHeading title="Choose your platform">
-          Pick a tab for the recommended prebuilt path, binary location, and first
-          scan. Source install still works on every OS when you need a custom build.
+          The recommended installer, where the binary lands and the first
+          commands to run.
         </SectionHeading>
         <div
           className="os-tabs"
@@ -390,7 +399,7 @@ export default function InstallPage() {
                     </dd>
                   </div>
                 </dl>
-                <p className="os-panel-note">{os.note}</p>
+                {os.note ? <p className="os-panel-note">{os.note}</p> : null}
               </div>
             ))}
           </div>
@@ -400,44 +409,22 @@ export default function InstallPage() {
       {/* ── Numbered install procedure ──────────────────────── */}
       <section className="content-band">
         <SectionHeading title="Install in five steps">
-          From a package manager or source build to your first repo review.
+          From install to reading your first result.
         </SectionHeading>
 
         {/* Step 1: Install CLI */}
         <div className="step-block">
           <div className="step-head">
             <span className="step-index">01 · INSTALL CLI</span>
-            <h2>Pick a package manager or installer and install the binary.</h2>
+            <h2>Install the binary.</h2>
           </div>
           <div className="step-body">
             <p>
-              Prefer a package manager or prebuilt path when you want a release
-              binary without a full workspace compile. For a source build, use
-              the{" "}
-              <Link href="/docs/cli#cargo-source" className="inline-link">
-                Cargo instructions for the pinned Rust toolchain
-              </Link>
-              .
+              Use any of the options above. Open a new shell if{" "}
+              <code>ledgerful</code> is not found.
             </p>
           </div>
         </div>
-        <CodeBlock caption="install · Homebrew (prebuilt) · recommended on macOS/Linux">
-          {BREW_COMMAND}
-        </CodeBlock>
-        <CodeBlock caption="install · Scoop (prebuilt) · Windows">
-          {SCOOP_COMMANDS.join("\n")}
-        </CodeBlock>
-        <CodeBlock caption="install · cargo binstall · any platform with cargo-binstall">
-          {BINSTALL_COMMAND}
-        </CodeBlock>
-        <ExpectedOutput caption="Expected result">
-          <p>
-            The installer places a <code>ledgerful</code> binary on your{" "}
-            <code>PATH</code> (Homebrew prefix, cargo bin dir, or the one-line
-            installer&apos;s install location). Open a new shell if the command
-            is not found immediately.
-          </p>
-        </ExpectedOutput>
 
         {/* Step 2: Verify binary */}
         <div className="step-block">
@@ -473,10 +460,8 @@ ledgerful verify --health --json`}
           </div>
           <p className="expected-output-extra">
             <code>ledgerful doctor</code> reports the environment and index
-            health. These results are from the sample invoice-service
-            repo captured on {captureDate}. Read the{" "}
-            <a href={captureReceiptUrl} className="inline-link">capture receipt</a>{" "}
-            or open the{" "}
+            health. Captured on {captureDate}:{" "}
+            <a href={captureReceiptUrl} className="inline-link">capture receipt</a>,{" "}
             <a href={captureRunUrl} className="inline-link">hosted capture run</a>.
           </p>
           <DoctorResultsPreview />
@@ -490,10 +475,11 @@ ledgerful verify --health --json`}
           </div>
           <div className="step-body">
             <p>
-              From a Git repository root, run <code>ledgerful init</code> if
-              you have not initialized Ledgerful there yet. The scan reads the
-              working tree and produces a compact per-file risk summary. No
-              source is uploaded by default.
+              From a Git repository root, run <code>ledgerful init</code> once,
+              then scan. The scan reads your working tree and prints one line
+              per file with its change category, risk state and impacted paths.
+              Add <code>--impact</code> for a deeper report, and{" "}
+              <code>--json</code> for output a script can read. No source is uploaded by default.
             </p>
           </div>
         </div>
@@ -501,13 +487,6 @@ ledgerful verify --health --json`}
           {`ledgerful init
 ledgerful scan --summary`}
         </CodeBlock>
-        <ExpectedOutput caption="Expected result">
-          <p>
-            A one-line-per-file summary showing change category, risk state, and
-            impacted paths for the working tree. For a deeper report, add{" "}
-            <code>--impact</code> or <code>--json</code>.
-          </p>
-        </ExpectedOutput>
 
         {/* Step 4: Launch dashboard */}
         <div className="step-block">
@@ -527,9 +506,8 @@ ledgerful scan --summary`}
         </CodeBlock>
         <ExpectedOutput caption="Expected result">
           <p>
-            The browser opens and signs in to the default local dashboard at{" "}
-            <code>http://127.0.0.1:52001</code>. The dashboard shows Project
-            Health and Recent Changes for the scanned repo. For manual sign-in,
+            The browser opens, signs in and shows Project Health and Recent
+            Changes for the scanned repo. For manual sign-in,
             background startup, or recovery, see the{" "}
             <Link href="/docs/dashboard" className="inline-link">dashboard guide</Link>.
           </p>
@@ -558,16 +536,10 @@ ledgerful scan --summary`}
 
       {/* ── End CTA ─────────────────────────────────────────── */}
       <section className="content-band install-end-cta">
-        <h2>
-          Run your first scan: <code>ledgerful scan</code>
-        </h2>
-        <p>
-          Once the binary is installed, pick a repo and run a summary scan. The
-          local dashboard and evidence export are one command away.
-        </p>
+        <h2>Next steps</h2>
         <div className="hero-actions">
           <Link href="/docs/golden-path" className="button-primary">
-            Golden path proof <ArrowRight size={18} aria-hidden="true" />
+            Run the demo and check the evidence <ArrowRight size={18} aria-hidden="true" />
           </Link>
           <Link href="/docs/cli" className="button-secondary">
             CLI docs
@@ -575,13 +547,6 @@ ledgerful scan --summary`}
           <Link href="/docs/dashboard" className="button-secondary">
             Dashboard guide
           </Link>
-        </div>
-        <div className="disclosure-notice u-space-top-20">
-          <strong>OS code signing status:</strong> Windows Authenticode and
-          macOS Developer ID / Gatekeeper notarization are not yet implemented.
-          Source-built or downloaded binaries may trigger OS security prompts on
-          first launch. OS code signing is a planned enhancement for a future
-          release.
         </div>
       </section>
     </PageShell>

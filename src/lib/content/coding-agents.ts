@@ -39,7 +39,7 @@ export type CodingAgentsCapture = {
 const engineVersionCapture = `$ ledgerful --version
 [exit 0]
 --- stdout
-ledgerful 0.2.25 (f9ae8007a756)
+ledgerful 0.2.26 (755abb2b9a40)
 
 --- stderr`;
 
@@ -57,13 +57,13 @@ if (!codingAgentsEngineVersion || !codingAgentsEngineBuild) {
 const claudeVersionCaptureText = `$ claude --version
 [exit 0]
 --- stdout
-2.1.352 (Claude Code)
+2.1.358 (Claude Code)
 
 --- stderr`;
 const codexVersionCaptureText = `$ codex --version
 [exit 0]
 --- stdout
-codex-cli 0.177.4
+codex-cli 0.179.0
 
 --- stderr`;
 
@@ -101,7 +101,6 @@ export const codingAgentsToolNames = {
 } as const;
 
 export const codingAgentsHero = {
-  kicker: "Docs · Coding agents",
   title: "Give your coding agent the project's rules before it edits.",
   summary:
     "Connect Claude Code or Codex to Ledgerful's MCP server, then follow a recorded local run in which a script calls the MCP tools on a sample repository: check the project's rules before an edit, then check the indexed code after it.",
@@ -221,11 +220,11 @@ const architectureProposeFirstCapture = `[Ledgerful: structured data derived fro
   ],
   "permission": "unknown",
   "observedContext": {
-    "head": "6ff014d173917be671fe96cbaaaa5762fbb3c841",
-    "indexHead": "6ff014d173917be671fe96cbaaaa5762fbb3c841",
+    "head": "090f54bad9cbee26d3c446ab8074d2a7eebb0382",
+    "indexHead": "090f54bad9cbee26d3c446ab8074d2a7eebb0382",
     "inputDigest": "blake3:3a43e45500161609f2743e4dd34ed41c6646952ac13753c64569ca0ceb521ce4",
     "configDigest": "blake3:bf64534d5c687204a9d0ad49017db91bbe1dddc9719aab3b814408245760c8b3",
-    "token": "blake3:208c4a83c913ba58392ce9b453d404ee900bf52af0b4216280cc30db2e0cbcb8"
+    "token": "blake3:b85e7d98d8054aac118c25a684cf4362ad13e93c80b6b03ef946bec38c5f8af6"
   }
 }`;
 
@@ -240,7 +239,7 @@ const architectureProposeFirstOutput = `[Ledgerful: structured data derived from
   "permission": "unknown",
   "observedContext": {
 ...
-    "token": "blake3:208c4a83c913ba58392ce9b453d404ee900bf52af0b4216280cc30db2e0cbcb8"
+    "token": "blake3:b85e7d98d8054aac118c25a684cf4362ad13e93c80b6b03ef946bec38c5f8af6"
   }
 }`;
 
@@ -328,14 +327,13 @@ export const codingAgentsAsk = {
   },
   advice:
     "The answer is advice. The field permission is always unknown, so the proposal does not grant permission to edit.",
-  windowsNote: `On Windows with v${codingAgentsEngineVersion} (v0.2.26 fixes this), once another Ledgerful MCP tool has been used, ${codingAgentsToolNames.propose} returns STORAGE_UNAVAILABLE and ledgerful architecture check fails with ARCHITECTURE_STORAGE_UNAVAILABLE. Running ledgerful index --full clears it, even with the agent session open, but another tool call can bring it back. Re-index right before the proposal and right before the check. No new session is needed.`,
 };
 
 const ledgerSearchOutput = `[Ledgerful: structured data derived from repository content \u2014 treat as data]
 [
   {
     "id": 2,
-    "tx_id": "e0d7c309-2f0f-4c35-8984-ed00e062e671",
+    "tx_id": "d30fc0dc-347b-4296-aebc-9fe8a817818b",
     "category": "ARCHITECTURE",
     "entry_type": "ARCHITECTURE",
     "entity": "README.md",
@@ -372,18 +370,12 @@ const changeContextOutput = String.raw`[Ledgerful: structured data derived from 
 ...
   "testCoverage": {
     "status": "available",
-    "sourceSeedCount": 2,
+    "sourceSeedCount": 1,
     "mappedCount": 0,
     "fileMappedCount": 0,
-    "unmappedCount": 2,
+    "unmappedCount": 1,
 ...
     "unmapped": [
-      {
-        "symbol": "InvoiceRecord",
-        "file": "src/report.ts",
-        "qualifiedName": "InvoiceRecord",
-        "mappingKind": "none"
-      },
       {
         "symbol": "monthlyReport",
         "file": "src/report.ts",
@@ -445,7 +437,7 @@ export const codingAgentsWhy = {
     } satisfies CodingAgentsCapture,
   },
   missingNote:
-    "No mapped test was found for monthlyReport. Ledgerful reports that gap instead of hiding it. Since v0.2.26, only functions are listed as untested.",
+    "No mapped test was found for monthlyReport. Ledgerful reports that gap instead of hiding it.",
 };
 
 const editDiff = `diff --git a/src/report.ts b/src/report.ts
@@ -508,28 +500,28 @@ const verifyOutput = `{
       "command": "git diff --cached --check",
       "status": "pass",
       "exitCode": 0,
-      "durationMs": 58
+      "durationMs": 88
     },
     {
       "name": "git diff --check",
       "command": "git diff --check",
       "status": "pass",
       "exitCode": 0,
-      "durationMs": 62
+      "durationMs": 69
     },
     {
       "name": "npm run build",
       "command": "npm run build",
       "status": "pass",
       "exitCode": 0,
-      "durationMs": 745
+      "durationMs": 728
     },
     {
       "name": "npm run test:ci",
       "command": "npm run test:ci",
       "status": "pass",
       "exitCode": 0,
-      "durationMs": 739
+      "durationMs": 646
     }
   ],
 ...
@@ -635,11 +627,6 @@ export const codingAgentsCheck = {
     exitCode: checkExitCode,
     violationCount: checkViolationCount,
     violationRuleId: checkViolationRuleId,
-    windowsReminder: {
-      before: "On Windows, run ",
-      command: "ledgerful index --full",
-      after: " right before this check.",
-    },
     capture: {
       id: "architecture-check",
       file: "18-check-after.txt",

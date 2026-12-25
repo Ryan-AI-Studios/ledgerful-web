@@ -29,7 +29,7 @@ export const docTopics: DocTopic[] = [
     deployment: "runs-locally",
     pillar: "ask",
     summary:
-      "Find code by name, words, or pattern in the local index, and search recorded decisions in the signed ledger. Includes examples and version-specific limits.",
+      "Find code by name, words, or pattern in the local index, and search recorded decisions in the signed ledger. Includes examples and limits.",
     nextAction: "Run ledgerful search or ledgerful ledger search.",
     href: "/docs/search",
   },
@@ -54,13 +54,13 @@ export const docTopics: DocTopic[] = [
     href: "/docs/coding-agents",
   },
   {
-    title: "Golden path (prove it yourself)",
+    title: "Run the demo and check the evidence",
     maturity: "available",
     deployment: "runs-locally",
     pillar: "prove",
     summary:
       "Run a disposable demo from an installed binary. It records a signed change with synthetic data, shows cryptographic VALID for signatures, chain, and export binding, and leaves an openable DEMO evidence zip. CLI-only; not a compliance verdict.",
-    nextAction: "Run the golden path and check what you should see.",
+    nextAction: "Run the demo and check what you should see.",
     href: "/docs/golden-path",
   },
   {
@@ -78,7 +78,7 @@ export const docTopics: DocTopic[] = [
     maturity: "available",
     deployment: "runs-locally",
     pillar: "ask",
-    summary: `Connect an MCP client to Ledgerful's local stdio server and its ${mcpTools.length} tools, including capped change context and advisory architecture proposals. ${launchTruth.facts.mcpPackage.note}`,
+    summary: `Connect an MCP client to Ledgerful's local stdio server and its ${mcpTools.length} tools, including capped change context and advisory architecture proposals. The server is published on npm as ${launchTruth.facts.mcpPackage.name}.`,
     nextAction: "Install via npx or npm install, then configure your MCP client.",
     href: "/docs/mcp",
   },
@@ -97,7 +97,8 @@ export const docTopics: DocTopic[] = [
     maturity: "available",
     deployment: "runs-locally",
     pillar: "assess",
-    summary: launchTruth.facts.githubAction.note,
+    summary:
+      "Add a Ledgerful risk report to pull requests with the public self-hosted Action, installed from Ryan-AI-Studios/ledgerful-action at a commit SHA.",
     nextAction:
       "Pin Ryan-AI-Studios/ledgerful-action and ledgerful-version in your workflow; see /docs/github-action.",
     href: "/docs/github-action",

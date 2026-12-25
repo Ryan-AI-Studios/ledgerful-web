@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { Breadcrumbs } from "@/components/breadcrumbs";
 import { PageShell } from "@/components/page-shell";
 import { SectionHeading } from "@/components/section-heading";
 import { StatusPill } from "@/components/status-pill";
@@ -11,7 +12,7 @@ import { homeOgImage, pageDescriptions } from "@/lib/content/navigation";
 import { soc2MappingEnabled } from "@/lib/soc2-mapping-policy.mjs";
 
 export const metadata: Metadata = {
-  title: "SOC 2 control-evidence mapping — documentation",
+  title: "SOC 2 control-evidence mapping",
   description: pageDescriptions.docsSoc2Mapping,
   alternates: {
     canonical: "/docs/soc2-mapping",
@@ -43,20 +44,20 @@ export default function DocsSoc2MappingPage() {
     <PageShell>
       {/* ── Hero ─────────────────────────────────────────────── */}
       <section className="page-hero compact">
-        <p className="hero-kicker">Docs · SOC 2 mapping</p>
+        <Breadcrumbs name="SOC 2 control-evidence mapping" href="/docs/soc2-mapping" />
         <h1>SOC 2 control-evidence mapping.</h1>
         <StatusPill maturity="planned" deployment="runs-locally" />
         <p className="soc2-mapping-draft-label">{soc2MappingDraftLabel}</p>
         <p className="soc2-mapping-hero">
-          A draft mapping of Ledgerful&apos;s framework-agnostic evidence to SOC 2
-          named controls — here&apos;s the evidence a control assessment typically
-          wants, not a certification.
+          A draft mapping of Ledgerful&apos;s framework-agnostic evidence to
+          named SOC 2 controls. It shows the evidence a control assessment
+          typically wants. It is not a certification.
         </p>
       </section>
 
       {/* ── Draft notice ─────────────────────────────────────── */}
       <section className="content-band">
-        <SectionHeading title="Draft — pending validation">
+        <SectionHeading title="Draft: pending validation">
           This mapping is a draft derived from the 2017 AICPA Trust Services
           Criteria and 2022 revised Points of Focus. It has not been validated by
           a real auditor or design partner.
@@ -137,8 +138,8 @@ export default function DocsSoc2MappingPage() {
         <div className="disclosure-notice u-space-top-24">
           <p>
             <strong>
-              The whole intact signed bundle stays whole — the lens is additive,
-              never truncation.
+              The signed bundle stays whole. The lens only adds to it and never
+              truncates it.
             </strong>{" "}
             Existing payloads (ledger.csv, verification_history.csv, adr/*.md,
             chain_head.json) are preserved byte-identical. Only the manifest and
@@ -182,7 +183,7 @@ export default function DocsSoc2MappingPage() {
         <SectionHeading title="Mapping source of truth">
           This page renders <code>mappings/soc2.toml</code> from the Ledgerful
           engine at build time. It cannot drift from the engine&apos;s source of
-          truth — the page is regenerated when the engine mapping changes.
+          truth. The page is regenerated when the engine mapping changes.
         </SectionHeading>
       </section>
 

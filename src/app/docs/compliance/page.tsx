@@ -1,5 +1,6 @@
 ﻿import type { Metadata } from "next";
 import Link from "next/link";
+import { Breadcrumbs } from "@/components/breadcrumbs";
 import { PageShell } from "@/components/page-shell";
 import { SectionHeading } from "@/components/section-heading";
 import { StatusPill } from "@/components/status-pill";
@@ -8,7 +9,7 @@ import { soc2ExportLayout } from "@/lib/content/trust";
 import { homeOgImage, pageDescriptions } from "@/lib/content/navigation";
 
 export const metadata: Metadata = {
-  title: { absolute: "Compliance Export — Ledgerful Docs" },
+  title: "SOC 2-style evidence export",
   description: pageDescriptions.docsCompliance,
   alternates: { canonical: "/docs/compliance" },
   openGraph: { url: "/docs/compliance", images: [homeOgImage] },
@@ -20,31 +21,27 @@ export default function DocsCompliancePage() {
     <PageShell>
       {/* ── Hero ─────────────────────────────────────────────── */}
       <section className="page-hero compact">
-        <p className="hero-kicker">Docs · Compliance</p>
+        <Breadcrumbs name="SOC 2-style evidence export" href="/docs/compliance" />
         <h1>Export local SOC 2-style evidence.</h1>
         <StatusPill maturity="available" deployment="runs-locally" />
         <p>
-          Ledgerful generates a signed ZIP of local evidence entirely on your
-          machine. This is not a hosted SOC 2 portal — no data leaves your device
-          during export.
+          Ledgerful builds a signed ZIP of local evidence on your machine. No
+          data leaves your device during export, and this is not a hosted SOC 2
+          portal.
         </p>
       </section>
 
       {/* ── Section 1: Scope ──────────────────────────────────── */}
       <section className="content-band">
         <SectionHeading title="Scope of the local export">
-          The compliance export is a local operation. It reads your{" "}
-          <code>.ledgerful/</code> directory and produces a ZIP you can share
-          with auditors or archive for your own records.
+          The export reads your <code>.ledgerful/</code> directory and produces
+          a ZIP you can share with auditors or keep for your own records.
         </SectionHeading>
         <div className="disclosure-notice">
           <p>
-            <strong>Local only:</strong> The SOC 2-style evidence export is a local ZIP
-            generated entirely from your machine&apos;s{" "}
-            <code>.ledgerful/</code> data. No data leaves your machine during
-            export. There is no hosted SOC 2 portal — continuous monitoring,
-            auditor access controls, and live attestation are enterprise-planned
-            and require a future hosted control plane.
+            <strong>Not included:</strong> Continuous monitoring, auditor access
+            controls and live attestation are enterprise-planned and need a
+            hosted control plane that does not exist yet.
           </p>
           <p className="u-space-top-12">
             <strong>Two export paths:</strong> Export from the local dashboard
@@ -157,7 +154,7 @@ export default function DocsCompliancePage() {
           <p className="u-space-top-12">
             <strong>Out-of-band verification required:</strong> To close this
             gap, the receiver must verify <code>manifest.pub</code> against a
-            trusted out-of-band copy of your Ed25519 public key — for example,
+            trusted out-of-band copy of your Ed25519 public key, for example
             a key fingerprint you shared over a separate secure channel, or a
             copy stored in a location independent of the machine that generated
             the ZIP. Without this step, the signature proves internal consistency

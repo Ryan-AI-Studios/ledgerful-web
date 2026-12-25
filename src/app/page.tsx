@@ -110,7 +110,7 @@ function DependencyChangesPreview() {
       </picture>
       <figcaption className="evidence-frame-meta">
         <span className="evidence-frame-caption">
-          Dependency changes — added call from src/invoice.ts to src/discount.ts · sample invoice-service repo · {captureDate}
+          Dependency changes: added call from src/invoice.ts to src/discount.ts · sample invoice-service repo · {captureDate}
         </span>
         <a href="/evidence/dashboard-dependency.png" className="inline-link">View raw screenshot</a>
       </figcaption>
@@ -161,7 +161,7 @@ export default function Home() {
           />
         </div>
         <div className="hero-install">
-          <InstallCommand showToolchainGuidance />
+          <InstallCommand />
         </div>
         <div className="hero-release">
           <div className="hero-launch-line">
@@ -228,9 +228,8 @@ export default function Home() {
       <section className="content-band" id="produces">
         <div id="proof-points">
           <SectionHeading title="From change risk to evidence">
-            Scan reports risk. Verification plans suggested steps or records
-            executed commands. The commit flow records signed provenance, and
-            an export packages evidence for offline review.
+            The screenshots and check results come from one commit in a small
+            sample invoice service.
           </SectionHeading>
         </div>
         <div className="produces-grid">
@@ -354,9 +353,7 @@ export default function Home() {
 
       {/* Audience routing */}
       <section className="split-band" id="audience">
-        <SectionHeading title="Start where you sit">
-          Pick the entry point that matches your role.
-        </SectionHeading>
+        <SectionHeading title="Where to start" />
         <AudienceRoutes />
       </section>
 
@@ -381,9 +378,7 @@ export default function Home() {
       {/* Waitlist / product updates */}
       <section className="content-band" id="waitlist">
         <SectionHeading title="Get product updates">
-          Ledgerful {release.tag} is available now. You do not need to sign up to
-          use it. If you want product updates and changelog announcements, leave
-          your email.{" "}
+          You don&apos;t need to sign up to use Ledgerful.{" "}
           <Link href="/waitlist" className="inline-link">
             Open the full form
           </Link>

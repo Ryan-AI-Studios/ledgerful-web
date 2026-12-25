@@ -71,13 +71,13 @@ export type GithubActionInput = {
 };
 
 /**
- * GitHub Action inputs from action.yml at d8edf2bb3ab8e06d8a2b9d5c95e19298f0a30ae8.
+ * GitHub Action inputs from action.yml at 7f58755c2f71527fd8f53c8af955c0f16d4da3c4.
  */
 export const githubActionInputs: GithubActionInput[] = [
   {
     name: "ledgerful-version",
     required: false,
-    defaultValue: "v0.2.20",
+    defaultValue: "v0.2.26",
     description:
       "Pinned Ledgerful engine release version to run. Set a published version explicitly to use an engine tag other than the pinned Action commit’s default.",
   },
@@ -93,6 +93,12 @@ export const githubActionInputs: GithubActionInput[] = [
     defaultValue: "${{ github.token }}",
     description:
       "GITHUB_TOKEN used to authenticate the release download (Workflow A) and to post the PR comment / check-run (Workflow B). Prefer secrets.GITHUB_TOKEN in workflow YAML.",
+  },
+  {
+    name: "actions-token-reference",
+    required: false,
+    defaultValue: "${{ github.token }}",
+    description: "Reserved for the runner’s built-in token. Leave it at its default.",
   },
   {
     name: "report-path",

@@ -1,7 +1,7 @@
 $ git commit -m Apply the loyalty discount in the monthly report
 [exit 0]
 --- stdout
-[main e735f49] Apply the loyalty discount in the monthly report
+[main 640dc5a] Apply the loyalty discount in the monthly report
  1 file changed, 3 insertions(+), 1 deletion(-)
 
 --- stderr
@@ -9,6 +9,6 @@ Verifying signatures for 2 ledger entries (require_signing=false, min_sig_versio
 
 Signature verification summary: 2 valid, 0 invalid, 0 skipped, 0 federated-skip.
 VALID (unknown key). Crypto-valid signatures are not a trusted pin.
-Ledger [C:\dev\temp\0666-capture-f\invoice-service]: 1 pending, 0 unaudited drift.
+Ledger [C:\dev\temp\0775-agents\invoice-service]: 1 pending, 0 unaudited drift.
 [Ledgerful] WARNING: observe mode would-block (pending=1, unaudited=0, promote_orphan=false, head_uncovered=false). Set gate to enforce for blocking exit codes, or pass --strict-observe-signal for exit 2.
-[Ledgerful] Provenance SoT: linking open ledger TX e954e448-551b-49fe-9b8e-57fc8b1b2610; skipping intent draft.
+[Ledgerful] Provenance SoT: linking open ledger TX 890803d1-d97e-433e-9b2e-c223c031b9f4; skipping intent draft.

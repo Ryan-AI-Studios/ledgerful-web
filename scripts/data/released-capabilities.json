@@ -1,11 +1,11 @@
 {
   "schemaVersion": 1,
   "release": {
-    "engineTag": "v0.2.25",
-    "engineCommit": "f9ae8007a75681b1c7e32e1ba68f944c8e7cb939",
-    "frontendCommit": "92714f21d1372060db691f65e1068a6096aae302",
-    "mcpPackageVersion": "0.1.34",
-    "mcpEngineTag": "v0.2.25",
+    "engineTag": "v0.2.26",
+    "engineCommit": "755abb2b9a4095df2442a80b84838f1345064c6b",
+    "frontendCommit": "89cdc1817bd1b27e45229fd26256da6742ed0e93",
+    "mcpPackageVersion": "0.1.35",
+    "mcpEngineTag": "v0.2.26",
     "actionCommit": "d8edf2bb3ab8e06d8a2b9d5c95e19298f0a30ae8"
   },
   "capabilities": [
@@ -286,15 +286,45 @@
       "status": "available"
     },
     {
+      "id": "cli-mode.verify.fast.base-ref",
+      "interface": "cli-mode",
+      "name": "ledgerful verify --scope fast --base-ref",
+      "status": "available"
+    },
+    {
       "id": "cli-mode.verify.fast.go",
       "interface": "cli-mode",
       "name": "ledgerful verify --scope fast (Go tests)",
       "status": "available"
     },
     {
+      "id": "cli-mode.verify.fast.jest",
+      "interface": "cli-mode",
+      "name": "ledgerful verify --scope fast (Jest tests)",
+      "status": "available"
+    },
+    {
+      "id": "cli-mode.verify.fast.mocha",
+      "interface": "cli-mode",
+      "name": "ledgerful verify --scope fast (Mocha tests)",
+      "status": "available"
+    },
+    {
+      "id": "cli-mode.verify.fast.pre-push",
+      "interface": "cli-mode",
+      "name": "ledgerful verify --scope fast (pushed commits)",
+      "status": "available"
+    },
+    {
       "id": "cli-mode.verify.fast.python",
       "interface": "cli-mode",
       "name": "ledgerful verify --scope fast (Python tests)",
+      "status": "available"
+    },
+    {
+      "id": "cli-mode.verify.fast.vitest",
+      "interface": "cli-mode",
+      "name": "ledgerful verify --scope fast (Vitest tests)",
       "status": "available"
     },
     {
@@ -412,6 +442,12 @@
       "id": "cli.config.diff",
       "interface": "cli",
       "name": "ledgerful config diff",
+      "status": "available"
+    },
+    {
+      "id": "cli.config.models",
+      "interface": "cli",
+      "name": "ledgerful config models",
       "status": "available"
     },
     {

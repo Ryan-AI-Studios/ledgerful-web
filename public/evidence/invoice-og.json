@@ -6,7 +6,7 @@
   },
   "receipt": {
     "path": "evidence/invoice-capture.json",
-    "sha256": "214f677838e848ad9c2923da2ef3821d85d21a9f9ab99c11a19822c54e0a2d28"
+    "sha256": "3a81499019c1e3b56bc9ecca2912429ec2f5bc12fb48a7347d8441fb4341dc15"
   },
   "dashboard": {
     "sourcePath": "evidence/dashboard-hotspots.png",
@@ -27,7 +27,7 @@
   "commandLabel": "OVERALL RISK HIGH · 2 callers to check · 2 co-change pairs",
   "commandSource": "commands.scan-impact in invoice-capture.json and scan-impact.txt",
   "evidenceCaption": "Sample invoice-service repo",
-  "releaseTag": "v0.2.25",
+  "releaseTag": "v0.2.26",
   "cards": [
     {
       "filename": "home.png",
@@ -39,7 +39,7 @@
       "command": "ledgerful scan --impact --base-ref HEAD^",
       "commandLabel": "OVERALL RISK HIGH · 2 callers to check · 2 co-change pairs",
       "commandSource": "commands.scan-impact in invoice-capture.json and scan-impact.txt",
-      "sha256": "fd05cfc819266b695a03fd24c51af7d14f1d5aaafae3f3bc9c9ac2465625c823"
+      "sha256": "be1e7fe9d080e6bb21835844139db53a1d15b3e8976227b3ebc4fafb278002e1"
     },
     {
       "filename": "trust.png",
@@ -51,7 +51,7 @@
       "command": "ledgerful scan --impact --base-ref HEAD^",
       "commandLabel": "OVERALL RISK HIGH · 2 callers to check · 2 co-change pairs",
       "commandSource": "commands.scan-impact in invoice-capture.json and scan-impact.txt",
-      "sha256": "3e70dc9a13e8ed16f53e984b7e059b2a25a224e2ec1180d645b9ea0266f7d8c8"
+      "sha256": "f09f9743a8eb71b7f0776073276ae8127db7b54229af00bff6ca084dfefe63fc"
     },
     {
       "filename": "pricing.png",
@@ -63,7 +63,7 @@
       "command": "ledgerful scan --impact --base-ref HEAD^",
       "commandLabel": "OVERALL RISK HIGH · 2 callers to check · 2 co-change pairs",
       "commandSource": "commands.scan-impact in invoice-capture.json and scan-impact.txt",
-      "sha256": "2b9f0a7c5f02de8d907e0d85c1365fd7de3e4e2d97b731859e16efec3f61ee66"
+      "sha256": "b04d97fa197aa0456118003da8c02f90c3381e9734d5a041a8ccd7061a159a36"
     },
     {
       "filename": "install.png",
@@ -73,9 +73,9 @@
       "description": "Install the Ledgerful CLI with Homebrew, Scoop, winget, prebuilt binaries, or a source build. Verify the binary and run your first scan.",
       "descriptionSource": "src/lib/content/navigation.ts pageDescriptions.install",
       "command": "ledgerful doctor",
-      "commandLabel": "✓ Doctor: ready for publish env · 1 optional",
+      "commandLabel": "✓ Doctor: ready for publish env · 7 hint(s)",
       "commandSource": "commands.doctor in invoice-capture.json and first line of doctor.txt",
-      "sha256": "6cf4710c0fcae26f38aaeb579a357f5579951007acef36cb300029b9c95a4486"
+      "sha256": "4fe6f653b836052d3c411f7c65ccf05328c765a54d543970a5fb81d82c4e5ff3"
     },
     {
       "filename": "architecture.png",
@@ -87,7 +87,7 @@
       "command": "ledgerful scan --impact --base-ref HEAD^",
       "commandLabel": "OVERALL RISK HIGH · 2 callers to check · 2 co-change pairs",
       "commandSource": "commands.scan-impact in invoice-capture.json and scan-impact.txt",
-      "sha256": "37538ce831beb03322180d304090ec7ea154e3e1a2bd82920c3aad9051ebb704"
+      "sha256": "a3f363fed1847eded876fe9f342ff6ef75718d306f3587f16004f034888da9f0"
     }
   ]
 }

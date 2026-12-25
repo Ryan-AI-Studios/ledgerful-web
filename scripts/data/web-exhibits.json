@@ -23,7 +23,7 @@
         "src/lib/content/change-review.ts",
         "tests/fixtures/change-review"
       ],
-      "originalVersion": "v0.2.25",
+      "originalVersion": "v0.2.26",
       "consumingPages": ["/", "/install", "/docs/change-review", "/docs/golden-path"],
       "evidence": [
         { "path": "public/evidence/invoice-capture.json", "key": "release.tag" },
@@ -90,7 +90,7 @@
         "scripts/generate-proof-derivatives.mjs",
         "scripts/lib/invoice-proof-cards.mjs"
       ],
-      "originalVersion": "v0.2.25",
+      "originalVersion": "v0.2.26",
       "consumingPages": ["/", "/trust", "/editions", "/install", "/architecture"],
       "evidence": [
         { "path": "public/evidence/invoice-og.json", "key": "cards" },
@@ -186,8 +186,8 @@
       "originalVersion": {
         "actionDefault": "v0.2.20",
         "engineOverride": "launchTruth.facts.release.tag",
-        "mcpPackage": "0.1.34",
-        "mcpEngineTag": "v0.2.25",
+        "mcpPackage": "0.1.35",
+        "mcpEngineTag": "v0.2.26",
         "wingetObserved": "0.2.25"
       },
       "facts": {
@@ -195,7 +195,7 @@
         "actionGuideLinkPin": "601e092f10f3b3f22480b4f483df51a8d3f9215f",
         "mcpPackageName": "@ledgerful/mcp-server",
         "wingetPackage": "Ledgerful.Ledgerful",
-        "wingetObservedAt": "2026-12-18"
+        "wingetObservedAt": "2026-12-25"
       },
       "consumingPages": ["/trust", "/install", "/docs/cli", "/docs/github-action", "/docs/mcp", "/docs/releases"],
       "evidence": [

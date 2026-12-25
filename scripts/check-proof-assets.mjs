@@ -96,7 +96,7 @@ if (sha256(receiptBytes) !== RAW_FILE_DIGESTS["invoice-capture.json"]) {
 
 if (receipt.schemaVersion !== 2 ||
     receipt.kind !== "generated-invoice-capture-v2" ||
-    receipt.release?.tag !== "v0.2.25" ||
+    receipt.release?.tag !== "v0.2.26" ||
     receipt.hostedRun?.id !== CAPTURE_RUN.runId ||
     receipt.hostedRun?.attempt !== CAPTURE_RUN.attempt ||
     receipt.proofRevision !== CAPTURE_RUN.commit) {
@@ -167,7 +167,7 @@ const pictures = [
   {
     source: "src/app/page.tsx",
     asset: "dashboard-change-evidence",
-    alt: "Ledgerful Change Evidence showing the selected revision and first-parent baseline for the sample invoice-service repo",
+    alt: "Ledgerful Change Evidence showing the selected revision, first-parent baseline and changed files for the sample invoice-service repo",
     width: 2880,
     height: 1800,
   },
@@ -586,7 +586,7 @@ if (ogProvenance.evidenceCaption !== "Sample invoice-service repo") {
 if (!installCard ||
     installCard.command !== receiptCommand(receipt, "doctor") ||
     installCard.commandLabel !== doctorLines[0] ||
-    installCard.commandLabel !== "✓ Doctor: ready for publish env · 1 optional") {
+    installCard.commandLabel !== "✓ Doctor: ready for publish env · 7 hint(s)") {
   ogErrors.push("Install social card must show ledgerful doctor with the verbatim first line of doctor.txt");
 }
 const ogCopyBlob = JSON.stringify({ ...expectedCopy, cards });

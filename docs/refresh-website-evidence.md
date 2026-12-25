@@ -15,10 +15,10 @@ compatibility decision.
 
 | Group | Classification | Original version | Currency treatment |
 | --- | --- | --- | --- |
-| Invoice capture, dashboard pictures and change walkthrough | `current-demonstration` | `v0.2.25` | Compared with the released tag; refresh or review when they differ |
+| Invoice capture, dashboard pictures and change walkthrough | `current-demonstration` | `v0.2.26` | Compared with the released tag; refresh or review when they differ |
 | Search-guide captures | `independent-fixture` | `v0.2.25` | Independent fixture with retained file digests |
 | Coding-agent captures | `scripted-capture` | ledgerful `0.2.25`, Claude Code `2.1.352`, codex-cli `0.177.4` | Independent scripted capture; versions come from the fixtures |
-| Dashboard derivatives and social cards | `derived-artifact` | `v0.2.25` | Derived from the invoice capture and approved page copy |
+| Dashboard derivatives and social cards | `derived-artifact` | `v0.2.26` | Derived from the invoice capture and approved page copy |
 | July signed evidence ZIP | `historical-byte-preserved` | `ledgerful 0.1.9` (2026-07-13) | Historical, byte-preserved; no current-release comparison |
 | Golden-path timings | `historical-measurement` | `0.1.9` (2026-07-21) | Historical host measurement; no current-release comparison |
 | Public ledger sample | `separately-versioned-sample` | allowlist version 2 | Separately versioned bundle with its stated signature limits |

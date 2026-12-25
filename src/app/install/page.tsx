@@ -32,7 +32,7 @@ export const metadata: Metadata = {
         url: "/og/install.png",
         width: 1200,
         height: 630,
-        alt: "Install the Ledgerful CLI. Ledgerful v0.2.25 with a Hotspots dashboard risk table and a Ledgerful doctor command showing its first result line for a sample invoice-service repo.",
+        alt: "Install the Ledgerful CLI. Ledgerful v0.2.26 with a Hotspots dashboard risk table and a Ledgerful doctor command showing its first result line for a sample invoice-service repo.",
       },
     ],
   },

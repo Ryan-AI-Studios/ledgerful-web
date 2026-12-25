@@ -1603,7 +1603,7 @@ test("trust page states default Ed25519 signing and the public ledger limits", a
   await expect(body).toContainText("signed version 1 entries");
   await expect(body).toContainText("An entry without a signature is not verified.");
   await expect(body).toContainText("does not check the downloaded bundle");
-  await expect(body).toContainText("December 18, 2026");
+  await expect(body).toContainText("December 25, 2026");
   await expect(body).not.toContainText("Every ledger entry is Ed25519-signed");
   await expect(body).not.toContainText("Every entry carries");
   await expect(body).not.toContainText(/bypass-proof/i);

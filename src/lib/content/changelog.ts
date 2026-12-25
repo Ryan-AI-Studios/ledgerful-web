@@ -23,6 +23,14 @@ export function changelogSlug(date: string, title: string): string {
 
 const rawEntries: Omit<ChangelogEntry, "slug">[] = [
   {
+    date: "2026-12-25",
+    area: "Public web",
+    title: "Launch facts refreshed for v0.2.26",
+    state: "completed",
+    details:
+      "Launch facts now reflect GitHub Latest v0.2.26 and npm @ledgerful/mcp-server 0.1.35 with its v0.2.26 engine pin. On December 25 (UTC), the WinGet catalog still listed Ledgerful.Ledgerful 0.2.25. The first command of the new release upgrades the project database to schema 64, so update every copy on the computer. The invoice example was captured again with v0.2.26.",
+  },
+  {
     date: "2026-12-18",
     area: "Public web",
     title: "Launch facts refreshed for v0.2.25",

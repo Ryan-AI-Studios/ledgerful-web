@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Breadcrumbs } from "@/components/breadcrumbs";
 import { PageShell } from "@/components/page-shell";
 import { SectionHeading } from "@/components/section-heading";
 import { StatusPill } from "@/components/status-pill";
@@ -18,7 +19,7 @@ import { homeOgImage, pageDescriptions } from "@/lib/content/navigation";
 import { launchTruth } from "@/lib/content/launch-facts";
 
 export const metadata: Metadata = {
-  title: { absolute: "Policy check — Ledgerful Docs" },
+  title: "Policy check for CI",
   description: pageDescriptions.docsPolicyCheck,
   alternates: { canonical: "/docs/policy-check" },
   openGraph: { url: "/docs/policy-check", images: [homeOgImage] },
@@ -29,46 +30,35 @@ export default function DocsPolicyCheckPage() {
   return (
     <PageShell>
       <section className="page-hero compact">
-        <p className="hero-kicker">Docs · Policy check</p>
+        <Breadcrumbs name="Policy check for CI" href="/docs/policy-check" />
         <h1>Gate merges on declared policy.</h1>
         <StatusPill maturity="available" deployment="runs-locally" />
         <p>
           <code>ledgerful policy check</code> evaluates a flat, named rule set
-          against PR/diff/ledger state and exits nonzero on violation — offline,
-          deterministic, no engine network code.
+          against PR, diff and ledger state and exits nonzero on a violation. It
+          is deterministic and runs offline.
         </p>
       </section>
 
       <section className="content-band" id="honest-limit">
-        <SectionHeading title="Honest limit">
-          Policy as code is evaluation of declared rules, not a compliance
-          certificate.
-        </SectionHeading>
+        <SectionHeading title="What it does not prove" />
         <div className="disclosure-notice">
-          <p>
-            <strong>Honest limit:</strong> {policyCheckHonestLimit}
-          </p>
+          <p>{policyCheckHonestLimit}</p>
         </div>
       </section>
 
       <section className="content-band" id="availability">
-        <SectionHeading title="Availability">
-          The command is on the public engine source. Install from source (or a
-          release binary that includes it).
-        </SectionHeading>
+        <SectionHeading title="Availability" />
         <div className="disclosure-notice">
           <p>
-            For a source build that includes policy check, follow the{" "}
+            Prebuilt {launchTruth.facts.release.tag} release binaries include{" "}
+            <code>ledgerful policy check</code>. Older releases may not, so
+            check with <code>ledgerful policy check --help</code>. To build from
+            source instead, follow the{" "}
             <Link href="/docs/cli#cargo-source" className="inline-link">
               Cargo source-build steps
             </Link>
             .
-          </p>
-          <p className="u-space-top-12">
-            Prebuilt {launchTruth.facts.release.tag} release binaries include{" "}
-            <code>ledgerful policy check</code>. Older archives (for example
-            v0.1.8) may not — use a source install or upgrade. Confirm with{" "}
-            <code>ledgerful policy check --help</code>.
           </p>
         </div>
       </section>
@@ -290,9 +280,9 @@ ledgerful policy check --pr origin/main...HEAD --format json`}
           <p>
             <strong>Presets:</strong> <code>observe</code> evaluates and warns
             but always exits 0. <code>enforce</code> blocks (nonzero exit) on
-            violations. These presets subsume <code>gate.mode</code> (observe /
-            enforce) without a breaking change — mode transitions still write
-            signed MAINTENANCE ledger entries. Policy and mode never enter the
+            violations. The presets replace <code>gate.mode</code> (observe /
+            enforce) without a breaking change. Changing mode still writes a
+            signed MAINTENANCE ledger entry. Policy and mode are not part of the
             Ed25519 signing basis.
           </p>
         </div>
@@ -385,11 +375,6 @@ ledgerful policy check --pr origin/main...HEAD --format json`}
               To enforce ledger-backed rules in CI, present a ledger artifact
               and enable those rules on the base branch.
             </li>
-            <li>
-              The engine path is offline: no network crates on the policy path.
-              Network posting (if any) belongs to the Action wrapper, never the
-              engine.
-            </li>
           </ul>
         </div>
         <p className="u-space-top-20">
@@ -397,7 +382,7 @@ ledgerful policy check --pr origin/main...HEAD --format json`}
           <Link href="/docs/github-action" className="inline-link">
             GitHub Action docs
           </Link>{" "}
-          (Action install status is separate from this CLI gate) and the{" "}
+          and the{" "}
           <Link href="/trust#policy-as-code" className="inline-link">
             Trust policy-as-code summary
           </Link>

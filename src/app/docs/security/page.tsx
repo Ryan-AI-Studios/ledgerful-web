@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Cloud, HardDrive, RadioTower, Shield } from "lucide-react";
+import { Breadcrumbs } from "@/components/breadcrumbs";
 import { PageShell } from "@/components/page-shell";
 import { SectionHeading } from "@/components/section-heading";
 import { StatusPill } from "@/components/status-pill";
@@ -788,9 +789,7 @@ function TokenModelDiagram() {
 }
 
 export const metadata: Metadata = {
-  title: {
-    absolute: "Security architecture: file access, tokens, keys, and telemetry | Ledgerful Docs",
-  },
+  title: "Security architecture",
   description: pageDescriptions.docsSecurity,
   alternates: {
     canonical: "/docs/security",
@@ -822,7 +821,7 @@ export default function SecurityPage() {
     <PageShell>
       {/* ── Hero ─────────────────────────────────────────────── */}
       <section className="page-hero compact">
-        <p className="hero-kicker">Security architecture</p>
+        <Breadcrumbs name="Security architecture" href="/docs/security" />
         <h1>Security architecture</h1>
         <p>
           Deep-dive treatment of the local-first boundary, data flow, signing,
@@ -996,8 +995,8 @@ export default function SecurityPage() {
           {/* ── Section 4: Three-surface boundary ───────────── */}
           <section id="three-surface" className="content-band trust-section">
             <SectionHeading title="Three-surface boundary">
-              Ledgerful is shipped as three local surfaces — CLI, daemon, and
-              dashboard — plus an optional configured cloud model. The
+              Ledgerful is shipped as three local surfaces (CLI, daemon and
+              dashboard) plus an optional configured cloud model. The
               dashboard binds to 127.0.0.1:52001 by default. The browser holds
               the bearer token in memory. The daemon writes a token file by default.
             </SectionHeading>
@@ -1140,8 +1139,8 @@ export default function SecurityPage() {
               <p className="u-space-top-12">
                 <strong>Key storage at rest:</strong> Private keys are stored
                 as plain hex files protected only by filesystem permissions.
-                A local machine compromise — such as malware or a stolen
-                laptop without Full Disk Encryption — could allow an attacker
+                A local machine compromise (such as malware or a stolen
+                laptop without Full Disk Encryption) could allow an attacker
                 to extract the private key and forge signed ledger entries.{" "}
                 <strong>
                   Full Disk Encryption (FDE) is the primary recommended
@@ -1170,7 +1169,7 @@ export default function SecurityPage() {
                 rotation is local and manual. Hardware-backed key storage,
                 hosted KMS, and device trust management are
                 planned for enterprise and require a future control plane. SSO /
-                SAML / OIDC, SCIM, and RBAC are also planned for enterprise —
+                SAML / OIDC, SCIM, and RBAC are also planned for enterprise;
                 none of these are implemented in the local daemon.
               </p>
             </div>
@@ -1204,9 +1203,8 @@ export default function SecurityPage() {
               signing and macOS Developer ID / Gatekeeper notarization are
               not yet implemented. Binaries may trigger OS security prompts
               on first launch. Code signing for both platforms is a
-              separate planned enhancement. Supply chain attestation
-              (SBOM, cosign signing, SLSA provenance) shipped since v0.1.8
-              and continue in {release.tag} — see{" "}
+              separate planned enhancement. Releases do carry supply chain
+              attestation, covered in{" "}
               <a
                 href="#supply-chain-attestation"
                 className="inline-link"
@@ -1224,17 +1222,14 @@ export default function SecurityPage() {
           >
             <SectionHeading title="Supply chain attestation">
               {supplyChainAttestation.value}. This is Ledgerful&apos;s own
-              release-integrity posture — not a product feature that
+              release-integrity posture. It is not a product feature that
               generates SBOMs or attestations for your repository.
             </SectionHeading>
             <div
               className="disclosure-notice u-space-bottom-24"
             >
-              <strong>Shipped since v0.1.8 (current {release.tag}):</strong>{" "}
-              {supplyChainAttestation.note} The verification commands below
-              are actionable for the {release.tag} release. The{" "}
-              <code>gh attestation verify</code> commands require the
-              repository to be public (it is) or on GitHub Enterprise Cloud.
+              {supplyChainAttestation.note} The commands below check the{" "}
+              {release.tag} release.
             </div>
 
             <h3
@@ -1323,9 +1318,7 @@ export default function SecurityPage() {
               distinct from the product&apos;s Ed25519 ledger signing basis
               (v2 provenance: sig_version:2 binds entity, author, risk,
               origin, and related fields in addition to the legacy five
-              fields; historical v1 rows dual-verify). This track changes
-              neither the ledger signing basis nor the no-network runtime
-              invariant.
+              fields; historical v1 rows dual-verify).
             </div>
           </section>
 
@@ -1417,7 +1410,7 @@ export default function SecurityPage() {
           <section id="soc2-export" className="content-band trust-section">
             <SectionHeading title="Redacted evidence export">
               The SOC 2-style evidence export is a ZIP file generated entirely from
-              local data. This is not a hosted SOC 2 portal — no data leaves
+              local data. This is not a hosted SOC 2 portal. No data leaves
               your machine during export.
             </SectionHeading>
             <div
@@ -1487,18 +1480,18 @@ export default function SecurityPage() {
             </ol>
             <details className="sample-export">
               <summary>
-                View sample export manifest (illustrative — not real
+                View sample export manifest (illustrative, not real
                 evidence)
               </summary>
               <p>
                 The sample below shows the <code>manifest.json</code>{" "}
                 structure and a few rows of <code>ledger.csv</code> exactly
-                as a local export would render them. All values —
-                timestamps, hashes, transaction ids, and signatures — are
+                as a local export would render them. All values
+                (timestamps, hashes, transaction ids and signatures) are
                 fabricated for illustration. A real export is regenerated
                 on demand from your local ledger.
               </p>
-              <h4>manifest.json (SAMPLE — not real evidence)</h4>
+              <h4>manifest.json (SAMPLE, not real evidence)</h4>
               <pre>
                 <code>{`{
   "generatedAt": "2026-06-30T14:22:08.114Z",
@@ -1533,7 +1526,7 @@ export default function SecurityPage() {
                 <code>{`32-byte Ed25519 verifying key
 (raw binary; not human-readable; placeholder shown)`}</code>
               </pre>
-              <h4>ledger.csv (SAMPLE — first 3 rows)</h4>
+              <h4>ledger.csv (SAMPLE: first 3 rows)</h4>
               <ScrollableTable
                 label="Sample ledger CSV rows, horizontally scrollable"
                 variant="scroll"
@@ -1647,7 +1640,7 @@ export default function SecurityPage() {
           {/* ── Section 12: Policy as code (0049) ───────────── */}
           <section id="policy-as-code" className="content-band trust-section">
             <SectionHeading title="Policy as code">
-              Offline CI merge gates over declared named rules — evaluation
+              Offline CI merge gates over declared named rules: evaluation
               only, not a compliance certificate.
             </SectionHeading>
             <p>
@@ -1662,7 +1655,7 @@ export default function SecurityPage() {
             </p>
             <div className="disclosure-notice u-space-top-24">
               <p>
-                <strong>Honest limit:</strong> {policyCheckHonestLimit}
+                <strong>What it does not prove:</strong> {policyCheckHonestLimit}
               </p>
               <p className="u-space-top-12">
                 <strong>Base-branch policy:</strong>{" "}
@@ -1839,10 +1832,10 @@ export default function SecurityPage() {
             >
               <strong>Email capture is separate from telemetry.</strong> The /waitlist
               form sends your email address to Kit (listed above under public-site
-              infrastructure) for the sole purpose of notifying you when Ledgerful
-              launches. It is not the same as the opt-in usage telemetry documented in
+              infrastructure) only to deliver product updates and changelog
+              announcements. It is not the same as the opt-in usage telemetry documented in
               the telemetry section above, which sends aggregate command counts and
-              platform metadata — never email addresses. Email capture requires its own
+              platform metadata, never email addresses. Email capture requires its own
               double opt-in; telemetry requires its own explicit enable command.
             </p>
           </section>

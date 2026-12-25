@@ -1,5 +1,7 @@
 import { readdir, readFile } from "node:fs/promises";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { parse } from "parse5";
 
 const serverAppDir = ".next/server/app";
 
@@ -10,11 +12,13 @@ const KNOWN_SCHEMA_TYPES = new Set([
   "WebPage",
   "Product",
   "FAQPage",
+  "BreadcrumbList",
 ]);
 
 const REQUIRED_FIELDS = {
   Organization: ["name", "url"],
   SoftwareApplication: ["name", "applicationCategory"],
+  BreadcrumbList: ["itemListElement"],
 };
 
 const errors = [];
@@ -143,27 +147,104 @@ function validateOgUrlDrift(content, sourceFile) {
   }
 }
 
-const htmlFiles = await collectHtmlFiles(serverAppDir);
-for (const file of htmlFiles) {
-  const content = await readFile(file, "utf8");
-  filesChecked.push(file);
-  const matches = content.matchAll(/<script\s+type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/gi);
-  let count = 0;
-  for (const match of matches) {
-    validateBlock(match[1].trim(), file, count);
-    count++;
-  }
-  validateOgUrlDrift(content, file);
+function collectNodes(node, predicate, found = []) {
+  if (node.tagName && predicate(node)) found.push(node);
+  for (const child of node.childNodes ?? []) collectNodes(child, predicate, found);
+  return found;
 }
 
-console.log(`Checked JSON-LD in ${filesChecked.length} HTML file(s).`);
+const attr = (node, name) => node.attrs?.find((entry) => entry.name === name)?.value;
+const text = (node) =>
+  node.nodeName === "#text" ? node.value : (node.childNodes ?? []).map(text).join("");
 
-if (errors.length > 0) {
-  console.error("JSON-LD validation failed:");
-  for (const err of errors) {
-    console.error(`  - ${err}`);
+/**
+ * The visible breadcrumb trail and the BreadcrumbList data must say the same
+ * thing: same names, same order, same pages. A guide under /docs/ needs both.
+ * Returns a list of problems for one HTML document.
+ */
+export function breadcrumbErrors(html) {
+  const document = parse(html);
+  const canonical = collectNodes(
+    document,
+    (node) => node.tagName === "link" && attr(node, "rel") === "canonical",
+  )[0];
+  const canonicalPath = canonical ? pathOf(attr(canonical, "href")) : null;
+  const navs = collectNodes(
+    document,
+    (node) => node.tagName === "nav" && attr(node, "aria-label") === "Breadcrumb",
+  );
+  const lists = [];
+  for (const script of collectNodes(
+    document,
+    (node) => node.tagName === "script" && attr(node, "type") === "application/ld+json",
+  )) {
+    try {
+      const data = JSON.parse(text(script));
+      if (data["@type"] === "BreadcrumbList") lists.push(data);
+    } catch {
+      // validateBlock reports invalid JSON.
+    }
   }
-  process.exit(1);
+
+  const needed = canonicalPath?.startsWith("/docs/") ?? false;
+  if (!needed && navs.length === 0 && lists.length === 0) return [];
+  if (navs.length !== 1 || lists.length !== 1) {
+    return [
+      `expected one visible breadcrumb trail and one BreadcrumbList, found ${navs.length} and ${lists.length}`,
+    ];
+  }
+
+  const visible = collectNodes(navs[0], (node) => node.tagName === "li").map((item) => {
+    const link = collectNodes(item, (node) => node.tagName === "a")[0];
+    return {
+      name: text(item).trim(),
+      path: link ? pathOf(new URL(attr(link, "href"), "https://site.invalid").href) : canonicalPath,
+    };
+  });
+  const listed = (lists[0].itemListElement ?? []).map((entry) => ({
+    name: entry.name,
+    path: pathOf(entry.item),
+  }));
+  const problems = [];
+  if (JSON.stringify(visible) !== JSON.stringify(listed)) {
+    problems.push(
+      `BreadcrumbList ${JSON.stringify(listed)} does not match the visible trail ${JSON.stringify(visible)}`,
+    );
+  }
+  if ((lists[0].itemListElement ?? []).some((entry, index) => entry.position !== index + 1)) {
+    problems.push("BreadcrumbList positions must count up from 1");
+  }
+  return problems;
 }
 
-console.log("All JSON-LD blocks passed validation.");
+async function main() {
+  const htmlFiles = await collectHtmlFiles(serverAppDir);
+  for (const file of htmlFiles) {
+    const content = await readFile(file, "utf8");
+    filesChecked.push(file);
+    const matches = content.matchAll(/<script\s+type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/gi);
+    let count = 0;
+    for (const match of matches) {
+      validateBlock(match[1].trim(), file, count);
+      count++;
+    }
+    validateOgUrlDrift(content, file);
+    for (const problem of breadcrumbErrors(content)) errors.push(`${file}: ${problem}`);
+  }
+
+  console.log(`Checked JSON-LD in ${filesChecked.length} HTML file(s).`);
+
+  if (errors.length > 0) {
+    console.error("JSON-LD validation failed:");
+    for (const err of errors) {
+      console.error(`  - ${err}`);
+    }
+    process.exit(1);
+  }
+
+  console.log("All JSON-LD blocks passed validation.");
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  await main();
+}

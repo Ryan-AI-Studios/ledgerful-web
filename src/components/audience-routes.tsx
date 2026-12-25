@@ -31,11 +31,7 @@ const routes: Array<{
         <Link href="/docs/policy-check" className="inline-link">
           policy checks
         </Link>{" "}
-        in CI. Compare{" "}
-        <Link href="/editions#commercial-license" className="inline-link">
-          editions and commercial licensing
-        </Link>
-        : team sync is Beta and hosted features are planned.
+        in CI. Team sync is Beta and hosted features are planned.
       </>
     ),
     href: "/editions",
@@ -43,7 +39,7 @@ const routes: Array<{
   },
   {
     role: "Engineering manager",
-    body: "Compare available, beta, and planned editions before committing a team to one.",
+    body: "See what each edition includes before you commit a team to one.",
     href: "/editions",
     cta: "See editions",
   },

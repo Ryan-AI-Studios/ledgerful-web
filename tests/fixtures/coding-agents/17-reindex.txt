@@ -4,7 +4,7 @@ $ ledgerful index --full --analyze-graph
 Indexing complete:
   Files indexed:   6
   Symbols indexed: 12
-  Duration:        69ms
+  Duration:        39ms
 
 Documentation:
   Docs indexed:    1
@@ -67,12 +67,12 @@ Env Schema:
   Total references: 0
   Dotenv declarations: 0
   Config declarations: 0
-  Files processed: 7
+  Files processed: 6
 
 Centrality:
   Entry points:   3
-  Symbols computed: 9
-  Max reachable:  2
+  Symbols computed: 6
+  Max entry points reaching one symbol: 2
 
 Services:
   Services inferred: 0

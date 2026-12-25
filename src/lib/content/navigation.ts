@@ -37,43 +37,43 @@ export const footerNavigation = [
 export const publicNavigation = [...mainNavigation, ...footerNavigation];
 
 export const pageDescriptions = {
-  home: "Ledgerful is a command-line tool for reviewing Git changes. It runs on your machine, shows which code depends on what you changed, suggests checks and records their results, and keeps a signed record of the change.",
+  home: "Ledgerful is a command-line tool for reviewing Git changes. See which code depends on what you changed, run checks and keep a signed record, locally.",
   product:
-    "Find the Ledgerful guide for the task you have: explore code, understand a change, review a revision, verify checks, look up history, or connect your tools.",
+    "Find the guide for your task: explore code, understand a change, review a revision, verify checks, look up history or connect your tools.",
   install:
-    "Install the Ledgerful CLI with Homebrew, Scoop, winget, prebuilt binaries, or a source build. Verify the binary and run your first scan.",
+    "Install Ledgerful with Homebrew, Scoop or winget, from release binaries, or from source. Then check the install and run your first scan.",
   architecture:
     "How Ledgerful turns a diff and a local index into an impact report, what it saves under .ledgerful/, and which optional settings send data.",
-  docs: "Read the Ledgerful guides: install the CLI, review a change, use the local dashboard, connect AI assistants and CI, export evidence, and verify releases.",
-  pricing: "Compare Ledgerful editions and licenses: what you can use for free, commercial license pricing, and which features are available, beta, or planned.",
+  docs: "Guides to install the CLI, review a change, use the local dashboard, connect AI assistants and CI, export evidence and verify releases.",
+  pricing: "What Ledgerful costs: free qualifying use, commercial license prices, and which features are available, Beta or planned.",
   trust:
-    "Decide whether to trust Ledgerful with your repository. See what runs locally, where keys are stored, how evidence is signed, that telemetry is off by default, and how to report a security issue.",
-  changelog: "Release notes for the public web site, local engine, dashboard, and planned hosted control plane.",
-  waitlist: "Get product updates and changelog announcements from Ledgerful. Double opt-in, no purchase required.",
+    "What runs locally, where signing keys are stored, how records are signed, telemetry (off by default) and how to report a security issue.",
+  changelog: "Release notes for the Ledgerful website, engine and dashboard, and the planned hosted control plane.",
+  waitlist: "Get Ledgerful product updates and changelog announcements by email. You confirm from your inbox. No purchase needed.",
   docsCli:
-    "Install the Ledgerful CLI with Homebrew, Scoop, winget, cargo binstall, or a Cargo source build. Verify the install and run your first scan.",
+    "Install the CLI with Homebrew, Scoop, winget, cargo binstall or from source, then check the install and run your first scan.",
   docsDashboard: "Start the local dashboard and inspect one Git revision: its changes, baseline comparison, and recorded verification attempts.",
-  docsMcp: "Connect Claude Code, Codex, or another MCP client to Ledgerful's local stdio server for change context, code search, and other local tools.",
+  docsMcp: "Connect Claude Code, Codex or another MCP client to Ledgerful's local stdio server for change context, code search and other tools.",
   docsGithubAction: "Add a Ledgerful risk report to GitHub pull requests with the self-hosted GitHub Action, and pin both the Action and engine versions.",
   docsCompliance: "Export local SOC 2-style evidence as a signed ZIP from the Ledgerful dashboard for your auditor or reviewer.",
   docsSync: "Set up local team sync with signed, encrypted bundles in a directory you control over the dir:// transport. Sync is Beta and off by default.",
-  docsReleases: "Verify a Ledgerful release with its SHA-256 checksum and run the local ledgerful doctor environment and index health report.",
+  docsReleases: "Check a Ledgerful download against its SHA-256 checksum, then run ledgerful doctor for an environment and index health report.",
   docsSoc2Mapping:
-    "A draft mapping of Ledgerful's framework-agnostic evidence to named SOC 2 controls. Draft, pending design-partner validation. Not a certification or compliance attestation.",
+    "Draft mapping of Ledgerful's evidence to named SOC 2 controls, awaiting design-partner validation. Not a certification or attestation.",
   docsPolicyCheck:
-    "Run ledgerful policy check to gate merges on declared named rules. Read the rule set, CI permissions, base-branch policy behavior, and JSON output. Not a compliance certificate.",
+    "Gate merges on rules you declare with ledgerful policy check: the rules, CI permissions, base-branch policy and JSON output.",
   docsSearch:
-    "Find code by name, words, or pattern in the local index, and search recorded decisions in the signed ledger. Includes examples and version-specific limits.",
+    "Find code by name, words, or pattern in the local index, and search recorded decisions in the signed ledger. Includes examples and limits.",
   docsChangeReview:
-    "Follow one commit in a sample invoice-service repository from the edit to the impact scan, dependency comparison, recorded checks, and signed record. Shows what remains unknown.",
+    "Follow one commit in a sample invoice service from the edit to the impact scan, dependency comparison, checks and signed record.",
   docsCodingAgents:
-    "Connect Claude Code or Codex to Ledgerful's MCP server on a sample repository. See a recorded local run, made by a script, that checks a project rule before an edit and the indexed code after it.",
+    "Connect Claude Code or Codex to Ledgerful's MCP server on a sample repository and see a scripted run check a project rule before an edit.",
   docsGoldenPath:
-    "Run a disposable demo from an installed binary: ledgerful demo --keep, then check cryptographic VALID for signatures, chain, and export binding, and open the DEMO evidence zip. Reports T_proof and T_first separately. Not a compliance verdict.",
+    "Run a demo from an installed binary, check the cryptographic VALID result for signatures, chain and export, and open the DEMO evidence zip.",
   docsSecurity:
-    "Look up Ledgerful's security details: what each surface reads and writes, how the local dashboard token works, where signing keys live, and which fields opt-in telemetry sends.",
+    "What each surface reads and writes, how the dashboard token works, where signing keys live, and which fields opt-in telemetry sends.",
   docsPublicLedger:
-    "Learn how to check Ledgerful's public ledger entries and what the checks do not show. See the published fields, the limits for version 2 entries, and how to compare the published chain head.",
+    "How to check Ledgerful's public ledger entries, what the checks do not show, and the limits for version 2 entries.",
   ledger:
-    "Browse Ledgerful's own published ledger entries with their date, summary and recorded risk level. The browser verifier can fully check signed version 1 entries, but not version 2 entries.",
+    "Ledgerful's published ledger entries with date, summary and risk level. The browser fully checks signed version 1 entries, not version 2.",
 };

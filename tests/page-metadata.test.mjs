@@ -5,6 +5,8 @@ import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import {
+  DESCRIPTION_LIMIT,
+  TITLE_LIMIT,
   checkBuiltPageMetadata,
   findDuplicateFieldErrors,
   readSourcePageDescriptions,
@@ -58,7 +60,7 @@ function validPages() {
     [
       "/product",
       pageHtml({
-        title: "What Ledgerful does, by task",
+        title: "Guides by task | Ledgerful",
         description: "Find the guide for the task you have.",
         canonical: `${SITE_URL}/product`,
       }),
@@ -66,7 +68,7 @@ function validPages() {
     [
       "/docs/security",
       pageHtml({
-        title: "Security architecture: file access, tokens, keys, and telemetry",
+        title: "Security architecture | Ledgerful",
         description: "Look up details of the security model.",
         canonical: `${SITE_URL}/docs/security`,
         body: '<main><svg><title>Diagram title should not count as page title</title></svg></main>',
@@ -89,7 +91,7 @@ test("repeated descriptions fail after trimming, collapsing spaces, and decoding
     [
       "/ledger",
       pageHtml({
-        title: "Public ledger entries",
+        title: "Public ledger entries | Ledgerful",
         description: "Check ledger entries &amp; signatures",
         canonical: `${SITE_URL}/ledger`,
       }),
@@ -97,7 +99,7 @@ test("repeated descriptions fail after trimming, collapsing spaces, and decoding
     [
       "/docs/public-ledger",
       pageHtml({
-        title: "How to check the public ledger",
+        title: "How to check the public ledger | Ledgerful",
         description: "  Check   ledger   entries & signatures  ",
         canonical: `${SITE_URL}/docs/public-ledger`,
       }),
@@ -122,7 +124,7 @@ test("repeated titles fail and name both pages and the field", () => {
     [
       "/ledger",
       pageHtml({
-        title: "Same  title &amp; words",
+        title: "Same  title &amp; words | Ledgerful",
         description: "Ledger description.",
         canonical: `${SITE_URL}/ledger`,
       }),
@@ -130,7 +132,7 @@ test("repeated titles fail and name both pages and the field", () => {
     [
       "/trust",
       pageHtml({
-        title: "Same title & words",
+        title: "Same title & words | Ledgerful",
         description: "Trust description.",
         canonical: `${SITE_URL}/trust`,
       }),
@@ -152,7 +154,7 @@ test("an empty description fails", () => {
     [
       "/",
       pageHtml({
-        title: "Ledgerful",
+        title: "Ledgerful: review Git changes",
         description: "   \n\t  ",
         canonical: `${SITE_URL}/`,
       }),
@@ -187,14 +189,14 @@ test("missing tags and empty titles fail with field messages", () => {
     [
       "/missing-description",
       pageHtml({
-        title: "A title",
+        title: "A title | Ledgerful",
         canonical: `${SITE_URL}/missing-description`,
       }),
     ],
     [
       "/missing-canonical",
       pageHtml({
-        title: "Another title",
+        title: "Another title | Ledgerful",
         description: "Third description.",
       }),
     ],
@@ -218,7 +220,7 @@ test("two canonical links fail", () => {
     [
       "/product",
       pageHtml({
-        title: "What Ledgerful does, by task",
+        title: "Guides by task | Ledgerful",
         description: "Find the guide for the task you have.",
         canonical: [`${SITE_URL}/product`, `${SITE_URL}/product`],
       }),
@@ -240,7 +242,7 @@ test("a canonical link to another page fails", () => {
     [
       "/product",
       pageHtml({
-        title: "What Ledgerful does, by task",
+        title: "Guides by task | Ledgerful",
         description: "Find the guide for the task you have.",
         canonical: `${SITE_URL}/trust`,
       }),
@@ -259,10 +261,10 @@ test("a canonical link to another page fails", () => {
 });
 
 test("a canonical link with an extra trailing slash fails, and the home page passes either way", () => {
-  const page = (canonical) =>
-    pageHtml({ title: "A page", description: "A description.", canonical });
+  const page = (route, canonical) =>
+    pageHtml({ title: route === "/" ? "Ledgerful: a page" : "A page | Ledgerful", description: "A description.", canonical });
   const errorsFor = (route, canonical) =>
-    validatePageMetadata(new Map([[route, page(canonical)]]), {
+    validatePageMetadata(new Map([[route, page(route, canonical)]]), {
       routes: [route],
       siteUrl: SITE_URL,
     });
@@ -275,7 +277,7 @@ test("a canonical link with an extra trailing slash fails, and the home page pas
 
 test("metadata tags outside the page head fail", () => {
   const html = pageHtml({
-    body: `<title>A page</title><meta name="description" content="A description."><link rel="canonical" href="${SITE_URL}/trust">`,
+    body: `<title>A page | Ledgerful</title><meta name="description" content="A description."><link rel="canonical" href="${SITE_URL}/trust">`,
   });
 
   assert.deepEqual(
@@ -296,7 +298,7 @@ test("a missing page fails and names the route", () => {
     [
       "/",
       pageHtml({
-        title: "Ledgerful",
+        title: "Ledgerful: review Git changes",
         description: "Review Git changes on your machine.",
         canonical: `${SITE_URL}/`,
       }),
@@ -310,6 +312,32 @@ test("a missing page fails and names the route", () => {
 
   assert.deepEqual(errors, [
     "missing page /missing: no HTML found in build output",
+  ]);
+});
+
+test("titles follow one pattern and titles and descriptions have length limits", () => {
+  const errorsFor = (route, title, description = "A description.") =>
+    validatePageMetadata(
+      new Map([[route, pageHtml({ title, description, canonical: `${SITE_URL}${route}` })]]),
+      { routes: [route], siteUrl: SITE_URL },
+    );
+  const suffix = " | Ledgerful";
+  const longest = "t".repeat(TITLE_LIMIT - suffix.length);
+
+  assert.deepEqual(errorsFor("/", "Ledgerful: review Git changes on your machine"), []);
+  assert.deepEqual(errorsFor("/trust", `${longest}${suffix}`), []);
+  assert.deepEqual(errorsFor("/trust", "Trust", "d".repeat(DESCRIPTION_LIMIT)), [
+    '/trust: title must end with " | Ledgerful", once',
+  ]);
+  assert.deepEqual(errorsFor("/trust", `Trust${suffix}${suffix}`), [
+    '/trust: title must end with " | Ledgerful", once',
+  ]);
+  assert.deepEqual(errorsFor("/", `Home${suffix}`), ['/: title must start with "Ledgerful: "']);
+  assert.deepEqual(errorsFor("/trust", `t${longest}${suffix}`), [
+    `/trust: title is ${TITLE_LIMIT + 1} characters, limit ${TITLE_LIMIT}`,
+  ]);
+  assert.deepEqual(errorsFor("/trust", `Trust${suffix}`, "d".repeat(DESCRIPTION_LIMIT + 1)), [
+    `/trust: description is ${DESCRIPTION_LIMIT + 1} characters, limit ${DESCRIPTION_LIMIT}`,
   ]);
 });
 

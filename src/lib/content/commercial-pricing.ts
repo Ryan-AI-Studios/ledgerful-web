@@ -54,7 +54,7 @@ export const commercialPricing = {
    * OEM / hosting / resale is never covered by the headcount-band Commercial License alone.
    */
   oemHostingNote:
-    "OEM, hosting-as-a-service, resale, or redistribution requires a separate written agreement regardless of company size — email legal@ledgerful.dev.",
+    "OEM, hosting-as-a-service, resale, or redistribution requires a separate written agreement regardless of company size. Email legal@ledgerful.dev.",
   exceptionHref: "/COMMERCIAL-EXCEPTION.md",
 } as const;
 

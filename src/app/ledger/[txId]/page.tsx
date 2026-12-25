@@ -42,7 +42,7 @@ export async function generateMetadata({
 export const dynamicParams = false;
 
 function formatDate(iso: string | null): string {
-  if (!iso) return "—";
+  if (!iso) return "none";
   const d = new Date(iso);
   return d.toLocaleDateString("en-US", {
     year: "numeric",
@@ -56,13 +56,13 @@ function formatDate(iso: string | null): string {
 }
 
 function truncateHex(hex: string | null, n = 12): string {
-  if (!hex) return "—";
+  if (!hex) return "none";
   if (hex.length <= n + 5) return hex;
   return `${hex.slice(0, n)}…${hex.slice(-4)}`;
 }
 
 function displayMask(text: string | null): string {
-  if (!text) return "—";
+  if (!text) return "none";
   return text
     .replace(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g, "[REDACTED_EMAIL]")
     .replace(/((?:Signed-off-by|Co-Authored-by):\s*)([^\u003c\n\r]+)/gi, "$1[REDACTED_NAME]");
@@ -121,7 +121,7 @@ export default async function LedgerEntryPage({
             </div>
             <div>
               <dt>Category</dt>
-              <dd>{entry.category ?? "—"}</dd>
+              <dd>{entry.category ?? "none"}</dd>
             </div>
             <div>
               <dt>Summary</dt>
@@ -137,12 +137,12 @@ export default async function LedgerEntryPage({
             </div>
             <div>
               <dt>Risk level</dt>
-              <dd>{entry.risk_level ?? "—"}</dd>
+              <dd>{entry.risk_level ?? "none"}</dd>
             </div>
             <div>
               <dt>Author pseudonym</dt>
               <dd className="mono" title={entry.author_pseudonym ?? undefined}>
-                {entry.author_pseudonym ?? "—"}
+                {entry.author_pseudonym ?? "none"}
               </dd>
             </div>
             <div>

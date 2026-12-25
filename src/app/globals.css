@@ -4789,6 +4789,11 @@ code {
   gap: 16px;
 }
 
+.install-command-option {
+  align-self: stretch;
+  min-width: 0;
+}
+
 .install-command-guidance {
   margin: 0;
   max-width: 68ch;
@@ -6259,4 +6264,26 @@ a.web-text-accent {
   .change-example-diagram {
     display: none !important;
   }
+}
+
+.breadcrumbs ol {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 8px;
+  margin: 0 0 18px;
+  padding: 0;
+  list-style: none;
+  color: var(--ink-muted);
+  font-size: 0.86rem;
+}
+
+.breadcrumbs li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+}
+
+.breadcrumbs li + li::before {
+  content: "/" / "";
 }

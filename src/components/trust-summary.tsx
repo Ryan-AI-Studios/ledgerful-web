@@ -75,10 +75,9 @@ export function TrustSummary() {
         <div>
           <dt>Release verification</dt>
           <dd>
-            The {releaseTag} release is publicly available with SHA-256 checksums
-            for each binary archive. Supply chain attestation (SBOM, cosign
-            signing, SLSA provenance) shipped since v0.1.8 and continues in{" "}
-            {releaseTag} — see the supply chain attestation section below. OS code
+            The {releaseTag} release has SHA-256 checksums
+            for each binary archive, and the supply chain attestation section
+            below covers SBOM, cosign signing and SLSA provenance. OS code
             signing (Windows Authenticode, macOS notarization) is planned.
             Release checks and updates can request GitHub release metadata
             and assets.
@@ -88,8 +87,8 @@ export function TrustSummary() {
           <dt>Where evidence export lives</dt>
           <dd>
             The local evidence export (manifest, signed ZIP, sample row
-            preview) is published ungated further down this page — no form,
-            no signup, no email gate.
+            preview) is published ungated further down this page, with no
+            form, signup or email gate.
           </dd>
         </div>
         <div>

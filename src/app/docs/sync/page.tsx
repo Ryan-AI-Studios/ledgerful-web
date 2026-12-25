@@ -1,5 +1,6 @@
 ﻿import type { Metadata } from "next";
 import Link from "next/link";
+import { Breadcrumbs } from "@/components/breadcrumbs";
 import { PageShell } from "@/components/page-shell";
 import { SectionHeading } from "@/components/section-heading";
 import { syncCommands } from "@/lib/content/docs-pages";
@@ -8,7 +9,7 @@ import { ScrollableTable } from "@/components/scrollable-table";
 import { homeOgImage, pageDescriptions } from "@/lib/content/navigation";
 
 export const metadata: Metadata = {
-  title: { absolute: "Local Team Sync — Ledgerful Docs" },
+  title: "Local team sync (Beta)",
   description: pageDescriptions.docsSync,
   alternates: { canonical: "/docs/sync" },
   openGraph: { url: "/docs/sync", images: [homeOgImage] },
@@ -20,7 +21,7 @@ export default function DocsSyncPage() {
     <PageShell>
       {/* ── Hero ─────────────────────────────────────────────── */}
       <section className="page-hero compact">
-        <p className="hero-kicker">Docs · Sync</p>
+        <Breadcrumbs name="Local team sync (Beta)" href="/docs/sync" />
         <h1>Local team sync.</h1>
         <StatusPill maturity="beta" deployment="runs-locally" />
         <p>
@@ -56,15 +57,15 @@ export default function DocsSyncPage() {
         <div className="disclosure-notice">
           <p>
             <strong>Local-first:</strong> The <code>dir://</code> transport
-            writes bundles to a local filesystem path. No data is sent to a
-            cloud service. If you point the path at a network share, cloud sync
-            folder, or SMB mount, the behavior depends entirely on the underlying
-            filesystem.
+            writes bundles to a local filesystem path. No data is sent to a cloud
+            service. If you point it at a
+            network share, cloud sync folder or SMB mount, the behavior depends
+            on that filesystem.
           </p>
           <p className="u-space-top-12">
             <strong>Network share warning:</strong> Using a{" "}
-            <code>dir://</code> path over network shares — including Dropbox,
-            Google Drive, and SMB mounts — can cause file-locking conflicts or
+            <code>dir://</code> path over network shares (including Dropbox,
+            Google Drive and SMB mounts) can cause file-locking conflicts or
             silent data corruption when multiple machines write bundles
             concurrently. If you need multi-machine sync via a shared folder,
             ensure the transport path is on a filesystem that supports atomic
@@ -178,9 +179,8 @@ ledgerful sync log`}
         data-sync-activation="opt-in"
       >
         <SectionHeading title="Sync security model">
-          Bundles are signed and encrypted before being written to the transport
-          directory. A receiver without the encryption key cannot read bundle
-          contents.
+          Bundles are signed and encrypted before they are written to the
+          transport directory.
         </SectionHeading>
         <ScrollableTable
           label="Sync security properties, horizontally scrollable"
@@ -206,9 +206,7 @@ ledgerful sync log`}
               <tr>
                 <th scope="row">Encryption</th>
                 <td>
-                  Bundle contents are encrypted before writing to the transport
-                  directory. Bundle contents are not readable without the
-                  encryption key.
+                  Bundle contents cannot be read without the encryption key.
                 </td>
               </tr>
               <tr>
@@ -221,8 +219,8 @@ ledgerful sync log`}
               <tr>
                 <th scope="row">Transport</th>
                 <td>
-                  <code>dir://</code> only. Bundles are written to the local
-                  filesystem path you configure. No cloud transport is built in.
+                  <code>dir://</code> only, to the path you configure. No cloud
+                  transport is built in.
                 </td>
               </tr>
             </tbody>

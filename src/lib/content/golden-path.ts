@@ -4,9 +4,6 @@
  * Mirrors the engine single-source narration at:
  *   C:\dev\ledgerful\docs\golden-path.md
  * and CLI `GOLDEN_PATH_CANONICAL_STEPS` (printed on `ledgerful demo --keep`).
- *
- * Timings are pinned only from the track review.md measured on 2026-07-21.
- * Do not invent or average numbers.
  */
 
 /** Canonical argv steps shared with the engine narration (already-installed path). */
@@ -34,38 +31,6 @@ export const goldenPathBash = [
   "ledgerful verify --signatures --chain",
   "ledgerful verify --signatures --against-export ./ledgerful-DEMO-evidence.zip",
 ].join("\n");
-
-/**
- * Measured timings from conductor/0070-GoldenPathProofLoop/review.md (engine).
- * Environment: Windows x64, 2026-07-21. Never invent; never average T_proof with T_first.
- */
-export const goldenPathTimings = {
-  measuredOn: "2026-07-21",
-  environment: "Windows x64 (host with Scoop + cargo-binstall)",
-  tProof: {
-    label: "T_proof",
-    meaning:
-      "The proof clock measures the time from an already installed binary to a cryptographic VALID result and an openable DEMO evidence zip.",
-    shipClaim: "under 3 minutes",
-    releaseMedianSeconds: 5.31,
-    releaseMaxSeconds: 5.61,
-    debugMedianSeconds: 5.67,
-    debugMaxSeconds: 5.93,
-    note: "The median is about 5 to 6 seconds on the measurement host for ledgerful demo --keep through the CRYPTO VALID step.",
-    remeasureNote:
-      "The release median was measured with ledgerful 0.1.9 from Scoop, before the automated CRYPTO VALID step was added. A debug build with that step also took about 5 to 6 seconds.",
-  },
-  tFirst: {
-    label: "T_first",
-    meaning:
-      "The cold-start clock measures a cold install: installing Ledgerful plus the proof clock.",
-    binstallPlusDemoSeconds: 12.92,
-    installSeconds: 6.61,
-    demoSeconds: 6.31,
-    honestDisclosure:
-      "A true stranger cold start (first Scoop/Homebrew, AV scan, slow network, or cargo install from source) can be 1 to 10+ minutes. Never average it into the T_proof claim. Already installed? Start at the demo step.",
-  },
-} as const;
 
 /** Facts every demo run must state (CLI and web must both say these). */
 export const goldenPathHonesty = [
@@ -113,13 +78,12 @@ export const goldenPathDemoDoes = [
   "Optional project checks (verify --scope fast) report suite health only and are quieted. They may WARN or FAIL on synthetic code. This step is not the proof result.",
   "Export the DEMO evidence zip",
   "Show cryptographic VALID: verify --signatures --chain then --against-export on the automated path",
-  "With --keep, keep the repo and zip; without --keep, show VALID and then clean up (the golden path always uses --keep)",
+  "With --keep, keep the repo and zip; without --keep, show VALID and then clean up (this page always uses --keep)",
 ] as const;
 
 export const goldenPathPage = {
-  title: "Golden path — prove it yourself",
-  kicker: "Docs · Golden path",
+  title: "Run the demo and check the evidence",
   lead: "Install Ledgerful, record a signed transaction, see cryptographic VALID, and open a signed evidence bundle.",
   successCriterion:
-    "Success is a human-visible CRYPTO VALID plus an openable ledgerful-DEMO-evidence.zip. Exit code 0 alone is not enough.",
+    "You are done when you see CRYPTO VALID and can open ledgerful-DEMO-evidence.zip. Exit code 0 alone is not enough.",
 } as const;

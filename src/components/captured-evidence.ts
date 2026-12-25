@@ -86,7 +86,7 @@ const scanImpactSummaryLines = [
 export const artifactPreviews = {
   scanImpact: {
     sourceLabel: scanImpactCommand,
-    caption: "Change impact scan — one commit under review",
+    caption: "Change impact scan: one commit under review",
     summary: {
       label: "Summary values from the capture receipt",
       lines: [...scanImpactSummaryLines],
@@ -98,7 +98,7 @@ export const artifactPreviews = {
   },
   verificationPlan: {
     sourceLabel: verifyExecutedCommand,
-    caption: "Verification results — planned by Ledgerful's verification policy",
+    caption: "Verification results, planned by Ledgerful's verification policy",
     lines: [
       `${assurance.plannedSteps} planned · ${assurance.recordedSteps} recorded · ${assurance.passedSteps} passed · ${assurance.failedSteps} failed`,
       `scope requested: ${verifyExecuted.scopeRequested} · scope executed: ${verifyExecuted.scopeExecuted}`,
@@ -109,9 +109,9 @@ export const artifactPreviews = {
     ],
   },
   provenanceRecord: {
-    sourceLabel: "ledger.csv — signed entry",
+    sourceLabel: "ledger.csv: signed entry",
     caption:
-      "Signed provenance record — one row from the verified July 2026 sample-soc2 export",
+      "Signed provenance record: one row from the verified July 2026 sample-soc2 export",
     lines: [
       "tx_id:        e09f48ab-0afe-4881-833f-8fd80048ea34",
       "category:     BUGFIX",
@@ -127,7 +127,7 @@ export const artifactPreviews = {
   evidenceExport: {
     sourceLabel: "manifest.json",
     caption:
-      "Evidence export manifest — tamper-evidence hashes, July 2026 sample-soc2 export",
+      "Evidence export manifest: tamper-evidence hashes, July 2026 sample-soc2 export",
     lines: [
       "{",
       '  "generatedAt": "2026-07-14T01:47:02.982622805+00:00",',

@@ -13,7 +13,7 @@ import {
 } from "@/lib/content/policy-check";
 
 export const metadata: Metadata = {
-  title: "Trust and security — local-first data flow and SOC 2-style evidence",
+  title: "Trust and security",
   description: pageDescriptions.trust,
   alternates: {
     canonical: "/trust",
@@ -25,7 +25,7 @@ export const metadata: Metadata = {
         url: "/og/trust.png",
         width: 1200,
         height: 630,
-        alt: "Trust and security — local-first data flow and SOC 2-style evidence, with Ledgerful v0.2.26 Hotspots dashboard risk table for a sample invoice-service repo.",
+        alt: "Trust and security, with Ledgerful v0.2.26 Hotspots dashboard risk table for a sample invoice-service repo.",
       },
     ],
   },
@@ -45,7 +45,7 @@ export default function TrustPage() {
         <p className="hero-kicker">Security posture</p>
         <h1>Security starts at the local-first boundary.</h1>
         <p>
-          What Ledgerful reads, writes, and transmits — and what stays on your
+          What Ledgerful reads, writes and sends, and what stays on your
           machine.
         </p>
       </section>
@@ -121,7 +121,7 @@ export default function TrustPage() {
         </SectionHeading>
         <dl className="procurement-facts">
           <dt>Security contact</dt>
-          <dd>security@ledgerful.dev (active, monitored)</dd>
+          <dd>security@ledgerful.dev</dd>
 
           <dt>Disclosure policy</dt>
           <dd>
@@ -213,7 +213,7 @@ export default function TrustPage() {
       {/* ── Policy as code (0049) ─────────────────────────────── */}
       <section className="content-band trust-landing-band" id="policy-as-code">
         <SectionHeading title="Policy as code">
-          Gate merges on declared named rules — offline evaluation, not a
+          Gate merges on declared named rules. Evaluation is offline and is not a
           compliance certificate.
         </SectionHeading>
         <p>
@@ -226,7 +226,7 @@ export default function TrustPage() {
         </p>
         <div className="disclosure-notice disclosure-notice--follow">
           <p>
-            <strong>Honest limit:</strong> {policyCheckHonestLimit}
+            <strong>What it does not prove:</strong> {policyCheckHonestLimit}
           </p>
           <p className="disclosure-notice-gap">
             <strong>Base-branch policy:</strong> {policyCheckBaseBranchConstraint}
@@ -250,8 +250,7 @@ export default function TrustPage() {
       >
         <SectionHeading title="Full security architecture">
           Data flow, token model, signing, release verification, supply chain,
-          telemetry, threat model, and subprocessors — the complete technical
-          treatment.
+          telemetry, threat model, and subprocessors, in full.
         </SectionHeading>
         <div className="hero-actions">
           <Link href="/docs/security" className="button-primary">
@@ -267,19 +266,12 @@ export default function TrustPage() {
       {/* ── Responsible disclosure ──────────────────────────── */}
       <section id="disclosure" className="content-band trust-landing-band trust-section">
         <SectionHeading title="Responsible disclosure">
-          {disclosure.value}. The disclosure channel is verified and active.
+          Please do not send vulnerability details to a public issue.
         </SectionHeading>
         <div className="disclosure-notice">
-          <p>
-            <strong>Channel status:</strong> {disclosure.note}
-          </p>
+          <p>{disclosure.note}</p>
           <p className="disclosure-notice-gap">
-            <strong>Forward note:</strong> Do not send vulnerability details to a
-            public issue. Check this page for the current verified channel
-            status.
-          </p>
-          <p className="disclosure-notice-gap">
-            <strong>Source repository:</strong> {repository.note} Canonical URL:{" "}
+            The source is on GitHub:{" "}
             {repository.anonymousAccess ? (
               <a
                 href={repository.href}
@@ -293,8 +285,7 @@ export default function TrustPage() {
             ) : (
               <code className="repo-url">github.com/Ryan-AI-Studios/Ledgerful</code>
             )}
-            . General (non-security) bugs may be reported via GitHub Issues on
-            the public repository.
+            . Report other bugs in GitHub Issues there.
           </p>
         </div>
       </section>
@@ -343,7 +334,7 @@ export default function TrustPage() {
             ; Hosted and Enterprise remain Pricing not announced. Any later
             change must update the reviewed truth baseline before it reaches
             public copy. (This website&rsquo;s own repository is proprietary and
-            separately licensed — all rights reserved, no license granted.)
+            separately licensed: all rights reserved, no license granted.)
           </p>
         </div>
       </section>

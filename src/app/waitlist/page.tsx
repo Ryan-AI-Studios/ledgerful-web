@@ -6,7 +6,7 @@ import { WaitlistForm } from "@/components/waitlist-form";
 import { homeOgImage, pageDescriptions } from "@/lib/content/navigation";
 
 export const metadata: Metadata = {
-  title: "Product updates — Ledgerful",
+  title: "Product updates",
   description: pageDescriptions.waitlist,
   alternates: { canonical: "/waitlist" },
   openGraph: {
@@ -25,9 +25,8 @@ export default function WaitlistPage() {
         <p className="hero-kicker">Product updates</p>
         <h1>Get product updates</h1>
         <p>
-          Ledgerful is available now. You do not need to sign up to use it.
-          Leave your email for product updates and changelog announcements.
-          Nothing else.
+          You don&apos;t need to sign up to use Ledgerful. Leave your email if
+          you want to hear about notable releases and changelog entries.
         </p>
       </section>
 
@@ -36,23 +35,14 @@ export default function WaitlistPage() {
       </section>
 
       <section className="content-band">
-        <SectionHeading title="What you are signing up for">
-          An email when we ship a notable update or changelog entry. Nothing
-          else. Your email is sent to Kit, our email provider, solely to deliver
-          product updates and changelog announcements. We do not sell it or use
-          it for anything beyond that. Double opt-in means you confirm from your
-          inbox before we add you.
-        </SectionHeading>
-      </section>
-
-      <section className="content-band">
-        <p>
-          How we handle your email is documented on the{" "}
+        <SectionHeading title="What happens to your email">
+          We send it to Kit, our email provider, only to deliver those messages.
+          We do not sell it or use it for anything else. The{" "}
           <Link href="/trust" className="inline-link">
             trust page
-          </Link>
-          .
-        </p>
+          </Link>{" "}
+          has the details.
+        </SectionHeading>
       </section>
     </PageShell>
   );

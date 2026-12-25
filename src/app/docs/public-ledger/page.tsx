@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Breadcrumbs } from "@/components/breadcrumbs";
 import { PageShell } from "@/components/page-shell";
 import { SectionHeading } from "@/components/section-heading";
 import { StatusPill } from "@/components/status-pill";
@@ -10,9 +11,7 @@ import {
 import { homeOgImage, pageDescriptions } from "@/lib/content/navigation";
 
 export const metadata: Metadata = {
-  title: {
-    absolute: "How to check the public ledger and what it does not show | Ledgerful Docs",
-  },
+  title: "Checking the public ledger",
   description: pageDescriptions.docsPublicLedger,
   alternates: {
     canonical: "/docs/public-ledger",
@@ -32,12 +31,12 @@ export default function DocsPublicLedgerPage() {
     <PageShell>
       {/* ── Hero ─────────────────────────────────────────────── */}
       <section className="page-hero compact">
-        <p className="hero-kicker">Docs · Public ledger</p>
+        <Breadcrumbs name="Checking the public ledger" href="/docs/public-ledger" />
         <h1>Public ledger.</h1>
         <StatusPill maturity="available" deployment="runs-locally" />
         <p>
           Ledgerful publishes an editorial snapshot of its own development
-          change ledger as a redacted static bundle at{" "}
+          change ledger at{" "}
           <Link href="/ledger" className="inline-link">
             /ledger
           </Link>
@@ -45,18 +44,17 @@ export default function DocsPublicLedgerPage() {
           signing is not required, the entry is recorded without a signature.
           The public copy has {counts.total} entries: {counts.version1} version
           1 entries and {counts.version2} version 2 entries. The browser can
-          fully check signed version 1 entries over the published five fields.
-          The {counts.version2} version 2 entries cannot be fully checked from
-          the public copy because some signed fields are removed. An entry
-          without a signature is not verified.
+          fully check signed version 1 entries over the published five fields. The {counts.version2} version 2
+          entries cannot be fully checked from the public copy because some
+          signed fields are removed.
         </p>
       </section>
 
       {/* ── What it is ───────────────────────────────────────── */}
       <section className="content-band">
         <SectionHeading title="What it is">
-          This snapshot is exported locally and published as a redacted static
-          bundle. It is refreshed by export, not streamed live.
+          A redacted static bundle, exported locally. It is refreshed by export,
+          not streamed live.
         </SectionHeading>
       </section>
 
@@ -67,27 +65,20 @@ export default function DocsPublicLedgerPage() {
           <code>sig_version</code>), the browser recomputes Ed25519 over the
           published five fields with WebCrypto and makes no backend call. An
           entry without a signature is not verified. For version 2 entries, the
-          browser can confirm only that a signature is present. It cannot fully
-          check them from the public copy because some signed fields are removed.
+          browser can confirm only that a signature is present.
         </SectionHeading>
       </section>
 
       {/* ── What this does not show ────────────────────────────── */}
       <section className="content-band">
-        <SectionHeading title="What this does not show">
-          The snapshot does not establish completeness, chain continuity, or
-          signer identity.
-        </SectionHeading>
+        <SectionHeading title="What this does not show" />
         <div className="disclosure-notice">
           <p>
-            <strong>What this does not show:</strong> the public ledger lets the
-            browser fully check signed version 1 entry signatures. It does not
-            show that no entry is missing, the order of entries (chain
-            continuity), signer identity unless you compare the key through
-            another channel, or the removed version 2 signed fields. Only
-            someone with the original ledger can fully check version 2 entries.{" "}
-            <code>ledgerful verify --signatures</code> checks the ledger of the
-            repository you run it in. It does not check the downloaded bundle.
+            A passing check does not show that no entry is missing, the order of
+            entries (chain continuity), signer identity unless you compare the
+            key through another channel, or the removed version 2 signed fields.
+            Only someone with the original ledger can fully check version 2
+            entries.
           </p>
         </div>
       </section>
@@ -183,7 +174,7 @@ export default function DocsPublicLedgerPage() {
             local chain must <strong>extend or equal</strong> the published
             checkpoint (same genesis; hash at public <code>length</code>{" "}
             matches). That detects local rollback/rewrite relative to the
-            published head — not “the public site proves your private product
+            published head. It is not “the public site proves your private product
             history.” Customer repos still need their own off-machine retention
             (operator path: <code>export head</code> + retain +{" "}
             <code>verify --against-export</code>).
@@ -207,51 +198,38 @@ ledgerful verify --signatures --against-export .\\head.json`}
 
       {/* ── No network, local generation ───────────────────── */}
       <section className="content-band">
-        <SectionHeading title="Export-then-commit (no data sent anywhere)">
+        <SectionHeading title="How the bundle is published">
           The public ledger is generated locally with{" "}
           <code>ledgerful ledger export-public</code>, then committed into this
-          web repository. No data is sent to a Ledgerful server. GitHub-hosted
-          CI validates committed artifacts; it does not invent ledger history.
+          web repository. No data is sent to a Ledgerful server. CI on GitHub
+          only checks the committed files.
         </SectionHeading>
         <div className="disclosure-notice">
           <p>
             <strong>Publish path:</strong> on a machine that holds the engine{" "}
             <code>.ledgerful</code> state (and bot key for{" "}
             <code>--sign</code>), run{" "}
-            <code>ledgerful ledger export-public --output &lt;dir&gt; --sign</code>{" "}
-            or enable the helper{" "}
-            <code>scripts/publish-public-ledger.mjs</code> with{" "}
-            <code>LEDGERFUL_PUBLISH_LEDGER_ENABLED=1</code>. Copy artifacts into{" "}
+            <code>ledgerful ledger export-public --output &lt;dir&gt; --sign</code>.
+            Copy the files into{" "}
             <code>public/ledger/</code> (entries, manifest, README,{" "}
             <code>manifest.sig</code>/<code>manifest.pub</code>,{" "}
             <code>chain_head.json</code>) and open a PR. There is no engine{" "}
             <code>publish-public</code> command.
           </p>
           <p className="u-space-top-12">
+            The helper <code>scripts/publish-public-ledger.mjs</code> does the
+            same and is off unless{" "}
+            <code>LEDGERFUL_PUBLISH_LEDGER_ENABLED=1</code>. It reads the engine
+            from <code>LEDGERFUL_ENGINE_REPO</code> (default{" "}
+            <code>../ledgerful</code>), prefers <code>--sign</code>, writes{" "}
+            <code>chain_head.json</code> and only copies files unless{" "}
+            <code>LEDGERFUL_PUBLISH_LEDGER_COMMIT=1</code>. Manifest and
+            chain-head signatures are real when the bot key is available.
+          </p>
+          <p className="u-space-top-12">
             <strong>CSP dual-file verifier:</strong> production{" "}
             <code>verifier.html</code> + <code>verifier.js</code> are never
             overwritten by the publish helper.
-          </p>
-        </div>
-      </section>
-
-      {/* ── Publishing helper ships disabled ───────────────────── */}
-      <section className="content-band">
-        <SectionHeading title="Publishing helper">
-          The web publish helper ships disabled. It is opt-in only, default off.
-        </SectionHeading>
-        <div className="disclosure-notice">
-          <p>
-            The web helper script{" "}
-            <code>scripts/publish-public-ledger.mjs</code> ships disabled. Enable
-            it with{" "}
-            <code>LEDGERFUL_PUBLISH_LEDGER_ENABLED=1</code>. It runs in your own
-            environment (portable <code>LEDGERFUL_ENGINE_REPO</code>, default{" "}
-            <code>../ledgerful</code>), prefers <code>--sign</code>, writes{" "}
-            <code>chain_head.json</code>, and by default only copies artifacts
-            (set <code>LEDGERFUL_PUBLISH_LEDGER_COMMIT=1</code> for optional
-            auto-commit). Manifest and chain-head signatures are real when the
-            bot key is available.
           </p>
         </div>
       </section>
@@ -272,7 +250,7 @@ ledgerful verify --signatures --against-export .\\head.json`}
           <p className="u-space-top-12">
             <strong>Out-of-band verification required:</strong> to close that gap,
             the receiver must verify the public key against a trusted
-            out-of-band copy of the Ed25519 fingerprint — for example, a key
+            out-of-band copy of the Ed25519 fingerprint, for example a key
             fingerprint shared over a separate secure channel, or a copy stored
             in a location independent of the machine that generated the bundle.
             Without this step, the signature proves internal consistency but not

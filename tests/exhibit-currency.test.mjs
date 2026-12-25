@@ -77,7 +77,7 @@ async function withInvoiceDisplayFixture(run) {
   }
 }
 
-test("inventory covers the nine exhibit groups with bound paths and references", async () => {
+test("inventory covers the eight exhibit groups with bound paths and references", async () => {
   const inventory = await loadInventory(root);
   assert.equal(inventory.schemaVersion, 1);
   assert.deepEqual(
@@ -86,7 +86,6 @@ test("inventory covers the nine exhibit groups with bound paths and references",
       "coding-agents",
       "distribution-facts",
       "generated-illustration",
-      "golden-path-timings",
       "invoice",
       "public-ledger-sample",
       "search-guide",
@@ -464,15 +463,19 @@ test("blank pins, blank dates and paths outside the checkout fail", async () => 
     }
   }
   // Each pin must be the one its own link uses, not just any commit on the page.
+  for (const [pin, own, other] of [
+    ["actionUsagePin", /Action usage pin differs/, /Action guide link pin differs/],
+    ["actionGuideLinkPin", /Action guide link pin differs/, /Action usage pin differs/],
+  ]) {
+    const errors = await errorsAfter("distribution-facts", ({ facts }) => { facts[pin] = "a".repeat(40); });
+    assert.match(errors, own);
+    assert.doesNotMatch(errors, other);
+  }
   assert.match(
     await errorsAfter("distribution-facts", ({ facts }) => {
-      [facts.actionUsagePin, facts.actionGuideLinkPin] = [facts.actionGuideLinkPin, facts.actionUsagePin];
+      facts.actionUsagePin = facts.actionGuideLinkPin = "b".repeat(40);
     }),
     /Action usage pin differs[\s\S]*Action guide link pin differs/,
-  );
-  assert.match(
-    await errorsAfter("distribution-facts", ({ facts }) => { facts.actionGuideLinkPin = facts.actionUsagePin; }),
-    /Action guide link pin differs/,
   );
   assert.match(
     await errorsAfter("soc2-zip", (group) => { group.originalDate = ""; }),
@@ -506,8 +509,8 @@ test("dated changelog, original ZIP and verified Action default are preserved", 
     path.join(root, "src/app/docs/github-action/page.tsx"),
     "utf8",
   );
-  assert.match(actionPage, /Ryan-AI-Studios\/ledgerful-action@d8edf2bb3ab8e06d8a2b9d5c95e19298f0a30ae8/);
-  assert.match(actionPage, /ledgerful-action\/tree\/601e092f10f3b3f22480b4f483df51a8d3f9215f/);
+  assert.match(actionPage, /Ryan-AI-Studios\/ledgerful-action@7f58755c2f71527fd8f53c8af955c0f16d4da3c4/);
+  assert.match(actionPage, /ledgerful-action\/tree\/7f58755c2f71527fd8f53c8af955c0f16d4da3c4/);
   const docsPages = await readFile(path.join(root, "src/lib/content/docs-pages.ts"), "utf8");
-  assert.match(docsPages, /defaultValue: "v0\.2\.20"/);
+  assert.match(docsPages, /defaultValue: "v0\.2\.26"/);
 });

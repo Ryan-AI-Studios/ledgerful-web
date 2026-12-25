@@ -32,7 +32,6 @@ function receiptCommand(key: keyof typeof invoiceCapture.commands): string {
 }
 
 export const changeReviewHero = {
-  kicker: "Docs · Worked example",
   title: "Review one change, from edit to result.",
   summary: "A small sample invoice service gains an optional discount. Follow that commit through every step.",
 };
@@ -223,7 +222,7 @@ Signature verification summary: 2 valid, 0 invalid, 0 skipped, 0 federated-skip.
   } satisfies ChangeReviewCapture,
   meaning:
     "A valid signature shows the record was not altered since it was signed. It does not show that the code is right.",
-  linkLabel: "Verify a signed export on the golden path",
+  linkLabel: "Verify a signed export with the demo",
 };
 
 export const changeReviewTry = {

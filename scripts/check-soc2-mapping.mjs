@@ -325,7 +325,7 @@ assert.match(robotsContent, /\bnoindex\b/, "robots content must contain noindex"
 assert.match(robotsContent, /\bnofollow\b/, "robots content must contain nofollow");
 
 assert.ok(
-  html.includes("Draft — pending design-partner validation"),
+  html.includes("Draft: pending design-partner validation"),
   "built page must display the draft label",
 );
 

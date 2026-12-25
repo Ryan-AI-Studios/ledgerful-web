@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Breadcrumbs } from "@/components/breadcrumbs";
 import { PageShell } from "@/components/page-shell";
 import { SectionHeading } from "@/components/section-heading";
 import { homeOgImage } from "@/lib/content/navigation";
@@ -7,7 +8,7 @@ import { homeOgImage } from "@/lib/content/navigation";
 const description = "Compare dependency baselines, inspect architecture boundaries and cycles, and check the scope of the local index before merging.";
 
 export const metadata: Metadata = {
-  title: { absolute: "Dependency baselines and architecture checks — Ledgerful Docs" },
+  title: "Dependency baselines and architecture checks",
   description,
   alternates: { canonical: "/docs/dependency-baselines" },
   openGraph: { description, url: "/docs/dependency-baselines", images: [homeOgImage] },
@@ -18,7 +19,7 @@ export default function DependencyBaselinesPage() {
   return (
     <PageShell>
       <section className="page-hero compact">
-        <p className="hero-kicker">Docs · Architecture checks</p>
+        <Breadcrumbs name="Dependency baselines and architecture checks" href="/docs/dependency-baselines" />
         <h1>Review dependency changes before merging.</h1>
         <p>Save the observed dependency graph before an edit, then compare the updated graph and inspect configured boundaries and cycles.</p>
       </section>

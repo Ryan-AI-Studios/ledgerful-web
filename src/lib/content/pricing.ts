@@ -129,7 +129,7 @@ export const editions: Edition[] = [
     maturity: "planned",
     deployment: "hosted",
     description:
-      "Planned hosted portfolio, GitHub App workflow, signed summary ingestion, billing, and retained audit state. Requires a future hosted control plane — no live feature claims until it ships.",
+      "Planned hosted portfolio, GitHub App workflow, signed summary ingestion, billing, and retained audit state. It needs a hosted control plane that does not exist yet.",
     includes: [
       { label: "Hosted portfolio dashboard", maturity: "planned", deployment: "hosted" },
       { label: "GitHub App", maturity: "planned", deployment: "hosted" },
@@ -139,7 +139,6 @@ export const editions: Edition[] = [
     cta: {
       label: "Join the waitlist",
       href: "mailto:waitlist@ledgerful.dev?subject=Ledgerful%20Hosted%20waitlist",
-      note: "Inbox is provisioned; delivery is verified.",
     },
   },
   {
@@ -149,7 +148,7 @@ export const editions: Edition[] = [
     maturity: "planned",
     deployment: "hosted",
     description:
-      "Planned enterprise identity, audit export, retention controls, support SLA, and optional self-hosted control plane. Described as roadmap — never sold today.",
+      "Planned enterprise identity, audit export, retention controls, support SLA, and optional self-hosted control plane. Not for sale yet.",
     includes: [
       { label: "SAML / OIDC SSO", maturity: "planned", deployment: "hosted" },
       { label: "SCIM", maturity: "planned", deployment: "hosted" },
@@ -159,7 +158,6 @@ export const editions: Edition[] = [
     cta: {
       label: "Contact us",
       href: "mailto:hello@ledgerful.dev?subject=Ledgerful%20Enterprise%20inquiry",
-      note: "Inbox is provisioned; delivery is verified.",
     },
   },
 ];
@@ -314,12 +312,9 @@ export const matrixGroups: MatrixGroup[] = [
 ];
 
 export const pricingFootnotes: string[] = [
-  `${launchTruth.facts.license.note} Commercial License headcount-band prices are introductory/provisional and published on this page; Hosted and Enterprise prices are not announced.`,
-  "GitHub App, hosted portfolio, hosted audit log, and billing portal require a future hosted control plane. No timeline is announced.",
-  "SAML / OIDC SSO, SCIM, and RBAC are planned for enterprise and require a future hosted control plane with enterprise identity infrastructure. No timeline is announced.",
-  `MCP stdio tools are published on npm (v${launchTruth.facts.mcpPackage.version}; engine pin ${launchTruth.facts.mcpPackage.engineTag}). ${launchTruth.facts.githubAction.note}`,
-  "Source upload is never required for local editions. The local daemon does not implement SSO, RBAC, or tenant isolation.",
-  "No Hosted or Enterprise price is announced. OEM, hosting-as-a-service, resale, and redistribution require a separate written agreement regardless of size.",
+  launchTruth.facts.license.note,
+  "GitHub App, hosted portfolio, hosted audit log and billing portal need a hosted control plane that is not built. SAML / OIDC SSO, SCIM and RBAC also need enterprise identity infrastructure.",
+  "Source upload is never required for local editions. The local daemon does not implement SSO, RBAC or tenant isolation.",
 ];
 
 /**
@@ -343,9 +338,9 @@ export const licenseBoundaryColumns: {
   {
     heading: "Requires a license or agreement",
     items: [
-      "Internal Business Use once you are at or above $1M aggregated gross revenue (or otherwise outside QSE) after any Evaluation Use or 90-day transition — commercial license.",
-      "Hosting Ledgerful for third parties — separate written agreement, regardless of size.",
-      "Reselling Ledgerful, or bundling/embedding it into another product (OEM) — separate written agreement, regardless of size.",
+      "Internal Business Use once you are at or above $1M aggregated gross revenue (or otherwise outside QSE) after any Evaluation Use or 90-day transition: commercial license.",
+      "Hosting Ledgerful for third parties: separate written agreement, regardless of size.",
+      "Reselling Ledgerful, or bundling/embedding it into another product (OEM): separate written agreement, regardless of size.",
     ],
   },
 ];
@@ -399,7 +394,7 @@ export const pricingFaq: PricingFaqItem[] = [
   {
     question: "What counts toward the under-$1M revenue threshold?",
     answer:
-      "The Ledgerful Small-Entity Commercial Exception measures Aggregated Gross Revenue across You and all Affiliates, not just the team running Ledgerful. Use under $1M / less than $1M wording — at exactly $1,000,000 you are not a Qualified Small Entity. Once you are at or above the threshold, continued Internal Business Use (beyond Evaluation Use or any 90-day transition) requires a commercial license. This is not legal advice; the Exception text controls.",
+      "The Ledgerful Small-Entity Commercial Exception measures Aggregated Gross Revenue across You and all Affiliates, not just the team running Ledgerful. The threshold is less than $1M: at exactly $1,000,000 you are not a Qualified Small Entity. Once you are at or above the threshold, continued Internal Business Use (beyond Evaluation Use or any 90-day transition) requires a commercial license. This is not legal advice; the Exception text controls.",
   },
   {
     question: "What is Evaluation Use?",
@@ -409,26 +404,26 @@ export const pricingFaq: PricingFaqItem[] = [
   {
     question: "What is the 90-day transition grant?",
     answer:
-      "When you cross the QSE revenue threshold or undergo a Change of Control, the Exception provides a 90-day transition period so you can obtain a commercial license without an immediate hard cutover. Details and conditions are in the Exception text — this summary is not legal advice.",
+      "When you cross the QSE revenue threshold or undergo a Change of Control, the Exception provides a 90-day transition period so you can obtain a commercial license without an immediate hard cutover. Details and conditions are in the Exception text. This summary is not legal advice.",
   },
   {
     question: "How is Commercial License priced?",
     answer:
-      "Introductory annual USD pricing for Internal Business Use commercial licenses: up to 25 engineers $1,500/year; up to 50 engineers $2,500/year; over 50 engineers contact legal@ledgerful.dev. Pricing is provisional and may move upward on traction (announced, never silent). Request a license by email — human invoice path only; no self-serve purchase. Hosted and Enterprise remain Pricing not announced.",
+      "Introductory annual USD pricing for Internal Business Use commercial licenses: up to 25 engineers $1,500/year; up to 50 engineers $2,500/year; over 50 engineers contact legal@ledgerful.dev. Pricing is provisional and may move upward on traction (announced, never silent). Request a license by email (human invoice path only; no self-serve purchase). Hosted and Enterprise: Pricing not announced.",
   },
   {
-    question: "I'm a contractor or consultant — do I qualify?",
+    question: "I'm a contractor or consultant. Do I qualify?",
     answer:
       "It depends on whose revenue is measured. Running Ledgerful on your own consultancy's behalf is evaluated against your company's Aggregated Gross Revenue (You + Affiliates). Running it while embedded in a client's engineering org is evaluated against that client's revenue and Affiliate group.",
   },
   {
     question: "Can I host Ledgerful for my customers?",
     answer:
-      "No — hosting Ledgerful as a service for third parties is not covered by free or commercial-license Internal Business Use terms and requires a separate written agreement via legal@ledgerful.dev, regardless of company size.",
+      "No. Hosting Ledgerful as a service for third parties is not covered by free or commercial-license Internal Business Use terms and requires a separate written agreement via legal@ledgerful.dev, regardless of company size.",
   },
   {
     question: "Can I bundle or resell Ledgerful (OEM)?",
     answer:
-      "No — bundling Ledgerful into a product you sell, or reselling it, requires a separate written agreement rather than the free path or headcount-band commercial license. Contact legal@ledgerful.dev.",
+      "No. Bundling Ledgerful into a product you sell, or reselling it, requires a separate written agreement rather than the free path or headcount-band commercial license. Contact legal@ledgerful.dev.",
   },
 ];

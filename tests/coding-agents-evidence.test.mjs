@@ -13,21 +13,21 @@ const pagePath = path.join(root, "src", "app", "docs", "coding-agents", "page.ts
 
 // SHA-256 of the capture files, computed from the source capture set for this track.
 const CAPTURE_SHA256 = {
-  "01-version.txt": "3110c51648277f258b8ab85ce45937aeaca4cff6548d9ba936454f66f4f7ecd7",
-  "09-mcp-architecture_propose.json": "8e2e3a6f39949156ef6d88b3056ec225a8304229b80ef27239dcf5db6f860e2f",
-  "10-mcp-architecture_propose.json": "550c61c4acc4183846f77a6bacef7076e02e41742348317882fa8e8dfa106586",
-  "11-mcp-ledger_search.json": "2cc2096071607edc3512789c039d4c57319228cef068531f0dba01a0879b88cc",
-  "12-mcp-change_context.json": "6f743f4405f2e7b68d3b91c9c093cbfec42ba2fffa375a1114f3631056bc5d75",
+  "01-version.txt": "ce7dc12920237b0cfbc41bb3443b0289d15b8af4619b08439c91a8fc36f0935d",
+  "09-mcp-architecture_propose.json": "5baa4234699bb62422a41e7e58859d134982497c7885195005cc37599f79e0e4",
+  "10-mcp-architecture_propose.json": "8a0684f4bc3e618438721ef926d023fcc1cac8e5b1be7131da18ada70cc1a84c",
+  "11-mcp-ledger_search.json": "62183501a2cefea81f2f8d7054866b431679f78b4312c87310bf2a8b0c692a84",
+  "12-mcp-change_context.json": "a7adf08565862dc129258735eb21fab82692cf7b41ff4fd0cb95dc60cf0b0d4d",
   "13-mcp-verify_plan.json": "b9393b440950010994a49707b4e4596f8c636f6dfb293f92ebd550cf4bd8235f",
   "14-edit-diff.txt": "9ed0e7d1156cc3e1a5403b19ff2cc8e45fcb81ba7783603628b47eef6863c379",
-  "16-edit-commit.txt": "f5bbc7e7102d24313c005640d6d690630e7f041e4bc65526ae761e22a3948d8f",
-  "17-reindex.txt": "d9dece1e18bd5b42638158af283787dd77f410a42ccb346736880a204697ce18",
-  "18-check-after.txt": "4ac6801828bc1c8cc112fcf2ceeac1736f2884a54c84a2b445dd6a5f4c246196",
-  "20-verify.txt": "a6b4a36821c5b5722ef6067560d2076c4208cc6832b6b246df65f8b672881e21",
-  "22-claude-version.txt": "1c6f12db955fa736bd7d43471e1d40b7bfb248398daeebdd651b0b2ff7ae61db",
-  "23-claude-add.txt": "a262d0f6032cbb32558a2e8486edcc2717d3e36ef23114937df453ae3221096b",
+  "16-edit-commit.txt": "313d142e14f06b6b0183066d4007cded65ef66d33092e575552273793a58a5b3",
+  "17-reindex.txt": "d5402dac76ab6e55c45bcae467dbd58a497221f3aa99bb31e3deec85227a06ae",
+  "18-check-after.txt": "dadb804b8855d2651ad8dc2551f179af6720026844491d581193cd5bf02d87ff",
+  "20-verify.txt": "0b93926b2c356866425922ba5ad79e8e02110f56070b3a8e0042f66f395e11e8",
+  "22-claude-version.txt": "3b9afa9db4aa799e95dc545438c18701d101797e561a017fcd2389f4379dc389",
+  "23-claude-add.txt": "a5a2b1e203a4dcc5a182d685771c8a756b79688f2807e946bb1e933ed6d576df",
   "24-claude-list.txt": "e429a4d121f6e3baacbf0e0ce1dea764ee7f27cb30cac53c9e7e04f1b75a7d86",
-  "26-codex-version.txt": "fd0083545a6193cd1a721f4795bd2ce65e35a2eefe37c2a84c6af7afc512fdb5",
+  "26-codex-version.txt": "94ff83109598aeed778e0d56528b2ea52a99b1035d6509210eed3355192ab0b3",
   "27-codex-add.txt": "ee5e6a3cf4853d8b6f126dbf2ed91e6802c2ba112033de093344d2a25932831b",
   "28-codex-list.txt": "ec5b182df38a7df8d67cb6c73fb2c6017868deced8e47399e80479afa708c8cb",
   "architecture.toml": "a31ae96e9af63a2975720dba99e4bcebb18dd637548ded50d313051021e9c1cd",
@@ -208,31 +208,15 @@ test("the displayed diff is the captured diff verbatim", async () => {
   assert.ok(lines.includes("+    totalCents += total - discountFor(total, 10);"));
 });
 
-test("the page states the recorded run came from a script and carries the corrected Windows note", async () => {
-  const ask = codingAgents.codingAgentsAsk;
+test("the page states the recorded run came from a script and shows no old-version workaround", async () => {
   assert.equal(
-    ask.promptNote,
+    codingAgents.codingAgentsAsk.promptNote,
     "A script made the tool calls below. No agent conversation was recorded.",
   );
-
-  const note = ask.windowsNote;
-  for (const phrase of [
-    "STORAGE_UNAVAILABLE",
-    "ARCHITECTURE_STORAGE_UNAVAILABLE",
-    "ledgerful index --full",
-    "agent session open",
-    "another tool call can bring it back",
-    "right before the proposal and right before the check",
-    "no new session is needed",
-  ]) {
-    assert.ok(note.toLowerCase().includes(phrase.toLowerCase()), `Windows note missing ${phrase}`);
-  }
-  assert.ok(!note.toLowerCase().includes("starting a new session"));
-  assert.ok(!note.toLowerCase().includes("until the next tool call"));
-  assert.ok(note.split(/\.\s+/).length <= 4, "Windows note must stay to three or four sentences");
-
-  const reminder = codingAgents.codingAgentsCheck.check.windowsReminder;
-  assert.equal(`${reminder.before}${reminder.command}${reminder.after}`, "On Windows, run ledgerful index --full right before this check.");
+  // v0.2.26 on Windows ran the proposal and the check after other MCP tools
+  // without a new index, so the page must not ask for one.
+  const copy = JSON.stringify([codingAgents.codingAgentsAsk, codingAgents.codingAgentsCheck]);
+  assert.doesNotMatch(copy, /STORAGE_UNAVAILABLE|On Windows/);
 });
 
 test("the three-dots cut rule is stated once near the top and not repeated in captions", async () => {
@@ -256,7 +240,7 @@ test("the first architecture_propose response is cut to the lines that matter", 
     '  "reasonCodes": [',
     '    "CONTEXT_REQUIRED"',
     '  "permission": "unknown",',
-    '    "token": "blake3:208c4a83c913ba58392ce9b453d404ee900bf52af0b4216280cc30db2e0cbcb8"',
+    '    "token": "blake3:b85e7d98d8054aac118c25a684cf4362ad13e93c80b6b03ef946bec38c5f8af6"',
   ]) {
     assert.ok(output.split("\n").includes(line), `first response is missing ${line}`);
   }
@@ -429,7 +413,7 @@ test("exit codes, commands, counts and the rule id equal the captures", async ()
   assert.ok(codingAgents.codingAgentsWhy.changeContext.capture.output.includes('"mappingKind": "none"'));
   assert.equal(
     codingAgents.codingAgentsWhy.missingNote,
-    "No mapped test was found for monthlyReport. Ledgerful reports that gap instead of hiding it. Since v0.2.26, only functions are listed as untested.",
+    "No mapped test was found for monthlyReport. Ledgerful reports that gap instead of hiding it.",
   );
 
   const checkResult = JSON.parse(checkParts.stdout.join("\n"));

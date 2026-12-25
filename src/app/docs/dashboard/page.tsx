@@ -1,12 +1,13 @@
 ﻿import type { Metadata } from "next";
 import Link from "next/link";
+import { Breadcrumbs } from "@/components/breadcrumbs";
 import { PageShell } from "@/components/page-shell";
 import { SectionHeading } from "@/components/section-heading";
 import { StatusPill } from "@/components/status-pill";
 import { homeOgImage, pageDescriptions } from "@/lib/content/navigation";
 
 export const metadata: Metadata = {
-  title: { absolute: "Dashboard — Ledgerful Docs" },
+  title: "Local dashboard",
   description: pageDescriptions.docsDashboard,
   alternates: { canonical: "/docs/dashboard" },
   openGraph: { url: "/docs/dashboard", images: [homeOgImage] },
@@ -18,13 +19,13 @@ export default function DocsDashboardPage() {
     <PageShell>
       {/* ── Hero ─────────────────────────────────────────────── */}
       <section className="page-hero compact">
-        <p className="hero-kicker">Docs · Dashboard</p>
+        <Breadcrumbs name="Local dashboard" href="/docs/dashboard" />
         <h1>Inspect a change in the local dashboard.</h1>
         <StatusPill maturity="available" deployment="runs-locally" />
         <p>
-          The Ledgerful dashboard is a local web UI that runs on your machine. It ships with the
-          Ledgerful CLI — there is nothing separate to install. It runs as a
-          daemon and requires a session token to access.
+          The dashboard is a web UI served from your machine by the Ledgerful
+          CLI, so there is nothing separate to install. You need a session token
+          to open it.
         </p>
       </section>
 

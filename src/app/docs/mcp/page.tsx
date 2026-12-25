@@ -1,5 +1,6 @@
 ﻿import type { Metadata } from "next";
 import Link from "next/link";
+import { Breadcrumbs } from "@/components/breadcrumbs";
 import { PageShell } from "@/components/page-shell";
 import { SectionHeading } from "@/components/section-heading";
 import { mcpTools } from "@/lib/content/docs-pages";
@@ -9,7 +10,7 @@ import { homeOgImage, pageDescriptions } from "@/lib/content/navigation";
 import { launchTruth } from "@/lib/content/launch-facts";
 
 export const metadata: Metadata = {
-  title: { absolute: "MCP Setup — Ledgerful Docs" },
+  title: "MCP setup",
   description: pageDescriptions.docsMcp,
   alternates: { canonical: "/docs/mcp" },
   openGraph: { url: "/docs/mcp", images: [homeOgImage] },
@@ -22,7 +23,7 @@ export default function DocsMcpPage() {
     <PageShell>
       {/* ── Hero ─────────────────────────────────────────────── */}
       <section className="page-hero compact">
-        <p className="hero-kicker">Docs · MCP</p>
+        <Breadcrumbs name="MCP setup" href="/docs/mcp" />
         <h1>MCP server setup.</h1>
         <StatusPill maturity="available" deployment="runs-locally" />
         <p>
@@ -34,12 +35,12 @@ export default function DocsMcpPage() {
       {/* ── Section 1: Package status ─────────────────────────── */}
       <section className="content-band">
         <SectionHeading title="Package status">
-          The MCP server ships as part of the Ledgerful CLI. The standalone{" "}
-          <code>{mcpPackage.name}</code> package is {mcpPackage.value.toLowerCase()}.
+          The MCP server ships with the Ledgerful CLI. There is also a
+          standalone npm package.
         </SectionHeading>
         <div className="disclosure-notice">
           <p>
-            <strong>npm package published:</strong> {mcpPackage.note}
+            {mcpPackage.note}
           </p>
           <p className="u-space-top-12">
             On Windows x64, macOS (Apple Silicon or Intel), and Linux x64, run{" "}
@@ -59,7 +60,9 @@ export default function DocsMcpPage() {
         <SectionHeading title="Start the MCP server">
           Run <code>ledgerful mcp</code> from inside the repository root you
           want to analyze. The server reads the repository root from the current
-          working directory. There is no <code>--root</code> flag.
+          working directory, so your MCP client must launch it there, not from
+          your home directory or a parent directory. There is no{" "}
+          <code>--root</code> flag.
         </SectionHeading>
         <div className="terminal-window">
           <div className="terminal-bar">
@@ -71,14 +74,6 @@ export default function DocsMcpPage() {
             <code>{`# From inside your target repository root:
 ledgerful mcp`}</code>
           </pre>
-        </div>
-        <div className="disclosure-notice u-space-top-24">
-          <strong>Working directory matters:</strong> The MCP server finds the
-          repository root from the current working directory. Your MCP client
-          must launch the server from the repository root, not from your home
-          directory or a parent directory. The{" "}
-          <code>cwd</code> field in the client configuration is how you control
-          this.
         </div>
       </section>
 

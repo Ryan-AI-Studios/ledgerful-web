@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Breadcrumbs } from "@/components/breadcrumbs";
 import { PageShell } from "@/components/page-shell";
 import { SectionHeading } from "@/components/section-heading";
 import { StatusPill } from "@/components/status-pill";
@@ -7,7 +8,7 @@ import { homeOgImage, pageDescriptions } from "@/lib/content/navigation";
 import { launchTruth } from "@/lib/content/launch-facts";
 
 export const metadata: Metadata = {
-  title: { absolute: "Release Verification — Ledgerful Docs" },
+  title: "Release verification",
   description: pageDescriptions.docsReleases,
   alternates: { canonical: "/docs/releases" },
   openGraph: { url: "/docs/releases", images: [homeOgImage] },
@@ -20,27 +21,22 @@ export default function DocsReleasesPage() {
     <PageShell>
       {/* ── Hero ─────────────────────────────────────────────── */}
       <section className="page-hero compact">
-        <p className="hero-kicker">Docs · Releases</p>
+        <Breadcrumbs name="Release verification" href="/docs/releases" />
         <h1>Release verification.</h1>
         <StatusPill maturity="available" deployment="runs-locally" />
         <p>
-          The release workflow requires SHA-256 checksums alongside every binary
-          archive. {release.value}.
+          Every binary archive ships with a SHA-256 checksum. Check your
+          download before you run it.
         </p>
       </section>
 
       {/* ── Section 1: Release status ─────────────────────────── */}
       <section className="content-band">
-        <SectionHeading title="Release artifact status">
-          {release.value}. Download URLs are live on the {release.tag} GitHub
-          Release page.
+        <SectionHeading title="What a release includes">
+          Downloads are on the {release.tag} GitHub Release page.
         </SectionHeading>
         <div className="disclosure-notice">
-          <p>
-            <strong>Release artifacts available:</strong> {release.note} The
-            verification process documented below is actionable for the{" "}
-            {release.tag} release.
-          </p>
+          <p>{release.note}</p>
           <p className="u-space-top-12">
             <strong>Upgrading from a release before v0.2.26:</strong> The project
             database moved to schema 64. The first command of the newer release
@@ -54,8 +50,7 @@ export default function DocsReleasesPage() {
             <code>ledgerful doctor --apply-hook-refresh</code>.
           </p>
           <p className="u-space-top-12">
-            <strong>Install from a known release:</strong> Download and verify
-            the tagged prebuilt archive below. If you need to compile Ledgerful,
+            <strong>Building instead?</strong> If you need to compile Ledgerful,
             follow the{" "}
             <Link href="/docs/cli#cargo-source" className="inline-link">
               Cargo source-build steps
@@ -63,14 +58,12 @@ export default function DocsReleasesPage() {
             .
           </p>
           <p className="u-space-top-12">
-            <strong>OS code signing status:</strong> Windows Authenticode and
-            macOS Developer ID / Gatekeeper notarization are not yet
-            implemented. Binaries may trigger OS security prompts on first
-            launch. Code signing for both platforms is a separate planned
-            enhancement. Supply chain attestation (SBOM, cosign signing, SLSA
-            provenance) shipped since v0.1.8 and continue in {release.tag} — see the{" "}
+            <strong>No OS code signing yet.</strong> Windows has no Authenticode
+            signature and macOS binaries are not notarized, so you may see a
+            security prompt on first launch. Signing is planned. Release archives
+            are signed with cosign; see the{" "}
             <Link href="/docs/security#supply-chain-attestation" className="inline-link">
-              trust page supply chain section
+              supply chain section
             </Link>
             .
           </p>

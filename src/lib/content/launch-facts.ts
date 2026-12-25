@@ -9,13 +9,8 @@ export type LaunchFact = {
   href?: string;
 };
 
-const wingetCatalog = {
-  version: "0.2.25",
-  observedAt: "2026-12-25",
-} as const;
-
 export const wingetCatalogNote =
-  `The community winget catalog showed Ledgerful.Ledgerful ${wingetCatalog.version} on ${wingetCatalog.observedAt} (UTC). The catalog can lag behind GitHub Releases.`;
+  "winget can run a few days behind a release. winget show Ledgerful.Ledgerful prints the version you'll get.";
 
 const repositoryUrl = "https://github.com/Ryan-AI-Studios/Ledgerful";
 
@@ -40,8 +35,8 @@ export const launchTruth = {
     disclosure: {
       label: "Responsible disclosure channel",
       status: "resolved",
-      value: "security@ledgerful.dev is active",
-      note: "The security@ledgerful.dev mailbox is provisioned and the engine repository is public with a SECURITY.md policy. GitHub private vulnerability reporting is available on the public repository. No PGP key is published yet; reports are accepted via email or GitHub's private vulnerability reporting.",
+      value: "security@ledgerful.dev",
+      note: "Report security issues to security@ledgerful.dev or through GitHub private vulnerability reporting on the public repository, which has a SECURITY.md policy. No PGP key is published yet.",
       email: "security@ledgerful.dev",
       emailVerified: true,
       pgpPublished: false,
@@ -50,7 +45,7 @@ export const launchTruth = {
       label: "Canonical GitHub repository",
       status: "resolved",
       value: "Public",
-      note: "The canonical repository is publicly accessible at github.com/Ryan-AI-Studios/Ledgerful. Anonymous HTTPS, GitHub API, and raw-file access are all confirmed. Source-install commands are actionable.",
+      note: "The source is on GitHub at Ryan-AI-Studios/Ledgerful.",
       href: repositoryUrl,
       apiUrl: "https://api.github.com/repos/Ryan-AI-Studios/Ledgerful",
       anonymousAccess: true,
@@ -86,7 +81,7 @@ export const launchTruth = {
       label: "Release downloads and checksums",
       status: "resolved",
       value: "v0.2.26 with SHA-256 checksums, SBOM, and cosign signing",
-      note: `GitHub Release v0.2.26 includes four platform archives with SHA-256 checksums, signed CycloneDX SBOMs for the engine and MCP wrapper, and GitHub provenance and SBOM attestations for the archives and wrapper tarball. ${wingetCatalogNote}`,
+      note: `GitHub Release v0.2.26 includes four platform archives with SHA-256 checksums, signed CycloneDX SBOMs for the engine and MCP wrapper, and GitHub provenance and SBOM attestations for the archives and wrapper tarball.`,
       tag: "v0.2.26",
       linuxX64Sha256: "215445978824f1a56a68de7128afd513a2e593e7e743174b8e6dd2429ffb47b5",
       localSourceVersion: "0.2.26",
@@ -138,13 +133,13 @@ export const launchTruth = {
       ],
       ipRetention: "The connection IP is transiently visible to the ingestion endpoint for rate limiting but is scrubbed and never stored; stored telemetry contains no IP or PII.",
       ingestPosture:
-        "Ingest rejects unauthenticated (when required) and over-quota traffic; clients send a non-secret bar-raising token (X-Ledgerful-Telemetry-Token); telemetry stays best-effort. Fail-closed global quotas and platform spend caps are the real controls — the embedded CLI token is not strong authentication.",
+        "Ingest rejects unauthenticated (when required) and over-quota traffic; clients send a non-secret bar-raising token (X-Ledgerful-Telemetry-Token); telemetry stays best-effort. Fail-closed global quotas and platform spend caps are the real controls; the embedded CLI token is not strong authentication.",
     },
     waitlistEsp: {
       label: "Waitlist email provider",
       status: "resolved",
       value: "Kit (double opt-in)",
-      note: "The /waitlist form sends your email address to Kit (formerly ConvertKit) via a first-party server relay. The relay sends your email address and, if selected, a design-partner preference. It enrolls the new subscriber as inactive in the confirmation form. You must confirm from your inbox to activate the subscription. The Kit API key lives only in the server environment and never appears in the browser bundle. To request deletion, contact hello@ledgerful.dev with the subject \"Waitlist deletion request\" — your data will be removed from Kit within 5 business days.",
+      note: "The /waitlist form sends your email address to Kit (formerly ConvertKit) via a first-party server relay. The relay sends your email address and, if selected, a design-partner preference. It enrolls the new subscriber as inactive in the confirmation form. You must confirm from your inbox to activate the subscription. The Kit API key lives only in the server environment and never appears in the browser bundle. To request deletion, contact hello@ledgerful.dev with the subject \"Waitlist deletion request\". Your data will be removed from Kit within 5 business days.",
       provider: "Kit",
       providerUrl: "https://kit.com",
       doubleOptIn: true,
@@ -162,8 +157,8 @@ export const launchTruth = {
     supplyChainAttestation: {
       label: "Supply chain attestation",
       status: "resolved",
-      value: "SBOM, cosign signing, SLSA provenance shipped with v0.1.8+ (current: v0.2.26)",
-      note: "Supply-chain attestation has shipped since v0.1.8 and continues in the current v0.2.26 release: CycloneDX SBOM (engine + MCP), cosign keyless signing (Sigstore Fulcio, GitHub OIDC), SLSA build-provenance attestation (actions/attest), SBOM attestation (actions/attest-sbom), and cargo-auditable dependency embedding. Two honest SBOM gaps: the cozo git-dependency has no registry coordinate (not automatically CVE-matched), and bundled native SQLite is not enumerated as its own component.",
+      value: "SBOM, cosign signing and SLSA provenance",
+      note: "The v0.2.26 release has CycloneDX SBOMs (engine and MCP), cosign keyless signing (Sigstore Fulcio, GitHub OIDC), SLSA build-provenance attestation (actions/attest), SBOM attestation (actions/attest-sbom) and cargo-auditable dependency embedding. The SBOM has two gaps: the cozo git dependency has no registry coordinate, so it is not automatically CVE-matched, and bundled native SQLite is not listed as its own component.",
       components: [
         "CycloneDX SBOM (engine --all-features + MCP npm)",
         "cosign keyless signing (Sigstore Fulcio, GitHub OIDC)",

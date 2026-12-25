@@ -73,22 +73,22 @@ export const trustDataFlows: TrustDataFlow[] = [
 ];
 
 export const readsLocally: string[] = [
-  "Git repository state — commits, diffs, file history, and blame",
+  "Git repository state: commits, diffs, file history, and blame",
   "Project file structure and symbol graph (via local index)",
-  ".ledgerful/state/ledger.db — local SQLite ledger state",
-  "config.toml — user configuration and feature flags",
-  "~/.ledgerful/keys/ — Ed25519 signing key pair (read/write on first use)",
+  ".ledgerful/state/ledger.db: local SQLite ledger state",
+  "config.toml: user configuration and feature flags",
+  "~/.ledgerful/keys/: Ed25519 signing key pair (read/write on first use)",
   "Selected configuration variables from the process environment, including model endpoints, model names, dimensions, and provider API keys",
   "A repository-local .env file can supply supported provider API keys when it is a regular file at the repository root, ignored by Git and untracked. Ledgerful ignores model URLs and other settings in that file.",
 ];
 
 export const writesLocally: string[] = [
-  ".ledgerful/state/ledger.db — ledger transactions and verification history (project-local)",
-  ".ledgerful/reports/ — impact and verify reports in JSON format (project-local)",
-  ".ledgerful/search_index/ — local full-text search index (project-local)",
-  ".ledgerful/sync/ — device.key and device.pub for team sync, created by ledgerful sync init",
-  "~/.ledgerful/keys/private.key and public.pem — Ed25519 key pair, generated on first use (legacy private.pem is migrated)",
-  "SOC 2-style evidence ZIP — written to a local path of your choice on demand via the dashboard",
+  ".ledgerful/state/ledger.db: ledger transactions and verification history (project-local)",
+  ".ledgerful/reports/: impact and verify reports in JSON format (project-local)",
+  ".ledgerful/search_index/: local full-text search index (project-local)",
+  ".ledgerful/sync/: device.key and device.pub for team sync, created by ledgerful sync init",
+  "~/.ledgerful/keys/private.key and public.pem: Ed25519 key pair, generated on first use (legacy private.pem is migrated)",
+  "SOC 2-style evidence ZIP: written to a local path of your choice on demand via the dashboard",
   "Platform paths: Windows uses %USERPROFILE%\\.ledgerful\\keys\\; Linux and macOS use ~/.ledgerful/keys/ resolved from $HOME. Project-local .ledgerful/ directories are always relative to your repository root.",
 ];
 
@@ -125,7 +125,7 @@ export const boundaryRows: BoundaryRow[] = [
       "Local ledger transactions and verification history (when sync is enabled)",
     writes:
       "Signed, encrypted bundles to a local directory path you control",
-    uploads: "None — no cloud transport is involved",
+    uploads: "None. No cloud transport is involved",
     staysLocal:
       "Device keys stay local. Your shared folder handles distribution of encrypted bundles.",
   },
@@ -135,7 +135,7 @@ export const boundaryRows: BoundaryRow[] = [
       "Local aggregate top-level command-name counts, enabled features, and an anonymous UUID generated when enabled",
     writes: "A single JSON payload to the configured Supabase ingest endpoint",
     uploads:
-      "Aggregate command counts, platform/version metadata, enabled features, and an anonymous ID — only after explicit enable. " +
+      "Aggregate command counts, platform/version metadata, enabled features, and an anonymous ID, only after explicit enable. " +
       launchTruth.facts.telemetry.ipRetention +
       " " +
       launchTruth.facts.telemetry.ingestPosture,
@@ -178,7 +178,7 @@ export const boundaryRows: BoundaryRow[] = [
  * Governed by Claims Register A18 + the Bridge surface firewall (Track 0064/0065).
  */
 export const boundaryNote =
-  "Optional local context bridge (off by default, advanced/unstable). Ledgerful can expose an INTERNAL/UNSTABLE local interface — inactive unless you explicitly enable it — that passes analysis context (file paths, symbols, verify outcomes, and exported ledger and impact records) to a separate local process you run. Transport is local IPC only (a named pipe or local subprocess); Ledgerful opens no network connection for it, and it is not a supported public API. It is listed for completeness of the data-flow boundary, not as a product surface we promote.";
+  "Optional local context bridge (off by default, advanced/unstable). Ledgerful can expose an INTERNAL/UNSTABLE local interface (inactive unless you explicitly enable it) that passes analysis context (file paths, symbols, verify outcomes, and exported ledger and impact records) to a separate local process you run. Transport is local IPC only (a named pipe or local subprocess); Ledgerful opens no network connection for it, and it is not a supported public API. It is listed for completeness of the data-flow boundary, not as a product surface we promote.";
 
 type TelemetryFieldName =
   (typeof launchTruth.facts.telemetry.payloadFields)[number];
@@ -247,8 +247,7 @@ export const soc2ExportLayout: SocExportFile[] = [
 export const releaseVerificationSteps: string[] = [
   "Download the binary archive and its companion .sha256 checksum file from the GitHub Release page for your platform (Linux, macOS, or Windows).",
   "Run sha256sum -c ledgerful-<platform>.tar.gz.sha256 on Linux/macOS. On Windows, hash ledgerful-x86_64-pc-windows-msvc.zip with Get-FileHash -Algorithm SHA256 and compare it with the companion .zip.sha256 file.",
-  "A successful verification prints filename: OK for each file. Any FAILED output means the download is corrupt or tampered — do not use the binary.",
-  `Note: download URLs are live on the ${launchTruth.facts.release.tag} GitHub Release. Windows Authenticode signing and macOS Developer ID / Gatekeeper notarization are not yet implemented — binaries may trigger OS security prompts on first launch. OS code signing is a planned enhancement. Supply chain attestation (SBOM, cosign, SLSA) shipped since v0.1.8 and continues in ${launchTruth.facts.release.tag} — see the supply chain section below.`,
+  "A successful verification prints filename: OK for each file. Any FAILED output means the download is corrupt or tampered. Do not use the binary.",
 ];
 
 export type SupplyChainComponent = {
@@ -280,7 +279,7 @@ export const supplyChainComponents: SupplyChainComponent[] = [
     name: "SBOM attestation",
     tool: "actions/attest-sbom",
     description:
-      "The SBOM file carries a signed attestation bound to the built artifact digest — the distinct claim that this is the bill of materials for that binary. Distinct from build provenance, which proves where it was built.",
+      "The SBOM file carries a signed attestation bound to the built artifact digest. It states that this is the bill of materials for that binary. Build provenance is separate and proves where the binary was built.",
   },
   {
     name: "Embedded dependency list",
@@ -350,7 +349,7 @@ export const publicSiteInfra: Subprocessor[] = [
   {
     name: "Kit (waitlist)",
     purpose:
-      "Email capture for the /waitlist interest form. Our server sends Kit your email address and, if selected, your design-partner preference. No source code, project data, or product data is sent. Double opt-in is mandatory: adding a subscriber to a double opt-in form triggers a confirmation email that must be acted on. The Kit API key stays server-side and never ships to the browser. To request deletion of your email from the waitlist, contact hello@ledgerful.dev with the subject \"Waitlist deletion request\" — your email and associated data will be removed from Kit within 5 business days.",
+      "Email capture for the /waitlist interest form. Our server sends Kit your email address and, if selected, your design-partner preference. No source code, project data, or product data is sent. Double opt-in is mandatory: adding a subscriber to a double opt-in form triggers a confirmation email that must be acted on. The Kit API key stays server-side and never ships to the browser. To request deletion of your email from the waitlist, contact hello@ledgerful.dev with the subject \"Waitlist deletion request\". Your email and associated data will be removed from Kit within 5 business days.",
     maturity: "available",
     deployment: "hosted",
   },
@@ -426,7 +425,7 @@ export const productSubprocessors: ProductSubprocessor[] = [
 export const threatModel: { heading: string; body: string }[] = [
   {
     heading: "Trusted local machine assumption",
-    body: "Ledgerful assumes the local machine is the trust boundary. Every claim on this page — dashboard token, signing key, local sync transport, redacted evidence export — depends on the integrity of the local OS, filesystem, and the user running the CLI.",
+    body: "Ledgerful assumes the local machine is the trust boundary. Every claim on this page (dashboard token, signing key, local sync transport, redacted evidence export) depends on the integrity of the local OS, filesystem, and the user running the CLI.",
   },
   {
     heading: "Local compromise equals key compromise",
@@ -465,29 +464,28 @@ export const proveClaims: ProveDontClaim[] = [
       "If signing fails and signing is not required, the entry is recorded without a signature. " +
       "ledgerful verify --signatures marks an entry without a signature as UNSIGNED. It fails on unsigned entries only when signing is required or --strict-signatures is set. " +
       "Historical v1 rows remain dual-verifiable until re-sign upgrades them. " +
-      "When intent.trusted_public_keys is pinned, verify reports VALID (trusted) vs VALID (unknown key). " +
-      "(engine signing basis v2; track 0072)",
+      "When intent.trusted_public_keys is pinned, verify reports VALID (trusted) vs VALID (unknown key).",
   },
   {
     heading: "The SOC 2-style export manifest is signed",
     body:
       "Each SOC 2-style evidence ZIP includes manifest.sig, a 64-byte Ed25519 signature over the manifest.json bytes, " +
-      "plus manifest.pub for offline verification. (src/export/soc2.rs:300-305)",
+      "plus manifest.pub for offline verification.",
   },
   {
     heading: "Chain hash makes order/set tampering evident",
     body:
       "From the chain-hash adoption date, every post-genesis entry stores prev_hash and a signed chain head binds the latest entry hash, " +
       "genesis, and length. Running ledgerful verify --signatures --chain walks the linkage end-to-end and detects alteration, removal, " +
-      "reordering, or insertion. (chain-hash decision memo §3)",
+      "reordering, or insertion.",
   },
   {
     heading: "verify --against-export detects rollback when the head is retained",
     body:
       "ledgerful verify --against-export <path> checks the live chain against a retained export head (SOC2 zip or bare chain_head.json from export head). " +
-      "Default is checkpoint (ancestor/prefix): the live ordered chain must extend or equal the export — genesis matches and the entry hash at export.length equals export.latest_entry_hash. " +
+      "Default is checkpoint (ancestor/prefix): the live ordered chain must extend or equal the export. The genesis entry matches, and the entry hash at export.length equals export.latest_entry_hash. " +
       "Truncation, wipe, or a fork/rewrite at the checkpoint position fails; legitimate advance past the export passes. Use --exact for full snapshot equality. " +
-      "Detection requires the export to be kept outside the machine — for example, an auditor copy or CI artifact. (chain-hash decision memo §4; 0119)",
+      "Detection requires the export to be kept outside the machine, for example as an auditor copy or CI artifact.",
   },
   {
     heading: "The offline verifier is a standalone, dependency-free Node.js script",
@@ -503,21 +501,20 @@ export const dontProveClaims: ProveDontClaim[] = [
     body:
       "manifest.pub in the export is self-asserted: it originated from the same machine that produced the ZIP. A compromised machine " +
       "could replace the ledger data, the signature, and the public key together, producing a self-consistent but fraudulent export. " +
-      "Out-of-band verification — comparing the Ed25519 fingerprint against a copy obtained independently — is required to close that gap. " +
-      "(sample-soc2/index.md:93-103)",
+      "To close that gap, compare the Ed25519 fingerprint against a copy you obtained independently.",
   },
   {
     heading: "Rollback to an earlier valid state from the same machine",
     body:
       "The chain head stored on the local machine can be rolled back alongside the database, and that earlier head will still verify. " +
       "Detecting rollback requires a chain head retained independently of the machine " +
-      "(ledgerful export head or a SOC2 zip, stored off-machine, then verify --against-export). (chain-hash decision memo §3; 0119)",
+      "(ledgerful export head or a SOC2 zip, stored off-machine, then verify --against-export).",
   },
   {
     heading: "Pre-chain entries",
     body:
-      "Entries committed before chain-hash adoption (migration m51) remain order-unverifiable by design. " +
-      "We do not fabricate retroactive chain history. (chain-hash decision memo §6)",
+      "Entries committed before chain-hash adoption remain order-unverifiable by design. " +
+      "We do not fabricate retroactive chain history.",
   },
   {
     heading: "Ground truth of free-text provenance fields",

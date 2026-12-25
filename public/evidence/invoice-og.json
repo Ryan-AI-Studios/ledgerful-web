@@ -34,48 +34,48 @@
       "route": "/",
       "title": "What else could this change affect?",
       "titleSource": "src/app/page.tsx <h1>",
-      "description": "Ledgerful is a command-line tool for reviewing Git changes. It runs on your machine, shows which code depends on what you changed, suggests checks and records their results, and keeps a signed record of the change.",
+      "description": "Ledgerful is a command-line tool for reviewing Git changes. See which code depends on what you changed, run checks and keep a signed record, locally.",
       "descriptionSource": "src/lib/content/navigation.ts pageDescriptions.home",
       "command": "ledgerful scan --impact --base-ref HEAD^",
       "commandLabel": "OVERALL RISK HIGH · 2 callers to check · 2 co-change pairs",
       "commandSource": "commands.scan-impact in invoice-capture.json and scan-impact.txt",
-      "sha256": "be1e7fe9d080e6bb21835844139db53a1d15b3e8976227b3ebc4fafb278002e1"
+      "sha256": "210c4881620f328ad92497c7ab42a53d0d938eb11d4b0075159706c3ac234ecd"
     },
     {
       "filename": "trust.png",
       "route": "/trust",
-      "title": "Trust and security — local-first data flow and SOC 2-style evidence",
+      "title": "Trust and security",
       "titleSource": "src/app/trust/page.tsx metadata.title",
-      "description": "Decide whether to trust Ledgerful with your repository. See what runs locally, where keys are stored, how evidence is signed, that telemetry is off by default, and how to report a security issue.",
+      "description": "What runs locally, where signing keys are stored, how records are signed, telemetry (off by default) and how to report a security issue.",
       "descriptionSource": "src/lib/content/navigation.ts pageDescriptions.trust",
       "command": "ledgerful scan --impact --base-ref HEAD^",
       "commandLabel": "OVERALL RISK HIGH · 2 callers to check · 2 co-change pairs",
       "commandSource": "commands.scan-impact in invoice-capture.json and scan-impact.txt",
-      "sha256": "f09f9743a8eb71b7f0776073276ae8127db7b54229af00bff6ca084dfefe63fc"
+      "sha256": "0e701c218c6ebffe2a82f7fea9cbb392e730cc9d3de1d008bb721f4a82a5e085"
     },
     {
       "filename": "pricing.png",
       "route": "/editions",
-      "title": "Editions — licenses and feature states",
+      "title": "Editions and licenses",
       "titleSource": "src/app/editions/page.tsx metadata.title",
-      "description": "Compare Ledgerful editions and licenses: what you can use for free, commercial license pricing, and which features are available, beta, or planned.",
+      "description": "What Ledgerful costs: free qualifying use, commercial license prices, and which features are available, Beta or planned.",
       "descriptionSource": "src/lib/content/navigation.ts pageDescriptions.pricing",
       "command": "ledgerful scan --impact --base-ref HEAD^",
       "commandLabel": "OVERALL RISK HIGH · 2 callers to check · 2 co-change pairs",
       "commandSource": "commands.scan-impact in invoice-capture.json and scan-impact.txt",
-      "sha256": "b04d97fa197aa0456118003da8c02f90c3381e9734d5a041a8ccd7061a159a36"
+      "sha256": "627a939e236a7fa4556755195fd9e736f0187f31d571f9a79e4327ad95de2220"
     },
     {
       "filename": "install.png",
       "route": "/install",
-      "title": "Install the Ledgerful CLI",
+      "title": "Install on macOS, Linux and Windows",
       "titleSource": "src/app/install/page.tsx metadata.title",
-      "description": "Install the Ledgerful CLI with Homebrew, Scoop, winget, prebuilt binaries, or a source build. Verify the binary and run your first scan.",
+      "description": "Install Ledgerful with Homebrew, Scoop or winget, from release binaries, or from source. Then check the install and run your first scan.",
       "descriptionSource": "src/lib/content/navigation.ts pageDescriptions.install",
       "command": "ledgerful doctor",
       "commandLabel": "✓ Doctor: ready for publish env · 7 hint(s)",
       "commandSource": "commands.doctor in invoice-capture.json and first line of doctor.txt",
-      "sha256": "4fe6f653b836052d3c411f7c65ccf05328c765a54d543970a5fb81d82c4e5ff3"
+      "sha256": "a9a3c29c626aa36e3c825a463306f9e1ff6c8dde4c3ae115b2369a29d9100419"
     },
     {
       "filename": "architecture.png",

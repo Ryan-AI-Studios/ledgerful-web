@@ -11,7 +11,7 @@ export function LicenseExamples() {
   return (
     <>
       <div className="legal-draft-banner">
-        <strong>Plain-language summary — not legal advice.</strong> The
+        <strong>Plain-language summary, not legal advice.</strong> The
         summary and examples below explain the PolyForm Noncommercial License
         1.0.0 plus the Ledgerful Small-Entity Commercial Exception v1.0 in
         plain terms. The{" "}

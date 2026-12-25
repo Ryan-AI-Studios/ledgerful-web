@@ -10,7 +10,7 @@ import { pageDescriptions } from "@/lib/content/navigation";
 import { boundaryNote } from "@/lib/content/trust";
 
 export const metadata: Metadata = {
-  title: { absolute: "How a diff becomes an impact report" },
+  title: "How a diff becomes an impact report",
   description: pageDescriptions.architecture,
   alternates: { canonical: "/architecture" },
   openGraph: {
@@ -113,7 +113,7 @@ const stateRows: StateRow[] = [
   },
   {
     scope: "Hosted control plane",
-    body: "A future hosted mode will add tenancy, hosted audit log, GitHub App callbacks, billing, and SSO/SCIM/RBAC. None of this is shipped today — see /editions for explicit state labels.",
+    body: "A future hosted mode will add tenancy, hosted audit log, GitHub App callbacks, billing, and SSO/SCIM/RBAC. None of this is shipped today. See /editions for explicit state labels.",
     maturity: "planned",
     deployment: "hosted",
   },

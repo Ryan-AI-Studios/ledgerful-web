@@ -82,22 +82,8 @@ export const packageChannels: readonly InstallChannel[] = [
     status: "available",
     commands: [BREW_COMMAND],
     summary:
-      "Official tap formula. Installs the prebuilt release binary for Apple Silicon, Intel macOS, or Linuxbrew.",
-    notes:
-      "macOS release binaries are not yet codesigned or notarized. Homebrew formula installs usually avoid browser quarantine; if Gatekeeper reports “developer cannot be verified”, run the quarantine bypass below.",
+      "Official tap formula with a release binary for Apple Silicon, Intel Macs and Linux.",
     prereq: "Homebrew (brew.sh)",
-  },
-  {
-    id: "cargo-binstall",
-    name: "cargo binstall",
-    scope: "any · Rust users",
-    status: "available",
-    commands: [BINSTALL_COMMAND],
-    summary:
-      "Uses Cargo.toml [package.metadata.binstall] to resolve the matching GitHub release archive. Prefer this over a full workspace cargo install when a prebuilt asset exists. No crates.io publish required.",
-    notes:
-      "Requires cargo-binstall on the machine. Resolves the latest git version with matching release assets; if no matching prebuilt asset exists, binstall may fall back to compiling from source.",
-    prereq: "cargo-binstall (cargo install cargo-binstall)",
   },
   {
     id: "scoop",
@@ -106,9 +92,9 @@ export const packageChannels: readonly InstallChannel[] = [
     status: "available",
     commands: [...SCOOP_COMMANDS],
     summary:
-      "Official Scoop bucket for the portable Windows x86_64 zip (ledgerful.exe at archive root — no 7-Zip prerequisite).",
+      "Official bucket for the portable Windows x86_64 zip. No 7-Zip needed.",
     notes:
-      "Manifest version/hash are bumped from published release .sha256 sidecars by engine release automation.",
+      "Release automation updates the version and hash from the published .sha256 files.",
     prereq: "Scoop (scoop.sh)",
   },
   {
@@ -119,9 +105,20 @@ export const packageChannels: readonly InstallChannel[] = [
     commands: [WINGET_COMMAND],
     summary:
       "Community package Ledgerful.Ledgerful on microsoft/winget-pkgs (portable Windows zip).",
-    notes:
-      `${wingetCatalogNote} Authenticode signing is unavailable. SmartScreen may prompt on first run.`,
+    notes: wingetCatalogNote,
     prereq: "App Installer / winget (Windows 10+)",
+  },
+  {
+    id: "cargo-binstall",
+    name: "cargo binstall",
+    scope: "any · Rust users",
+    status: "available",
+    commands: [BINSTALL_COMMAND],
+    summary:
+      "Downloads the matching release archive from GitHub. No crates.io package is involved.",
+    notes:
+      "If there is no prebuilt archive for your platform, binstall may compile from source instead.",
+    prereq: "cargo-binstall (cargo install cargo-binstall)",
   },
   {
     id: "cargo-source",
@@ -130,7 +127,7 @@ export const packageChannels: readonly InstallChannel[] = [
     status: "available",
     commands: [SOURCE_INSTALL_COMMAND],
     summary:
-      `Run ${SOURCE_TOOLCHAIN_SETUP} first. Replace VERSION in each command with the version in the toolchain file.`,
+      "Compiles Ledgerful on your machine with the Rust toolchain the project pins.",
     notes:
       "The first build takes several minutes.",
     prereq: "Rust version pinned in Ledgerful’s toolchain file",
@@ -150,7 +147,7 @@ export const scriptChannels: readonly InstallChannel[] = [
     status: "available",
     commands: [INSTALL_SCRIPT_UNIX],
     summary:
-      "Installs the verified release binary under ~/.local/bin on Intel or Apple Silicon macOS and x86-64 Linux.",
+      "Installs the release binary under ~/.local/bin on Intel or Apple Silicon macOS and x86-64 Linux.",
     prereq: directArchivePrerequisite,
   },
   {
@@ -160,7 +157,7 @@ export const scriptChannels: readonly InstallChannel[] = [
     status: "available",
     commands: [INSTALL_SCRIPT_WINDOWS],
     summary:
-      "Installs the verified Windows x86-64 executable under %USERPROFILE%\\.ledgerful\\bin.",
+      "Installs the Windows x86-64 executable under %USERPROFILE%\\.ledgerful\\bin.",
     prereq: directArchivePrerequisite,
   },
 ];

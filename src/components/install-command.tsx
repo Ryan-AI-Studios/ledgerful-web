@@ -2,19 +2,35 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Check, Copy } from "lucide-react";
-import { SOURCE_INSTALL_COMMAND, SOURCE_TOOLCHAIN_URL } from "@/lib/content/install";
+import { BREW_COMMAND, WINGET_COMMAND } from "@/lib/content/install";
 
 type CopyStatus = "idle" | "success" | "failure";
 
 const COPY_FAILED_MESSAGE = "Copy failed. Select the command and copy it.";
 
 /**
- * The install guide renders the source command as selectable text. The copy
- * button stays disabled until the client handler is attached (WEB-0023).
+ * One-line package-manager installs, by system. Each command renders as
+ * selectable text; its copy button stays disabled until the client handler is
+ * attached (WEB-0023).
  */
-export function InstallCommand({
-  showToolchainGuidance = false,
-}: { showToolchainGuidance?: boolean } = {}) {
+export function InstallCommand() {
+  return (
+    <div className="install-command install-command--expanded">
+      <QuickCommand system="macOS and Linux" caption="macOS and Linux · Homebrew" command={BREW_COMMAND} />
+      <QuickCommand system="Windows" caption="Windows · winget" command={WINGET_COMMAND} />
+    </div>
+  );
+}
+
+function QuickCommand({
+  system,
+  caption,
+  command,
+}: {
+  system: string;
+  caption: string;
+  command: string;
+}) {
   const [copied, setCopied] = useState(false);
   const [status, setStatus] = useState<CopyStatus>("idle");
   // Hydration guard: the copy button must not be clickable/focusable-as-
@@ -38,7 +54,7 @@ export function InstallCommand({
   async function handleCopy() {
     try {
       if (!navigator.clipboard?.writeText) throw new Error("Clipboard unavailable");
-      await navigator.clipboard.writeText(SOURCE_INSTALL_COMMAND);
+      await navigator.clipboard.writeText(command);
       setCopied(true);
       setStatus("success");
       if (resetTimer.current !== null) window.clearTimeout(resetTimer.current);
@@ -59,33 +75,20 @@ export function InstallCommand({
   }
 
   const copyLabel = !mounted
-    ? "Copy install command (enabling)"
+    ? `Copy install command for ${system} (enabling)`
     : copied
-      ? "Install command copied"
-      : "Copy install command";
+      ? `Install command for ${system} copied`
+      : `Copy install command for ${system}`;
 
   const statusMessage =
     status === "failure"
       ? COPY_FAILED_MESSAGE
       : status === "success"
-        ? "Install command copied to clipboard."
+        ? `Install command for ${system} copied to clipboard.`
         : "";
 
   return (
-    <div className="install-command install-command--expanded">
-      {showToolchainGuidance ? (
-        <p className="install-command-guidance">
-          Before running this command, replace <code>VERSION</code> with the Rust toolchain channel in{" "}
-          <a
-            href={SOURCE_TOOLCHAIN_URL}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-link"
-          >
-            rust-toolchain.toml
-          </a>.
-        </p>
-      ) : null}
+    <div className="install-command-option">
       <div className="terminal-window annotated">
         <div className="terminal-bar" aria-hidden="true">
           <span />
@@ -93,10 +96,10 @@ export function InstallCommand({
           <span />
         </div>
         <pre>
-          <code>{SOURCE_INSTALL_COMMAND}</code>
+          <code>{command}</code>
         </pre>
         <div className="terminal-annotation">
-          <span className="terminal-caption">install · cargo · source build</span>
+          <span className="terminal-caption">{caption}</span>
           <button
             type="button"
             className="install-command-copy"

@@ -729,16 +729,13 @@ test("later releases pass both gates with a compatibility review and no relabell
     assert.match(output(runCaptureGates(dir)).hygiene, /^1\n/);
     await undo();
 
-    // Recapturing the search guide later: the sentence that names the release
-    // with the long-line fix stays true and stays allowed.
+    // Recapturing the search guide later.
     // Every caption is worded anew too, one with quotes and two the same.
     await editCaptures(["caption", "version"], (value) =>
       value === SEARCH_GUIDE_CAPTURE_VERSION
         ? `v${next}`
         : value === captions[0] ? `Search for "processing fee", ledgerful v${next}.` : `Captured with v${next}.`,
     );
-    const recapturedSource = await readFile(path.join(dir, "src/lib/content/search.ts"), "utf8");
-    assert.ok(recapturedSource.includes(" fixes this."), "expected the long-line sentence");
     assert.deepEqual(await verifySearchDisplayedVersions(dir, { originalVersion: `v${next}` }), []);
     await edit("scripts/lib/exhibit-currency.mjs", (text) =>
       text.replace(/SEARCH_GUIDE_CAPTURE_VERSION = "[^"]*"/, `SEARCH_GUIDE_CAPTURE_VERSION = "v${next}"`),

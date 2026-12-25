@@ -15,19 +15,19 @@ import path from "node:path";
 export const INVENTORY_PATH = "scripts/data/web-exhibits.json";
 
 // Retained digests for the checked-in search-guide fixture copies. The
-// original capture set (evidence/captures-v0.2.25) is not part of this
+// original capture set (evidence/captures-v0.2.26) is not part of this
 // checkout, so these digests pin the bytes retained here, together with the
 // release they were captured with. Change both only when recapturing.
-export const SEARCH_GUIDE_CAPTURE_VERSION = "v0.2.25";
+export const SEARCH_GUIDE_CAPTURE_VERSION = "v0.2.26";
 export const SEARCH_GUIDE_FIXTURE_DIGESTS = Object.freeze({
   // Names the release in the pinned files too, so new labels need new files.
-  "captured-release.txt": "fa5643ee9ce05d0d7ef29584c6edc8309cbfbcb06b72acc674ab8763352065e1",
+  "captured-release.txt": "eea03c6b1497b430d0175a7a6322b445686e650f9bc7be9514b98e6754e51e5d",
   "08-first-search-empty-index.txt":
     "3856103e44129ab60cc04842d92745398b02039107e55a3c547d0da7b84c92af",
   "14-regex.txt": "8e29b643d67d2f7bbea913ea56f37b62656dcba84fd02c93009e6495c65748b0",
   "22-stale-search.txt": "507b5f659364d777875007cc3ecde5ee152d25ca76077ee6d2773da5491bc0df",
   "24-auto-index.txt": "7d4c78c4864f4d3907d8a66bbf346bd0e793a53f0ca7c414d5e5d6f0cea37962",
-  "33-ledger-search.txt": "62f805c9d69eaa57d425ebba62452e0508172c5c2344412f5df86711b9123512",
+  "33-ledger-search.txt": "7d5f9e94f832e91e700b8b9b5cd64ae59157e5d9bafc149ebe3225b2530ebfd2",
   "35-code-search-of-decision.txt":
     "59eea5726e742542324b92f399ff3615354360d1620b97f59ab065569e6cf0b9",
 });
@@ -38,7 +38,6 @@ const REQUIRED_GROUPS = Object.freeze({
   "coding-agents": "scripted-capture",
   "social-cards": "derived-artifact",
   "soc2-zip": "historical-byte-preserved",
-  "golden-path-timings": "historical-measurement",
   "public-ledger-sample": "separately-versioned-sample",
   "distribution-facts": "distribution-fact",
   "generated-illustration": "editorial-artwork",
@@ -716,17 +715,6 @@ async function validateGroupBindings(root, inventory, options = {}) {
     }
   }
 
-  const goldenPath = groupById(inventory, "golden-path-timings");
-  if (goldenPath) {
-    const goldenPathModule = await loadContentModule(root, "src/lib/content/golden-path.ts");
-    const timings = goldenPathModule.goldenPathTimings;
-    if (timings?.measuredOn !== goldenPath.originalDate ||
-        timings?.environment !== goldenPath.environment ||
-        !timings?.tProof?.remeasureNote?.includes(`ledgerful ${goldenPath.originalVersion}`)) {
-      errors.push("inventory: golden-path-timings differs from golden-path.ts.");
-    }
-  }
-
   const publicLedger = groupById(inventory, "public-ledger-sample");
   if (publicLedger) {
     const manifest = await readJson(root, "public/ledger/manifest.json");
@@ -782,10 +770,14 @@ async function validateGroupBindings(root, inventory, options = {}) {
         mcp?.engineTag !== distribution.originalVersion?.mcpEngineTag) {
       errors.push("inventory: distribution-facts MCP package differs from launchTruth.facts.mcpPackage.");
     }
-    const wingetLine =
-      `${pins.wingetPackage} ${distribution.originalVersion?.wingetObserved} on ${pins.wingetObservedAt}`;
-    if (!String(launchModule.wingetCatalogNote ?? "").includes(wingetLine)) {
-      errors.push("inventory: distribution-facts winget observation differs from wingetCatalogNote.");
+    // The catalog moves without a site release, so the note tells the reader how
+    // to check it and must not state a catalog version or observation date.
+    const wingetNote = String(launchModule.wingetCatalogNote ?? "");
+    if (!wingetNote.includes(`winget show ${pins.wingetPackage}`)) {
+      errors.push("inventory: distribution-facts wingetCatalogNote does not say how to check the winget package.");
+    }
+    if (/\d+\.\d+\.\d+|\d{4}-\d{2}-\d{2}/.test(wingetNote)) {
+      errors.push("inventory: distribution-facts wingetCatalogNote states a catalog version or date.");
     }
   }
 

@@ -16,6 +16,13 @@ const React = require("react");
 const ReactDOMServer = require("react-dom/server");
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
+function installConstant(name) {
+  const source = readFileSync(path.join(root, "src", "lib", "content", "install.ts"), "utf8");
+  const match = source.match(new RegExp(String.raw`export const ${name} =\s*"([^"]+)"`));
+  assert.ok(match, `${name} not found in install.ts`);
+  return match[1];
+}
+
 function loadInstallCommand() {
   const source = readFileSync(
     path.join(root, "src", "components", "install-command.tsx"),
@@ -34,10 +41,7 @@ function loadInstallCommand() {
   const localRequire = (specifier) => {
     if (specifier === "lucide-react") return { Check: Icon, Copy: Icon };
     if (specifier === "@/lib/content/install") {
-      return {
-        SOURCE_INSTALL_COMMAND: PINNED_SOURCE_INSTALL,
-        SOURCE_TOOLCHAIN_URL: TOOLCHAIN_URL,
-      };
+      return { BREW_COMMAND: installConstant("BREW_COMMAND"), WINGET_COMMAND: installConstant("WINGET_COMMAND") };
     }
     return require(specifier);
   };
@@ -250,36 +254,23 @@ test("decodes HTML entities before matching commands", () => {
   assertRouteFails("home", html, requirements.home, "entity-encoded attribute command");
 });
 
-test("homepage source install guidance explains VERSION replacement before copying", () => {
+test("the hero quick install needs no toolchain and shows no VERSION placeholder", () => {
   const { InstallCommand } = loadInstallCommand();
-  const html = ReactDOMServer.renderToStaticMarkup(
-    React.createElement(InstallCommand, { showToolchainGuidance: true }),
-  );
-  const guidanceAt = html.indexOf('class="install-command-guidance"');
-  assert.ok(guidanceAt >= 0, "guidance paragraph missing");
-  const commandAt = html.indexOf(`<pre><code>${PINNED_SOURCE_INSTALL}</code></pre>`);
-  const buttonAt = html.indexOf("<button");
-  assert.ok(commandAt > guidanceAt, "guidance must precede the source command");
-  assert.ok(buttonAt > guidanceAt, "guidance must precede the copy button");
-  assert.ok(
-    html.includes("VERSION</code> with the Rust toolchain channel in"),
-    "guidance must name VERSION and the Rust toolchain channel",
-  );
-  const anchor = /<a\b[^>]*>[\s\S]*?<\/a>/.exec(html);
-  assert.ok(anchor, "toolchain link missing");
-  assert.match(anchor[0], /href="https:\/\/github\.com\/Ryan-AI-Studios\/Ledgerful\/blob\/main\/rust-toolchain\.toml"/);
-  assert.match(anchor[0], /target="_blank"/);
-  assert.match(anchor[0], /rel="noopener noreferrer"/);
-  assert.match(anchor[0], />rust-toolchain\.toml<\/a>$/);
-  assert.ok(
-    html.includes(`<pre><code>${PINNED_SOURCE_INSTALL}</code></pre>`),
-    "the source install command must stay unchanged",
-  );
+  const html = ReactDOMServer.renderToStaticMarkup(React.createElement(InstallCommand));
+  assert.ok(html.includes(`<pre><code>${installConstant("BREW_COMMAND")}</code></pre>`));
+  assert.ok(html.includes(`<pre><code>${installConstant("WINGET_COMMAND")}</code></pre>`));
+  assert.doesNotMatch(html, /VERSION|cargo|rustup/);
+  assert.equal(html.match(/<button/g)?.length, 2);
   assert.doesNotMatch(html, /\sstyle="/i);
+});
 
-  const withoutGuidance = ReactDOMServer.renderToStaticMarkup(
-    React.createElement(InstallCommand),
-  );
-  assert.ok(!withoutGuidance.includes("install-command-guidance"));
-  assert.ok(withoutGuidance.includes(`<pre><code>${PINNED_SOURCE_INSTALL}</code></pre>`));
+test("the install page explains VERSION before it shows the source command", () => {
+  const page = readFileSync(path.join(root, "src", "app", "install", "page.tsx"), "utf8");
+  const setupAt = page.indexOf("<code>{SOURCE_TOOLCHAIN_SETUP}</code>");
+  const explainedAt = page.indexOf("<code>VERSION</code>");
+  const linkAt = page.indexOf("href={SOURCE_TOOLCHAIN_URL}", setupAt);
+  const cardAt = page.indexOf('channel.id === "cargo-source"');
+  assert.ok(setupAt >= 0 && explainedAt > setupAt, "VERSION instruction missing");
+  assert.ok(linkAt > setupAt, "toolchain file link missing");
+  assert.ok(cardAt > explainedAt && cardAt > linkAt, "instruction must precede the source command");
 });

@@ -7,7 +7,7 @@ import { changelogEntries } from "@/lib/content/changelog";
 import { homeOgImage, pageDescriptions } from "@/lib/content/navigation";
 
 export const metadata: Metadata = {
-  title: { absolute: "Changelog — Ledgerful release and surface milestones" },
+  title: "Changelog and release notes",
   description: pageDescriptions.changelog,
   alternates: {
     canonical: "/changelog",

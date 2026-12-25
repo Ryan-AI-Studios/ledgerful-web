@@ -1,6 +1,6 @@
 $ claude --version
 [exit 0]
 --- stdout
-2.1.352 (Claude Code)
+2.1.358 (Claude Code)
 
 --- stderr

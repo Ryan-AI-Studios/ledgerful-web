@@ -501,7 +501,7 @@ export const dontProveClaims: ProveDontClaim[] = [
     body:
       "manifest.pub in the export is self-asserted: it originated from the same machine that produced the ZIP. A compromised machine " +
       "could replace the ledger data, the signature, and the public key together, producing a self-consistent but fraudulent export. " +
-      "To close that gap, compare the Ed25519 fingerprint against a copy you obtained independently.",
+      "To close that gap, you must compare the Ed25519 fingerprint against a copy you obtained independently.",
   },
   {
     heading: "Rollback to an earlier valid state from the same machine",

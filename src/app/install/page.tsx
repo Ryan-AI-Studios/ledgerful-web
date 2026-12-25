@@ -478,8 +478,8 @@ ledgerful verify --health --json`}
               From a Git repository root, run <code>ledgerful init</code> once,
               then scan. The scan reads your working tree and prints one line
               per file with its change category, risk state and impacted paths.
-              Add <code>--impact</code> or <code>--json</code> for a deeper
-              report. No source is uploaded by default.
+              Add <code>--impact</code> for a deeper report, and{" "}
+              <code>--json</code> for output a script can read. No source is uploaded by default.
             </p>
           </div>
         </div>

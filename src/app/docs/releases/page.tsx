@@ -64,8 +64,8 @@ export default function DocsReleasesPage() {
             are signed with cosign; see the{" "}
             <Link href="/docs/security#supply-chain-attestation" className="inline-link">
               supply chain section
-            </Link>
-            .
+            </Link>{" "}
+            of the security page.
           </p>
         </div>
       </section>

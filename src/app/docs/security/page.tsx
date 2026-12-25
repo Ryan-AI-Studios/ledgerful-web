@@ -1298,7 +1298,7 @@ export default function SecurityPage() {
             <h3
               className="trust-subheading u-space-top-32-bottom-16"
             >
-              Honest gaps
+              Known gaps
             </h3>
             <div className="disclosure-notice">
               {supplyChainGaps.map((gap) => (

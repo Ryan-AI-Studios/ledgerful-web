@@ -1,7 +1,7 @@
 /**
  * Copy and captured examples for /docs/search (track 0681).
  *
- * Capture output is copied from evidence/captures-v0.2.26. Lines may be cut
+ * Capture output is copied from the retained capture set. Lines may be cut
  * only by a line containing exactly "...". tests/search-guide-captures.test.mjs
  * checks every displayed output line against tests/fixtures/search-guide/.
  */
@@ -12,7 +12,7 @@ export type Copy = CopySegment[];
 export type SearchGuideCapture = {
   /** Stable key used by the page and the capture test. */
   id: string;
-  /** Capture file name under evidence/captures-v0.2.26 and tests/fixtures/search-guide. */
+  /** Capture file name in the retained capture set and tests/fixtures/search-guide. */
   file: string;
   command: string;
   output: string;

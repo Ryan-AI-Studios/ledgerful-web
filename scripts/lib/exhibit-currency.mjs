@@ -15,7 +15,7 @@ import path from "node:path";
 export const INVENTORY_PATH = "scripts/data/web-exhibits.json";
 
 // Retained digests for the checked-in search-guide fixture copies. The
-// original capture set (evidence/captures-v0.2.26) is not part of this
+// original capture set is not part of this
 // checkout, so these digests pin the bytes retained here, together with the
 // release they were captured with. Change both only when recapturing.
 export const SEARCH_GUIDE_CAPTURE_VERSION = "v0.2.26";

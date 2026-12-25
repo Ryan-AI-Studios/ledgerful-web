@@ -95,6 +95,12 @@ export const githubActionInputs: GithubActionInput[] = [
       "GITHUB_TOKEN used to authenticate the release download (Workflow A) and to post the PR comment / check-run (Workflow B). Prefer secrets.GITHUB_TOKEN in workflow YAML.",
   },
   {
+    name: "actions-token-reference",
+    required: false,
+    defaultValue: "${{ github.token }}",
+    description: "Reserved for the runner’s built-in token. Leave it at its default.",
+  },
+  {
     name: "report-path",
     required: false,
     defaultValue: "ledgerful-pr-report.json",

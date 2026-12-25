@@ -144,7 +144,8 @@ jobs:
         <div className="disclosure-notice">
           <strong>Token value:</strong> Always use{" "}
           <code>{"${{ secrets.GITHUB_TOKEN }}"}</code>, the token GitHub
-          Actions provides. You do not need a personal access token. Follow the{" "}
+          Actions provides. Do not create a personal
+          access token for this. Follow the{" "}
           <a
             href="https://github.com/Ryan-AI-Studios/ledgerful-action/tree/7f58755c2f71527fd8f53c8af955c0f16d4da3c4#usage--workflow-b-downloads-the-artifact-posts-the-commentcheck-run"
             className="inline-link"
@@ -158,7 +159,7 @@ jobs:
       {/* ── Section 4: Inputs reference ──────────────────────── */}
       <section className="content-band">
         <SectionHeading title="Inputs reference">
-          These match the Action&apos;s <code>action.yml</code>. Defaults are
+          These come from the Action&apos;s <code>action.yml</code>. Defaults are
           shown where it declares them.
         </SectionHeading>
         <ScrollableTable

@@ -10,7 +10,7 @@ export type LaunchFact = {
 };
 
 export const wingetCatalogNote =
-  "winget can run a few days behind a release. winget show Ledgerful.Ledgerful prints the version you'll get.";
+  "winget can lag behind a release. winget show Ledgerful.Ledgerful prints the version you'll get.";
 
 const repositoryUrl = "https://github.com/Ryan-AI-Studios/Ledgerful";
 

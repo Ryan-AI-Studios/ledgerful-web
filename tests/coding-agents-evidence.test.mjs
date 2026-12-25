@@ -213,8 +213,8 @@ test("the page states the recorded run came from a script and shows no old-versi
     codingAgents.codingAgentsAsk.promptNote,
     "A script made the tool calls below. No agent conversation was recorded.",
   );
-  // v0.2.26 on Windows ran the proposal and the check after other MCP tools
-  // without a new index, so the page must not ask for one.
+  // The Engine fixed the Windows storage refusal in v0.2.26, so the page must
+  // not ask for a new index first.
   const copy = JSON.stringify([codingAgents.codingAgentsAsk, codingAgents.codingAgentsCheck]);
   assert.doesNotMatch(copy, /STORAGE_UNAVAILABLE|On Windows/);
 });

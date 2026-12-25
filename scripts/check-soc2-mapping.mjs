@@ -310,7 +310,7 @@ if (!soc2MappingEnabled) {
   // Default-OFF: the route must 404. The built HTML is the not-found page.
   assert.match(
     html,
-    /This public page is not available/,
+    /This page does not exist/,
     "with ENABLE_SOC2_MAPPING off, /docs/soc2-mapping must render the 404 page",
   );
   console.log("SOC 2 mapping check passed (route 404s by default; ENABLE_SOC2_MAPPING off).");

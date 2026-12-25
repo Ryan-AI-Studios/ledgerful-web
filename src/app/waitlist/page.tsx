@@ -26,7 +26,8 @@ export default function WaitlistPage() {
         <h1>Get product updates</h1>
         <p>
           You don&apos;t need to sign up to use Ledgerful. Leave your email if
-          you want to hear about notable releases and changelog entries.
+          you want to hear about notable releases and changelog entries. We send
+          nothing else.
         </p>
       </section>
 
@@ -38,10 +39,10 @@ export default function WaitlistPage() {
         <SectionHeading title="What happens to your email">
           We send it to Kit, our email provider, only to deliver those messages.
           We do not sell it or use it for anything else. The{" "}
-          <Link href="/trust" className="inline-link">
-            trust page
+          <Link href="/docs/security#subprocessors" className="inline-link">
+            security page
           </Link>{" "}
-          has the details.
+          lists the providers this site uses.
         </SectionHeading>
       </section>
     </PageShell>

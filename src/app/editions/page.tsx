@@ -343,8 +343,8 @@ export default function EditionsPage() {
 
       <section className="content-band">
         <SectionHeading kicker="License boundary" title="Who qualifies for what">
-          A plain-English read of the free/paid boundary, plus concrete
-          examples matching the Small-Entity Commercial Exception text.
+          Where free use ends and paid use begins, with examples that
+          match the Small-Entity Commercial Exception text.
         </SectionHeading>
         <LicenseExamples />
         <p className="edition-disclaimer web-note-muted-top-16">

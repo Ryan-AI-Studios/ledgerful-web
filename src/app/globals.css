@@ -4794,26 +4794,6 @@ code {
   min-width: 0;
 }
 
-.install-command-guidance {
-  margin: 0;
-  max-width: 68ch;
-  color: var(--ink-muted);
-  font-size: 0.84rem;
-  line-height: 1.45;
-  overflow-wrap: anywhere;
-  text-wrap: pretty;
-}
-
-.install-command-guidance code {
-  color: var(--ink-primary);
-  font-size: 0.95em;
-  font-weight: 650;
-}
-
-.install-command-guidance .inline-link {
-  font-weight: 650;
-}
-
 .install-command-copy {
   display: inline-flex;
   min-height: 44px;

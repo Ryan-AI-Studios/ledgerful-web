@@ -70,7 +70,7 @@
     "cross-env": "10.1.0",
     "eslint": "9.39.4",
     "eslint-config-next": "16.5.3",
-    "linkinator": "7.6.1",
+    "linkinator": "8.1.0",
     "parse5": "8.1.1",
     "schema-dts": "^2.1.0",
     "sharp": "0.35.6",
@@ -85,7 +85,7 @@
     "brace-expansion": "5.0.12",
     "js-yaml": "4.3.2",
     "nanoid": "3.3.18",
-    "undici": "7.30.1",
+    "undici": "8.14.1",
     "next": {
       "postcss": "8.5.25",
       "sharp": "0.35.5"

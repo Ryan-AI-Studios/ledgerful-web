@@ -82,11 +82,13 @@ for (const [what, page, expected] of [
 }
 
 test("a built guide without a canonical link still needs breadcrumbs", () => {
-  const bare = "<!doctype html><html><head></head><body><h1>Guide</h1></body></html>";
+  // Every built page carries the 404 text in its script data.
+  const bare =
+    '<!doctype html><html lang="en"><head></head><body><h1>Guide</h1><script>self.__next_f.push([1,"This page does not exist."])</script></body></html>';
   assert.equal(isBuiltGuide(".next/server/app/docs/search.html", bare), true);
   assert.equal(isBuiltGuide(".next\\server\\app\\docs\\search.html", bare), true);
   assert.equal(isBuiltGuide(".next/server/app/docs.html", bare), false);
-  assert.equal(isBuiltGuide(".next/server/app/docs/soc2-mapping.html", "<h1>This page does not exist.</h1>"), false);
+  assert.equal(isBuiltGuide(".next/server/app/docs/soc2-mapping.html", '<!DOCTYPE html><html id="__next_error__"><head></head><body></body></html>'), false);
   assert.match(breadcrumbErrors(bare, { isGuide: true })[0], /expected one visible/);
 });
 

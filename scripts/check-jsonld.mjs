@@ -246,9 +246,13 @@ export function breadcrumbErrors(html, { isGuide = false } = {}) {
   return problems;
 }
 
-/** A built page under docs/ that is not the "not found" page of a switched-off route. */
+/**
+ * A built page under docs/ that is not the "not found" page of a switched-off
+ * route. Next marks that page on <html>; its text is in the script data of
+ * every page, so the text says nothing.
+ */
 export function isBuiltGuide(file, html) {
-  return /(^|\/)docs\/[^/]+\.html$/.test(file.replaceAll("\\", "/")) && !html.includes("This page does not exist.");
+  return /(^|\/)docs\/[^/]+\.html$/.test(file.replaceAll("\\", "/")) && !/<html[^>]*\sid="__next_error__"/.test(html);
 }
 
 async function main() {

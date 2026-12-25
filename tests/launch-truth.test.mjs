@@ -40,7 +40,7 @@ test("release facts and newest launch entry share the verified release pair", ()
   assert.match(changelogEntries[0].details, /npm @ledgerful\/mcp-server 0\.1\.35 with its v0\.2\.26 engine pin/);
   assert.match(mcpPackage.note, /ledgerful-mcp-server-0\.1\.35\.tgz wrapper/);
   assert.doesNotMatch(changelogEntries[0].details, /installs the pinned CLI/);
-  assert.match(changelogEntries[0].details, /On December 25 \(UTC\), the WinGet catalog still listed Ledgerful\.Ledgerful 0\.2\.25/);
+  assert.match(changelogEntries[0].details, /Early on December 25 \(UTC\), the WinGet catalog still listed Ledgerful\.Ledgerful 0\.2\.25\. It listed 0\.2\.26 later that day\./);
   const previousLaunch = changelogEntries.find((entry) => entry.title === "Launch facts refreshed for v0.2.21");
   assert.ok(previousLaunch);
   assert.match(previousLaunch.details, /Earlier on December 11, 2026, the community winget catalog was measured on 0\.2\.20/);

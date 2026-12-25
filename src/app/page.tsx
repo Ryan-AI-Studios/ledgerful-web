@@ -76,7 +76,7 @@ function ChangeEvidencePreview() {
           decoding="async"
           className="evidence-frame-media"
           src="/product/dashboard-change-evidence.webp"
-          alt="Ledgerful Change Evidence showing the selected revision and first-parent baseline for the sample invoice-service repo"
+          alt="Ledgerful Change Evidence showing the selected revision, first-parent baseline and changed files for the sample invoice-service repo"
           width={2880}
           height={1800}
         />

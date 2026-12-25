@@ -429,7 +429,7 @@ test("exit codes, commands, counts and the rule id equal the captures", async ()
   assert.ok(codingAgents.codingAgentsWhy.changeContext.capture.output.includes('"mappingKind": "none"'));
   assert.equal(
     codingAgents.codingAgentsWhy.missingNote,
-    "No mapped test was found for monthlyReport. Ledgerful reports that gap instead of hiding it.",
+    "No mapped test was found for monthlyReport. Ledgerful reports that gap instead of hiding it. Since v0.2.26, only functions are listed as untested.",
   );
 
   const checkResult = JSON.parse(checkParts.stdout.join("\n"));

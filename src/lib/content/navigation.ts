@@ -10,7 +10,7 @@ export const homeOgImage = {
   url: "/og/home.png",
   width: 1200,
   height: 630,
-  alt: "Ledgerful: review Git changes on your machine. Ledgerful v0.2.25 Hotspots dashboard risk table for a sample invoice-service repo.",
+  alt: "Ledgerful: review Git changes on your machine. Ledgerful v0.2.26 Hotspots dashboard risk table for a sample invoice-service repo.",
 };
 
 export const mainNavigation = [

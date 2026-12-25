@@ -2,14 +2,15 @@
 Ledgerful Git Scan Summary
 Branch:         main
 HEAD:           eb6e198b9b0f2af5b65e9d2a5bf9c5b07549c1c2
-State:          DIRTY
-╭────────┬──────────┬───────────────────────╮
-│ State  ┆ Action   ┆ File Path             │
-╞════════╪══════════╪═══════════════════════╡
-│ Staged ┆ Modified ┆ src/invoice.ts        │
-├╌╌╌╌╌╌╌╌┼╌╌╌╌╌╌╌╌╌╌┼╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌┤
-│ Staged ┆ Modified ┆ tests/invoice.test.ts │
-╰────────┴──────────┴───────────────────────╯
+Compared with:  HEAD^
+Files changed:  2
+╭──────────┬───────────────────────╮
+│ Action   ┆ File Path             │
+╞══════════╪═══════════════════════╡
+│ Modified ┆ src/invoice.ts        │
+├╌╌╌╌╌╌╌╌╌╌┼╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌┤
+│ Modified ┆ tests/invoice.test.ts │
+╰──────────┴───────────────────────╯
 
 Change Impact Analysis
 ╭──────────────┬──────╮
@@ -52,7 +53,7 @@ Temporal Couplings (>70% co-change)
 │ 79%      ┆ tests/invoice.test.ts ┆ src/tax.ts │
 ╰──────────┴───────────────────────┴────────────╯
 
-Test gaps: available (mapped=1, fileMapped=2, unmapped=0)
+Test gaps: available (mapped=1, fileMapped=0, unmapped=0)
 
 Affected HTTP flows (registered routes — not CRG call-chain traces)
   Status: available  flowCount=1

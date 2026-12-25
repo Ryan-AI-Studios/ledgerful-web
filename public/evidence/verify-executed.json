@@ -30,10 +30,10 @@
       "command": "npm run test:ci",
       "status": "pass",
       "exitCode": 0,
-      "durationMs": 173
+      "durationMs": 230
     }
   ],
-  "timestamp": "2026-12-18T05:06:58.241111348+00:00",
+  "timestamp": "2026-12-25T02:40:47.923632424+00:00",
   "executionAssurance": {
     "schemaVersion": 1,
     "planSource": "auto-policy",
@@ -59,7 +59,7 @@
     "basis": "full-requested",
     "prediction": {
       "state": "ran",
-      "warningCount": 1,
+      "warningCount": 0,
       "impactFreshness": {
         "id": "impact",
         "status": "available",
@@ -99,14 +99,13 @@
       }
     ],
     "limitationCodes": [
-      "prediction-warnings-present",
       "selection-soundness-not-established"
     ]
   },
   "changeEvidenceCapture": {
     "status": "recorded",
     "schemaVersion": 1,
-    "attemptId": "9053de3c-6f85-460b-b1a1-ec8a9b8e3935",
+    "attemptId": "21f48db2-f76c-42cd-8233-2311d58e3859",
     "attemptKind": "executed",
     "runId": 1
   }

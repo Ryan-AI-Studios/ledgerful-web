@@ -42,6 +42,18 @@ export default function DocsReleasesPage() {
             {release.tag} release.
           </p>
           <p className="u-space-top-12">
+            <strong>Upgrading from a release before v0.2.26:</strong> The project
+            database moved to schema 64. The first command of the newer release
+            upgrades it. An older copy of Ledgerful can still read the database but
+            cannot write to it, and Git commits and pushes are blocked while the hooks
+            run an older copy. Update every copy on the computer, including any that an
+            editor or MCP client starts. To be able to go back, copy the{" "}
+            <code>.ledgerful</code> folder first. After the update, run{" "}
+            <code>ledgerful index --incremental --analyze-graph</code> once. In
+            projects that already use the Git hooks, also run{" "}
+            <code>ledgerful doctor --apply-hook-refresh</code>.
+          </p>
+          <p className="u-space-top-12">
             <strong>Install from a known release:</strong> Download and verify
             the tagged prebuilt archive below. If you need to compile Ledgerful,
             follow the{" "}

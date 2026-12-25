@@ -4,23 +4,23 @@
   "generatedBy": "scripts/generate-capture-lines.mjs",
   "sourceFiles": {
     "version.txt": {
-      "sha256": "293a8258c55bd370754630669c7e2b73d6387dc91ffeb0504e6cd7b5ba36311c",
+      "sha256": "5f8815caad18b2add4172501be5d2484bad7483cbe10d68955432c3a1562bdeb",
       "lineCount": 1
     },
     "doctor.txt": {
-      "sha256": "3ed1716e7dedbb162e70fe1114e8f622662c0132b940408a1536d73027e8cdf6",
+      "sha256": "111c2d7f9b0c989736abb63212ad21fc1f0502e59aa6d804700b2cf8668c7172",
       "lineCount": 33
     },
     "scan-impact.txt": {
-      "sha256": "8ca580582522a19a8c58e593bfa165703063c752b78fe0090572f572bd75d7dc",
-      "lineCount": 61
+      "sha256": "46fdae9a5c70a8eeeaf589b53394379a820605c27efa0755b5574e5294e5d1ba",
+      "lineCount": 62
     }
   },
   "version": [
-    "ledgerful 0.2.25 (f9ae8007a756)"
+    "ledgerful 0.2.26 (755abb2b9a40)"
   ],
   "doctor": [
-    "✓ Doctor: ready for publish env · 1 optional",
+    "✓ Doctor: ready for publish env · 7 hint(s)",
     "  (Ready means zero block findings. Not required for ready: chain, full tests, signer trust)",
     "…",
     "Index Health:",

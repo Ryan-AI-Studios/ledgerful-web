@@ -75,9 +75,9 @@ test("v2 raw capture files are byte-identical to the pinned hosted artifact", as
   assert.equal(provenance.hostedRun.branch, CAPTURE_RUN.branch);
   assert.equal(provenance.hostedRun.commit, CAPTURE_RUN.commit);
   assert.equal(provenance.hostedRun.artifactSha256, CAPTURE_RUN.artifactSha256);
-  assert.equal(provenance.hostedRun.artifactSha256, "b3159d1764c59629a080a1a250daa2fd0ddd75e4c4a1e2f3a50b50f7d09c6e79");
-  assert.equal(provenance.release.tag, "v0.2.25");
-  assert.equal(provenance.observedAt, "2026-12-18T05:06:55.970Z");
+  assert.equal(provenance.hostedRun.artifactSha256, "b9cbbe35992611818f1c4385b362a04555116413913f6bb77d2bcf36020b9cec");
+  assert.equal(provenance.release.tag, "v0.2.26");
+  assert.equal(provenance.observedAt, "2026-12-25T02:40:45.739Z");
   for (const entry of provenance.files) {
     const bytes = await readFile(pub(...entry.path.split("/")));
     assert.equal(sha256(bytes), entry.sha256, entry.path);
@@ -154,7 +154,7 @@ test("capture-lines.json agrees with the raw text files and rejects wrong expect
   }
 
   // Deliberately wrong displayed line must fail.
-  const wrongLine = [...checkedIn.version, "ledgerful 0.2.25 (ffffffffffff)"];
+  const wrongLine = [...checkedIn.version, "ledgerful 0.2.26 (ffffffffffff)"];
   assert.throws(
     () => assertVerbatimExcerpt(wrongLine, sources.versionText, "wrong version"),
     /does not appear verbatim/,
@@ -391,7 +391,7 @@ test("social card provenance uses the hotspot crop and captured scan values, wit
   assert.equal(summary.couplings, 2);
   assert.equal(provenance.command, receiptCommand(receipt, "scan-impact"));
   assert.equal(provenance.commandLabel, "OVERALL RISK HIGH · 2 callers to check · 2 co-change pairs");
-  assert.equal(provenance.releaseTag, "v0.2.25");
+  assert.equal(provenance.releaseTag, "v0.2.26");
   assert.equal(provenance.dashboard.sourcePath, "evidence/dashboard-hotspots.png");
   assert.equal(provenance.dashboard.sourceSha256, RAW_FILE_DIGESTS["dashboard-hotspots.png"]);
   const hotspots = await readFile(pub("evidence", "dashboard-hotspots.png"));
@@ -407,7 +407,7 @@ test("social card provenance uses the hotspot crop and captured scan values, wit
   assert.ok(installCard, "install card");
   assert.equal(installCard.command, receiptCommand(receipt, "doctor"));
   assert.equal(installCard.commandLabel, doctorLines[0]);
-  assert.equal(installCard.commandLabel, "✓ Doctor: ready for publish env · 1 optional");
+  assert.equal(installCard.commandLabel, "✓ Doctor: ready for publish env · 7 hint(s)");
   const homeCard = cards.find((card) => card.filename === "home.png");
   assert.equal(homeCard.command, receiptCommand(receipt, "scan-impact"));
   assert.notEqual(installCard.command, homeCard.command);

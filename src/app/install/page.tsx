@@ -208,9 +208,10 @@ export default function InstallPage() {
         <p className="install-hero-lead">
           {launchTruth.facts.release.tag} for macOS, Linux and Windows, with no
           account needed. A package manager is the quickest way in. Build from
-          source if you want to change the code. On Linux you need{" "}
+          source if you want to change the code. On Linux, the prebuilt program
+          needs{" "}
           <a href="#package-managers" className="inline-link">
-            glibc {linuxGlibcMinimum} or newer
+            x86_64 and glibc {linuxGlibcMinimum} or newer
           </a>
           .
         </p>

@@ -18,7 +18,7 @@ import {
   type InstallChannel,
 } from "@/lib/content/install";
 import { capturedEvidence, captureDate, captureReceiptUrl, captureRunUrl, captureTag } from "@/components/captured-evidence";
-import { launchTruth, wingetCatalogNote } from "@/lib/content/launch-facts";
+import { launchTruth, linuxGlibcMinimum, wingetCatalogNote } from "@/lib/content/launch-facts";
 import { pageDescriptions } from "@/lib/content/navigation";
 
 export const metadata: Metadata = {
@@ -251,6 +251,16 @@ export default function InstallPage() {
         <SectionHeading title="Package managers and prebuilt installs">
           Pick the one you already use.
         </SectionHeading>
+        <p>
+          On Linux, the prebuilt program needs an x86_64 computer and glibc{" "}
+          {linuxGlibcMinimum} or newer, such as Ubuntu 22.04 or Debian 12. Run{" "}
+          <code>ldd --version</code> to see your version. If your system is
+          older, or does not use glibc (such as Alpine),{" "}
+          <a href="#build-from-source" className="inline-link">
+            build from source
+          </a>
+          .
+        </p>
         <div className="install-channel-grid">
           {packageChannels.filter((channel) => channel.id !== "cargo-source").map((channel) => (
             <ChannelCard key={channel.id} channel={channel} />

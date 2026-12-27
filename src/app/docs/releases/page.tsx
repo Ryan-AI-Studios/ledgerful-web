@@ -5,7 +5,7 @@ import { PageShell } from "@/components/page-shell";
 import { SectionHeading } from "@/components/section-heading";
 import { StatusPill } from "@/components/status-pill";
 import { homeOgImage, pageDescriptions } from "@/lib/content/navigation";
-import { launchTruth } from "@/lib/content/launch-facts";
+import { launchTruth, linuxGlibcMinimum } from "@/lib/content/launch-facts";
 
 export const metadata: Metadata = {
   title: "Release verification",
@@ -48,6 +48,10 @@ export default function DocsReleasesPage() {
             <code>ledgerful index --incremental --analyze-graph</code> once. In
             projects that already use the Git hooks, also run{" "}
             <code>ledgerful doctor --apply-hook-refresh</code>.
+          </p>
+          <p className="u-space-top-12">
+            <strong>Linux:</strong> The prebuilt Linux download needs an x86_64
+            computer and glibc {linuxGlibcMinimum} or newer.
           </p>
           <p className="u-space-top-12">
             <strong>Building instead?</strong> If you need to compile Ledgerful,

@@ -274,3 +274,22 @@ test("the install page explains VERSION before it shows the source command", () 
   assert.ok(linkAt > setupAt, "toolchain file link missing");
   assert.ok(cardAt > explainedAt && cardAt > linkAt, "instruction must precede the source command");
 });
+
+test("the Linux requirement comes from one constant and precedes the commands", () => {
+  const read = (...parts) => readFileSync(path.join(root, "src", ...parts), "utf8");
+  assert.match(read("lib", "content", "launch-facts.ts"), /export const linuxGlibcMinimum = "2\.34";/);
+  const page = read("app", "install", "page.tsx");
+  const releases = read("app", "docs", "releases", "page.tsx");
+  for (const source of [page, releases]) {
+    assert.ok(source.includes("{linuxGlibcMinimum}"), "Linux requirement missing");
+    assert.doesNotMatch(source, /2\.34/);
+  }
+  // Named before the first command, and explained before the install options.
+  const namedAt = page.indexOf("{linuxGlibcMinimum}");
+  const heroAt = page.indexOf("<InstallCommand />");
+  assert.ok(namedAt !== -1 && heroAt > namedAt, "requirement must precede the first command");
+  const explainedAt = page.indexOf("ldd --version");
+  const linkAt = page.indexOf('href="#build-from-source"', explainedAt);
+  const optionsAt = page.indexOf("{packageChannels.filter");
+  assert.ok(explainedAt !== -1 && linkAt > explainedAt && optionsAt > linkAt, "explanation must precede the install options");
+});

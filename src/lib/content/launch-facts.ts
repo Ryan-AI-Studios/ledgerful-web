@@ -12,6 +12,9 @@ export type LaunchFact = {
 export const wingetCatalogNote =
   "winget can lag behind a release. winget show Ledgerful.Ledgerful prints the version you'll get.";
 
+/** Oldest glibc the published x86_64 Linux program runs on (read from the v0.2.26 binary). */
+export const linuxGlibcMinimum = "2.34";
+
 const repositoryUrl = "https://github.com/Ryan-AI-Studios/Ledgerful";
 
 /**

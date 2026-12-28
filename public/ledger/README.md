@@ -2,6 +2,8 @@
 
 This bundle is a redacted, cryptographically verifiable export of the Ledgerful
 engine's own signed ledger entries.
+Entries copied from linked projects are never in this bundle.
+The publisher left 7 of this project's own entries out of this bundle.
 
 ## Files
 

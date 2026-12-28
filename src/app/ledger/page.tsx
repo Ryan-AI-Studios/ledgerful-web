@@ -116,8 +116,9 @@ export default function LedgerPage() {
           <p className="u-space-top-12">
             <strong>Redaction note:</strong> published signed fields are
             byte-exact so verification stays valid. Author identity is replaced
-            by an HMAC pseudonym. A small number of entries with third-party PII
-            embedded in their signed text are excluded rather than altered.
+            by an HMAC pseudonym. Seven of the project&apos;s own entries, all
+            internal work notes, are left out rather than altered. Entries copied
+            from linked projects are never included.
           </p>
         </div>
       </section>

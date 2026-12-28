@@ -48,6 +48,7 @@ import {
 } from "node:fs";
 import { join, resolve, isAbsolute } from "node:path";
 import { execFileSync } from "node:child_process";
+import { ledgerEntryPageIds } from "./lib/ledger-entry-pages.mjs";
 import { assertPublicLedgerVerifier } from "./lib/public-ledger-verifier.mjs";
 
 const WEB_ROOT = process.cwd();
@@ -280,6 +281,22 @@ if (exportedManifest.chainHead) {
   process.exit(1);
 }
 
+// The pages that exist stay, and the newest entries get one.
+const entryPagesPath = join(WEB_ROOT, "src", "lib", "content", "ledger-entry-pages.json");
+const publishedEntries = readFileSync(currentEntries, "utf8")
+  .split("\n")
+  .filter((line) => line.trim())
+  .map((line) => JSON.parse(line));
+const entryPages = ledgerEntryPageIds(
+  JSON.parse(readFileSync(entryPagesPath, "utf8")),
+  publishedEntries,
+);
+writeFileSync(entryPagesPath, `${JSON.stringify(entryPages, null, 2)}\n`, "utf8");
+console.log(`Entry pages: ${entryPages.length}`);
+console.log(
+  "Check by hand: how many entries were left out is written in public/ledger/README.md and src/app/ledger/page.tsx.",
+);
+
 // Stage only the exported data and docs.
 const stagePaths = [
   "public/ledger/entries.ndjson",
@@ -288,6 +305,7 @@ const stagePaths = [
   "public/ledger/manifest.sig",
   "public/ledger/manifest.pub",
   "public/ledger/chain_head.json",
+  "src/lib/content/ledger-entry-pages.json",
 ];
 
 const autoCommit = process.env.LEDGERFUL_PUBLISH_LEDGER_COMMIT === "1";

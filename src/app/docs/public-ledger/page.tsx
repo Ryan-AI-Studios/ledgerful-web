@@ -115,6 +115,8 @@ export default function DocsPublicLedgerPage() {
             would break Ed25519 signatures) and masked at display time in the
             web UI. An entry whose signed text should not be public is left out
             of the bundle entirely, and the README says how many were left out.
+            Not every entry has a page of its own here. The download has them
+            all.
           </p>
         </div>
       </section>

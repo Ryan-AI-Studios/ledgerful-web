@@ -5,15 +5,15 @@ import { PageShell } from "@/components/page-shell";
 import { SectionHeading } from "@/components/section-heading";
 import { LedgerVerifier } from "@/components/ledger-verifier";
 import {
-  getPublicLedgerEntries,
   getPublicLedgerEntryByTxId,
+  getPublicLedgerEntryPageIds,
   getPublicLedgerVersionCounts,
   publicLedgerEntryVersion,
 } from "@/lib/content/public-ledger";
 import { homeOgImage } from "@/lib/content/navigation";
 
 export function generateStaticParams(): { txId: string }[] {
-  return getPublicLedgerEntries().map((entry) => ({ txId: entry.tx_id }));
+  return getPublicLedgerEntryPageIds().map((txId) => ({ txId }));
 }
 
 export async function generateMetadata({
@@ -24,8 +24,10 @@ export async function generateMetadata({
   const { txId } = await params;
   const entry = getPublicLedgerEntryByTxId(txId);
   return {
-    title: entry?.summary ?? `Ledger entry ${txId}`,
-    description: entry?.reason ?? `Public ledger entry ${txId}`,
+    title: entry?.summary ? displayMask(entry.summary) : `Ledger entry ${txId}`,
+    description: entry?.reason
+      ? displayMask(entry.reason)
+      : `Public ledger entry ${txId}`,
     alternates: {
       canonical: `/ledger/${txId}`,
     },

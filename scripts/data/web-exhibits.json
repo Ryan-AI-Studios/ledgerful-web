@@ -143,7 +143,7 @@
       "originalVersion": {
         "allowlistVersion": 2
       },
-      "generatedAt": "2026-08-02T05:35:39.170977800+00:00",
+      "generatedAt": "2026-12-10T13:00:15.248972300+00:00",
       "consumingPages": ["/ledger", "/ledger/[txId]", "/docs/public-ledger"],
       "limitations": "The bundle proves the manifest signature and the integrity of entries.ndjson. Version 1 entry signatures can be re-verified offline over the five published fields; version 2 entry signatures bind redacted provenance fields and are not re-verified offline from the public copy. Key identity requires out-of-band fingerprint comparison.",
       "evidence": [

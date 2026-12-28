@@ -36,7 +36,7 @@ const lines = readFileSync(ndjsonPath, "utf8")
   .filter(Boolean);
 
 const allowlistSet = new Set(allowlist);
-const emailPattern = /[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/;
+const emailPattern = /[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g;
 const failures = [];
 
 let fieldCount = 0;
@@ -59,16 +59,16 @@ for (let i = 0; i < lines.length; i++) {
     // Signed fields are byte-exact (cannot redact without breaking Ed25519).
     // Allow known-public bot/AI co-author domains that appear in git trailers;
     // flag only unexpected third-party addresses.
-    const emailMatch = str.match(emailPattern);
-    if (emailMatch) {
-      const email = emailMatch[0].toLowerCase();
+    for (const [found] of str.matchAll(emailPattern)) {
+      const email = found.toLowerCase();
       const allowed =
         email.endsWith("@ledgerful.io") ||
         email === "noreply@anthropic.com" ||
+        email === "cursoragent@cursor.com" ||
         email.endsWith("@users.noreply.github.com");
       if (!allowed) {
         failures.push(
-          `Email-like value in entry ${i + 1}, field "${key}": ${emailMatch[0]}`,
+          `Email-like value in entry ${i + 1}, field "${key}": ${found}`,
         );
       }
     }

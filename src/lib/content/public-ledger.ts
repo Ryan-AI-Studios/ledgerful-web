@@ -1,5 +1,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
+import { newestLedgerEntries } from "../../../scripts/lib/ledger-entry-pages.mjs";
+import ledgerEntryPages from "./ledger-entry-pages.json";
 
 /**
  * Build-time content module for the public ledger pages.
@@ -198,6 +200,16 @@ export function getPublicLedgerChainHead(): PublicLedgerChainHead | null {
 
 export function getPublicLedgerEntryByTxId(txId: string): PublicLedgerEntry | undefined {
   return getPublicLedgerEntries().find((entry) => entry.tx_id === txId);
+}
+
+/** The entries that `/ledger` lists, newest first. */
+export function getNewestPublicLedgerEntries(): PublicLedgerEntry[] {
+  return newestLedgerEntries(getPublicLedgerEntries());
+}
+
+/** The entries with a page of their own; all others are in the download only. */
+export function getPublicLedgerEntryPageIds(): string[] {
+  return ledgerEntryPages;
 }
 
 /** Signature version used by the browser verifier (missing means version 1). */

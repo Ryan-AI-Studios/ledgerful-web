@@ -108,12 +108,15 @@ export default function DocsPublicLedgerPage() {
             <strong>Redactions:</strong> file paths, entity names, author email,
             author name, commit messages beyond the published summary and
             reason, argv, environment variables, hostnames, machine
-            identifiers, and internal ticket or PR numbers are removed. Email
+            identifiers, and the ticket field are removed. The published summary
+            and reason can still mention files, tracks and pull requests. Email
             addresses and sign-off lines inside <code>summary</code> or{" "}
             <code>reason</code> are kept byte-exact in the bundle (editing them
             would break Ed25519 signatures) and masked at display time in the
-            web UI. Entries with third-party PII in signed text are excluded
-            from the bundle entirely.
+            web UI. An entry whose signed text should not be public is left out
+            of the bundle entirely, and the README says how many were left out.
+            Not every entry has a page of its own here. The download has them
+            all.
           </p>
         </div>
       </section>

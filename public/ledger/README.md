@@ -2,6 +2,8 @@
 
 This bundle is a redacted, cryptographically verifiable export of the Ledgerful
 engine's own signed ledger entries.
+Entries copied from linked projects are never in this bundle.
+The publisher left 7 of this project's own entries out of this bundle.
 
 ## Files
 
@@ -62,7 +64,8 @@ trace ID, related tickets, raw author, observed flag, and previous chain hash.
 
 If signed, the bundle also contains:
 
-- `manifest.sig` — raw Ed25519 signature over `manifest.json`
+- `manifest.sig` — raw Ed25519 signature over `manifest.json` with `signature`,
+  `publicKey` and `publicKeyFingerprint` set to `null`
 - `manifest.pub` — raw Ed25519 verifying key
 
 The browser form checks only the selected data and the signature and key

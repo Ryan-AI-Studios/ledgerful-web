@@ -5,6 +5,7 @@ import { PageShell } from "@/components/page-shell";
 import { SectionHeading } from "@/components/section-heading";
 import { ScrollableTable } from "@/components/scrollable-table";
 import {
+  getNewestPublicLedgerEntries,
   getPublicLedgerEntries,
   getPublicLedgerManifest,
   getPublicLedgerChainHead,
@@ -59,14 +60,7 @@ export default function LedgerPage() {
   const counts = getPublicLedgerVersionCounts(allEntries);
 
   // Bundle is chronological (oldest → newest). Surface the newest rows first.
-  const MAX_PAGE_ENTRIES = 20;
-  const entries = [...allEntries]
-    .sort((a, b) => {
-      const ta = a.committed_at ? Date.parse(a.committed_at) : 0;
-      const tb = b.committed_at ? Date.parse(b.committed_at) : 0;
-      return tb - ta;
-    })
-    .slice(0, MAX_PAGE_ENTRIES);
+  const entries = getNewestPublicLedgerEntries();
   const remainingCount = allEntries.length - entries.length;
 
   return (
@@ -116,8 +110,9 @@ export default function LedgerPage() {
           <p className="u-space-top-12">
             <strong>Redaction note:</strong> published signed fields are
             byte-exact so verification stays valid. Author identity is replaced
-            by an HMAC pseudonym. A small number of entries with third-party PII
-            embedded in their signed text are excluded rather than altered.
+            by an HMAC pseudonym. Seven of the project&apos;s own entries, all
+            internal work notes, are left out rather than altered. Entries copied
+            from linked projects are never included.
           </p>
         </div>
       </section>

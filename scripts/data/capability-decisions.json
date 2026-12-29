@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "engineTag": "v0.2.26",
+  "engineTag": "v0.2.27",
   "decisions": [
     {
       "id": "api.api.change-evidence",
@@ -395,7 +395,7 @@
         "date": "2026-12-21",
         "capability": "cli-mode: ledgerful index --auto-scip (available)"
       },
-      "source": "docs/Features.md#L128",
+      "source": "docs/Features.md#L165",
       "shows": "`index --auto-scip` / `index --scip <path>` run **after** the native"
     },
     {
@@ -455,7 +455,7 @@
         "date": "2026-12-21",
         "capability": "cli-mode: ledgerful index --scip (available)"
       },
-      "source": "docs/Features.md#L128",
+      "source": "docs/Features.md#L165",
       "shows": "`index --auto-scip` / `index --scip <path>` run **after** the native"
     },
     {
@@ -481,6 +481,18 @@
       },
       "reason": "Listed in the released help only. No public page or reference explains it yet.",
       "reconsider": "Add a reference or guide that names the command and what it needs."
+    },
+    {
+      "id": "cli-mode.ledger.export-public.leave-out",
+      "decision": "reference",
+      "owner": "engine CLI owner",
+      "reviewed": {
+        "by": "release coordinator (AI agent)",
+        "date": "2026-12-29",
+        "capability": "cli-mode: ledgerful ledger export-public --leave-out (available)"
+      },
+      "source": "docs/public-ledger.md#L37",
+      "shows": "`--leave-out <file>`: keep entries out of the bundle."
     },
     {
       "id": "cli-mode.review.mentions",
@@ -959,7 +971,7 @@
         "date": "2026-12-21",
         "capability": "cli: ledgerful daemon (available)"
       },
-      "source": "docs/Features.md#L119",
+      "source": "docs/Features.md#L156",
       "shows": "`ledgerful daemon`"
     },
     {
@@ -1991,7 +2003,7 @@
         "date": "2026-12-21",
         "capability": "cli: ledgerful schedule setup-nightly (available)"
       },
-      "source": "docs/Features.md#L196",
+      "source": "docs/Features.md#L233",
       "shows": "`schedule setup-nightly` installs a cross-platform nightly task (Windows schtasks / Unix crontab)"
     },
     {
@@ -2633,11 +2645,11 @@
       "owner": "MCP package owner",
       "reviewed": {
         "by": "release coordinator (AI agent)",
-        "date": "2026-12-21",
+        "date": "2026-12-29",
         "capability": "integration: npm MCP server package (available)"
       },
       "page": "/docs/mcp",
-      "shows": "@ledgerful/mcp-server is published on the public npm registry at version 0.1.35 (engine pin v0.2.26)"
+      "shows": "@ledgerful/mcp-server is published on the public npm registry at version 0.1.36 (engine pin v0.2.27)"
     },
     {
       "id": "integration.scoop",

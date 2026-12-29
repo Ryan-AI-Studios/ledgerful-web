@@ -30,17 +30,17 @@ const captureHygieneScript = fileURLToPath(
 );
 
 test("release facts and newest launch entry share the verified release pair", () => {
-  assert.equal(launchTruth.verifiedAt, "2026-12-25");
-  assert.equal(release.tag, "v0.2.26");
-  assert.equal(release.localSourceVersion, "0.2.26");
-  assert.equal(release.linuxX64Sha256, "215445978824f1a56a68de7128afd513a2e593e7e743174b8e6dd2429ffb47b5");
-  assert.equal(mcpPackage.version, "0.1.35");
+  assert.equal(launchTruth.verifiedAt, "2026-12-29");
+  assert.equal(release.tag, "v0.2.27");
+  assert.equal(release.localSourceVersion, "0.2.27");
+  assert.equal(release.linuxX64Sha256, "3a9cafcefe0add8352a458d997fb5650ab33e44849f2a6c52b01968d7d6d9f88");
+  assert.equal(mcpPackage.version, "0.1.36");
   assert.equal(mcpPackage.engineTag, release.tag);
   assert.equal(changelogEntries[0].title, `Launch facts refreshed for ${release.tag}`);
-  assert.match(changelogEntries[0].details, /npm @ledgerful\/mcp-server 0\.1\.35 with its v0\.2\.26 engine pin/);
-  assert.match(mcpPackage.note, /ledgerful-mcp-server-0\.1\.35\.tgz wrapper/);
+  assert.match(changelogEntries[0].details, /npm @ledgerful\/mcp-server 0\.1\.36 with its v0\.2\.27 engine pin/);
+  assert.match(mcpPackage.note, /ledgerful-mcp-server-0\.1\.36\.tgz wrapper/);
   assert.doesNotMatch(changelogEntries[0].details, /installs the pinned CLI/);
-  assert.match(changelogEntries[0].details, /Early on December 25 \(UTC\), the WinGet catalog still listed Ledgerful\.Ledgerful 0\.2\.25\. It listed 0\.2\.26 later that day\./);
+  assert.match(changelogEntries[0].details, /On December 29 the WinGet catalog still listed Ledgerful\.Ledgerful 0\.2\.26\. Version 0\.2\.27 was submitted there and not yet accepted\./);
   const previousLaunch = changelogEntries.find((entry) => entry.title === "Launch facts refreshed for v0.2.21");
   assert.ok(previousLaunch);
   assert.match(previousLaunch.details, /Earlier on December 11, 2026, the community winget catalog was measured on 0\.2\.20/);

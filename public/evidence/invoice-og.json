@@ -6,7 +6,7 @@
   },
   "receipt": {
     "path": "evidence/invoice-capture.json",
-    "sha256": "3a81499019c1e3b56bc9ecca2912429ec2f5bc12fb48a7347d8441fb4341dc15"
+    "sha256": "2865f48d9f3a908499259ee683803ca8007098e67d217c2065f9067feb439831"
   },
   "dashboard": {
     "sourcePath": "evidence/dashboard-hotspots.png",
@@ -24,10 +24,10 @@
     "previewSha256": "fc7aff33a354aa83805a6615bf01482ba16270052a4ec7fddabaec183a89c368"
   },
   "command": "ledgerful scan --impact --base-ref HEAD^",
-  "commandLabel": "OVERALL RISK HIGH · 2 callers to check · 2 co-change pairs",
+  "commandLabel": "OVERALL RISK HIGH · 5 callers to check · 2 co-change pairs",
   "commandSource": "commands.scan-impact in invoice-capture.json and scan-impact.txt",
   "evidenceCaption": "Sample invoice-service repo",
-  "releaseTag": "v0.2.26",
+  "releaseTag": "v0.2.27",
   "cards": [
     {
       "filename": "home.png",
@@ -37,9 +37,9 @@
       "description": "Ledgerful is a command-line tool for reviewing Git changes. See which code depends on what you changed, run checks and keep a signed record, locally.",
       "descriptionSource": "src/lib/content/navigation.ts pageDescriptions.home",
       "command": "ledgerful scan --impact --base-ref HEAD^",
-      "commandLabel": "OVERALL RISK HIGH · 2 callers to check · 2 co-change pairs",
+      "commandLabel": "OVERALL RISK HIGH · 5 callers to check · 2 co-change pairs",
       "commandSource": "commands.scan-impact in invoice-capture.json and scan-impact.txt",
-      "sha256": "210c4881620f328ad92497c7ab42a53d0d938eb11d4b0075159706c3ac234ecd"
+      "sha256": "c7bc04ff2207ed26a0720a5ad4df8c63a80caf8c3f9fc8b3a3b65a0b18a15371"
     },
     {
       "filename": "trust.png",
@@ -49,9 +49,9 @@
       "description": "What runs locally, where signing keys are stored, how records are signed, telemetry (off by default) and how to report a security issue.",
       "descriptionSource": "src/lib/content/navigation.ts pageDescriptions.trust",
       "command": "ledgerful scan --impact --base-ref HEAD^",
-      "commandLabel": "OVERALL RISK HIGH · 2 callers to check · 2 co-change pairs",
+      "commandLabel": "OVERALL RISK HIGH · 5 callers to check · 2 co-change pairs",
       "commandSource": "commands.scan-impact in invoice-capture.json and scan-impact.txt",
-      "sha256": "0e701c218c6ebffe2a82f7fea9cbb392e730cc9d3de1d008bb721f4a82a5e085"
+      "sha256": "aa36f94cfe99979ccfffc04cdf35f5d4919045f6102663eb4c8e9c15c3e3db9d"
     },
     {
       "filename": "pricing.png",
@@ -61,9 +61,9 @@
       "description": "What Ledgerful costs: free qualifying use, commercial license prices, and which features are available, Beta or planned.",
       "descriptionSource": "src/lib/content/navigation.ts pageDescriptions.pricing",
       "command": "ledgerful scan --impact --base-ref HEAD^",
-      "commandLabel": "OVERALL RISK HIGH · 2 callers to check · 2 co-change pairs",
+      "commandLabel": "OVERALL RISK HIGH · 5 callers to check · 2 co-change pairs",
       "commandSource": "commands.scan-impact in invoice-capture.json and scan-impact.txt",
-      "sha256": "627a939e236a7fa4556755195fd9e736f0187f31d571f9a79e4327ad95de2220"
+      "sha256": "2cce63e4a880b086d79203b688683a15c540bae75b09bb56590cdc757cd8c500"
     },
     {
       "filename": "install.png",
@@ -75,7 +75,7 @@
       "command": "ledgerful doctor",
       "commandLabel": "✓ Doctor: ready for publish env · 7 hint(s)",
       "commandSource": "commands.doctor in invoice-capture.json and first line of doctor.txt",
-      "sha256": "a9a3c29c626aa36e3c825a463306f9e1ff6c8dde4c3ae115b2369a29d9100419"
+      "sha256": "2ec3b5c662f7d7cfa928383ba9d756389611e6367819f6c60d54da494a4a1eaf"
     },
     {
       "filename": "architecture.png",
@@ -85,9 +85,9 @@
       "description": "How Ledgerful turns a diff and a local index into an impact report, what it saves under .ledgerful/, and which optional settings send data.",
       "descriptionSource": "src/lib/content/navigation.ts pageDescriptions.architecture",
       "command": "ledgerful scan --impact --base-ref HEAD^",
-      "commandLabel": "OVERALL RISK HIGH · 2 callers to check · 2 co-change pairs",
+      "commandLabel": "OVERALL RISK HIGH · 5 callers to check · 2 co-change pairs",
       "commandSource": "commands.scan-impact in invoice-capture.json and scan-impact.txt",
-      "sha256": "a3f363fed1847eded876fe9f342ff6ef75718d306f3587f16004f034888da9f0"
+      "sha256": "7e69dfe8809026a4f35797517c743bc9dc301cf295c7b76a32297ad20b4c6381"
     }
   ]
 }

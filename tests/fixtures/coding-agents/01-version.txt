@@ -1,6 +1,6 @@
 $ ledgerful --version
 [exit 0]
 --- stdout
-ledgerful 0.2.26 (755abb2b9a40)
+ledgerful 0.2.27 (8f1ddadeb2af)
 
 --- stderr

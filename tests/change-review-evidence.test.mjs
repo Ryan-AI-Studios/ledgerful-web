@@ -284,7 +284,10 @@ test("displayed commit ids, edge and unknowns match the capture files", async ()
   );
   assert.ok(dependencies.intro.includes(`${compare.counts.added} added`));
   assert.ok(dependencies.intro.includes(`${compare.counts.unchanged} unchanged`));
-  assert.equal(compare.items.length, 1);
+  assert.equal(compare.counts.worsened, 1);
+  assert.ok(dependencies.intro.includes(`${compare.counts.worsened} file pair with more calls`));
+  assert.equal(compare.items.length, 2);
+  assert.equal(compare.items[1].class, "worsened");
   assert.equal(dependencies.addedEdge.from, compare.items[0].edgeKey.srcPath);
   assert.equal(dependencies.addedEdge.to, compare.items[0].edgeKey.dstPath);
   assert.equal(dependencies.addedEdge.className, compare.items[0].class);

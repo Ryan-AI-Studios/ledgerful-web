@@ -126,8 +126,8 @@ src/invoice.rs:2: pub fn invoice_total(lines: &[u64], discount: u64) -> u64 {
 src/invoice.rs:13: assert_eq!(invoice_total(&[100], 500), 0);
 
 `,
-    caption: "Output from ledgerful v0.2.26 on the capture fixture.",
-    version: "v0.2.26",
+    caption: "Output from ledgerful v0.2.27 on the capture fixture.",
+    version: "v0.2.27",
   } satisfies SearchGuideCapture,
 };
 
@@ -151,8 +151,8 @@ No matches found.
 HINT Check your regex syntax or run ledgerful index if changes are missing.
 
 `,
-    caption: "Code search with --regex, ledgerful v0.2.26 on the capture fixture.",
-    version: "v0.2.26",
+    caption: "Code search with --regex, ledgerful v0.2.27 on the capture fixture.",
+    version: "v0.2.27",
   } satisfies SearchGuideCapture,
   ledgerCapture: {
     id: "decision-ledger",
@@ -164,13 +164,13 @@ HINT Check your regex syntax or run ledgerful index if changes are missing.
 +----------+----------------+----------+---------------+----------+----------------------------------------+
 | ID       | Committed      | Category | Entity        | Change   | Summary                                |
 +==========================================================================================================+
-| 2a6a6163 | 2026-12-25     | Feature  | src/refund.rs | ~ Modify | Keep the processing fee out of refunds |
-|          | 03:43          |          |               |          |                                        |
+| 2c77fe4d | 2026-12-29     | Feature  | src/refund.rs | ~ Modify | Keep the processing fee out of refunds |
+|          | 18:37          |          |               |          |                                        |
 +----------+----------------+----------+---------------+----------+----------------------------------------+
 `,
     caption:
-      "Ledger search, ledgerful v0.2.26 on the same repository. The record is signed.",
-    version: "v0.2.26",
+      "Ledger search, ledgerful v0.2.27 on the same repository. The record is signed.",
+    version: "v0.2.27",
   } satisfies SearchGuideCapture,
 };
 
@@ -219,8 +219,8 @@ WARN Search index was empty; rebuilt to 6 document(s).
 ...
 `,
     caption:
-      "First search on an empty index, ledgerful v0.2.26 on the capture fixture. Cut lines are marked with a line containing only three dots.",
-    version: "v0.2.26",
+      "First search on an empty index, ledgerful v0.2.27 on the capture fixture. Cut lines are marked with a line containing only three dots.",
+    version: "v0.2.27",
   } satisfies SearchGuideCapture,
   staleLabel: "Without a refresh",
   autoLabel: "With --auto-index",
@@ -234,8 +234,8 @@ No matches found.
 HINT: No exact symbols found. Try --regex or ledgerful index.
       Alternatively, try semantic search instead: ledgerful ask "refund_cents"
 `,
-    caption: "Before a refresh, ledgerful v0.2.26 on the capture fixture.",
-    version: "v0.2.26",
+    caption: "Before a refresh, ledgerful v0.2.27 on the capture fixture.",
+    version: "v0.2.27",
   } satisfies SearchGuideCapture,
   autoCapture: {
     id: "index-auto",
@@ -254,8 +254,8 @@ Hybrid Search Results (BM25 + Regex):
 INFO Index content drift detected (1 changed/unindexed file). Running auto-index...
 `,
     caption:
-      "With --auto-index, ledgerful v0.2.26 on the capture fixture. The INFO line is written to stderr.",
-    version: "v0.2.26",
+      "With --auto-index, ledgerful v0.2.27 on the capture fixture. The INFO line is written to stderr.",
+    version: "v0.2.27",
   } satisfies SearchGuideCapture,
 };
 

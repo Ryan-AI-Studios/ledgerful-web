@@ -23,7 +23,7 @@
         "src/lib/content/change-review.ts",
         "tests/fixtures/change-review"
       ],
-      "originalVersion": "v0.2.26",
+      "originalVersion": "v0.2.27",
       "consumingPages": ["/", "/install", "/docs/change-review", "/docs/golden-path"],
       "evidence": [
         { "path": "public/evidence/invoice-capture.json", "key": "release.tag" },
@@ -44,7 +44,7 @@
         "src/lib/content/search.ts",
         "tests/fixtures/search-guide"
       ],
-      "originalVersion": "v0.2.26",
+      "originalVersion": "v0.2.27",
       "consumingPages": ["/docs/search"],
       "evidence": [
         { "path": "src/lib/content/search.ts", "key": "searchCaptures" },
@@ -63,9 +63,9 @@
         "tests/fixtures/coding-agents"
       ],
       "originalVersion": {
-        "engine": "ledgerful 0.2.26 (755abb2b9a40)",
-        "engineVersion": "0.2.26",
-        "engineBuild": "755abb2b9a40",
+        "engine": "ledgerful 0.2.27 (8f1ddadeb2af)",
+        "engineVersion": "0.2.27",
+        "engineBuild": "8f1ddadeb2af",
         "claudeCode": "2.1.358",
         "codexCli": "0.179.0"
       },
@@ -90,7 +90,7 @@
         "scripts/generate-proof-derivatives.mjs",
         "scripts/lib/invoice-proof-cards.mjs"
       ],
-      "originalVersion": "v0.2.26",
+      "originalVersion": "v0.2.27",
       "consumingPages": ["/", "/trust", "/editions", "/install", "/architecture"],
       "evidence": [
         { "path": "public/evidence/invoice-og.json", "key": "cards" },
@@ -168,8 +168,8 @@
       "originalVersion": {
         "actionDefault": "v0.2.26",
         "engineOverride": "launchTruth.facts.release.tag",
-        "mcpPackage": "0.1.35",
-        "mcpEngineTag": "v0.2.26"
+        "mcpPackage": "0.1.36",
+        "mcpEngineTag": "v0.2.27"
       },
       "facts": {
         "actionUsagePin": "7f58755c2f71527fd8f53c8af955c0f16d4da3c4",

@@ -38,7 +38,7 @@ for (const route of ["/", "/product", "/docs", "/docs/cli", "/docs/mcp"]) {
 test("/docs/search shows no limit of an older release", async ({ page }) => {
   await page.goto("/docs/search");
   const body = page.locator("body");
-  await expect(body).toContainText("v0.2.26");
+  await expect(body).toContainText("v0.2.27");
   await expect(body).not.toContainText("1,000-byte");
   await expect(body).not.toContainText("v0.2.25");
 });

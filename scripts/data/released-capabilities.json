@@ -1,11 +1,11 @@
 {
   "schemaVersion": 1,
   "release": {
-    "engineTag": "v0.2.26",
-    "engineCommit": "755abb2b9a4095df2442a80b84838f1345064c6b",
-    "frontendCommit": "89cdc1817bd1b27e45229fd26256da6742ed0e93",
-    "mcpPackageVersion": "0.1.35",
-    "mcpEngineTag": "v0.2.26",
+    "engineTag": "v0.2.27",
+    "engineCommit": "8f1ddadeb2af1fc12f9b53ea05a93ffb426e41f1",
+    "frontendCommit": "e85c9b1e649acc3bab8ffb48aeef21eea74db7e1",
+    "mcpPackageVersion": "0.1.36",
+    "mcpEngineTag": "v0.2.27",
     "actionCommit": "7f58755c2f71527fd8f53c8af955c0f16d4da3c4"
   },
   "capabilities": [
@@ -247,6 +247,12 @@
       "id": "cli-mode.index.semantic-settings",
       "interface": "cli-mode",
       "name": "ledgerful index --semantic-dry-run",
+      "status": "available"
+    },
+    {
+      "id": "cli-mode.ledger.export-public.leave-out",
+      "interface": "cli-mode",
+      "name": "ledgerful ledger export-public --leave-out",
       "status": "available"
     },
     {

@@ -12,31 +12,31 @@ import ts from "typescript";
 
 export const CAPTURE_RUN = Object.freeze({
   repository: "Ryan-AI-Studios/ledgerful-verification",
-  runId: "51710967432",
+  runId: "52585288779",
   attempt: 1,
-  branch: "proof/0772-invoice-capture-v5",
-  commit: "7c2ad9c64db34d86432585794970fc1a3f4c087d",
-  artifactSha256: "b9cbbe35992611818f1c4385b362a04555116413913f6bb77d2bcf36020b9cec",
-  artifactFile: "artifact-17819078392.zip",
+  branch: "proof/0843-invoice-capture-v6",
+  commit: "4abbf0011184d638f3db6a9bb841f1999e20c0bf",
+  artifactSha256: "0f1bd89e01c7bbc382b450286b9419291b8151f423446fa1dc736cd49980ee93",
+  artifactFile: "artifact-18172026727.zip",
 });
 
 export const RAW_FILE_DIGESTS = Object.freeze({
-  "invoice-capture.json": "3a81499019c1e3b56bc9ecca2912429ec2f5bc12fb48a7347d8441fb4341dc15",
-  "scan-impact.txt": "46fdae9a5c70a8eeeaf589b53394379a820605c27efa0755b5574e5294e5d1ba",
-  "verify-executed.json": "161041351bdfb2da4f41f04cf6d45491019251c1d96be6e6082b2078c9e8f75a",
+  "invoice-capture.json": "2865f48d9f3a908499259ee683803ca8007098e67d217c2065f9067feb439831",
+  "scan-impact.txt": "d7a5bd8642295bd44786478eaf0ce14b29e8a650a2ab7b4eee2221b62a880ded",
+  "verify-executed.json": "cb84147f670b81b8a701873dc3ea8198b7f70ee20237b6d131f142d78b310556",
   "verify-health.json": "8629fc13ff6c4126ca399060c3993cf98fd3b69f96b16163f0ac5185313c173e",
-  "doctor.txt": "111c2d7f9b0c989736abb63212ad21fc1f0502e59aa6d804700b2cf8668c7172",
-  "version.txt": "5f8815caad18b2add4172501be5d2484bad7483cbe10d68955432c3a1562bdeb",
+  "doctor.txt": "d099820f7e6d91f3831598c1592f7d6de3be6e098d05499db4ab7dabb1acb582",
+  "version.txt": "54abc503b8d3530f7ce2045c3de413072bfabb5aa6025fc9f94952ca10034a2f",
   "dashboard-hotspots.png": "f05d6de84eec8ff55bad6214d655aab34e41ebf5893c5e3d7229d6486f525b4e",
-  "dashboard-changes.png": "2f3ccca18f7ca0d8adaa1bb929f9a4956c5f4a13c42b56a90dd66930b1016092",
-  "dashboard-dependency.png": "81b406a32d65c9b6685b5ddea3ea780de682e31709bb3626e193d245d70cf6e1",
+  "dashboard-changes.png": "c23e0558b993e550635f6bf7acb95adcef59e550f88db06eb0beee76ef3d1f4a",
+  "dashboard-dependency.png": "e57a86e8480844b3ceb43778512f11857211b16cbebbaa5e9fcd9c2476f07b84",
 });
 
 export const PRODUCT_DERIVATIVE_DIGESTS = Object.freeze({
-  "dashboard-change-evidence.avif": "08437605da7a559df2d7f292ed214749d99bcef52c133d891b749704927efc6b",
-  "dashboard-change-evidence.webp": "94e0a7ff3bf606905dd946dc83340dcbc01b16906bd88fb9228f71407f7d817b",
-  "dashboard-dependency-changes.avif": "9128bfcec644ae026c20218ef96fe6b1f642f2f01f74d8ddabe31851db751ee2",
-  "dashboard-dependency-changes.webp": "9bc5a8fa594ed8dfe3b59b48931e9f36171fa165644208b97a7cd37f2ce077e6",
+  "dashboard-change-evidence.avif": "d665d1ab30d1e0a8c8b0b686ce9c0ee2c3e18863d0e823519b7959e94d0a8885",
+  "dashboard-change-evidence.webp": "a168ff4bf5d9246da37b9fbd531e30585e1e3151d32f22fb097f9a1099124adf",
+  "dashboard-dependency-changes.avif": "4cd0098f58da6e41a4b0b29db82261349efd5c9fff9c21c35256da9756f6b851",
+  "dashboard-dependency-changes.webp": "6f08651f493a3bd2c6737131e7e2f3d8ac6f00200b0b6d6f3fdf35a52664804e",
   "dashboard-hotspots.avif": "5284ec08fbbb87ee382c82612ecbaf4029a20da8533dd676900484f9a8127cec",
   "dashboard-hotspots.webp": "6220432020450608f69d8954a83ec6ab22fff2d7d1c92cad795ed6b790b2fa42",
 });
@@ -60,7 +60,7 @@ export const PRODUCT_DERIVATIVES = Object.freeze([
     asset: "dashboard-dependency-changes",
     source: "dashboard-dependency.png",
     width: 1880,
-    height: 814,
+    height: 1034,
     encoders: { avif: { quality: 55, effort: 6 }, webp: { quality: 72, effort: 6 } },
   },
 ]);

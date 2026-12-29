@@ -13,19 +13,19 @@ const pagePath = path.join(root, "src", "app", "docs", "coding-agents", "page.ts
 
 // SHA-256 of the capture files, computed from the source capture set for this track.
 const CAPTURE_SHA256 = {
-  "01-version.txt": "ce7dc12920237b0cfbc41bb3443b0289d15b8af4619b08439c91a8fc36f0935d",
-  "09-mcp-architecture_propose.json": "5baa4234699bb62422a41e7e58859d134982497c7885195005cc37599f79e0e4",
-  "10-mcp-architecture_propose.json": "8a0684f4bc3e618438721ef926d023fcc1cac8e5b1be7131da18ada70cc1a84c",
-  "11-mcp-ledger_search.json": "62183501a2cefea81f2f8d7054866b431679f78b4312c87310bf2a8b0c692a84",
-  "12-mcp-change_context.json": "a7adf08565862dc129258735eb21fab82692cf7b41ff4fd0cb95dc60cf0b0d4d",
+  "01-version.txt": "096065df535524df23f486430d85d95a0f88f307d37602643a51e51eb31b99e2",
+  "09-mcp-architecture_propose.json": "abfb9825afb840c3379fa9d9c24778f305a4aa47aafa1db440430e1c2bff6faf",
+  "10-mcp-architecture_propose.json": "e78a5251d51951576bb75195b7ddbd4c3df6ee0f47e7030ce28a1b411c8aa303",
+  "11-mcp-ledger_search.json": "0a6d62675634b7177304fe6f62c33c6db7d0c4b9cca3eb939313c4fa538d5abe",
+  "12-mcp-change_context.json": "0246ea05b3d0ed809e339a5a29397e3f137d34a6dd543cabb7e53079dd34a7ad",
   "13-mcp-verify_plan.json": "b9393b440950010994a49707b4e4596f8c636f6dfb293f92ebd550cf4bd8235f",
   "14-edit-diff.txt": "9ed0e7d1156cc3e1a5403b19ff2cc8e45fcb81ba7783603628b47eef6863c379",
-  "16-edit-commit.txt": "313d142e14f06b6b0183066d4007cded65ef66d33092e575552273793a58a5b3",
-  "17-reindex.txt": "d5402dac76ab6e55c45bcae467dbd58a497221f3aa99bb31e3deec85227a06ae",
-  "18-check-after.txt": "dadb804b8855d2651ad8dc2551f179af6720026844491d581193cd5bf02d87ff",
-  "20-verify.txt": "0b93926b2c356866425922ba5ad79e8e02110f56070b3a8e0042f66f395e11e8",
+  "16-edit-commit.txt": "c4deb32e524fefb1d8ce90a11a3ac9f583d5695eb2ba40e952828f1b6f7ea9a4",
+  "17-reindex.txt": "2324c849cd225c140a23c9f1b162c52dca7fe10bc370f2ca76589ef319b21832",
+  "18-check-after.txt": "06ab53c511feb811a7f841e2fb584cfe1d2a88d63088116bbe55849665cea18a",
+  "20-verify.txt": "526fb7c5e7bb7a6c18392653a941edb76b36e825134e0acbf843ca73893bd974",
   "22-claude-version.txt": "3b9afa9db4aa799e95dc545438c18701d101797e561a017fcd2389f4379dc389",
-  "23-claude-add.txt": "a5a2b1e203a4dcc5a182d685771c8a756b79688f2807e946bb1e933ed6d576df",
+  "23-claude-add.txt": "fe3ab26e0011837bb1813e821ead1aa26d922580ccaa8ba822a872428e1f0146",
   "24-claude-list.txt": "e429a4d121f6e3baacbf0e0ce1dea764ee7f27cb30cac53c9e7e04f1b75a7d86",
   "26-codex-version.txt": "94ff83109598aeed778e0d56528b2ea52a99b1035d6509210eed3355192ab0b3",
   "27-codex-add.txt": "ee5e6a3cf4853d8b6f126dbf2ed91e6802c2ba112033de093344d2a25932831b",
@@ -240,7 +240,7 @@ test("the first architecture_propose response is cut to the lines that matter", 
     '  "reasonCodes": [',
     '    "CONTEXT_REQUIRED"',
     '  "permission": "unknown",',
-    '    "token": "blake3:b85e7d98d8054aac118c25a684cf4362ad13e93c80b6b03ef946bec38c5f8af6"',
+    '    "token": "blake3:b8785591c80494977aaa21756a275afdbd70385efb1c146b2128a0e0935d969f"',
   ]) {
     assert.ok(output.split("\n").includes(line), `first response is missing ${line}`);
   }

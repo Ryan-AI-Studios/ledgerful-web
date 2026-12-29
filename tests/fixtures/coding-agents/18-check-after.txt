@@ -19,14 +19,14 @@ $ ledgerful architecture check --json --fail
     ],
     "parserVersion": "1",
     "inputDigest": "blake3:e7f9c7be04c807b547b209684b5a3f650b63367a355fc06cfabdd99256b0a706",
-    "indexHeadHash": "640dc5af0ecddbdacf0306ea5767948c56679841",
+    "indexHeadHash": "fa6f1add7631595c9ff6ae92a6c1f31a665094ee",
     "coverage": {
       "filesIndexed": 7,
       "filesParseFailed": 0,
-      "edgesResolvedCrossFile": 5,
+      "edgesResolvedCrossFile": 7,
       "edgesResolvedIntraFile": 0,
       "edgesAmbiguous": 0,
-      "edgesUnresolved": 9,
+      "edgesUnresolved": 11,
       "edgesCapped": 0
     },
     "evidenceQualification": "unqualified"
@@ -40,14 +40,14 @@ $ ledgerful architecture check --json --fail
   "regression": "notEvaluated",
   "regressionReasons": [],
   "mapping": {
-    "fileEdges": 5,
+    "fileEdges": 6,
     "selfEdges": 0,
     "ambiguousMappingEdges": 0,
-    "unmappedEdges": 4,
+    "unmappedEdges": 5,
     "intraComponentEdges": 0,
     "crossComponentEdges": 1,
-    "endpointFiles": 5,
-    "endpointFilesUnassigned": 2,
+    "endpointFiles": 6,
+    "endpointFilesUnassigned": 3,
     "endpointFilesOverlapping": 0,
     "overlappingEndpointFiles": []
   },

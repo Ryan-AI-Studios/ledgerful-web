@@ -16,8 +16,8 @@ Change Impact Analysis
 ╭──────────────┬──────╮
 │ OVERALL RISK ┆ HIGH │
 ╰──────────────┴──────╯
-  pathMode=code  demotedTemporal=4  analysisMode=base_ref
-  4 temporal coupling(s) excluded from default risk (governance and changelog pairs restore with --include-governance; directory partners do not)
+  pathMode=code  demotedTemporal=3  analysisMode=base_ref
+  3 temporal coupling(s) excluded from default risk (governance and changelog pairs restore with --include-governance; directory partners do not)
 
 Codebase Hotspots (Risk Density)
 ╭──────┬─────────┬──────┬──────┬───────────────────────╮
@@ -36,13 +36,16 @@ Codebase Hotspots (Risk Density)
 
 Structural blast radius (call graph — not deploy high-blast resources)
   Depth applied: 1 (requested 1)
-  Confidence: scipBound=0 resolved=2 ambiguous=0 unresolved=0 capped=0 unknown=0 expandable=2 total=2
+  Confidence: scipBound=0 resolved=5 ambiguous=0 unresolved=0 capped=0 unknown=0 expandable=5 total=5
   Must-touch files:
     - src/report.ts
     - src/server.ts
   Top callers (hop · status · evidence):
     - hop1 monthlyReport@src/report.ts → invoiceTotal  [RESOLVED call_expr:invoiceTotal()]
     - hop1 createInvoice@src/server.ts → invoiceTotal  [RESOLVED call_expr:invoiceTotal()]
+    - hop1 testDiscountApplied@tests/invoice.test.ts → invoiceTotal  [RESOLVED call_expr:invoiceTotal()]
+    - hop1 testTotalsSimpleInvoice@tests/invoice.test.ts → invoiceTotal  [RESOLVED call_expr:invoiceTotal()]
+    - hop1 testZeroRatedBand@tests/invoice.test.ts → invoiceTotal  [RESOLVED call_expr:invoiceTotal()]
 
 Temporal Couplings (>70% co-change)
 ╭──────────┬───────────────────────┬────────────╮

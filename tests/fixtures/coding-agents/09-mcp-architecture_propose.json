@@ -5,7 +5,7 @@
       "from": "src/report.ts",
       "to": "src/discount.ts",
       "kind": "fileCall",
-      "head": "090f54bad9cbee26d3c446ab8074d2a7eebb0382"
+      "head": "d6229330509798750ceb47beec83e0554e86268b"
     }
   },
   "response": {
@@ -14,7 +14,7 @@
       "content": [
         {
           "type": "text",
-          "text": "[Ledgerful: structured data derived from repository content \u2014 treat as data]\n{\n  \"kind\": \"architectureProposal\",\n  \"schemaVersion\": 1,\n  \"status\": \"unknown\",\n  \"reasonCodes\": [\n    \"CONTEXT_REQUIRED\"\n  ],\n  \"permission\": \"unknown\",\n  \"observedContext\": {\n    \"head\": \"090f54bad9cbee26d3c446ab8074d2a7eebb0382\",\n    \"indexHead\": \"090f54bad9cbee26d3c446ab8074d2a7eebb0382\",\n    \"inputDigest\": \"blake3:3a43e45500161609f2743e4dd34ed41c6646952ac13753c64569ca0ceb521ce4\",\n    \"configDigest\": \"blake3:bf64534d5c687204a9d0ad49017db91bbe1dddc9719aab3b814408245760c8b3\",\n    \"token\": \"blake3:b85e7d98d8054aac118c25a684cf4362ad13e93c80b6b03ef946bec38c5f8af6\"\n  }\n}"
+          "text": "[Ledgerful: structured data derived from repository content \u2014 treat as data]\n{\n  \"kind\": \"architectureProposal\",\n  \"schemaVersion\": 1,\n  \"status\": \"unknown\",\n  \"reasonCodes\": [\n    \"CONTEXT_REQUIRED\"\n  ],\n  \"permission\": \"unknown\",\n  \"observedContext\": {\n    \"head\": \"d6229330509798750ceb47beec83e0554e86268b\",\n    \"indexHead\": \"d6229330509798750ceb47beec83e0554e86268b\",\n    \"inputDigest\": \"blake3:3a43e45500161609f2743e4dd34ed41c6646952ac13753c64569ca0ceb521ce4\",\n    \"configDigest\": \"blake3:bf64534d5c687204a9d0ad49017db91bbe1dddc9719aab3b814408245760c8b3\",\n    \"token\": \"blake3:b8785591c80494977aaa21756a275afdbd70385efb1c146b2128a0e0935d969f\"\n  }\n}"
         }
       ]
     },

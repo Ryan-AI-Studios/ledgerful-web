@@ -96,7 +96,7 @@ if (sha256(receiptBytes) !== RAW_FILE_DIGESTS["invoice-capture.json"]) {
 
 if (receipt.schemaVersion !== 2 ||
     receipt.kind !== "generated-invoice-capture-v2" ||
-    receipt.release?.tag !== "v0.2.26" ||
+    receipt.release?.tag !== "v0.2.27" ||
     receipt.hostedRun?.id !== CAPTURE_RUN.runId ||
     receipt.hostedRun?.attempt !== CAPTURE_RUN.attempt ||
     receipt.proofRevision !== CAPTURE_RUN.commit) {
@@ -174,9 +174,9 @@ const pictures = [
   {
     source: "src/app/page.tsx",
     asset: "dashboard-dependency-changes",
-    alt: "Ledgerful Change Evidence dependency changes showing the added call from src/invoice.ts to src/discount.ts for the sample invoice-service repo",
+    alt: "Ledgerful Change Evidence dependency changes showing the added call from src/invoice.ts to src/discount.ts and more calls from tests/invoice.test.ts to src/invoice.ts for the sample invoice-service repo",
     width: 1880,
-    height: 814,
+    height: 1034,
   },
 ];
 

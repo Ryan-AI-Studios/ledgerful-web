@@ -35,6 +35,12 @@ export const invoiceChange = {
         to: comparison.items[0].dstPath,
       }
     : null,
+  moreCallsEdge: comparison.items[1]
+    ? {
+        from: comparison.items[1].srcPath,
+        to: comparison.items[1].dstPath,
+      }
+    : null,
 };
 
 export const capturedEvidence = {

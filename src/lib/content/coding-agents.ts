@@ -39,7 +39,7 @@ export type CodingAgentsCapture = {
 const engineVersionCapture = `$ ledgerful --version
 [exit 0]
 --- stdout
-ledgerful 0.2.26 (755abb2b9a40)
+ledgerful 0.2.27 (8f1ddadeb2af)
 
 --- stderr`;
 
@@ -220,11 +220,11 @@ const architectureProposeFirstCapture = `[Ledgerful: structured data derived fro
   ],
   "permission": "unknown",
   "observedContext": {
-    "head": "090f54bad9cbee26d3c446ab8074d2a7eebb0382",
-    "indexHead": "090f54bad9cbee26d3c446ab8074d2a7eebb0382",
+    "head": "d6229330509798750ceb47beec83e0554e86268b",
+    "indexHead": "d6229330509798750ceb47beec83e0554e86268b",
     "inputDigest": "blake3:3a43e45500161609f2743e4dd34ed41c6646952ac13753c64569ca0ceb521ce4",
     "configDigest": "blake3:bf64534d5c687204a9d0ad49017db91bbe1dddc9719aab3b814408245760c8b3",
-    "token": "blake3:b85e7d98d8054aac118c25a684cf4362ad13e93c80b6b03ef946bec38c5f8af6"
+    "token": "blake3:b8785591c80494977aaa21756a275afdbd70385efb1c146b2128a0e0935d969f"
   }
 }`;
 
@@ -239,7 +239,7 @@ const architectureProposeFirstOutput = `[Ledgerful: structured data derived from
   "permission": "unknown",
   "observedContext": {
 ...
-    "token": "blake3:b85e7d98d8054aac118c25a684cf4362ad13e93c80b6b03ef946bec38c5f8af6"
+    "token": "blake3:b8785591c80494977aaa21756a275afdbd70385efb1c146b2128a0e0935d969f"
   }
 }`;
 
@@ -333,7 +333,7 @@ const ledgerSearchOutput = `[Ledgerful: structured data derived from repository 
 [
   {
     "id": 2,
-    "tx_id": "d30fc0dc-347b-4296-aebc-9fe8a817818b",
+    "tx_id": "7bb3594a-4015-4206-a0de-cb23dd5a16f7",
     "category": "ARCHITECTURE",
     "entry_type": "ARCHITECTURE",
     "entity": "README.md",
@@ -353,7 +353,7 @@ const changeContextOutput = String.raw`[Ledgerful: structured data derived from 
 {
   "schemaVersion": 1,
   "status": "ready",
-  "summary": "1 changed file\\(s\\), risk=low, doctor.readyForPublish=true, ledger.pending=0.",
+  "summary": "1 changed file\\(s\\), risk=medium, doctor.readyForPublish=true, ledger.pending=0.",
 ...
   "readSet": [
     {
@@ -500,28 +500,28 @@ const verifyOutput = `{
       "command": "git diff --cached --check",
       "status": "pass",
       "exitCode": 0,
-      "durationMs": 88
+      "durationMs": 60
     },
     {
       "name": "git diff --check",
       "command": "git diff --check",
       "status": "pass",
       "exitCode": 0,
-      "durationMs": 69
+      "durationMs": 59
     },
     {
       "name": "npm run build",
       "command": "npm run build",
       "status": "pass",
       "exitCode": 0,
-      "durationMs": 728
+      "durationMs": 698
     },
     {
       "name": "npm run test:ci",
       "command": "npm run test:ci",
       "status": "pass",
       "exitCode": 0,
-      "durationMs": 646
+      "durationMs": 639
     }
   ],
 ...

@@ -4,20 +4,20 @@
   "generatedBy": "scripts/generate-capture-lines.mjs",
   "sourceFiles": {
     "version.txt": {
-      "sha256": "5f8815caad18b2add4172501be5d2484bad7483cbe10d68955432c3a1562bdeb",
+      "sha256": "54abc503b8d3530f7ce2045c3de413072bfabb5aa6025fc9f94952ca10034a2f",
       "lineCount": 1
     },
     "doctor.txt": {
-      "sha256": "111c2d7f9b0c989736abb63212ad21fc1f0502e59aa6d804700b2cf8668c7172",
+      "sha256": "d099820f7e6d91f3831598c1592f7d6de3be6e098d05499db4ab7dabb1acb582",
       "lineCount": 33
     },
     "scan-impact.txt": {
-      "sha256": "46fdae9a5c70a8eeeaf589b53394379a820605c27efa0755b5574e5294e5d1ba",
-      "lineCount": 62
+      "sha256": "d7a5bd8642295bd44786478eaf0ce14b29e8a650a2ab7b4eee2221b62a880ded",
+      "lineCount": 65
     }
   },
   "version": [
-    "ledgerful 0.2.26 (755abb2b9a40)"
+    "ledgerful 0.2.27 (8f1ddadeb2af)"
   ],
   "doctor": [
     "✓ Doctor: ready for publish env · 7 hint(s)",
@@ -38,6 +38,9 @@
     "  Top callers (hop · status · evidence):",
     "    - hop1 monthlyReport@src/report.ts → invoiceTotal  [RESOLVED call_expr:invoiceTotal()]",
     "    - hop1 createInvoice@src/server.ts → invoiceTotal  [RESOLVED call_expr:invoiceTotal()]",
+    "    - hop1 testDiscountApplied@tests/invoice.test.ts → invoiceTotal  [RESOLVED call_expr:invoiceTotal()]",
+    "    - hop1 testTotalsSimpleInvoice@tests/invoice.test.ts → invoiceTotal  [RESOLVED call_expr:invoiceTotal()]",
+    "    - hop1 testZeroRatedBand@tests/invoice.test.ts → invoiceTotal  [RESOLVED call_expr:invoiceTotal()]",
     "…",
     "Affected HTTP flows (registered routes — not CRG call-chain traces)",
     "  Status: available  flowCount=1",

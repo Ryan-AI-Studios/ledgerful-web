@@ -40,7 +40,6 @@ const REQUIRED_GROUPS = Object.freeze({
   "soc2-zip": "historical-byte-preserved",
   "public-ledger-sample": "separately-versioned-sample",
   "distribution-facts": "distribution-fact",
-  "generated-illustration": "editorial-artwork",
 });
 
 const CLASSIFICATIONS = new Set(Object.values(REQUIRED_GROUPS));
@@ -242,10 +241,6 @@ export async function validateExhibitInventory(root, inventory, options = {}) {
     }
     if (!Object.prototype.hasOwnProperty.call(group, "originalVersion")) {
       errors.push(`inventory: ${group.id} must identify its original version or null.`);
-    } else if (group.id === "generated-illustration") {
-      if (group.originalVersion !== null) {
-        errors.push("inventory: generated-illustration has no captured release; originalVersion must be null.");
-      }
     } else if (group.originalVersion !== null) {
       const validVersion =
         nonEmptyString(group.originalVersion) ||
@@ -778,16 +773,6 @@ async function validateGroupBindings(root, inventory, options = {}) {
     }
     if (/\d+\.\d+\.\d+|\d{4}-\d{2}-\d{2}/.test(wingetNote)) {
       errors.push("inventory: distribution-facts wingetCatalogNote states a catalog version or date.");
-    }
-  }
-
-  const illustration = groupById(inventory, "generated-illustration");
-  if (illustration) {
-    const manifest = await readJson(root, "public/illustrations/manifest.json");
-    if (manifest.kind !== "generated-illustration" ||
-        manifest.evidence !== false ||
-        manifest.derivedOn !== illustration.originalDate) {
-      errors.push("inventory: generated-illustration metadata differs from its manifest.");
     }
   }
 

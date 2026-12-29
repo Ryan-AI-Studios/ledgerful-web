@@ -94,6 +94,7 @@ nearly imperceptible.
 - Content is visible without animation. Never gate content behind a transition.
 - Use short ease-out timing; never animate layout, hijack scroll, add parallax, or auto-rotate content.
 - `prefers-reduced-motion: reduce` removes transitions and smooth scrolling.
+- One figure may move: the home page drawing of how far one edited line reaches (`#reach`): it is the finished drawing by default, repeats only while in view, moves for under 5 seconds, holds the finished drawing about 6 seconds between plays, has a Pause button (WCAG 2.2.2) and does not move with reduced motion.
 - Focus uses the amber evidence ring and must remain obvious in both themes.
 
 ## Icons and assets

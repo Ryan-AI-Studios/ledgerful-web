@@ -186,31 +186,6 @@
       ],
       "refreshTrigger": "Refresh independently from launch facts and the Action guide when the Action default, Action pins, npm package, engine override example or winget package name changes; never force historical captures to match these facts.",
       "compatibilityReview": null
-    },
-    {
-      "id": "generated-illustration",
-      "title": "Generated illustration",
-      "owner": "Ledgerful website maintainers",
-      "classification": "editorial-artwork",
-      "source": [
-        "public/illustrations/manifest.json",
-        "public/illustrations/change-reach.avif",
-        "public/illustrations/change-reach.webp",
-        "docs/generated-artwork-provenance.md",
-        "scripts/illustrations/change-reach.svg",
-        "scripts/illustrations/draw-change-reach.mjs",
-        "scripts/generate-illustrations.mjs"
-      ],
-      "originalVersion": null,
-      "originalDate": "2026-12-18",
-      "consumingPages": ["/"],
-      "evidence": [
-        { "path": "public/illustrations/manifest.json", "key": "assets.0.files" },
-        { "path": "docs/generated-artwork-provenance.md" },
-        { "path": "scripts/lib/illustration-assets.mjs", "key": "verifyIllustrations" }
-      ],
-      "refreshTrigger": "Replace only through the deterministic drawing script and illustration generator, then review the pixels and update the manifest, provenance document and pinned alt and caption together; never register it as captured evidence.",
-      "compatibilityReview": null
     }
   ]
 }

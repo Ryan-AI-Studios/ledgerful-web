@@ -7,13 +7,10 @@ import test from "node:test";
 import { fileURLToPath } from "node:url";
 import sharp from "sharp";
 import { ILLUSTRATIONS, verifyIllustrations } from "../scripts/lib/illustration-assets.mjs";
-import { deriveIllustration, renderSvgMaster } from "../scripts/generate-illustrations.mjs";
-import { drawChangeReach } from "../scripts/illustrations/draw-change-reach.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const ILLUSTRATION = ILLUSTRATIONS[0];
 const DIR = "public/illustrations";
-const DRAWING_MASTER = path.join(root, "scripts/illustrations/change-reach.svg");
 const SOURCE_DIGEST = sha256(Buffer.from("synthetic retained master"));
 
 function sha256(bytes) {
@@ -630,14 +627,6 @@ test("a manifest crop with negative width and height is reported", async () => {
   assertMentions(errors, /crop must have a positive width and height/, "negative crop");
 });
 
-test("the generator refuses a crop that is not positive", async () => {
-  const master = await flatImage(1536, 1024).png().toBuffer();
-  await assert.rejects(
-    () => deriveIllustration({ masterBytes: master, crop: { left: 0, top: 0, width: 0, height: 0 } }),
-    /crop must have a positive width and height/,
-  );
-});
-
 test("a manifest source with non-integer dimensions is reported", async () => {
   const errors = await verify(async (dir) => {
     await editManifest(dir, (manifest) => {
@@ -1087,39 +1076,7 @@ test("another source file using ConceptIllustration is reported", async () => {
   assertMentions(errors, /outside the home page/, "other file");
 });
 
-// --- Drawing script (the master's complete record) -----------------------
-
-test("the committed SVG master is exactly the drawing script's output", async () => {
-  const committed = await readFile(DRAWING_MASTER);
-  assert.deepEqual(committed, Buffer.from(drawChangeReach(), "utf8"));
-});
-
-test("the SVG master contains no image, reference, script, text or external URL", async () => {
-  const text = await readFile(DRAWING_MASTER, "utf8");
-  for (const forbidden of ["<image", "href=", "<script", "<text", "url("]) {
-    assert.ok(!text.includes(forbidden), `the SVG master must not contain ${forbidden}`);
-  }
-});
-
-test("the drawing script returns identical text on every call", () => {
-  assert.equal(drawChangeReach(), drawChangeReach());
-});
-
-test("the drawing script's output renders to exactly 2800 x 1400", async () => {
-  const png = await renderSvgMaster(Buffer.from(drawChangeReach(), "utf8"));
-  const meta = await sharp(png, { failOn: "error" }).metadata();
-  assert.equal(meta.width, 2800);
-  assert.equal(meta.height, 1400);
-});
-
-test("the manifest records the committed SVG as the master source", async () => {
-  const svg = await readFile(DRAWING_MASTER);
-  const manifest = JSON.parse(await readFile(path.join(root, DIR, "manifest.json"), "utf8"));
-  const source = manifest.assets[0].source;
-  assert.equal(source.sha256, sha256(svg));
-  assert.equal(source.size, svg.length);
-  assert.deepEqual(source.crop, { left: 0, top: 0, width: 2800, height: 1400 });
-});
+// --- The checked-in repository -------------------------------------------
 
 test("the repository passes the illustration guard", async () => {
   assert.deepEqual(await verifyIllustrations(root), []);

@@ -1245,8 +1245,8 @@ const homepageAnchors = [
   "pillars",
   "sample-receipt",
   "proof-points",
-  "problem",
   "produces",
+  "reach",
   "capabilities",
   "stays-local",
   "public-ledger-proof",
@@ -1404,7 +1404,7 @@ test("homepage serves the review hero, example facts and links without JavaScrip
       await expect(button).toBeDisabled();
     }
     await expect(page.locator("#coding-agents")).toContainText(codingAgentsRule.id);
-    await expect(page.locator("#problem .concept-figure")).toBeVisible();
+    await expect(page.locator("#reach .reach-figure")).toBeVisible();
     await expect(page.locator("#stays-local")).toContainText(
       "Model features can send relevant context to the endpoint you configure.",
     );

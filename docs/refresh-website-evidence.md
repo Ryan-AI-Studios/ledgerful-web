@@ -22,11 +22,10 @@ compatibility decision.
 | July signed evidence ZIP | `historical-byte-preserved` | `ledgerful 0.1.9` (2026-07-13) | Historical, byte-preserved; no current-release comparison |
 | Public ledger sample | `separately-versioned-sample` | allowlist version 2 | Separately versioned bundle with its stated signature limits |
 | GitHub Action default, engine override and MCP package | `distribution-fact` | see inventory | Independently sourced facts; never force captures to match them |
-| Generated illustration | `editorial-artwork` | none | Editorial artwork with the existing manifest and byte checks |
 
 The July evidence ZIP is an example of why there is no universal
 "all exhibits must show the current release" rule. Search guides, coding-agent
-captures, historical records, distribution observations and artwork keep their
+captures, historical records and distribution observations keep their
 own source versions and triggers.
 
 ## Current demonstration and release comparison

@@ -165,7 +165,7 @@ test("capture-lines.json agrees with the raw text files and rejects wrong expect
   // A wrong scanImpact expectation (unmarked omission or reintroduced debug line) must fail.
   assert.ok(verifyVerbatimExcerpt(checkedIn.scanImpact.filter((line) => line !== "…"), sources.scanImpactText, "unmarked scanImpact").length > 0);
   const expandedScan = [...checkedIn.scanImpact];
-  expandedScan.splice(5, 0, "  pathMode=code  demotedTemporal=4  analysisMode=base_ref");
+  expandedScan.splice(5, 0, "  pathMode=code  demotedTemporal=3  analysisMode=base_ref");
   assert.ok(verifyScanImpactSelection(expandedScan).some((error) => /must omit/.test(error)));
   const missingAnchor = checkedIn.scanImpact.filter((line) => line !== "  - POST /invoices  [express]  (createInvoice)");
   assert.ok(verifyScanImpactSelection(missingAnchor).some((error) => /missing required line/.test(error)));

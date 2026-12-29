@@ -52,7 +52,7 @@ export default function DocsSyncPage() {
         <SectionHeading title="How local sync works">
           Paired devices exchange signed, encrypted bundles through a{" "}
           <code>dir://</code> shared folder. Each device checks incoming
-          bundles against its paired peers’ public keys. Later,{" "}
+          bundles against its paired peers’ public keys. After a sync,{" "}
           <code>ledgerful verify --signatures</code> also checks the signatures of
           entries that came from a paired device.
         </SectionHeading>

@@ -110,7 +110,7 @@ function DependencyChangesPreview() {
       </picture>
       <figcaption className="evidence-frame-meta">
         <span className="evidence-frame-caption">
-          Dependency changes: added call from src/invoice.ts to src/discount.ts, one more call from tests/invoice.test.ts · sample invoice-service repo · {captureDate}
+          Dependency changes: added call from src/invoice.ts to src/discount.ts, one more call from tests/invoice.test.ts to src/invoice.ts · sample invoice-service repo · {captureDate}
         </span>
         <a href="/evidence/dashboard-dependency.png" className="inline-link">View raw screenshot</a>
       </figcaption>

@@ -23,22 +23,25 @@ export const captureProvenanceUrl = "/evidence/invoice-capture-provenance.json";
 export const captureRunUrl = invoiceCaptureProvenance.hostedRun.url;
 export const captureDashboardUrl = invoiceCaptureProvenance.dashboardBaseUrl;
 
+const addedItem = comparison.items.find((item) => item.class === "added");
+const moreCallsItem = comparison.items.find((item) => item.class === "worsened");
+
 export const invoiceChange = {
   file: comparison.changedFiles[0],
   changedFiles: comparison.changedFiles,
   callerPath: edge.callerPath,
   calleePath: edge.calleePath,
   unchangedRelationships: comparison.unchangedResolvedRelationships,
-  addedEdge: comparison.items[0]
+  addedEdge: addedItem
     ? {
-        from: comparison.items[0].srcPath,
-        to: comparison.items[0].dstPath,
+        from: addedItem.srcPath,
+        to: addedItem.dstPath,
       }
     : null,
-  moreCallsEdge: comparison.items[1]
+  moreCallsEdge: moreCallsItem
     ? {
-        from: comparison.items[1].srcPath,
-        to: comparison.items[1].dstPath,
+        from: moreCallsItem.srcPath,
+        to: moreCallsItem.dstPath,
       }
     : null,
 };

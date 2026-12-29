@@ -57,7 +57,9 @@ export default function DocsReleasesPage() {
             test code read low. <code>verify --signatures</code> exits 1 when an
             entry from a paired device no longer matches its signature.{" "}
             <code>--paths</code> refuses a path outside the repository. A test link
-            can come without <code>testSymbol</code> or <code>selector</code>. The{" "}
+            can come without <code>testSymbol</code> or <code>selector</code>.
+            These are the most common points. Some reason texts, status lines and
+            exit codes changed too. The{" "}
             <a
               href={`${launchTruth.facts.repository.href}/blob/main/docs/breaking.md`}
               target="_blank"

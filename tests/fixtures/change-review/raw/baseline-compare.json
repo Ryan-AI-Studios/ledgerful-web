@@ -3,7 +3,7 @@
   "kind": "analysisBaselineCompare",
   "baseline": {
     "name": "invoice-parent",
-    "payloadDigest": "blake3:8acc247e022ce0b95538d5158c01b91ec3ad0dfb0c15d628da885f81cce1d0e7"
+    "payloadDigest": "blake3:ba788e34f2cef04c5321998ad30a4373825ebe9db05db11766a453d7a3e7bb24"
   },
   "status": "comparable",
   "incomparableReasons": [],
@@ -17,7 +17,7 @@
     "edgeSources": [
       "native"
     ],
-    "ledgerfulVersion": "0.2.26 (755abb2b9a40)",
+    "ledgerfulVersion": "0.2.27 (8f1ddadeb2af)",
     "indexHeadHash": "1d2754638618c0da302a2eeb4a76883d6c0e4e49",
     "inputDigest": "blake3:3a43e45500161609f2743e4dd34ed41c6646952ac13753c64569ca0ceb521ce4",
     "inputCompleteness": {
@@ -35,7 +35,7 @@
     "edgeSources": [
       "native"
     ],
-    "ledgerfulVersion": "0.2.26 (755abb2b9a40)",
+    "ledgerfulVersion": "0.2.27 (8f1ddadeb2af)",
     "indexHeadHash": "eb6e198b9b0f2af5b65e9d2a5bf9c5b07549c1c2",
     "inputDigest": "blake3:a065d70fa2e0e810fbf0503cdab8691fe01e47ac32c851582bdf7b5b8e9defce",
     "inputCompleteness": {
@@ -53,7 +53,7 @@
   "counts": {
     "added": 1,
     "removed": 0,
-    "worsened": 0,
+    "worsened": 1,
     "improved": 0,
     "unchanged": 4
   },
@@ -66,6 +66,15 @@
       "class": "added",
       "baselineWeight": null,
       "currentWeight": 1
+    },
+    {
+      "edgeKey": {
+        "srcPath": "tests/invoice.test.ts",
+        "dstPath": "src/invoice.ts"
+      },
+      "class": "worsened",
+      "baselineWeight": 2,
+      "currentWeight": 3
     }
   ]
 }

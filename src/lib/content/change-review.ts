@@ -96,7 +96,7 @@ ${" "}
 
 export const changeReviewImpact = {
   heading: "What it can affect",
-  intro: "The impact scan reads the change against its parent commit. It names two callers and one affected route.",
+  intro: "The impact scan reads the change against its parent commit. It names two callers in src, three test functions that call the changed function, and one affected route.",
   command: receiptCommand("scan-impact"),
   overallRisk: invoiceCapture.scanImpact.overallRisk,
   derivedLabel: "Overall risk from the capture receipt",
@@ -106,17 +106,20 @@ export const changeReviewImpact = {
     file: "scan-impact.txt",
     label: "Impact scan command output excerpt",
     output: `...
-  pathMode=code  demotedTemporal=4  analysisMode=base_ref
+  pathMode=code  demotedTemporal=3  analysisMode=base_ref
 ...
 Structural blast radius (call graph — not deploy high-blast resources)
   Depth applied: 1 (requested 1)
-  Confidence: scipBound=0 resolved=2 ambiguous=0 unresolved=0 capped=0 unknown=0 expandable=2 total=2
+  Confidence: scipBound=0 resolved=5 ambiguous=0 unresolved=0 capped=0 unknown=0 expandable=5 total=5
   Must-touch files:
     - src/report.ts
     - src/server.ts
   Top callers (hop · status · evidence):
     - hop1 monthlyReport@src/report.ts → invoiceTotal  [RESOLVED call_expr:invoiceTotal()]
     - hop1 createInvoice@src/server.ts → invoiceTotal  [RESOLVED call_expr:invoiceTotal()]
+    - hop1 testDiscountApplied@tests/invoice.test.ts → invoiceTotal  [RESOLVED call_expr:invoiceTotal()]
+    - hop1 testTotalsSimpleInvoice@tests/invoice.test.ts → invoiceTotal  [RESOLVED call_expr:invoiceTotal()]
+    - hop1 testZeroRatedBand@tests/invoice.test.ts → invoiceTotal  [RESOLVED call_expr:invoiceTotal()]
 ...
 Affected HTTP flows (registered routes — not CRG call-chain traces)
   Status: available  flowCount=1
@@ -126,7 +129,7 @@ Affected HTTP flows (registered routes — not CRG call-chain traces)
   } satisfies ChangeReviewCapture,
   reading: {
     label: "Our reading of the source, not tool output",
-    before: "Both callers still call ",
+    before: "The two callers in src still call ",
     functionName: "invoiceTotal",
     after: " without a discount, so neither applies one yet.",
     calls: [
@@ -141,16 +144,16 @@ const addedItem = comparison.items[0];
 
 export const changeReviewDependencies = {
   heading: "What changed in the dependencies",
-  intro: `Ledgerful compared resolved file-to-file calls before and after the edit. It reports ${comparison.counts.added} added dependency edge, ${comparison.counts.unchanged} unchanged resolved relationships and ${comparison.counts.removed} removed.`,
+  intro: `Ledgerful compared resolved file-to-file calls before and after the edit. It reports ${comparison.counts.added} added dependency edge, ${comparison.counts.worsened} file pair with more calls than before, ${comparison.counts.unchanged} unchanged resolved relationships and ${comparison.counts.removed} removed.`,
   addedEdge: {
     from: addedItem.srcPath,
     to: addedItem.dstPath,
     className: addedItem.class,
   },
   regression: comparison.regression,
-  note: `Ledgerful reports an added dependency, which is not by itself a defect. The comparison field regression is ${comparison.regression} because an added dependency was observed.`,
+  note: `Ledgerful reports an added dependency, which is not by itself a defect. The comparison field regression is ${comparison.regression} because the comparison saw an added dependency and more calls between two files.`,
   imageAlt:
-    "Ledgerful Change Evidence dependency changes showing the added call from src/invoice.ts to src/discount.ts for the sample invoice-service repo",
+    "Ledgerful Change Evidence dependency changes showing the added call from src/invoice.ts to src/discount.ts and more calls from tests/invoice.test.ts to src/invoice.ts for the sample invoice-service repo",
 };
 
 const dryRun = invoiceCapture.verification.dryRun;
@@ -217,7 +220,7 @@ Signature verification summary: 2 valid, 0 invalid, 0 skipped, 0 federated-skip.
     file: "verify-against-export.txt",
     label: "Chain verification output",
     output:
-      "Chain verified: 2 linked entries from genesis 2026-12-25T02:40:46.956363147+00:00 to head 3592e05f5960b62e96119614510438cc56c3e78680f16ebe417deb10f43bd1fc.",
+      "Chain verified: 2 linked entries from genesis 2026-12-29T18:25:34.079997563+00:00 to head 85a9bc0611ebfcacb92ece88ffab6bb2e0d08169399ea4e84b026a5c7aaa62fd.",
     caption: `Chain check against the retained export on the sample invoice-service repo, ${captureVersion}.`,
   } satisfies ChangeReviewCapture,
   meaning:

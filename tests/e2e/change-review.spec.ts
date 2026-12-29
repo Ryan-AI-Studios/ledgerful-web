@@ -122,7 +122,7 @@ test("0665 /docs/change-review states the reading and the unknowns plainly", asy
   const main = page.locator("main");
   await expect(main).toContainText("Our reading of the source, not tool output");
   await expect(main).toContainText(
-    "Both callers still call invoiceTotal without a discount, so neither applies one yet.",
+    "The two callers in src still call invoiceTotal without a discount, so neither applies one yet.",
   );
   await expect(main).toContainText("not by itself a defect");
   await expect(main).toContainText("number of test cases");

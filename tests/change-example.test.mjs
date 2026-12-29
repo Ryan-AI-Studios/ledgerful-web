@@ -1007,7 +1007,12 @@ test("every path shown as a caller is listed as a caller in the published scan",
   const example = buildChangeExample(input.receipt, input.verifyExecuted, input.digest);
   assert.equal(example.callers.state, "available");
   assert.ok(listed.length > 0);
-  assert.deepEqual(example.callers.value.map((caller) => caller.path).sort(), listed.sort());
+  const shown = example.callers.value.map((caller) => caller.path);
+  for (const file of shown) assert.ok(listed.includes(file), file);
+  // The page shows the scan's must-touch files. The scan also lists test functions
+  // in a file that this commit edited, and the page shows that file as edited.
+  const edited = example.editedFiles.value.map((file) => file.path);
+  for (const file of listed) assert.ok(shown.includes(file) || edited.includes(file), file);
 });
 
 test("labelled test input: success records four passed results", () => {

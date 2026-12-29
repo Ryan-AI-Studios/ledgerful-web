@@ -25,7 +25,7 @@ export const metadata: Metadata = {
         url: "/og/trust.png",
         width: 1200,
         height: 630,
-        alt: "Trust and security, with Ledgerful v0.2.26 Hotspots dashboard risk table for a sample invoice-service repo.",
+        alt: "Trust and security, with Ledgerful v0.2.27 Hotspots dashboard risk table for a sample invoice-service repo.",
       },
     ],
   },
@@ -71,7 +71,7 @@ export default function TrustPage() {
             <tbody>
               <tr>
                 <th scope="row">Is source uploaded by default?</th>
-                <td>Core analysis and evidence run locally. Model-assisted features can send inputs to configured origins.</td>
+                <td>No. Core analysis and evidence run locally. Model-assisted features can send inputs to configured origins.</td>
               </tr>
               <tr>
                 <th scope="row">Where does analysis run?</th>
@@ -96,7 +96,7 @@ export default function TrustPage() {
               </tr>
               <tr>
                 <th scope="row">Is output deterministic?</th>
-                <td>Yes. Same repository, same state, same risk score.</td>
+                <td>Yes. Same repository, same state, same risk level.</td>
               </tr>
               <tr>
                 <th scope="row">How are checks handled?</th>
@@ -148,7 +148,7 @@ export default function TrustPage() {
           <dd>No source uploads by default. Telemetry is opt-in only.</dd>
 
           <dt>Last updated</dt>
-          <dd>December 25, 2026</dd>
+          <dd>December 29, 2026</dd>
 
           <dt>Public ledger</dt>
           <dd>

@@ -4,7 +4,7 @@ $ ledgerful index --full --analyze-graph
 Indexing complete:
   Files indexed:   6
   Symbols indexed: 12
-  Duration:        39ms
+  Duration:        42ms
 
 Documentation:
   Docs indexed:    1
@@ -16,16 +16,16 @@ Topology:
   TEST: 1
 
 Entrypoints:
-  Entrypoints:   3
-  Handlers:      0
+  Entrypoints:   0
+  Handlers:      3
   Public APIs:   9
   Tests:         0
   Internal:     0
 
 Call Graph:
-  Edges:          14
-  Resolved:       5
-  Unresolved:     9
+  Edges:          18
+  Resolved:       7
+  Unresolved:     11
   Ambiguous:      0
   Files processed: 7
 
@@ -71,7 +71,7 @@ Env Schema:
 
 Centrality:
   Entry points:   3
-  Symbols computed: 6
+  Symbols computed: 8
   Max entry points reaching one symbol: 2
 
 Services:

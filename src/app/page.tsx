@@ -21,7 +21,7 @@ import {
 import { buildChangeExample } from "@/lib/change-example";
 import { readVerifyExecutedSha256 } from "@/lib/change-example-file";
 import { codingAgentsCheck, codingAgentsRule } from "@/lib/content/coding-agents";
-import { launchTruth } from "@/lib/content/launch-facts";
+import { launchTruth, wingetCatalogNote } from "@/lib/content/launch-facts";
 import { getPublicLedgerVersionCounts } from "@/lib/content/public-ledger";
 import { pageDescriptions, siteUrl } from "@/lib/content/navigation";
 import { pillars } from "@/lib/content/pillars";
@@ -103,14 +103,14 @@ function DependencyChangesPreview() {
           decoding="async"
           className="evidence-frame-media"
           src="/product/dashboard-dependency-changes.webp"
-          alt="Ledgerful Change Evidence dependency changes showing the added call from src/invoice.ts to src/discount.ts for the sample invoice-service repo"
+          alt="Ledgerful Change Evidence dependency changes showing the added call from src/invoice.ts to src/discount.ts and more calls from tests/invoice.test.ts to src/invoice.ts for the sample invoice-service repo"
           width={1880}
-          height={814}
+          height={1034}
         />
       </picture>
       <figcaption className="evidence-frame-meta">
         <span className="evidence-frame-caption">
-          Dependency changes: added call from src/invoice.ts to src/discount.ts · sample invoice-service repo · {captureDate}
+          Dependency changes: added call from src/invoice.ts to src/discount.ts, one more call from tests/invoice.test.ts to src/invoice.ts · sample invoice-service repo · {captureDate}
         </span>
         <a href="/evidence/dashboard-dependency.png" className="inline-link">View raw screenshot</a>
       </figcaption>
@@ -176,7 +176,8 @@ export default function Home() {
                 Public source on GitHub
               </a>
               . Read the{" "}
-              <Link href="/docs/releases">release notes and verification</Link>.
+              <Link href="/docs/releases">release notes and verification</Link>.{" "}
+              {wingetCatalogNote}
             </span>
           </div>
         </div>
@@ -257,7 +258,15 @@ export default function Home() {
           <code>{invoiceChange.addedEdge?.from ?? invoiceChange.callerPath}</code>{" "}
           to <code>{invoiceChange.addedEdge?.to ?? invoiceChange.calleePath}</code>{" "}
           and {invoiceChange.unchangedRelationships} unchanged resolved
-          relationships. The{" "}
+          relationships.{" "}
+          {invoiceChange.moreCallsEdge ? (
+            <>
+              It also recorded more resolved calls from{" "}
+              <code>{invoiceChange.moreCallsEdge.from}</code> to{" "}
+              <code>{invoiceChange.moreCallsEdge.to}</code>.{" "}
+            </>
+          ) : null}
+          The{" "}
           <a href={captureReceiptUrl} className="inline-link">capture receipt</a>{" "}
           and the{" "}
           <a href={captureRunUrl} className="inline-link">hosted capture run</a>{" "}

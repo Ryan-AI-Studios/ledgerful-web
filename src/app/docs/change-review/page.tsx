@@ -207,12 +207,12 @@ export default function DocsChangeReviewPage() {
               src="/product/dashboard-dependency-changes.webp"
               alt={dependencies.imageAlt}
               width={1880}
-              height={814}
+              height={1034}
             />
           </picture>
           <figcaption className="evidence-frame-meta">
             <span className="evidence-frame-caption">
-              Dependency changes: added call from src/invoice.ts to src/discount.ts. Sample
+              Dependency changes: added call from src/invoice.ts to src/discount.ts, and one more call from tests/invoice.test.ts to src/invoice.ts. Sample
               invoice-service repo, {captureDate}
             </span>
             <a href="/evidence/dashboard-dependency.png" className="inline-link">

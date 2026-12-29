@@ -10,7 +10,7 @@ export const homeOgImage = {
   url: "/og/home.png",
   width: 1200,
   height: 630,
-  alt: "Ledgerful: review Git changes on your machine. Ledgerful v0.2.26 Hotspots dashboard risk table for a sample invoice-service repo.",
+  alt: "Ledgerful: review Git changes on your machine. Ledgerful v0.2.27 Hotspots dashboard risk table for a sample invoice-service repo.",
 };
 
 export const mainNavigation = [
@@ -37,6 +37,7 @@ export const footerNavigation = [
 export const publicNavigation = [...mainNavigation, ...footerNavigation];
 
 export const pageDescriptions = {
+  notFound: "This address has no page on the Ledgerful website.",
   home: "Ledgerful is a command-line tool for reviewing Git changes. See which code depends on what you changed, run checks and keep a signed record, locally.",
   product:
     "Find the guide for your task: explore code, understand a change, review a revision, verify checks, look up history or connect your tools.",

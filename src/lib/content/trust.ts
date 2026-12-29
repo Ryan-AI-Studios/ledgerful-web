@@ -230,7 +230,7 @@ export const soc2ExportLayout: SocExportFile[] = [
   {
     filename: "ledger.csv",
     description:
-      "All committed ledger provenance records in RFC 4180 CSV format. Columns: tx_id, category, entity, change_type, summary, reason, committed_at, signed, signature, observed, prev_hash. Sorted by committed_at ascending, then tx_id ascending. The observed column carries gate-mode metadata; prev_hash links each entry to its predecessor in the chain, post-genesis only.",
+      "The committed ledger records of this project in RFC 4180 CSV format, also those that sync brought from a paired device. Copies of entries from linked projects are left out, here and in adr/. Columns: tx_id, category, entity, change_type, summary, reason, committed_at, signed, signature, observed, prev_hash. Sorted by committed_at ascending, then tx_id ascending. The observed column carries gate-mode metadata; prev_hash links each entry to its predecessor in the chain, post-genesis only.",
   },
   {
     filename: "verification_history.csv",

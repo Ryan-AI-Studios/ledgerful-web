@@ -21,7 +21,7 @@ import {
 import { buildChangeExample } from "@/lib/change-example";
 import { readVerifyExecutedSha256 } from "@/lib/change-example-file";
 import { codingAgentsCheck, codingAgentsRule } from "@/lib/content/coding-agents";
-import { launchTruth } from "@/lib/content/launch-facts";
+import { launchTruth, wingetCatalogNote } from "@/lib/content/launch-facts";
 import { getPublicLedgerVersionCounts } from "@/lib/content/public-ledger";
 import { pageDescriptions, siteUrl } from "@/lib/content/navigation";
 import { pillars } from "@/lib/content/pillars";
@@ -176,7 +176,8 @@ export default function Home() {
                 Public source on GitHub
               </a>
               . Read the{" "}
-              <Link href="/docs/releases">release notes and verification</Link>.
+              <Link href="/docs/releases">release notes and verification</Link>.{" "}
+              {wingetCatalogNote}
             </span>
           </div>
         </div>

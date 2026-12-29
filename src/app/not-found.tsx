@@ -1,5 +1,11 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { PageShell } from "@/components/page-shell";
+
+export const metadata: Metadata = {
+  title: "Page not found",
+  description: "This address has no page on the Ledgerful website.",
+};
 
 export default function NotFound() {
   return (

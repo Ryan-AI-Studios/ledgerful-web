@@ -38,16 +38,35 @@ export default function DocsReleasesPage() {
         <div className="disclosure-notice">
           <p>{release.note}</p>
           <p className="u-space-top-12">
-            <strong>Upgrading from a release before v0.2.26:</strong> The project
-            database moved to schema 64. The first command of the newer release
+            <strong>Upgrading from a release before v0.2.27:</strong> The project
+            database moves to schema 65. The first command of the new release
             upgrades it. An older copy of Ledgerful can still read the database but
-            cannot write to it, and Git commits and pushes are blocked while the hooks
-            run an older copy. Update every copy on the computer, including any that an
-            editor or MCP client starts. To be able to go back, copy the{" "}
-            <code>.ledgerful</code> folder first. After the update, run{" "}
-            <code>ledgerful index --incremental --analyze-graph</code> once. In
-            projects that already use the Git hooks, also run{" "}
+            cannot write to it, and Git commits and pushes are blocked while the
+            hooks run an older copy.
+            Update every copy on the computer, including any that an editor or MCP
+            client starts. If you use team sync, update every device. To be able to
+            go back, copy the <code>.ledgerful</code> folder first. What you record
+            after the update is not in that copy. After the update, run{" "}
+            <code>ledgerful index --analyze-graph</code> once. In projects that use
+            the Git hooks, also run{" "}
             <code>ledgerful doctor --apply-hook-refresh</code>.
+          </p>
+          <p className="u-space-top-12">
+            <strong>Check your scripts:</strong> <code>riskLevel</code> is now the
+            level of the strongest reason, so fewer changes read high. Most edits to
+            test code read low. <code>verify --signatures</code> exits 1 when an
+            entry from a paired device no longer matches its signature.{" "}
+            <code>--paths</code> refuses a path outside the repository. A test link
+            can come without <code>testSymbol</code> or <code>selector</code>. The{" "}
+            <a
+              href={`${launchTruth.facts.repository.href}/blob/main/docs/breaking.md`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-link"
+            >
+              list of breaking changes
+            </a>{" "}
+            has the details.
           </p>
           <p className="u-space-top-12">
             <strong>Linux:</strong> The prebuilt Linux download needs an x86_64

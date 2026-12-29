@@ -37,6 +37,7 @@ export const footerNavigation = [
 export const publicNavigation = [...mainNavigation, ...footerNavigation];
 
 export const pageDescriptions = {
+  notFound: "This address has no page on the Ledgerful website.",
   home: "Ledgerful is a command-line tool for reviewing Git changes. See which code depends on what you changed, run checks and keep a signed record, locally.",
   product:
     "Find the guide for your task: explore code, understand a change, review a revision, verify checks, look up history or connect your tools.",

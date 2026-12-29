@@ -71,7 +71,7 @@ export default function TrustPage() {
             <tbody>
               <tr>
                 <th scope="row">Is source uploaded by default?</th>
-                <td>No. Core analysis and evidence run locally. A model-assisted feature sends its inputs to the service you set up for it.</td>
+                <td>No. Core analysis and evidence run locally. Model-assisted features can send inputs to configured origins.</td>
               </tr>
               <tr>
                 <th scope="row">Where does analysis run?</th>
@@ -96,7 +96,7 @@ export default function TrustPage() {
               </tr>
               <tr>
                 <th scope="row">Is output deterministic?</th>
-                <td>Yes. Same repository, same state, same risk score.</td>
+                <td>Yes. Same repository, same state, same risk level.</td>
               </tr>
               <tr>
                 <th scope="row">How are checks handled?</th>

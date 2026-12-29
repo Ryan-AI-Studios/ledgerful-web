@@ -103,7 +103,9 @@ export default async function LedgerEntryPage({
     <PageShell>
       <section className="page-hero compact">
         <p className="hero-kicker">Public ledger entry</p>
-        <h1 className="technical-token">{entry.summary ?? "Ledger entry"}</h1>
+        <h1 className="technical-token">
+          {entry.summary ? displayMask(entry.summary) : "Ledger entry"}
+        </h1>
         <p className="technical-token">tx_id: {entry.tx_id}</p>
       </section>
 

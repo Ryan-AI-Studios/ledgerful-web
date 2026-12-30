@@ -19,6 +19,7 @@ import {
   type Copy,
   type SearchGuideCapture,
 } from "@/lib/content/search";
+import { WindowBar } from "@/components/window-bar";
 
 export const metadata: Metadata = {
   title: "Code search",
@@ -122,6 +123,7 @@ export default function DocsSearchPage() {
               aria-label={`Fixture source ${file.path}`}
               tabIndex={0}
             >
+              <WindowBar />
               <pre className="web-code-surface">
                 <code>{file.content}</code>
               </pre>

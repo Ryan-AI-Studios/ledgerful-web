@@ -8,6 +8,7 @@ import { StatusPill } from "@/components/status-pill";
 import { ScrollableTable } from "@/components/scrollable-table";
 import { homeOgImage, pageDescriptions } from "@/lib/content/navigation";
 import { launchTruth } from "@/lib/content/launch-facts";
+import { WindowBar } from "@/components/window-bar";
 
 export const metadata: Metadata = {
   title: "MCP setup",
@@ -93,6 +94,7 @@ ledgerful mcp`}</code>
         <div
           className="web-code-frame"
         >
+          <WindowBar />
           <pre className="web-code-surface">
             <code>
               {`{

@@ -63,11 +63,9 @@ export default function DocsPage() {
     const inner = (
       <>
         <BookOpen size={22} aria-hidden="true" />
-        <div className="doc-card-head">
-          <h3>{topic.title}</h3>
-          <StatusPill maturity={topic.maturity} deployment={topic.deployment} />
-        </div>
+        <h3>{topic.title}</h3>
         <p>{topic.summary}</p>
+        <StatusPill maturity={topic.maturity} deployment={topic.deployment} />
         {topic.href ? (
           <p className="next-action">
             <ArrowRight size={16} aria-hidden="true" />

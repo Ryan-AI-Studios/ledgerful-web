@@ -5,6 +5,7 @@ import { PageShell } from "@/components/page-shell";
 import { SectionHeading } from "@/components/section-heading";
 import { StatusPill } from "@/components/status-pill";
 import { homeOgImage, pageDescriptions } from "@/lib/content/navigation";
+import { WindowBar } from "@/components/window-bar";
 
 export const metadata: Metadata = {
   title: "Local dashboard",
@@ -148,6 +149,7 @@ ledgerful web stop`}
           aria-label="Change Evidence fixture commands"
           tabIndex={0}
         >
+          <WindowBar />
           <pre className="web-code-surface"><code>{`& {
   $ErrorActionPreference = 'Stop'
   $PSNativeCommandUseErrorActionPreference = $true

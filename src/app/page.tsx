@@ -27,6 +27,7 @@ import { pageDescriptions, siteUrl } from "@/lib/content/navigation";
 import { pillars } from "@/lib/content/pillars";
 import invoiceCapture from "../../public/evidence/invoice-capture.json";
 import verifyExecuted from "../../public/evidence/verify-executed.json";
+import { WindowBar } from "@/components/window-bar";
 
 const changeExample = buildChangeExample(
   invoiceCapture,
@@ -68,6 +69,7 @@ const softwareApplicationJsonLd: WithContext<SoftwareApplication> = {
 function ChangeEvidencePreview() {
   return (
     <figure className="evidence-frame">
+      <WindowBar />
       <picture>
         <source srcSet="/product/dashboard-change-evidence.avif" type="image/avif" />
         <source srcSet="/product/dashboard-change-evidence.webp" type="image/webp" />
@@ -94,7 +96,8 @@ function ChangeEvidencePreview() {
 
 function DependencyChangesPreview() {
   return (
-    <figure className="evidence-frame">
+    <figure className="evidence-frame evidence-frame--panel">
+      <WindowBar />
       <picture>
         <source srcSet="/product/dashboard-dependency-changes.avif" type="image/avif" />
         <source srcSet="/product/dashboard-dependency-changes.webp" type="image/webp" />

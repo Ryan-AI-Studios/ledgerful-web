@@ -1866,7 +1866,8 @@ test("dashboard sign-in instructions are readable at 375px", async ({ page }) =>
   for (const step of procedure) {
     await step.scrollIntoViewIfNeeded();
     await expect(step).toBeVisible();
-    await expect(step).toBeInViewport({ ratio: 1 });
+    // Scrolling stops on whole pixels, so a line of text can miss by a fraction of one.
+    await expect(step).toBeInViewport({ ratio: 0.99 });
     expect(await step.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
   }
   await expect(ledgerInstructions).toContainText("Toggle menu");

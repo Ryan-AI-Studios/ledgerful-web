@@ -55,13 +55,13 @@ function Capture({ capture, command }: { capture: ChangeReviewCapture; command?:
           <code>{command}</code>
         </p>
       ) : null}
-      <div className="terminal-window" role="region" aria-label={capture.label} tabIndex={0}>
+      <div className="terminal-window">
         <div className="terminal-bar" aria-hidden="true">
           <span />
           <span />
           <span />
         </div>
-        <pre>
+        <pre className="terminal-output" role="region" aria-label={capture.label} tabIndex={0}>
           <code>{capture.output}</code>
         </pre>
       </div>
@@ -141,7 +141,6 @@ export default function DocsChangeReviewPage() {
           className="terminal-window annotated"
           role="region"
           aria-label="Impact scan summary and excerpt"
-          tabIndex={0}
         >
           <div className="terminal-bar" aria-hidden="true">
             <span />
@@ -158,7 +157,12 @@ export default function DocsChangeReviewPage() {
           </section>
           <section className="terminal-excerpt" aria-label={changeReviewImpact.excerptLabel}>
             <p className="terminal-section-label">{changeReviewImpact.excerptLabel}</p>
-            <pre>
+            <pre
+              className="terminal-output"
+              role="region"
+              aria-label="Output of the impact scan"
+              tabIndex={0}
+            >
               <code>{changeReviewImpact.capture.output}</code>
             </pre>
           </section>

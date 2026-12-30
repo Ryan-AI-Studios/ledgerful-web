@@ -55,7 +55,7 @@ function Capture({ capture }: { capture: SearchGuideCapture }) {
           <span />
           <span />
         </div>
-        <pre>
+        <pre className="terminal-output" role="region" aria-label={`Output of ${capture.command}`} tabIndex={0}>
           <code>{capture.output}</code>
         </pre>
       </div>
@@ -206,6 +206,10 @@ export default function DocsSearchPage() {
           </Link>
           {searchAssistantCopy.afterLink}
         </p>
+        <div className="doc-nav">
+          <Link href="/docs/cli">← CLI guide</Link>
+          <Link href="/docs/change-review">Change review example →</Link>
+        </div>
       </section>
     </PageShell>
   );

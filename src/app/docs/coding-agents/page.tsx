@@ -41,13 +41,13 @@ function Capture({
           <code>{command}</code>
         </p>
       ) : null}
-      <div className="terminal-window" role="region" aria-label={capture.label} tabIndex={0}>
+      <div className="terminal-window">
         <div className="terminal-bar" aria-hidden="true">
           <span />
           <span />
           <span />
         </div>
-        <pre>
+        <pre className="terminal-output" role="region" aria-label={capture.label} tabIndex={0}>
           <code>{capture.output}</code>
         </pre>
       </div>
@@ -139,13 +139,12 @@ export default function DocsCodingAgentsPage() {
         <h3 className="doc-subhead">{connect.claude.label}</h3>
         <p>{connect.claude.addLead}</p>
         <div
-          className="web-code-frame"
+          className="terminal-window u-space-bottom-24"
           role="region"
           aria-label="Claude Code MCP add command"
-          tabIndex={0}
         >
           <WindowBar />
-          <pre className="web-code-surface">
+          <pre>
             <code>{connect.claude.addCommand}</code>
           </pre>
         </div>
@@ -153,13 +152,12 @@ export default function DocsCodingAgentsPage() {
         <h3 className="doc-subhead">{connect.codex.label}</h3>
         <p>{connect.codex.addLead}</p>
         <div
-          className="web-code-frame"
+          className="terminal-window u-space-bottom-24"
           role="region"
           aria-label="Codex MCP add command"
-          tabIndex={0}
         >
           <WindowBar />
-          <pre className="web-code-surface">
+          <pre>
             <code>{connect.codex.addCommand}</code>
           </pre>
         </div>
@@ -257,13 +255,12 @@ export default function DocsCodingAgentsPage() {
         <p className="doc-caption">{check.edit.capture.caption}</p>
         <h3 className="doc-subhead">Commit and re-index</h3>
         <div
-          className="web-code-frame"
+          className="terminal-window"
           role="region"
           aria-label="Commit and re-index commands"
-          tabIndex={0}
         >
           <WindowBar />
-          <pre className="web-code-surface">
+          <pre>
             <code>{`${check.commitCommand}\n${check.reindexCommand}`}</code>
           </pre>
         </div>
@@ -354,7 +351,7 @@ export default function DocsCodingAgentsPage() {
           <code>{data.modelNote.offSetting}</code>
           {data.modelNote.after}
         </p>
-        <div className="disclosure-notice">
+        <div className="disclosure-notice u-space-top-24">
           <p>{data.agentNote}</p>
           <p className="u-space-top-12">{data.attributionNote}</p>
         </div>

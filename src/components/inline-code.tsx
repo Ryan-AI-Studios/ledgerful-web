@@ -3,7 +3,13 @@ import type { ReactNode } from "react";
 /** Text with `backtick` parts shown as code. */
 export function withCode(text: string): ReactNode {
   return text.split("`").map((part, index) =>
-    index % 2 === 1 ? <code key={index}>{part}</code> : part,
+    index % 2 === 1 ? (
+      <code key={index} className={/^--[a-z-]+$/.test(part) ? "web-nowrap" : undefined}>
+        {part}
+      </code>
+    ) : (
+      part
+    ),
   );
 }
 

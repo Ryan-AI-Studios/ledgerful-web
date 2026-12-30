@@ -383,10 +383,10 @@ async function homeToCodingAgents(
     )
     .toBe(true);
 
-  const claudeCommand = connect.locator(".web-code-frame", {
+  const claudeCommand = connect.locator(".terminal-window", {
     hasText: codingAgentsConnect.claude.addCommand,
   });
-  const codexCommand = connect.locator(".web-code-frame", {
+  const codexCommand = connect.locator(".terminal-window", {
     hasText: codingAgentsConnect.codex.addCommand,
   });
   await expect(claudeCommand).toBeVisible();

@@ -1039,8 +1039,18 @@ pre {
   white-space: pre-wrap;
 }
 
+/* No ligatures in code: `->` and `--` must read as typed. */
+code,
+pre,
+kbd,
+samp,
+svg text {
+  font-variant-ligatures: none;
+}
+
 code {
   font-family: var(--font-jetbrains-mono), ui-monospace, monospace;
+  font-variant-ligatures: none;
   font-size: clamp(0.86rem, 1.6vw, 1rem);
   overflow-wrap: anywhere;
   word-break: break-word;
@@ -1088,8 +1098,9 @@ code {
 .doc-grid h2,
 .doc-grid h3,
 .pricing-card h3,
-.timeline h2 {
-  font-size: 1.1rem;
+.timeline h3 {
+  font-size: 1.15rem;
+  font-weight: 750;
   line-height: 1.25;
 }
 
@@ -2147,6 +2158,7 @@ code {
   }
   .trust-dataflow-print .print-flow-kicker {
     font-family: var(--font-jetbrains-mono), ui-monospace, monospace;
+    font-variant-ligatures: none;
     font-size: 0.7rem;
     font-weight: 700;
     letter-spacing: 0.08em;
@@ -2187,6 +2199,7 @@ code {
   }
   .trust-dataflow-print .print-flow-arrow--label {
     font-family: var(--font-jetbrains-mono), ui-monospace, monospace;
+    font-variant-ligatures: none;
     font-size: 0.7rem;
     color: var(--ink-muted);
     margin-top: -2px;
@@ -2209,6 +2222,7 @@ code {
     font-weight: 700;
     color: var(--ink-muted);
     font-family: var(--font-jetbrains-mono), ui-monospace, monospace;
+    font-variant-ligatures: none;
   }
   .trust-dataflow-print .print-flow-note {
     margin: 6px 0 0;
@@ -2228,6 +2242,7 @@ code {
   }
   .trust-token-print .print-token-kicker {
     font-family: var(--font-jetbrains-mono), ui-monospace, monospace;
+    font-variant-ligatures: none;
     font-size: 0.7rem;
     font-weight: 700;
     letter-spacing: 0.08em;
@@ -2243,6 +2258,7 @@ code {
   }
   .trust-token-print .print-token-body {
     font-family: var(--font-jetbrains-mono), ui-monospace, monospace;
+    font-variant-ligatures: none;
     font-size: 0.85rem;
     color: var(--ink);
     margin: 0;
@@ -2391,6 +2407,20 @@ code {
   min-width: 0;
 }
 
+/* Below the rail the column has one inset, the same as the page head. */
+@media screen and (max-width: 900px) {
+  .trust-content .content-band {
+    width: 100%;
+    margin-inline: 0;
+  }
+}
+
+@media screen and (max-width: 640px) {
+  .trust-layout {
+    width: calc(100% - 28px);
+  }
+}
+
 /* All anchored trust sections get a scroll-margin-top so the clicked
    heading lands clear of any sticky top chrome. The site header is not
    sticky today and the section nav is a sticky side rail (top: 24px) in
@@ -2501,6 +2531,17 @@ code {
 
 .trust-section-nav--disclosure[open] > summary {
   margin-bottom: 8px;
+}
+
+.trust-section-nav-toggle {
+  font-size: 0.85rem;
+  color: var(--brand);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.trust-section-nav--disclosure[open] .trust-section-nav-toggle {
+  display: none;
 }
 
 .trust-section-nav-current {
@@ -2662,13 +2703,13 @@ code {
   overflow-wrap: anywhere;
 }
 
-.procurement-facts dd a {
+.procurement-facts dd a:not(.inline-link) {
   color: var(--brand);
   text-decoration: underline;
   text-underline-offset: 2px;
 }
 
-.procurement-facts dd a:hover {
+.procurement-facts dd a:not(.inline-link):hover {
   color: var(--brand-strong);
 }
 
@@ -3545,7 +3586,18 @@ code {
 /* A notice of prose keeps the reading measure; one with a table or a code
    frame keeps the full width. */
 .disclosure-notice:not(:has(table, pre)) {
-  max-width: 80ch;
+  max-width: 660px;
+}
+
+/* Text under a heading ends at the same place. Tables, code and frames keep
+   the full width. */
+.content-band:not(.pricing-cta-band) > p:not(.product-intro),
+.content-band > ul:not([class]) > li,
+.web-doc-bullet-list > li,
+ol.doc-step-list > li:not(:has(pre)),
+.trust-section > p,
+.doc-caption {
+  max-width: 780px;
 }
 
 .disclosure-notice strong {
@@ -3828,6 +3880,7 @@ ol.doc-step-list {
   border-top: 1px solid var(--terminal-border);
   color: oklch(0.78 0.01 216);
   font-family: var(--font-jetbrains-mono), ui-monospace, monospace;
+  font-variant-ligatures: none;
   font-size: 0.78rem;
   letter-spacing: 0.01em;
 }
@@ -3846,6 +3899,7 @@ ol.doc-step-list {
   margin: 0;
   padding: 12px clamp(20px, 4vw, 34px) 0;
   font-family: var(--font-jetbrains-mono), ui-monospace, monospace;
+  font-variant-ligatures: none;
   font-size: 0.68rem;
   font-weight: 600;
   letter-spacing: 0.08em;
@@ -3877,11 +3931,25 @@ ol.doc-step-list {
   display: grid;
 }
 
-.terminal-window .terminal-json {
+/* Captured program output never wraps. It scrolls in the panel and fades at
+   the edge, like the light code frame. */
+.terminal-window .terminal-json,
+.terminal-window .terminal-output {
   overflow-x: auto;
   white-space: pre;
+  background:
+    linear-gradient(to left, var(--terminal-bg) 40%, transparent) right / 56px 100% no-repeat local,
+    linear-gradient(to left, color-mix(in oklab, var(--terminal-text) 22%, transparent), transparent)
+      right / 28px 100% no-repeat scroll,
+    var(--terminal-bg);
 }
 
+.terminal-window .terminal-json:focus-visible,
+.terminal-window .terminal-output:focus-visible {
+  outline-offset: -3px;
+}
+
+.terminal-output code,
 .terminal-json code {
   overflow-wrap: normal;
   word-break: normal;
@@ -4105,6 +4173,7 @@ ol.doc-step-list {
 
 .expected-output-command {
   font-family: var(--font-jetbrains-mono), ui-monospace, monospace;
+  font-variant-ligatures: none;
   font-size: 0.8rem;
   color: var(--ink-muted);
   margin-bottom: 6px;
@@ -4330,6 +4399,7 @@ ol.doc-step-list {
   width: fit-content;
   color: var(--ink-muted);
   font-family: var(--font-jetbrains-mono), ui-monospace, monospace;
+  font-variant-ligatures: none;
   font-size: 0.72rem;
   font-weight: 640;
   letter-spacing: 0.08em;
@@ -4363,6 +4433,7 @@ ol.doc-step-list {
 .arch-node-kicker {
   color: var(--ink-muted);
   font-family: var(--font-jetbrains-mono), ui-monospace, monospace;
+  font-variant-ligatures: none;
   font-size: 0.72rem;
   font-weight: 640;
   letter-spacing: 0.06em;
@@ -4395,6 +4466,7 @@ ol.doc-step-list {
 .arch-node-meta {
   color: var(--ink-muted);
   font-family: var(--font-jetbrains-mono), ui-monospace, monospace;
+  font-variant-ligatures: none;
   font-size: 0.78rem;
   line-height: 1.55;
   opacity: 0.85;
@@ -4777,6 +4849,7 @@ ol.doc-step-list {
   background: var(--bg);
   color: var(--ink);
   font-family: var(--font-jetbrains-mono), ui-monospace, monospace;
+  font-variant-ligatures: none;
   font-size: 0.82rem;
   line-height: 1.55;
   overflow-x: auto;
@@ -4817,6 +4890,7 @@ ol.doc-step-list {
   width: 100%;
   border-collapse: collapse;
   font-family: var(--font-jetbrains-mono), ui-monospace, monospace;
+  font-variant-ligatures: none;
   font-size: 0.78rem;
   margin-top: 6px;
   background: var(--bg);
@@ -4885,6 +4959,7 @@ ol.doc-step-list {
   padding: 12px clamp(16px, 3vw, 22px);
   border-top: 1px solid var(--terminal-border);
   font-family: var(--font-jetbrains-mono), ui-monospace, monospace;
+  font-variant-ligatures: none;
   font-size: 0.78rem;
   letter-spacing: 0.01em;
   /* 0672: the captured dashboard URL (http://127.0.0.1:52001) is a single
@@ -5151,14 +5226,17 @@ ol.doc-step-list {
 /* State legend (section 11): pill + one real sentence per state. */
 .state-legend {
   display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
   gap: 16px;
 }
 
 .state-legend-item {
   display: grid;
-  grid-template-columns: minmax(120px, auto) minmax(0, 1fr);
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
   gap: 16px;
   align-items: baseline;
+  justify-items: start;
 }
 
 .state-legend-item p {
@@ -5174,6 +5252,10 @@ ol.doc-step-list {
 
   .audience-row .next-action {
     margin-top: 4px;
+  }
+
+  .state-legend {
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .state-legend-item {
@@ -5385,10 +5467,8 @@ ol.doc-step-list {
 /* Stay inside the site content shell (side gutters from .page-hero /
    .content-band). Only lift the old ~780–900px reading-measure caps so
    blocks use the full shell, not the full viewport. */
-.ledger-page .ledger-honest-ceiling,
 .ledger-page .ledger-stats,
-.ledger-page .ledger-actions,
-.ledger-page .section-heading {
+.ledger-page .ledger-actions {
   max-width: none;
   width: 100%;
   box-sizing: border-box;
@@ -5424,6 +5504,7 @@ ol.doc-step-list {
 
 .mono {
   font-family: var(--font-jetbrains-mono), ui-monospace, monospace;
+  font-variant-ligatures: none;
 }
 
 .ledger-actions {
@@ -5612,6 +5693,7 @@ ol.doc-step-list {
 
 .soc2-mapping-control-id {
   font-family: var(--font-jetbrains-mono), monospace;
+  font-variant-ligatures: none;
   font-size: 0.9rem;
   color: var(--brand-strong);
 }
@@ -5952,6 +6034,7 @@ a.web-text-accent {
   /* Exact advances at every scale, so that the code line keeps its width. */
   text-rendering: geometricPrecision;
   font-family: var(--font-jetbrains-mono), ui-monospace, monospace;
+  font-variant-ligatures: none;
   font-size: 14.6px;
   white-space: pre;
 }
@@ -6379,12 +6462,14 @@ a.web-text-accent {
 .change-diagram-node-dir {
   fill: var(--ink-muted);
   font-family: var(--font-jetbrains-mono), ui-monospace, monospace;
+  font-variant-ligatures: none;
   font-size: 17px;
 }
 
 .change-diagram-node-name {
   fill: var(--ink-primary);
   font-family: var(--font-jetbrains-mono), ui-monospace, monospace;
+  font-variant-ligatures: none;
   font-size: 17px;
   font-weight: 600;
 }
@@ -6421,6 +6506,7 @@ a.web-text-accent {
 .change-diagram-added-label {
   fill: var(--ink-primary);
   font-family: var(--font-jetbrains-mono), ui-monospace, monospace;
+  font-variant-ligatures: none;
   font-size: 17px;
   font-weight: 600;
 }
@@ -6710,4 +6796,49 @@ a.web-text-accent {
 
 .breadcrumbs li + li::before {
   content: "/" / "";
+}
+
+/* A planned feature has a clock, not a tick. */
+.pricing-card-includes svg.icon-planned,
+.matrix-included svg.icon-planned {
+  color: var(--muted);
+}
+
+/* One command per line in a product task. */
+.product-commands {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+/* A muted next step is not a link. */
+.next-action.web-note-muted-regular {
+  color: var(--muted) !important;
+}
+
+/* Paper cannot scroll, so files and captured output wrap there. */
+@media print {
+  .web-code-frame,
+  .web-code-frame pre {
+    overflow: visible;
+    background: transparent;
+  }
+
+  .web-code-frame pre,
+  .web-code-frame pre code {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  .terminal-window .terminal-json,
+  .terminal-window .terminal-output {
+    overflow: visible;
+    white-space: pre-wrap;
+    background: transparent;
+  }
+
+  .terminal-window .terminal-json code,
+  .terminal-window .terminal-output code {
+    overflow-wrap: anywhere;
+  }
 }

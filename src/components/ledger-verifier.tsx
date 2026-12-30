@@ -162,7 +162,9 @@ export function LedgerVerifier({ entries, entryCount }: { entries?: PublicLedger
         <ShieldCheck size={18} aria-hidden="true" />
         {state.status === "running"
           ? "Verifying entries…"
-          : "Verify all entries"}
+          : totalEntries === 1
+            ? "Check this entry"
+            : "Verify all entries"}
       </button>
 
       {state.status === "done" && (

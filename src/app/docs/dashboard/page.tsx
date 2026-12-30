@@ -43,7 +43,7 @@ export default function DocsDashboardPage() {
           <pre><code>{`ledgerful web start --open`}</code></pre>
         </div>
         <p className="doc-caption">
-          At <code>http://127.0.0.1:52001</code>, <code>--open</code> opens your
+          At <code>http://127.0.0.1:52001</code>, <code className="web-nowrap">--open</code> opens your
           browser and signs it in. The dashboard clears the one-use URL fragment
           as it signs in. The terminal prints the base URL, and the dashboard server writes
           the session token to a local file by default. Keep the foreground
@@ -58,13 +58,13 @@ export default function DocsDashboardPage() {
           the file path printed at startup and paste its value into the dashboard&apos;s{" "}
           <strong>Sign in</strong> prompt.
         </SectionHeading>
-        <p>
+        <p className="u-space-top-16">
           For a background dashboard server, run <code>ledgerful web start --background</code>{" "}
           and use the printed URL and token file path to sign in the same way.
           Background startup does not perform the automatic handoff, even with{" "}
-          <code>--open</code>.
+          <code className="web-nowrap">--open</code>.
         </p>
-        <p>
+        <p className="u-space-top-16">
           If automatic sign-in fails, stop the foreground process with Ctrl+C,
           then run plain <code>ledgerful web start</code>. Use the file path it
           prints for the current token and sign in manually.

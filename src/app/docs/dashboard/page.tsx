@@ -220,7 +220,7 @@ ledgerful web stop`}
 }`}</code></pre>
         </div>
         <p className="doc-caption">
-          Open the URL printed by the dashboard daemon, read the token from the
+          Open the URL printed by the dashboard server, read the token from the
           printed file path, and paste it into the <strong>Sign in</strong> prompt.
           In <strong>Change
           evidence</strong>, choose the child commit and the <code>parent</code>{" "}

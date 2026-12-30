@@ -49,6 +49,14 @@ test("requires fragment and bearer claims to stay together across inline markup"
   assert.deepEqual(dashboardAuthCopyFailures(split, fullExplanation), ["omits removal of the URL fragment"]);
 });
 
+test("the dashboard server is held to the same rules as the daemon", () => {
+  const server = currentExplanation.replace("The daemon writes", "The dashboard server writes");
+  assert.deepEqual(dashboardAuthCopyFailures(server, { explainHandoff: true }), []);
+  for (const claim of ["The dashboard server never persists the token to disk.", "The dashboard server binds to 127.0.0.1:52001."]) {
+    assert.notDeepEqual(dashboardAuthCopyFailures(`<p>${claim}</p>`), [], claim);
+  }
+});
+
 test("requires the daemon file disclosure on pages explaining sign-in", () => {
   const omitted = currentExplanation.replace("The daemon writes a session token file by default.", "");
   assert.deepEqual(dashboardAuthCopyFailures(omitted, fullExplanation), [

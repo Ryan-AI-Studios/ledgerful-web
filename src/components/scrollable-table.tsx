@@ -90,7 +90,7 @@ export function ScrollableTable({
   const resolvedClassName = className ? `${baseClass} ${className}` : baseClass;
 
   return (
-    <div className={spacing}>
+    <div className={spacing ? `table-scroll-frame ${spacing}` : "table-scroll-frame"}>
       {/* On a narrow screen the line keeps its space, so nothing moves. */}
       <p className="table-scroll-hint" data-more={hasMore} aria-hidden="true">
         {variant === "diagram" ? "Scroll the diagram →" : "Scroll the table →"}

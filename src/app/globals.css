@@ -3197,6 +3197,12 @@ code {
   );
 }
 
+/* As a grid or flex item it must shrink, or the table widens the page. */
+.table-scroll-frame {
+  min-width: 0;
+  max-width: 100%;
+}
+
 .table-scroll-hint {
   margin: 0 0 8px;
   color: var(--muted);

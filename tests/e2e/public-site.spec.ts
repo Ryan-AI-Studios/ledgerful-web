@@ -1466,7 +1466,7 @@ test("architecture page explains diff to impact report, keeps facts and links th
   await expect(page.locator("#bindings")).toContainText(
     "browser keeps the bearer token in memory",
   );
-  await expect(page.locator("#bindings")).toContainText("daemon writes a token file by default");
+  await expect(page.locator("#bindings")).toContainText("dashboard server writes a token file by default");
   await expect(page.locator("#bindings")).toContainText("~/.ledgerful/keys/private.key");
 });
 
@@ -1889,7 +1889,7 @@ test("trust page generates a printable PDF for human review", async ({ page }) =
   const printTokenModel = page.locator(".trust-token-print");
   await expect(printTokenModel).toBeVisible();
   await expect(printTokenModel).toContainText("one-use fragment");
-  await expect(printTokenModel).toContainText("Daemon writes a token file by default.");
+  await expect(printTokenModel).toContainText("dashboard server writes a token file by default.");
   await expect(printTokenModel).not.toContainText(/\?token\s*=|never persists|never persisted/i);
 
   // Assert the print CSS actually applied before generating the PDF:

@@ -342,7 +342,7 @@ export default function ArchitecturePage() {
               Foreground <code className="web-nowrap">--open</code> uses a one-use fragment that the
               browser clears before exchange. The browser keeps the bearer token
               in memory and sends it in the <code>Authorization</code> header.
-              The dashboard daemon writes a token file by default. See the{" "}
+              The dashboard server writes a token file by default. See the{" "}
               <Link href="/docs/dashboard">dashboard guide</Link> for sign-in.
             </p>
           </article>

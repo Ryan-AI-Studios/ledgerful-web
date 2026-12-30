@@ -24,6 +24,14 @@ export function changelogSlug(date: string, title: string): string {
 // A `slug` on an entry keeps its published permalink after a title change.
 const rawEntries: (Omit<ChangelogEntry, "slug"> & { slug?: string })[] = [
   {
+    date: "2026-12-31",
+    area: "Local engine",
+    title: "Ledgerful 0.2.28: more callers found, clearer refusals",
+    state: "completed",
+    details:
+      "Go: a call such as cart.New() is now linked to the function in that package, so a change to it names callers in other packages. Python and TypeScript: more calls of class methods are linked where the class is certain, such as self.db.fetch() and this.repo.save(). A route whose handler is written in place, such as app.get(\"/x\", ...), is listed as affected when the handler calls what you edited. A refused commit now names the pending records that block it and the command that closes each one. The quick check finds tests/test_cart.py for shop/cart.py in a Python project, and tests under test/ for a node --test script. A failed command now says what to do next where there is advice to give. After you update, run ledgerful index --analyze-graph once. More callers can raise the reported risk level.",
+  },
+  {
     date: "2026-12-29",
     area: "Public web",
     title: "Launch facts refreshed for v0.2.27",

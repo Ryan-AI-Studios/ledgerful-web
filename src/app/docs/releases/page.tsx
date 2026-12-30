@@ -52,6 +52,13 @@ export default function DocsReleasesPage() {
             <code>ledgerful doctor --apply-hook-refresh</code>.
           </p>
           <p className="u-space-top-12">
+            <strong>Rebuild the call graph:</strong> Ledgerful links more calls in
+            Go, Python, TypeScript and JavaScript. Run{" "}
+            <code>ledgerful index --analyze-graph</code> once to rebuild the call
+            graph. A change can then name more callers, and{" "}
+            <code>riskLevel</code> can rise.
+          </p>
+          <p className="u-space-top-12">
             <strong>Check your scripts:</strong> <code>riskLevel</code> is now the
             level of the strongest reason, so fewer changes read high. Most edits to
             test code read low. <code>verify --signatures</code> exits 1 when an

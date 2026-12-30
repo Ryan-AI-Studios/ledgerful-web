@@ -181,7 +181,7 @@ export default function DocsPublicLedgerPage() {
             published head. It is not “the public site proves your private product
             history.” Customer repos still need their own off-machine retention
             (operator path: <code>export head</code> + retain +{" "}
-            <code>verify --against-export</code>).
+            <code className="web-nowrap">verify --against-export</code>).
           </p>
           <p className="u-space-top-16">Bash:</p>
           <div
@@ -191,8 +191,12 @@ export default function DocsPublicLedgerPage() {
           >
             <WindowBar />
             <pre>
-              <code>{`curl -fsSL -o head.json https://www.ledgerful.dev/ledger/chain_head.json
-ledgerful verify --signatures --against-export ./head.json`}</code>
+              <code>
+                {`curl -fsSL -o head.json https://www.ledgerful.dev/ledger/chain_head.json
+ledgerful verify --signatures `}
+                <span className="web-nowrap">--against-export</span>
+                {` ./head.json`}
+              </code>
             </pre>
           </div>
           <p className="u-space-top-16">Windows PowerShell:</p>
@@ -203,8 +207,12 @@ ledgerful verify --signatures --against-export ./head.json`}</code>
           >
             <WindowBar />
             <pre>
-              <code>{`curl.exe -fsSL -o head.json https://www.ledgerful.dev/ledger/chain_head.json
-ledgerful verify --signatures --against-export .\\head.json`}</code>
+              <code>
+                {`curl.exe -fsSL -o head.json https://www.ledgerful.dev/ledger/chain_head.json
+ledgerful verify --signatures `}
+                <span className="web-nowrap">--against-export</span>
+                {` .\\head.json`}
+              </code>
             </pre>
           </div>
           <p className="u-space-top-12">

@@ -2743,12 +2743,13 @@ code {
 /* Five columns: tight enough for the docs column, and wide enough on a phone
    to stay readable while the frame scrolls. */
 .boundary-table {
-  min-width: 780px;
+  min-width: 600px;
 }
 
 /* The column on what is sent holds the longest text, so it gets the most room. */
 @media screen {
   .boundary-table {
+    min-width: 780px;
     table-layout: fixed;
   }
 

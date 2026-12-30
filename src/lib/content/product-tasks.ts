@@ -191,7 +191,10 @@ export const productGroups: ProductGroup[] = [
         topic: "MCP setup",
         summary: { kind: "tool", name: "change_context" },
         commands: ["ledgerful change-context"],
-        links: [{ href: "/docs/mcp", label: "Open the MCP guide" }],
+        links: [
+          { href: "/docs/mcp", label: "Open the MCP guide" },
+          { href: "/docs/cli", label: "First commands in the CLI guide" },
+        ],
         capabilityIds: ["cli.change-context", "mcp.change_context"],
       },
     ],

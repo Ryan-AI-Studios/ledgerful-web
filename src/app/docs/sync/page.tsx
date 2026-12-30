@@ -59,8 +59,8 @@ export default function DocsSyncPage() {
         <div className="disclosure-notice">
           <p>
             <strong>Local-first:</strong> The <code>dir://</code> transport
-            writes bundles to a local filesystem path. No data is sent to a cloud
-            service. If you point it at a
+            writes bundles to a local filesystem path.
+            If you point it at a
             network share, cloud sync folder or SMB mount, the behavior depends
             on that filesystem.
           </p>
@@ -202,7 +202,7 @@ ledgerful sync log`}
                   Each device signs the bundle manifest with its own Ed25519
                   key. Initialization creates <code>.ledgerful/sync/device.key</code>{" "}
                   and <code>.ledgerful/sync/device.pub</code>. Ledger entries
-                  use a separate key in <code>~/.ledgerful/keys/</code>.
+                  use a separate key in <code className="web-nowrap">~/.ledgerful/keys/</code>.
                 </td>
               </tr>
               <tr>
@@ -221,8 +221,7 @@ ledgerful sync log`}
               <tr>
                 <th scope="row">Transport</th>
                 <td>
-                  <code>dir://</code> only, to the path you configure. No cloud
-                  transport is built in.
+                  <code>dir://</code> only, to the path you configure.
                 </td>
               </tr>
             </tbody>

@@ -492,8 +492,8 @@ ledgerful verify --health --json`}
             <p>
               From a Git repository root, run <code>ledgerful init</code> once,
               then scan. <code>ledgerful scan</code> lists the files you changed.
-              With <code>--impact</code> it also reports the risk and the code
-              that calls what you changed. Add <code>--json</code> for output a
+              With <code className="web-nowrap">--impact</code> it also reports the risk and the code
+              that calls what you changed. Add <code className="web-nowrap">--json</code> for output a
               script can read. No source is uploaded by default.
             </p>
           </div>

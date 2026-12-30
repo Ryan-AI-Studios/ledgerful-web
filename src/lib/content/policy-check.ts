@@ -131,15 +131,26 @@ export const policyJsonExample = `{
   "schemaVersion": 1,
   "violations": [
     {
-      "ruleId": "no_pending_tx",
+      "ruleId": "verification_must_pass",
       "file": ".ledgerful/state/ledger.db",
       "line": null,
-      "message": "pending ledger transaction a1b2c3d4 (entity=src/foo.rs)",
+      "message": "no verification run bound to a transaction (run verify with --tx-id or during commit hooks)",
       "severity": "error"
     }
   ],
   "passed": false,
   "mode": "enforce",
-  "policySource": "base-branch"
+  "policySource": "base-branch",
+  "evaluation": {
+    "rulesDeclared": 5,
+    "rulesChecked": 3,
+    "rulesIdle": 0,
+    "rulesOff": 0,
+    "rulesSkipped": 2,
+    "rules": [
+...
+    ]
+  },
+  "status": "fail"
 }
 `;

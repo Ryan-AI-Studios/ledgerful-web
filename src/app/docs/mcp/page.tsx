@@ -63,7 +63,7 @@ export default function DocsMcpPage() {
           want to analyze. The server reads the repository root from the current
           working directory, so your MCP client must launch it there, not from
           your home directory or a parent directory. There is no{" "}
-          <code>--root</code> flag.
+          <code className="web-nowrap">--root</code> flag.
         </SectionHeading>
         <div className="terminal-window">
           <div className="terminal-bar">

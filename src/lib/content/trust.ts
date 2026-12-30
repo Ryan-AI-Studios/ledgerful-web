@@ -246,7 +246,7 @@ export const soc2ExportLayout: SocExportFile[] = [
 
 export const releaseVerificationSteps: string[] = [
   "Download the binary archive and its companion .sha256 checksum file from the GitHub Release page for your platform (Linux, macOS, or Windows).",
-  "Run sha256sum -c ledgerful-<platform>.tar.gz.sha256 on Linux/macOS. On Windows, hash ledgerful-x86_64-pc-windows-msvc.zip with Get-FileHash -Algorithm SHA256 and compare it with the companion .zip.sha256 file.",
+  "Run sha256sum -c ledgerful-<platform>.tar.gz.sha256 on Linux, or shasum -a 256 -c ledgerful-<platform>.tar.gz.sha256 on macOS. On Windows, hash ledgerful-x86_64-pc-windows-msvc.zip with Get-FileHash -Algorithm SHA256 and compare it with the companion .zip.sha256 file.",
   "A successful verification prints filename: OK for each file. Any FAILED output means the download is corrupt or tampered. Do not use the binary.",
 ];
 

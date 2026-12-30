@@ -119,7 +119,7 @@ export default function ProductPage() {
       <section className="content-band" id="get-started">
         <SectionHeading title="Install and first commands">
           {release.tag} is the current release. This page leaves out commands that no guide covers.{" "}
-          <code>ledgerful --help</code> lists every command in the binary you installed, and{" "}
+          <code>ledgerful --help</code> lists the commands in the binary you installed, and{" "}
           <code>ledgerful surfaces</code> lists the gated and empty ones.
         </SectionHeading>
         <div className="hero-actions">

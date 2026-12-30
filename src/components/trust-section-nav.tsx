@@ -101,6 +101,9 @@ export function TrustSectionNav() {
               "",
             ) ?? "Jump to section"}
           </span>
+          <span className="trust-section-nav-toggle">
+            Show all {trustSections.length} sections
+          </span>
         </summary>
         <ol>
           {trustSections.map((s) => (

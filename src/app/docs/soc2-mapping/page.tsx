@@ -121,7 +121,7 @@ export default function DocsSoc2MappingPage() {
         </div>
         <ul className="doc-step-list web-doc-bullet-list u-space-top-16">
           <li>
-            <code>--control</code> is repeatable.
+            <code className="web-nowrap">--control</code> is repeatable.
           </li>
           <li>
             Family wildcards are supported: <code>CC7.*</code> matches every

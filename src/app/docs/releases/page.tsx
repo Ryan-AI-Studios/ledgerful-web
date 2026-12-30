@@ -56,7 +56,7 @@ export default function DocsReleasesPage() {
             level of the strongest reason, so fewer changes read high. Most edits to
             test code read low. <code>verify --signatures</code> exits 1 when an
             entry from a paired device no longer matches its signature.{" "}
-            <code>--paths</code> refuses a path outside the repository. A test link
+            <code className="web-nowrap">--paths</code> refuses a path outside the repository. A test link
             can come without <code>testSymbol</code> or <code>selector</code>.
             These are the most common points. Some reason texts, status lines and
             exit codes changed too. The{" "}
@@ -105,7 +105,7 @@ export default function DocsReleasesPage() {
         <p
           className="doc-caption"
         >
-          Linux and macOS:
+          Linux:
         </p>
         <div className="terminal-window">
           <div className="terminal-bar">
@@ -117,6 +117,27 @@ export default function DocsReleasesPage() {
             <code>
               {`# Verify the downloaded archive against its companion .sha256 file
 sha256sum -c ledgerful-<platform>.tar.gz.sha256
+
+# A passing verification prints:
+# ledgerful-<platform>.tar.gz: OK`}
+            </code>
+          </pre>
+        </div>
+        <p
+          className="doc-caption u-space-top-24-bottom-16"
+        >
+          macOS:
+        </p>
+        <div className="terminal-window">
+          <div className="terminal-bar">
+            <span />
+            <span />
+            <span />
+          </div>
+          <pre>
+            <code>
+              {`# Verify the downloaded archive against its companion .sha256 file
+shasum -a 256 -c ledgerful-<platform>.tar.gz.sha256
 
 # A passing verification prints:
 # ledgerful-<platform>.tar.gz: OK`}
@@ -146,7 +167,8 @@ sha256sum -c ledgerful-<platform>.tar.gz.sha256
         </div>
         <div className="disclosure-notice u-space-top-24">
           <strong>Failure means do not use:</strong> Any <code>FAILED</code>{" "}
-          output from <code>sha256sum</code>, or a hash mismatch on Windows,
+          output from <code>sha256sum</code> or <code>shasum</code>, or a hash
+          mismatch on Windows,
           means the download is corrupt or has been tampered with. Delete the
           file and re-download from the official release page.
         </div>

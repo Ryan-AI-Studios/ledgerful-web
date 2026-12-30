@@ -4,6 +4,7 @@ import { Breadcrumbs } from "@/components/breadcrumbs";
 import { PageShell } from "@/components/page-shell";
 import { SectionHeading } from "@/components/section-heading";
 import { StatusPill } from "@/components/status-pill";
+import { WindowBar } from "@/components/window-bar";
 import { ScrollableTable } from "@/components/scrollable-table";
 import {
   policyCheckBaseBranchConstraint,
@@ -179,7 +180,7 @@ ledgerful policy check --pr origin/main...HEAD --format json`}
             <tbody>
               <tr>
                 <th scope="row">
-                  <code>--pr</code>
+                  <code className="web-nowrap">--pr</code>
                 </th>
                 <td>
                   Committed range only: risk from the PR diff, committed ledger
@@ -201,7 +202,7 @@ ledgerful policy check --pr origin/main...HEAD --format json`}
         <div className="disclosure-notice u-space-top-20">
           <p>
             <strong>Git-only vs ledger-backed:</strong>{" "}
-            <code>.ledgerful/</code> is gitignored (state stays local). Force-add{" "}
+            <code className="web-nowrap">.ledgerful/</code> is gitignored (state stays local). Force-add{" "}
             <code>policy.toml</code> for CI. Clean runners have no{" "}
             <code>ledger.db</code> unless your pipeline presents one. Use
             CI-safe rules (git-evaluable only) on the base branch unless you
@@ -223,7 +224,7 @@ ledgerful policy check --pr origin/main...HEAD --format json`}
             <thead>
               <tr>
                 <th scope="col">Rule id</th>
-                <th scope="col">Default (local / full)</th>
+                <th scope="col">Default in local mode</th>
                 <th scope="col">Behavior</th>
               </tr>
             </thead>
@@ -252,13 +253,9 @@ ledgerful policy check --pr origin/main...HEAD --format json`}
         >
           CI-safe (recommended base branch)
         </h3>
-        <div className="terminal-window u-space-bottom-24">
-          <div className="terminal-bar">
-            <span />
-            <span />
-            <span />
-          </div>
-          <pre>
+        <div className="web-code-frame" role="region" aria-label="CI-safe policy.toml example" tabIndex={0}>
+          <WindowBar />
+          <pre className="web-code-surface">
             <code>{policyTomlCiSafe}</code>
           </pre>
         </div>
@@ -267,13 +264,9 @@ ledgerful policy check --pr origin/main...HEAD --format json`}
         >
           Full local / ledger-backed
         </h3>
-        <div className="terminal-window">
-          <div className="terminal-bar">
-            <span />
-            <span />
-            <span />
-          </div>
-          <pre>
+        <div className="web-code-frame" role="region" aria-label="Full local policy.toml example" tabIndex={0}>
+          <WindowBar />
+          <pre className="web-code-surface">
             <code>{policyTomlFull}</code>
           </pre>
         </div>
@@ -300,14 +293,21 @@ ledgerful policy check --pr origin/main...HEAD --format json`}
             <span />
             <span />
           </div>
-          <pre>
+          <pre className="terminal-output" role="region" aria-label="policy check JSON output" tabIndex={0}>
             <code>{policyJsonExample}</code>
           </pre>
         </div>
+        <p className="doc-caption">
+          Output captured from Ledgerful 0.2.27 for{" "}
+          <code>ledgerful policy check --pr origin/main...HEAD --format json</code>.
+          The list in <code>evaluation.rules</code> is cut.
+        </p>
         <p className="web-note-muted-top-16">
           Per violation: <code>ruleId</code>, <code>file</code>,{" "}
           <code>line</code>, <code>message</code>, <code>severity</code>.{" "}
-          <code>passed</code> is true only when there are zero violations.
+          <code>passed</code> is true only when there are zero violations.{" "}
+          <code>status</code> is the result. <code>evaluation</code> holds the
+          rule counts and the list of rules.
           Optional <code>notes</code> is omitted when empty.
         </p>
       </section>
@@ -349,13 +349,9 @@ ledgerful policy check --pr origin/main...HEAD --format json`}
           </Link>
           .
         </p>
-        <div className="terminal-window">
-          <div className="terminal-bar">
-            <span />
-            <span />
-            <span />
-          </div>
-          <pre>
+        <div className="web-code-frame" role="region" aria-label="CI workflow example" tabIndex={0}>
+          <WindowBar />
+          <pre className="web-code-surface">
             <code>{policyCiWorkflowYaml}</code>
           </pre>
         </div>
@@ -364,7 +360,7 @@ ledgerful policy check --pr origin/main...HEAD --format json`}
             <li>
               Prefer a committed base-branch <code>policy.toml</code> with{" "}
               <code>preset = &quot;enforce&quot;</code> and CI-safe rules. If
-              the base has no policy file, <code>--pr</code> synthesizes the
+              the base has no policy file, <code className="web-nowrap">--pr</code> synthesizes the
               same CI-safe enforce defaults (
               <code>policySource: &quot;synthesized&quot;</code>).
             </li>

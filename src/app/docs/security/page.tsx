@@ -940,8 +940,8 @@ export default function SecurityPage() {
                   <p className="print-flow-title">Your machine</p>
                   <ul className="print-flow-list">
                     <li>Git repository</li>
-                    <li><code>.ledgerful/</code> project directory</li>
-                    <li><code>~/.ledgerful/keys/</code> signing key directory</li>
+                    <li><code className="web-nowrap">.ledgerful/</code> project directory</li>
+                    <li><code className="web-nowrap">~/.ledgerful/keys/</code> signing key directory</li>
                     <li><code>config.toml</code></li>
                   </ul>
                 </div>
@@ -1025,7 +1025,7 @@ export default function SecurityPage() {
                 <h3>Daemon</h3>
                 <p>
                   The HTTP server backing the dashboard binds to loopback by
-                  default. Foreground <code>--open</code> uses a one-use fragment
+                  default. Foreground <code className="web-nowrap">--open</code> uses a one-use fragment
                   for sign-in. The browser clears it before exchange and keeps
                   the bearer token in memory. The daemon writes a token file by
                   default and validates bearer requests in constant time.
@@ -1092,7 +1092,7 @@ export default function SecurityPage() {
                 </div>
               </div>
               <figcaption className="diagram-caption">
-                Foreground <code>--open</code> uses a one-use fragment, cleared
+                Foreground <code className="web-nowrap">--open</code> uses a one-use fragment, cleared
                 before exchange. The browser keeps the bearer in memory. The
                 daemon writes a token file by default. See the <Link href="/docs/dashboard">dashboard guide</Link>
                 {" "}for manual sign-in and recovery.
@@ -1107,7 +1107,7 @@ export default function SecurityPage() {
                 <code>[::1]</code>.
               </p>
               <p className="u-space-top-12">
-                <strong>Token authentication:</strong> Foreground <code>--open</code>
+                <strong>Token authentication:</strong> Foreground <code className="web-nowrap">--open</code>
                 {" "}uses a one-use fragment that the browser clears before
                 exchanging it for a bearer token. The browser holds the bearer
                 in memory and sends it in the <code>Authorization</code> header.
@@ -1659,7 +1659,7 @@ export default function SecurityPage() {
             <p>
               <code>ledgerful policy check</code> evaluates a flat{" "}
               <code>.ledgerful/policy.toml</code> (or a trusted{" "}
-              <code>--policy</code> path) against PR/diff/ledger state. In
+              <code className="web-nowrap">--policy</code> path) against PR/diff/ledger state. In
               enforce mode it exits nonzero on a violation. Built-in rule ids:{" "}
               <code>require_signed_entries</code>, <code>no_pending_tx</code>,{" "}
               <code>verification_must_pass</code>,{" "}

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowRight, CheckCircle2 } from "lucide-react";
+import { ArrowRight, CheckCircle2, Clock3 } from "lucide-react";
 import { PageShell } from "@/components/page-shell";
 import { SectionHeading } from "@/components/section-heading";
 import { StatusPill } from "@/components/status-pill";
@@ -310,7 +310,11 @@ export default function EditionsPage() {
                 <ul className="pricing-card-includes">
                   {edition.includes.map((item) => (
                     <li key={item.label}>
-                      <CheckCircle2 size={18} aria-hidden="true" />
+                      {item.maturity === "planned" ? (
+                        <Clock3 size={18} className="icon-planned" aria-hidden="true" />
+                      ) : (
+                        <CheckCircle2 size={18} aria-hidden="true" />
+                      )}
                       <div className="pricing-card-include-body">
                         <span className="pricing-card-include-label">{item.label}</span>
                         {item.caveat ? (
@@ -426,7 +430,11 @@ export default function EditionsPage() {
                       cell ? (
                         <td key={matrixEditionHeaders[i]}>
                           <span className="matrix-included">
-                            <CheckCircle2 size={16} aria-hidden="true" />
+                            {cell.maturity === "planned" ? (
+                              <Clock3 size={16} className="icon-planned" aria-hidden="true" />
+                            ) : (
+                              <CheckCircle2 size={16} aria-hidden="true" />
+                            )}
                             {cell.maturity === "available" && <span className="visually-hidden">included</span>}
                           </span>
                           {cell.maturity !== "available" && (

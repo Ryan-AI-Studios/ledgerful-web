@@ -35,7 +35,7 @@ export default function DocsCompliancePage() {
       {/* ── Section 1: Scope ──────────────────────────────────── */}
       <section className="content-band">
         <SectionHeading title="Scope of the local export">
-          The export reads your <code>.ledgerful/</code> directory and produces
+          The export reads your <code className="web-nowrap">.ledgerful/</code> directory and produces
           a ZIP you can share with auditors or keep for your own records.
         </SectionHeading>
         <div className="disclosure-notice">

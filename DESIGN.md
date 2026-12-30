@@ -66,6 +66,9 @@ nearly imperceptible.
 
 - Evidence frame: one structural border, raised surface, compact metadata, and real content. Avoid a
   border plus a wide decorative shadow.
+- Code surfaces: shell commands and program output use the dark `.terminal-window`. Files (TOML,
+  JSON, YAML, source, diffs) and tool inputs use the light `.web-code-frame`. Captured output never
+  wraps (`.terminal-output`); commands may wrap at spaces. Code has no ligatures.
 - Status pill: state text plus semantic color, minimum AA contrast in both themes.
 - Section heading: optional kicker only when it communicates a real category. Do not put a tiny
   uppercase eyebrow over every section.

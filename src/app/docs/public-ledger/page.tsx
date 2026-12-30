@@ -167,8 +167,8 @@ export default function DocsPublicLedgerPage() {
             </a>{" "}
             (canonical production:{" "}
             <code>https://www.ledgerful.dev/ledger/chain_head.json</code>
-            ; same shape as <code>ledgerful export head</code> /
-            <code>manifest.chainHead</code>:{" "}
+            ; same shape as the output of <code>ledgerful export head</code>{" "}
+            and the <code>manifest.chainHead</code> field:{" "}
             <code>latest_entry_hash</code>, <code>genesis</code>,{" "}
             <code>length</code>, signature fields when signed).
           </p>
@@ -183,21 +183,35 @@ export default function DocsPublicLedgerPage() {
             (operator path: <code>export head</code> + retain +{" "}
             <code>verify --against-export</code>).
           </p>
+          <p className="u-space-top-16">Bash:</p>
           <div
-            className="web-code-frame u-space-top-16"
+            className="terminal-window u-space-top-12"
             role="region"
-            aria-label="Commands to check a local ledger against the public head"
+            aria-label="Bash commands to check a local ledger against the public head"
             tabIndex={0}
           >
             <WindowBar />
-            <pre className="web-code-surface">
+            <pre>
               <code>{`curl -fsSL -o head.json https://www.ledgerful.dev/ledger/chain_head.json
+ledgerful verify --signatures --against-export ./head.json`}</code>
+            </pre>
+          </div>
+          <p className="u-space-top-16">PowerShell:</p>
+          <div
+            className="terminal-window u-space-top-12"
+            role="region"
+            aria-label="PowerShell commands to check a local ledger against the public head"
+            tabIndex={0}
+          >
+            <WindowBar />
+            <pre>
+              <code>{`curl.exe -fsSL -o head.json https://www.ledgerful.dev/ledger/chain_head.json
 ledgerful verify --signatures --against-export .\\head.json`}</code>
             </pre>
           </div>
           <p className="u-space-top-12">
             There is no <code>verify --against-url</code> (path-only by design).
-            Compose <code>curl</code> + <code>--against-export</code> as above.
+            Compose <code>curl</code> + <code className="web-nowrap">--against-export</code> as above.
             No Rekor / multi-party transparency log is claimed.
           </p>
         </div>
@@ -215,7 +229,7 @@ ledgerful verify --signatures --against-export .\\head.json`}</code>
           <p>
             <strong>Publish path:</strong> on a machine that holds the engine{" "}
             <code>.ledgerful</code> state (and bot key for{" "}
-            <code>--sign</code>), run{" "}
+            <code className="web-nowrap">--sign</code>), run{" "}
             <code>ledgerful ledger export-public --output &lt;dir&gt; --sign</code>.
             Copy the files into{" "}
             <code>public/ledger/</code> (entries, manifest, README,{" "}
@@ -228,7 +242,7 @@ ledgerful verify --signatures --against-export .\\head.json`}</code>
             same and is off unless{" "}
             <code>LEDGERFUL_PUBLISH_LEDGER_ENABLED=1</code>. It reads the engine
             from <code>LEDGERFUL_ENGINE_REPO</code> (default{" "}
-            <code>../ledgerful</code>), prefers <code>--sign</code>, writes{" "}
+            <code>../ledgerful</code>), prefers <code className="web-nowrap">--sign</code>, writes{" "}
             <code>chain_head.json</code> and only copies files unless{" "}
             <code>LEDGERFUL_PUBLISH_LEDGER_COMMIT=1</code>. Manifest and
             chain-head signatures are real when the bot key is available.

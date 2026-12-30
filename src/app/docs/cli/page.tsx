@@ -1,5 +1,6 @@
 ﻿import type { Metadata } from "next";
 import Link from "next/link";
+import { StatusPill } from "@/components/status-pill";
 import { Breadcrumbs } from "@/components/breadcrumbs";
 import { PageShell } from "@/components/page-shell";
 import { SectionHeading } from "@/components/section-heading";
@@ -33,6 +34,7 @@ export default function DocsCliPage() {
       <section className="page-hero compact">
         <Breadcrumbs name="Install the CLI and run a first scan" href="/docs/cli" />
         <h1>Install and run Ledgerful.</h1>
+        <StatusPill maturity="available" deployment="runs-locally" />
         <p>
           Install the <code>ledgerful</code> CLI with a package manager, from a{" "}
           {release.tag} release binary, or from source with Cargo.
@@ -221,6 +223,9 @@ ledgerful scan --base-ref main
 # Report the risk of those changes as JSON
 ledgerful scan --base-ref main --impact --json
 
+# Risk, callers and suggested tests for your current change, for a reviewer or an agent
+ledgerful change-context
+
 # See how often changes are recorded and which files change most
 ledgerful audit
 
@@ -273,7 +278,7 @@ ledgerful search <name>`}
                 <th scope="row">Linux / macOS</th>
                 <td>
                   <code>~/.cargo/bin</code> on PATH. Key storage at{" "}
-                  <code>~/.ledgerful/keys/</code>. Shell: bash or zsh.
+                  <code className="web-nowrap">~/.ledgerful/keys/</code>. Shell: bash or zsh.
                 </td>
               </tr>
               <tr>

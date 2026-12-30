@@ -156,13 +156,20 @@ export default function LedgerPage() {
             </div>
           )}
         </div>
+        {chainHead && (
+          <p className="doc-caption">
+            The signed chain starts on {formatDate(chainHead.genesis)}. Older
+            entries are signed but not part of it. Its length also counts the
+            entries that were left out of this copy.
+          </p>
+        )}
       </section>
 
       <section className="content-band">
         <SectionHeading title="Ledger entries">
           Each row links to its entry detail page where the signature
-          verification controls are shown. The full bundle is downloadable
-          below.
+          verification controls are shown. You can download the entries and
+          the other published files below.
         </SectionHeading>
 
         <ScrollableTable
@@ -226,7 +233,7 @@ export default function LedgerPage() {
       <section className="content-band">
         <SectionHeading title="Verify and download">
           Open the offline verifier to check version 1 signatures in your
-          browser, or download the raw bundle.
+          browser, or download the published files.
         </SectionHeading>
         <div className="ledger-actions">
           <a
@@ -251,6 +258,15 @@ export default function LedgerPage() {
             <ArrowRight size={18} aria-hidden="true" />
           </Link>
         </div>
+        <p className="doc-caption">
+          Other published files:{" "}
+          <a href="/ledger/manifest.json" className="inline-link">manifest.json</a>,{" "}
+          <a href="/ledger/manifest.sig" className="inline-link">manifest.sig</a>,{" "}
+          <a href="/ledger/manifest.pub" className="inline-link">manifest.pub</a>,{" "}
+          <a href="/ledger/chain_head.json" className="inline-link">chain_head.json</a>{" "}
+          and{" "}
+          <a href="/ledger/README.md" className="inline-link">README.md</a>.
+        </p>
       </section>
       </div>
     </PageShell>

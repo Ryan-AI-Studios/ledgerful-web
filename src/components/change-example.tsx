@@ -261,8 +261,11 @@ export function ChangeExampleSummary({
           <dd>
             {callers ? (
               <span className="change-example-summary-callers">
-                {callers.map((caller) => (
-                  <code key={caller.sourceField}>{caller.path}</code>
+                {callers.map((caller, index) => (
+                  <span key={caller.sourceField}>
+                    <code>{caller.path}</code>
+                    {index < callers.length - 1 ? "," : null}
+                  </span>
                 ))}
               </span>
             ) : example.callers.state === "unavailable" ? (

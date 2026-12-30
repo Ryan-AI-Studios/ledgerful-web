@@ -159,7 +159,7 @@ export default function ArchitecturePage() {
               Ledgerful reads the working tree, the diff against a base ref or
               parent commit, and the local index under{" "}
               <code>.ledgerful/search_index/</code>. It also reads ledger state and
-              configuration under <code>.ledgerful/</code> and user-level keys
+              configuration under <code className="web-nowrap">.ledgerful/</code> and user-level keys
               or settings outside the repository.
             </p>
           </article>
@@ -188,7 +188,7 @@ export default function ArchitecturePage() {
               Impact and verify reports are JSON files under{" "}
               <code>.ledgerful/reports/</code>. Ledger entries and verification
               history stay in <code>.ledgerful/state/ledger.db</code>. Signing keys
-              are stored at <code>~/.ledgerful/keys/</code>. The commit flow
+              are stored at <code className="web-nowrap">~/.ledgerful/keys/</code>. The commit flow
               writes a signed provenance record to the ledger, and the SOC
               2-style evidence export is a ZIP generated from local data.
             </p>
@@ -339,7 +339,7 @@ export default function ArchitecturePage() {
             <h3>The dashboard binds to loopback by default.</h3>
             <p>
               The web server defaults to <code>http://127.0.0.1:52001</code>.
-              Foreground <code>--open</code> uses a one-use fragment that the
+              Foreground <code className="web-nowrap">--open</code> uses a one-use fragment that the
               browser clears before exchange. The browser keeps the bearer token
               in memory and sends it in the <code>Authorization</code> header.
               The dashboard daemon writes a token file by default. See the{" "}

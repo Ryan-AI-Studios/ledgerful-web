@@ -2882,7 +2882,7 @@ test("public ledger entry page renders entry details", async ({ page }) => {
 test("public ledger entry page verifier button is present and clickable", async ({ page }) => {
   await page.goto("/ledger/10ffe79c-835f-4867-a537-ddac4feb9956");
 
-  const verifyButton = page.getByRole("button", { name: /verify all entries/i });
+  const verifyButton = page.getByRole("button", { name: /check this entry/i });
   await expect(verifyButton).toBeVisible();
   await expect(verifyButton).toBeEnabled();
   await verifyButton.click();
@@ -2890,7 +2890,7 @@ test("public ledger entry page verifier button is present and clickable", async 
 
 test("public ledger entry page verifier confirms signature is valid", async ({ page }) => {
   await page.goto("/ledger/10ffe79c-835f-4867-a537-ddac4feb9956");
-  const verifyButton = page.getByRole("button", { name: /verify all entries/i });
+  const verifyButton = page.getByRole("button", { name: /check this entry/i });
   await verifyButton.click();
   await expect(page.locator(".ledger-verify-result")).toBeVisible({ timeout: 15000 });
   await expect(page.locator(".ledger-verify-ok")).toBeVisible();
@@ -2909,7 +2909,7 @@ test("public ledger verifier rejects tampered signed data", async ({ page }) => 
 
   // The detail page has a LedgerVerifier with 1 entry. Click verify to
   // confirm the valid signature passes.
-  const verifyButton = page.getByRole("button", { name: /verify all entries/i });
+  const verifyButton = page.getByRole("button", { name: /check this entry/i });
   await verifyButton.click();
   await expect(page.locator(".ledger-verify-result")).toBeVisible({ timeout: 15000 });
   await expect(page.locator(".ledger-verify-ok")).toBeVisible();
@@ -2943,7 +2943,7 @@ test("public ledger version 2 entry page explains the public-copy limit and veri
     "version 2 entries cannot be fully checked from the public copy because some signed fields are removed",
   );
 
-  const verifyButton = page.getByRole("button", { name: /verify all entries/i });
+  const verifyButton = page.getByRole("button", { name: /check this entry/i });
   await verifyButton.click();
   const result = page.locator(".ledger-verify-result");
   await expect(result).toBeVisible({ timeout: 15000 });

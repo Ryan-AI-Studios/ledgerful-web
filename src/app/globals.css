@@ -3594,7 +3594,7 @@ code {
 .content-band:not(.pricing-cta-band) > p,
 .content-band > ul:not([class]) > li,
 .web-doc-bullet-list > li,
-ol.doc-step-list > li,
+ol.doc-step-list > li:not(:has(pre)),
 .trust-section > p,
 .doc-caption {
   max-width: 780px;
@@ -6816,8 +6816,20 @@ a.web-text-accent {
   color: var(--muted) !important;
 }
 
-/* Paper cannot scroll, so captured output wraps there. */
+/* Paper cannot scroll, so files and captured output wrap there. */
 @media print {
+  .web-code-frame,
+  .web-code-frame pre {
+    overflow: visible;
+    background: transparent;
+  }
+
+  .web-code-frame pre,
+  .web-code-frame pre code {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
   .terminal-window .terminal-json,
   .terminal-window .terminal-output {
     overflow: visible;

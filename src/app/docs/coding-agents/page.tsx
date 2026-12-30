@@ -142,7 +142,6 @@ export default function DocsCodingAgentsPage() {
           className="terminal-window u-space-bottom-24"
           role="region"
           aria-label="Claude Code MCP add command"
-          tabIndex={0}
         >
           <WindowBar />
           <pre>
@@ -156,7 +155,6 @@ export default function DocsCodingAgentsPage() {
           className="terminal-window u-space-bottom-24"
           role="region"
           aria-label="Codex MCP add command"
-          tabIndex={0}
         >
           <WindowBar />
           <pre>
@@ -260,7 +258,6 @@ export default function DocsCodingAgentsPage() {
           className="terminal-window"
           role="region"
           aria-label="Commit and re-index commands"
-          tabIndex={0}
         >
           <WindowBar />
           <pre>

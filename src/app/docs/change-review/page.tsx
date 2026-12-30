@@ -141,7 +141,6 @@ export default function DocsChangeReviewPage() {
           className="terminal-window annotated"
           role="region"
           aria-label="Impact scan summary and excerpt"
-          tabIndex={0}
         >
           <div className="terminal-bar" aria-hidden="true">
             <span />

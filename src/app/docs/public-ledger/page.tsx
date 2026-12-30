@@ -188,7 +188,6 @@ export default function DocsPublicLedgerPage() {
             className="terminal-window u-space-top-12"
             role="region"
             aria-label="Bash commands to check a local ledger against the public head"
-            tabIndex={0}
           >
             <WindowBar />
             <pre>
@@ -201,7 +200,6 @@ ledgerful verify --signatures --against-export ./head.json`}</code>
             className="terminal-window u-space-top-12"
             role="region"
             aria-label="PowerShell commands to check a local ledger against the public head"
-            tabIndex={0}
           >
             <WindowBar />
             <pre>

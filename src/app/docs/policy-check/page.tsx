@@ -107,7 +107,7 @@ ledgerful policy check --pr origin/main...HEAD --format json`}
         <ScrollableTable
           label="policy check flags, horizontally scrollable"
           variant="wrapper"
-          className="u-space-top-20"
+          spacing="u-space-top-20"
         >
           <table className="trust-table" aria-label="policy check flags">
             <thead>
@@ -321,7 +321,7 @@ ledgerful policy check --pr origin/main...HEAD --format json`}
         <ScrollableTable
           label="CI permissions for policy check, horizontally scrollable"
           variant="wrapper"
-          className="u-space-bottom-24"
+          spacing="u-space-bottom-24"
         >
           <table className="trust-table" aria-label="CI permissions for policy check">
             <thead>

@@ -3205,6 +3205,16 @@ code {
   letter-spacing: 0.02em;
 }
 
+.table-scroll-hint[data-more="false"] {
+  visibility: hidden;
+}
+
+@media screen and (min-width: 721px) {
+  .table-scroll-hint[data-more="false"] {
+    display: none;
+  }
+}
+
 /* Names of tools, rules, files, inputs and commands stay whole. */
 .trust-table:not(.telemetry-table) tr > :first-child code,
 .trust-table--commands td:nth-child(2) code {
@@ -4649,15 +4659,7 @@ ol.doc-step-list {
   overflow-x: auto;
 }
 
-.diagram-scroll-hint {
-  display: none;
-}
-
 @media screen and (max-width: 720px) {
-  .diagram-scroll-hint {
-    display: block;
-  }
-
   .diagram-scroll > .trust-dataflow-diagram,
   .diagram-scroll > .trust-token-diagram {
     min-width: 720px;

@@ -930,17 +930,9 @@ export default function SecurityPage() {
               aria-label="Data flow diagram: local reads and writes, opt-in telemetry, and configured cloud-model egress"
               className="u-space-block-20-0"
             >
-              <p className="table-scroll-hint diagram-scroll-hint" aria-hidden="true">
-                Scroll the diagram →
-              </p>
-              <div
-                className="diagram-scroll"
-                role="region"
-                aria-label="The data flow diagram, horizontally scrollable"
-                tabIndex={0}
-              >
+              <ScrollableTable label="The data flow diagram, horizontally scrollable" variant="diagram">
                 <DataFlowDiagram />
-              </div>
+              </ScrollableTable>
               <div className="trust-dataflow-print" aria-hidden="true">
                 <div className="print-flow-zone">
                   <p className="print-flow-kicker">Local inputs</p>
@@ -1060,17 +1052,9 @@ export default function SecurityPage() {
               aria-label="Token model diagram: one-use handoff becomes in-memory Bearer authentication"
               className="u-space-block-8-24"
             >
-              <p className="table-scroll-hint diagram-scroll-hint" aria-hidden="true">
-                Scroll the diagram →
-              </p>
-              <div
-                className="diagram-scroll"
-                role="region"
-                aria-label="The token model diagram, horizontally scrollable"
-                tabIndex={0}
-              >
+              <ScrollableTable label="The token model diagram, horizontally scrollable" variant="diagram">
                 <TokenModelDiagram />
-              </div>
+              </ScrollableTable>
               <div className="trust-token-print" aria-hidden="true">
                 <div className="print-token-step">
                   <p className="print-token-kicker">Step 1</p>
@@ -1457,7 +1441,7 @@ export default function SecurityPage() {
             <ScrollableTable
               label="SOC 2-style export ZIP file layout, horizontally scrollable"
               variant="scroll"
-              className="u-space-bottom-28"
+              spacing="u-space-bottom-28"
             >
               <table
                 className="trust-table"

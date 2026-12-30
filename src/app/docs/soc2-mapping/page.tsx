@@ -17,15 +17,10 @@ export const metadata: Metadata = {
     ? {
         title: "SOC 2 control-evidence mapping",
         description: pageDescriptions.docsSoc2Mapping,
+        alternates: { canonical: "/docs/soc2-mapping" },
+        openGraph: { url: "/docs/soc2-mapping", images: [homeOgImage] },
       }
     : { title: "Page not found", description: pageDescriptions.notFound }),
-  alternates: {
-    canonical: "/docs/soc2-mapping",
-  },
-  openGraph: {
-    url: "/docs/soc2-mapping",
-    images: [homeOgImage],
-  },
   twitter: {
     images: [homeOgImage.url],
   },
@@ -51,7 +46,7 @@ export default function DocsSoc2MappingPage() {
       <section className="page-hero compact">
         <Breadcrumbs name="SOC 2 control-evidence mapping" href="/docs/soc2-mapping" />
         <h1>SOC 2 control-evidence mapping.</h1>
-        <StatusPill maturity="planned" deployment="runs-locally" />
+        <StatusPill maturity="planned" />
         <p className="soc2-mapping-draft-label">{soc2MappingDraftLabel}</p>
         <p className="soc2-mapping-hero">
           A draft mapping of Ledgerful&apos;s framework-agnostic evidence to

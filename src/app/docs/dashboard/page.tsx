@@ -100,10 +100,10 @@ export default function DocsDashboardPage() {
           </div>
           <pre>
             <code>
-              {`# Check whether the daemon is running
+              {`# Check whether the dashboard server is running
 ledgerful web status
 
-# Stop the daemon
+# Stop the dashboard server
 ledgerful web stop`}
             </code>
           </pre>

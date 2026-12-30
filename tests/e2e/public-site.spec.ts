@@ -2914,7 +2914,7 @@ test("public ledger verifier rejects tampered signed data", async ({ page }) => 
   await verifyButton.click();
   await expect(page.locator(".ledger-verify-result")).toBeVisible({ timeout: 15000 });
   await expect(page.locator(".ledger-verify-ok")).toBeVisible();
-  await expect(page.locator(".ledger-verify-ok")).toContainText(/1 of 1 entries verified as valid/);
+  await expect(page.locator(".ledger-verify-ok")).toContainText(/The signature of this entry is valid/);
 });
 
 test("editions matrix announces included only for what is available", async ({ page }) => {

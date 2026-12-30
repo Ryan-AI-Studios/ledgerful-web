@@ -6,6 +6,7 @@ import { SectionHeading } from "@/components/section-heading";
 import { InstallCommand } from "@/components/install-command";
 import { ChannelCommandCopy } from "@/components/channel-command-copy";
 import { StatusPill } from "@/components/status-pill";
+import { WindowBar } from "@/components/window-bar";
 import {
   BINSTALL_COMMAND,
   BREW_COMMAND,
@@ -462,15 +463,21 @@ ledgerful verify --health --json`}
           <div className="expected-output-grid">
             <div className="expected-output-sample">
               <p className="expected-output-command">{capturedEvidence.version.command}</p>
-              <pre>
-                <code>{capturedEvidence.version.lines.join("\n")}</code>
-              </pre>
+              <div className="terminal-window">
+                <WindowBar />
+                <pre className="terminal-output" role="region" aria-label={`Output of ${capturedEvidence.version.command}`} tabIndex={0}>
+                  <code>{capturedEvidence.version.lines.join("\n")}</code>
+                </pre>
+              </div>
             </div>
             <div className="expected-output-sample">
               <p className="expected-output-command">{capturedEvidence.verifyHealth.command}</p>
-              <pre>
-                <code>{capturedEvidence.verifyHealth.lines.join("\n")}</code>
-              </pre>
+              <div className="terminal-window">
+                <WindowBar />
+                <pre className="terminal-output" role="region" aria-label={`Output of ${capturedEvidence.verifyHealth.command}`} tabIndex={0}>
+                  <code>{capturedEvidence.verifyHealth.lines.join("\n")}</code>
+                </pre>
+              </div>
             </div>
           </div>
           <p className="expected-output-extra">

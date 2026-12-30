@@ -195,7 +195,7 @@ export default function DocsPublicLedgerPage() {
 ledgerful verify --signatures --against-export ./head.json`}</code>
             </pre>
           </div>
-          <p className="u-space-top-16">PowerShell:</p>
+          <p className="u-space-top-16">Windows PowerShell:</p>
           <div
             className="terminal-window u-space-top-12"
             role="region"

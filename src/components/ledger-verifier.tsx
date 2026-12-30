@@ -181,7 +181,9 @@ export function LedgerVerifier({ entries, entryCount }: { entries?: PublicLedger
             {state.invalid === 0 && state.notReverified === 0 ? (
               <>
                 <ShieldCheck size={16} aria-hidden="true" />{" "}
-                {state.valid} of {totalEntries} entries verified as valid.
+                {totalEntries === 1
+                  ? "The signature of this entry is valid."
+                  : `${state.valid} of ${totalEntries} entries verified as valid.`}
               </>
             ) : version2Only ? (
               <>

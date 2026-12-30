@@ -2332,7 +2332,6 @@ code {
   details.sample-export pre {
     background: #fff !important;
     background-color: #fff !important;
-    border: 1px solid var(--rule) !important;
     padding: 8px 10px !important;
     font-size: 0.78rem !important;
     line-height: 1.4 !important;
@@ -2412,12 +2411,6 @@ code {
   .trust-content .content-band {
     width: 100%;
     margin-inline: 0;
-  }
-}
-
-@media screen and (max-width: 640px) {
-  .trust-layout {
-    width: calc(100% - 28px);
   }
 }
 
@@ -3274,6 +3267,13 @@ code {
 
 /* Names of tools, rules, files, inputs and commands stay whole. */
 .trust-table:not(.telemetry-table) tr > :first-child code,
+/* Room for the last column, so a row is not a tower of single words. */
+@media screen {
+  .trust-table--commands {
+    min-width: 780px;
+  }
+}
+
 .trust-table--commands td:nth-child(2) code {
   white-space: nowrap;
   overflow-wrap: normal;
@@ -4180,12 +4180,7 @@ ol.doc-step-list {
 }
 
 .expected-output-sample pre {
-  margin: 0;
-  overflow-x: auto;
-  padding: 10px 12px;
-  border-radius: 6px;
-  border: 1px solid var(--rule);
-  background: var(--canvas);
+  padding: 14px 16px;
   font-size: 0.82rem;
 }
 
@@ -4841,27 +4836,14 @@ ol.doc-step-list {
   margin-top: 10px;
 }
 
-.sample-export pre {
+.sample-export .web-code-frame {
   margin: 12px 0 0;
-  padding: clamp(12px, 2vw, 18px);
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: var(--bg);
-  color: var(--ink);
-  font-family: var(--font-jetbrains-mono), ui-monospace, monospace;
-  font-variant-ligatures: none;
-  font-size: 0.82rem;
-  line-height: 1.55;
-  overflow-x: auto;
-  white-space: pre;
 }
 
-.sample-export pre code {
-  color: inherit;
-  font: inherit;
-  background: transparent;
-  padding: 0;
-  border: 0;
+.sample-export .web-code-frame pre {
+  padding: clamp(14px, 2vw, 20px);
+  font-size: 0.82rem;
+  line-height: 1.55;
 }
 
 .sample-export .sample-label {

@@ -74,6 +74,9 @@ test("the check is recorded as passed with exit code 0", () => {
   assert.equal(steps.length, 1);
   assert.equal(steps[0].status, "pass");
   assert.equal(steps[0].exitCode, 0);
+  // Why no line leads from the tests to this check, and why the caption says so.
+  assert.equal(report.executionAssurance.testCasesRun, null);
+  assert.equal(report.executionAssurance.testCommandEvidence, "unknown");
 });
 
 test("the server renders the finished figure with both drawings and a caption naming every fact", () => {
@@ -106,7 +109,7 @@ test("the server renders the finished figure with both drawings and a caption na
     `${tests.names.length} tests`,
     edited.name,
     route,
-    `${check} passed`,
+    `${check} also passed on this change; the record does not say which tests it ran`,
   ]) {
     assert.ok(caption.includes(fact), `the caption must name ${fact}`);
   }
@@ -164,6 +167,7 @@ test("the figure moves only on screen without reduced motion, ends within 5 s an
     const times = [...plain.matchAll(/(?<![\w.-])(\d*\.?\d+)(ms|s)\b/g)]
       .map(([, amount, unit]) => Number(amount) / (unit === "ms" ? 1000 : 1));
     assert.equal(times.length, 2, `${selector.trim()} needs a duration and a delay`);
+    assert.doesNotMatch(plain, /(^|\s)[\d.]+(\s|$)/, `${selector.trim()} must play once`);
     assert.ok(
       waitSeconds + times[0] + times[1] + lag <= 5,
       `${selector.trim()} ends after 5 s`,

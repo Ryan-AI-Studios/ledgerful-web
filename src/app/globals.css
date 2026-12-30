@@ -5707,6 +5707,8 @@ a.web-text-accent {
    and "playing" are set only by the component, which repeats the play while the
    figure is in view and offers Pause. The moving part ends within 5 s. */
 .reach-figure {
+  /* The new line, on the terminal colors that both themes share. */
+  --reach-added: oklch(0.31 0.055 205);
   display: grid;
   gap: 18px;
   margin: 28px 0 0;
@@ -5738,6 +5740,8 @@ a.web-text-accent {
 }
 
 .reach-svg text {
+  /* Exact advances at every scale, so that the code line keeps its width. */
+  text-rendering: geometricPrecision;
   font-family: var(--font-jetbrains-mono), ui-monospace, monospace;
   font-size: 14.6px;
   white-space: pre;
@@ -5779,11 +5783,11 @@ a.web-text-accent {
 }
 
 .reach-added {
-  fill: oklch(0.31 0.055 205);
+  fill: var(--reach-added);
 }
 
 .reach-cover {
-  fill: oklch(0.31 0.055 205);
+  fill: var(--reach-added);
   transform: scaleX(0);
   transform-box: fill-box;
   transform-origin: right center;
@@ -5951,6 +5955,14 @@ a.web-text-accent {
 }
 
 @media print {
+  .reach-figure {
+    --reach-added: oklch(0.88 0.03 205);
+  }
+
+  .reach-tick {
+    stroke: var(--ink-primary);
+  }
+
   .reach-toggle {
     display: none;
   }

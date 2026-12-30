@@ -1151,6 +1151,7 @@ const homepageH2Order = [
   "What Ledgerful does",
   "Working with a coding agent",
   "From change risk to evidence",
+  "One new line, and what it reaches",
   "Local by default",
   "Where to start",
   "See the public ledger",

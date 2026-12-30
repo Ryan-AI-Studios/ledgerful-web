@@ -70,7 +70,9 @@ async function recordStages(page: Page) {
 async function playInView(page: Page) {
   await page.goto("/");
   const figure = figureOf(page);
-  await expect(figure).toHaveAttribute("data-stage", "waiting");
+  // Until the first play it is the finished drawing.
+  await expect(figure).toHaveAttribute("data-motion", "on");
+  await expect(figure).toHaveAttribute("data-stage", "still");
   await figure.scrollIntoViewIfNeeded();
   await expect(figure).toHaveAttribute("data-stage", "playing");
   return figure;
@@ -136,11 +138,7 @@ test("starts again on return to view", async ({ page }) => {
 
 test("plays in a short window that never shows 45% of the tall drawing", async ({ page }) => {
   await page.setViewportSize({ width: 800, height: 360 });
-  await page.goto("/");
-  const figure = figureOf(page);
-  await expect(figure).toHaveAttribute("data-stage", "waiting");
-  await figure.scrollIntoViewIfNeeded();
-  await expect(figure).toHaveAttribute("data-stage", "playing");
+  await playInView(page);
 });
 
 test("a change to reduced motion while the page is open stops it", async ({ page }) => {
@@ -180,12 +178,34 @@ test("without JavaScript the finished drawing and caption are there", async ({ b
 test("print shows the finished drawing without the button", async ({ page }) => {
   await page.goto("/");
   const figure = figureOf(page);
-  // Not yet scrolled to, so on screen it still waits.
-  await expect(figure).toHaveAttribute("data-stage", "waiting");
-  await page.emulateMedia({ media: "print" });
+  await page.emulateMedia({ media: "print", colorScheme: "dark" });
   await expect(figure.locator(".reach-toggle")).toBeHidden();
   await expect(figure.locator("svg.reach-svg:visible")).toHaveCount(1);
   await expectFinished(page);
+
+  const contrast = await figure.evaluate((element) => {
+    const context = document.createElement("canvas").getContext("2d")!;
+    const luminance = (color: string) => {
+      context.fillStyle = color;
+      context.fillRect(0, 0, 1, 1);
+      const [r, g, b] = [...context.getImageData(0, 0, 1, 1).data].slice(0, 3).map((value) => {
+        const part = value / 255;
+        return part <= 0.04045 ? part / 12.92 : ((part + 0.055) / 1.055) ** 2.4;
+      });
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    const ratio = (one: string, two: string) => {
+      const [dark, light] = [luminance(one), luminance(two)].sort((a, b) => a - b);
+      return (light + 0.05) / (dark + 0.05);
+    };
+    const style = (selector: string) => getComputedStyle(element.querySelector(selector)!);
+    return {
+      addedLine: ratio(style(".reach-added-text").fill, style(".reach-added").fill),
+      tick: ratio(style(".reach-tick").stroke, style(".reach-node-rect").fill),
+    };
+  });
+  expect(contrast.addedLine).toBeGreaterThanOrEqual(4.5);
+  expect(contrast.tick).toBeGreaterThanOrEqual(3);
 });
 
 for (const width of [320, 375] as const) {

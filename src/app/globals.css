@@ -3591,7 +3591,7 @@ code {
 
 /* Text under a heading ends at the same place. Tables, code and frames keep
    the full width. */
-.content-band:not(.pricing-cta-band) > p,
+.content-band:not(.pricing-cta-band) > p:not(.product-intro),
 .content-band > ul:not([class]) > li,
 .web-doc-bullet-list > li,
 ol.doc-step-list > li:not(:has(pre)),

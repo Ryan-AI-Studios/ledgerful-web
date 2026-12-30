@@ -93,6 +93,9 @@ ledgerful mcp`}</code>
         </p>
         <div
           className="web-code-frame"
+          role="region"
+          aria-label="MCP client configuration example"
+          tabIndex={0}
         >
           <WindowBar />
           <pre className="web-code-surface">

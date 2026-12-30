@@ -1399,7 +1399,7 @@ export default function SecurityPage() {
                 page and is only contacted after{" "}
                 <code>{telemetry.enableCommand}</code>.
               </p>
-              <pre>
+              <pre role="region" aria-label="Example telemetry payload" tabIndex={0}>
                 <code>{`{
   "schema_version": 1,
   "anonymous_id": "00000000-0000-4000-8000-000000000000",
@@ -1505,7 +1505,7 @@ export default function SecurityPage() {
                 on demand from your local ledger.
               </p>
               <h4>manifest.json (SAMPLE, not real evidence)</h4>
-              <pre>
+              <pre role="region" aria-label="manifest.json sample" tabIndex={0}>
                 <code>{`{
   "generatedAt": "2026-06-30T14:22:08.114Z",
   "toolVersion": "${release.localSourceVersion}",
@@ -1530,12 +1530,12 @@ export default function SecurityPage() {
 }`}</code>
               </pre>
               <h4>manifest.sig (SAMPLE)</h4>
-              <pre>
+              <pre role="region" aria-label="manifest.sig sample" tabIndex={0}>
                 <code>{`64-byte Ed25519 signature over manifest.json bytes
 (raw binary; not human-readable; placeholder shown)`}</code>
               </pre>
               <h4>manifest.pub (SAMPLE)</h4>
-              <pre>
+              <pre role="region" aria-label="manifest.pub sample" tabIndex={0}>
                 <code>{`32-byte Ed25519 verifying key
 (raw binary; not human-readable; placeholder shown)`}</code>
               </pre>

@@ -5702,35 +5702,268 @@ a.web-text-accent {
   }
 }
 
-/* 0671 — generated illustration. Never evidence: no border, no terminal
-   chrome, no metadata row (DESIGN.md "Border restraint"). Print hides it. */
-.concept-figure {
+/* 0848 — how far one edited line reaches. The finished drawing is the default,
+   so it holds without JavaScript, in print and with reduced motion. "waiting"
+   and "playing" are set only by the component, which repeats the play while the
+   figure is in view and offers Pause. The moving part ends within 5 s. */
+.reach-figure {
+  /* The new line, on the terminal colors that both themes share. */
+  --reach-added: oklch(0.31 0.055 205);
   display: grid;
-  gap: 12px;
-  margin: clamp(24px, 4vw, 40px) 0 0;
+  gap: 18px;
+  margin: 28px 0 0;
 }
 
-.concept-figure picture {
-  display: block;
-}
-
-.concept-figure-media {
+.reach-svg {
   display: block;
   width: 100%;
   height: auto;
-  border-radius: var(--radius-panel);
 }
 
-.concept-figure-caption {
+.reach-svg--wide {
+  display: none;
+}
+
+.reach-svg--narrow {
+  max-width: 440px;
+  margin-inline: auto;
+}
+
+@media (min-width: 1024px) {
+  .reach-svg--wide {
+    display: block;
+  }
+
+  .reach-svg--narrow {
+    display: none;
+  }
+}
+
+.reach-svg text {
+  /* Exact advances at every scale, so that the code line keeps its width. */
+  text-rendering: geometricPrecision;
+  font-family: var(--font-jetbrains-mono), ui-monospace, monospace;
+  font-size: 14.6px;
+  white-space: pre;
+}
+
+.reach-svg--narrow text {
+  font-size: 13.6px;
+}
+
+.reach-editor {
+  fill: var(--terminal-bg);
+  stroke: var(--brand);
+  stroke-width: 1.5;
+}
+
+.reach-editor-rule {
+  fill: none;
+  stroke: var(--terminal-border);
+}
+
+.reach-svg .reach-editor-path {
+  fill: var(--terminal-text);
+  font-weight: 600;
+}
+
+.reach-svg .reach-editor-role {
+  fill: var(--terminal-text);
+  font-family: var(--font-archivo), ui-sans-serif, system-ui, sans-serif;
+  opacity: 0.78;
+}
+
+.reach-code text {
+  fill: var(--terminal-text);
+  opacity: 0.72;
+}
+
+.reach-svg .reach-added-text {
+  opacity: 1;
+}
+
+.reach-added {
+  fill: var(--reach-added);
+}
+
+.reach-cover {
+  fill: var(--reach-added);
+  transform: scaleX(0);
+  transform-box: fill-box;
+  transform-origin: right center;
+}
+
+.reach-track {
+  fill: none;
+  stroke: var(--rule);
+  stroke-width: 1.5;
+}
+
+.reach-edge {
+  fill: none;
+  stroke: var(--brand);
+  stroke-width: 2.5;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 0;
+}
+
+.reach-node-rect {
+  fill: var(--surface-strong);
+  stroke: var(--brand);
+  stroke-width: 1.5;
+}
+
+.reach-svg .reach-node-title {
+  fill: var(--ink-primary);
+  font-size: 15px;
+  font-weight: 650;
+}
+
+.reach-svg .reach-node-detail {
+  fill: var(--ink-muted);
+}
+
+.reach-tick {
+  fill: none;
+  stroke: var(--state-available);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 0;
+}
+
+.reach-caption {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px 28px;
   margin: 0;
   color: var(--ink-muted);
-  font-size: 0.9rem;
-  line-height: 1.55;
-  text-wrap: pretty;
+  font-size: 0.95rem;
+  line-height: 1.6;
+}
+
+.reach-caption > span {
+  flex: 1 1 320px;
+  max-width: 76ch;
+}
+
+.reach-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  /* One width for "Pause" and "Play". */
+  min-width: 7.5rem;
+  min-height: var(--control-min);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-control);
+  padding: 0 14px;
+  background: transparent;
+  color: var(--ink-primary);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.reach-toggle:hover {
+  background: var(--surface-strong);
+}
+
+/* The place is kept; the button shows once the client finds motion allowed. */
+.reach-toggle {
+  visibility: hidden;
+}
+
+.reach-figure[data-motion="on"] .reach-toggle {
+  visibility: visible;
+}
+
+@media screen and (prefers-reduced-motion: no-preference) {
+  .reach-lag--1 {
+    --reach-lag: 0.12s;
+  }
+
+  .reach-lag--2 {
+    --reach-lag: 0.24s;
+  }
+
+  /* A new cycle returns softly: the transitions apply on the way into "waiting". */
+  .reach-figure[data-stage="waiting"] .reach-cover {
+    transform: scaleX(1);
+    transition: transform 0.3s ease;
+  }
+
+  .reach-figure[data-stage="waiting"] .reach-edge,
+  .reach-figure[data-stage="waiting"] .reach-tick {
+    stroke-dashoffset: 1;
+    transition: stroke-dashoffset 0.3s ease;
+  }
+
+  .reach-figure[data-stage="waiting"] .reach-node-rect {
+    fill: var(--canvas);
+    stroke: var(--rule);
+    transition:
+      fill 0.3s ease,
+      stroke 0.3s ease;
+  }
+
+  .reach-figure[data-stage="playing"] .reach-cover {
+    animation: reach-type 1s steps(26, end) 0.3s both;
+  }
+
+  .reach-figure[data-stage="playing"] .reach-edge--1 {
+    animation: reach-draw 0.7s cubic-bezier(0.22, 1, 0.36, 1) calc(1.6s + var(--reach-lag, 0s)) both;
+  }
+
+  .reach-figure[data-stage="playing"] .reach-node--1 .reach-node-rect {
+    animation: reach-light 0.4s cubic-bezier(0.22, 1, 0.36, 1) calc(2.1s + var(--reach-lag, 0s)) both;
+  }
+
+  .reach-figure[data-stage="playing"] .reach-edge--2 {
+    animation: reach-draw 0.5s cubic-bezier(0.22, 1, 0.36, 1) calc(2.8s + var(--reach-lag, 0s)) both;
+  }
+
+  .reach-figure[data-stage="playing"] .reach-node--2 .reach-node-rect {
+    animation: reach-light 0.4s cubic-bezier(0.22, 1, 0.36, 1) calc(3.2s + var(--reach-lag, 0s)) both;
+  }
+
+  .reach-figure[data-stage="playing"] .reach-tick {
+    animation: reach-draw 0.4s cubic-bezier(0.22, 1, 0.36, 1) calc(3.7s + var(--reach-lag, 0s)) both;
+  }
+}
+
+@keyframes reach-type {
+  from {
+    transform: scaleX(1);
+  }
+}
+
+@keyframes reach-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+
+@keyframes reach-light {
+  from {
+    fill: var(--canvas);
+    stroke: var(--rule);
+  }
 }
 
 @media print {
-  .concept-figure {
+  .reach-figure {
+    --reach-added: oklch(0.88 0.03 205);
+  }
+
+  .reach-tick {
+    stroke: var(--ink-primary);
+  }
+
+  .reach-toggle {
     display: none;
   }
 }

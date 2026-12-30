@@ -77,7 +77,7 @@ async function withInvoiceDisplayFixture(run) {
   }
 }
 
-test("inventory covers the eight exhibit groups with bound paths and references", async () => {
+test("inventory covers the seven exhibit groups with bound paths and references", async () => {
   const inventory = await loadInventory(root);
   assert.equal(inventory.schemaVersion, 1);
   assert.deepEqual(
@@ -85,7 +85,6 @@ test("inventory covers the eight exhibit groups with bound paths and references"
     [
       "coding-agents",
       "distribution-facts",
-      "generated-illustration",
       "invoice",
       "public-ledger-sample",
       "search-guide",
@@ -443,10 +442,6 @@ test("blank pins, blank dates and paths outside the checkout fail", async () => 
     change(inventory.groups.find((group) => group.id === id));
     return (await verifyExhibitCurrency(root, { inventory, launchModule, ...options })).join("\n");
   };
-  assert.match(
-    await errorsAfter("generated-illustration", (group) => { group.originalVersion = "v0.2.20"; }),
-    /generated-illustration has no captured release/,
-  );
   // Relabelling the search guide needs new fixtures, not two edited labels.
   assert.match(
     await errorsAfter("search-guide", (group) => {

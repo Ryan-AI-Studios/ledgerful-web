@@ -4,7 +4,7 @@ import Link from "next/link";
 import { ArtifactPreview } from "@/components/artifact-preview";
 import { AudienceRoutes } from "@/components/audience-routes";
 import { ChangeExampleSummary } from "@/components/change-example";
-import { ConceptIllustration } from "@/components/concept-illustration";
+import { ChangeReach } from "@/components/change-reach";
 import { InstallCommand } from "@/components/install-command";
 import { LegendHashRedirect } from "@/components/legend-hash-redirect";
 import { PageShell } from "@/components/page-shell";
@@ -290,13 +290,13 @@ export default function Home() {
         </p>
       </section>
 
-      {/* Conceptual illustration, moved below the evidence grid */}
-      <section
-        className="content-band content-band--strip"
-        id="problem"
-        aria-label="Conceptual illustration of change reach"
-      >
-        <ConceptIllustration />
+      {/* How far one line reaches, below the evidence grid */}
+      <section className="content-band" id="reach">
+        <SectionHeading title="One new line, and what it reaches">
+          The effect of an edit seldom stops at the file you changed. Ledgerful follows
+          the calls from the edited code to the functions, routes and tests that use it.
+        </SectionHeading>
+        <ChangeReach />
       </section>
 
       {/* Local by default */}

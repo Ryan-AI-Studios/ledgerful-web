@@ -279,15 +279,22 @@ export default function EditionsPage() {
                 <div className="pricing-card-head">
                   <div>
                     <h3>{edition.name}</h3>
-                    <p>{edition.audience}</p>
                   </div>
                   <StatusPill maturity={edition.maturity} deployment={edition.deployment} />
+                  <p>{edition.audience}</p>
                 </div>
                 {edition.provisionalLabel ? (
                   <span className="provisional-badge">{edition.provisionalLabel}</span>
                 ) : null}
                 <p className={edition.price.startsWith("$") || edition.price.startsWith("From $") ? "price" : "price price--label"}>
-                  {edition.price}
+                  {edition.price.startsWith("From $") ? (
+                    <>
+                      From{" "}
+                      <span className="web-nowrap">{edition.price.slice("From ".length)}</span>
+                    </>
+                  ) : (
+                    edition.price
+                  )}
                 </p>
                 {isCommercial ? (
                   <ul className="pricing-card-bands" aria-label="Commercial License price bands">
@@ -376,9 +383,6 @@ export default function EditionsPage() {
         <SectionHeading kicker="Comparison" title="Feature matrix">
           Planned features are not built yet.
         </SectionHeading>
-        <p className="matrix-scroll-hint" aria-hidden="true">
-          Scroll the table →
-        </p>
         <ScrollableTable
           label="Feature comparison table, horizontally scrollable"
           variant="wrapper"
@@ -525,14 +529,17 @@ export default function EditionsPage() {
 const stateDefinitions: Record<Maturity, Record<Deployment, string>> = {
   available: {
     "runs-locally": "Ships in the current local binary today and runs on your machine.",
+    "opt-in-network": "Ships in the current local binary; sends data out only after you turn it on.",
     hosted: "Ships in the current local binary today; hosted deployment is not available yet.",
   },
   beta: {
     "runs-locally": "Implemented and usable locally; not yet fully tested for public release.",
+    "opt-in-network": "Implemented and usable after you turn it on; not yet fully tested for public release.",
     hosted: "Implemented and usable; hosted deployment is not available yet.",
   },
   planned: {
     "runs-locally": "Planned for a future local delivery path. Not built.",
+    "opt-in-network": "Planned as an opt-in network path. Not built.",
     hosted: "A future hosted service. Not built.",
   },
 };

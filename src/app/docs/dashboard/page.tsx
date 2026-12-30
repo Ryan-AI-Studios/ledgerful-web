@@ -25,14 +25,16 @@ export default function DocsDashboardPage() {
         <StatusPill maturity="available" deployment="runs-locally" />
         <p>
           The dashboard is a web UI served from your machine by the Ledgerful
-          CLI, so there is nothing separate to install. You need a session token
-          to open it.
+          CLI. The published program includes it, so there is nothing separate
+          to install. A default source build leaves the dashboard out; see the{" "}
+          <Link href="/install" className="inline-link">install page</Link>. You
+          need a session token to open it.
         </p>
       </section>
 
       {/* ── Section 1: Start the daemon ──────────────────────── */}
       <section className="content-band">
-        <SectionHeading title="Start the daemon">
+        <SectionHeading title="Start the dashboard server">
           From the root of a Git repository, run <code>ledgerful init</code> if
           you have not initialized Ledgerful there yet. Then start the dashboard:
         </SectionHeading>
@@ -43,7 +45,7 @@ export default function DocsDashboardPage() {
         <p className="doc-caption">
           At <code>http://127.0.0.1:52001</code>, <code>--open</code> opens your
           browser and signs it in. The dashboard clears the one-use URL fragment
-          as it signs in. The terminal prints the base URL, and the daemon writes
+          as it signs in. The terminal prints the base URL, and the dashboard server writes
           the session token to a local file by default. Keep the foreground
           process running while you use the dashboard.
         </p>
@@ -57,7 +59,7 @@ export default function DocsDashboardPage() {
           <strong>Sign in</strong> prompt.
         </SectionHeading>
         <p>
-          For a background daemon, run <code>ledgerful web start --background</code>{" "}
+          For a background dashboard server, run <code>ledgerful web start --background</code>{" "}
           and use the printed URL and token file path to sign in the same way.
           Background startup does not perform the automatic handoff, even with{" "}
           <code>--open</code>.
@@ -71,7 +73,7 @@ export default function DocsDashboardPage() {
           <p>
             By default, the dashboard binds to <code>127.0.0.1:52001</code>.
             The browser keeps the bearer token in memory and attaches it to API
-            requests in the <code>Authorization</code> header. The daemon&apos;s
+            requests in the <code>Authorization</code> header. The server&apos;s
             token file is separate from browser memory.
           </p>
         </div>
@@ -87,8 +89,8 @@ export default function DocsDashboardPage() {
 
       {/* ── Section 3: Daemon management ─────────────────────── */}
       <section className="content-band">
-        <SectionHeading title="Daemon management">
-          Check daemon status or stop it with the following commands.
+        <SectionHeading title="Managing the dashboard server">
+          Check the server status or stop it with the following commands.
         </SectionHeading>
         <div className="terminal-window">
           <div className="terminal-bar">
@@ -116,14 +118,14 @@ ledgerful web stop`}
         </SectionHeading>
         <div className="disclosure-notice">
           <p>
-            By default, restarting the daemon generates a new token and writes
+            By default, restarting the dashboard server generates a new token and writes
             it to a local file. For manual sign-in, you can run{" "}
             <code>ledgerful web start --print-token=true</code> to print the token
             in your terminal instead. Protect any file or terminal output that
             contains the token.
           </p>
           <p className="u-space-top-12">
-            If a default-generated token is exposed, stop and restart the daemon.
+            If a default-generated token is exposed, stop and restart the dashboard server.
             If you set <code>LEDGERFUL_WEB_TOKEN</code>, replace its value before
             restarting.
           </p>

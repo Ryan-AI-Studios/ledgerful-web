@@ -113,8 +113,9 @@ ledgerful mcp`}</code>
           className="doc-caption"
         >
           Replace <code>/path/to/your/repo</code> with the absolute path to the
-          repository root you want to analyze. On Windows use a backslash path
-          such as <code>C:\Users\you\projects\myrepo</code>.
+          repository root you want to analyze. On Windows, double each
+          backslash in JSON, as in{" "}
+          <code>C:\\Users\\you\\projects\\myrepo</code>, or use forward slashes.
         </p>
       </section>
 
@@ -151,6 +152,11 @@ ledgerful mcp`}</code>
             </tbody>
           </table>
         </ScrollableTable>
+        <p className="u-space-top-20">
+          From a terminal, <code>ledgerful ask</code>, <code>ledgerful hotspots</code>{" "}
+          and <code>ledgerful change-context</code> cover the same questions, and{" "}
+          <code>ledgerful mcp install</code> adds this server to a supported client.
+        </p>
         <p className="u-space-top-20">
           The <Link href="/docs/search" className="inline-link">code search guide</Link>{" "}
           explains code search and ledger search with examples. The{" "}

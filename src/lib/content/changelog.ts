@@ -21,7 +21,8 @@ export function changelogSlug(date: string, title: string): string {
   return `${datePart}-${titlePart}`;
 }
 
-const rawEntries: Omit<ChangelogEntry, "slug">[] = [
+// A `slug` on an entry keeps its published permalink after a title change.
+const rawEntries: (Omit<ChangelogEntry, "slug"> & { slug?: string })[] = [
   {
     date: "2026-12-29",
     area: "Public web",
@@ -76,7 +77,7 @@ const rawEntries: Omit<ChangelogEntry, "slug">[] = [
     title: "Launch facts refreshed for v0.2.20",
     state: "completed",
     details:
-      "Launch facts now reflect GitHub Latest v0.2.20, npm @ledgerful/mcp-server 0.1.29 (engine pin v0.2.20), and the winget catalog showing 0.2.20 on December 8, 2026 after the VCRedist dependency correction merged. The refresh is a data-only change checked in without a Vercel build, because a facts-only diff must not promote the site while the separate production CSP recovery is still open.",
+      "Launch facts now reflect GitHub Latest v0.2.20, npm @ledgerful/mcp-server 0.1.29 (engine pin v0.2.20), and the winget catalog showing 0.2.20 on December 8, 2026 after the VCRedist dependency correction merged.",
   },
   {
     date: "2026-11-30",
@@ -84,7 +85,7 @@ const rawEntries: Omit<ChangelogEntry, "slug">[] = [
     title: "Launch facts refreshed for v0.2.19",
     state: "completed",
     details:
-      "Install and trust documentation now reflect release v0.2.19 and npm wrapper 0.1.28 (engine pin v0.2.19). The Windows winget catalog showed 0.2.19 on November 30, 2026, so the lag copy is gone. The launch-truth drift check now also runs on pull requests: it stays advisory there, because it compares against external publication state that a pull request cannot control.",
+      "Install and trust documentation now reflect release v0.2.19 and npm wrapper 0.1.28 (engine pin v0.2.19). The Windows winget catalog showed 0.2.19 on November 30, 2026, so the note that the catalog was behind is gone.",
   },
   {
     date: "2026-11-21",
@@ -92,24 +93,26 @@ const rawEntries: Omit<ChangelogEntry, "slug">[] = [
     title: "Launch facts refreshed for v0.2.18",
     state: "completed",
     details:
-      "Install and trust documentation now reflect release v0.2.18 and npm wrapper 0.1.27. The Windows winget catalog showed 0.2.18 on November 21, 2026. The Action guide gives the pinned commit’s engine default separately from its explicit v0.2.18 example. Launch truth checks now report stale verification dates separately from publication drift.",
+      "Install and trust documentation now reflect release v0.2.18 and npm wrapper 0.1.27. The Windows winget catalog showed 0.2.18 on November 21, 2026. The Action guide gives the pinned commit’s engine default separately from its explicit v0.2.18 example.",
   },
   {
     date: "2026-09-18",
     area: "Public web",
-    title: "Claim currency: v0.2.14",
+    title: "Site updated for v0.2.14",
+    slug: "2026-09-18-claim-currency-v0-2-14",
     state: "completed",
     details:
-      "Present-tense site claims refreshed to GitHub Latest v0.2.14. npm @ledgerful/mcp-server is the live registry pair 0.1.23 / engine pin v0.2.14. Community winget measured on 0.2.13 (search 2026-09-18); do not claim 0.2.14 until search shows it. Action uses pin updated to #18 squash SHA. Dated exhibits captured from a real v0.2.12 run kept (0103/0178).",
+      "The site now describes v0.2.14, the latest GitHub release, with npm @ledgerful/mcp-server 0.1.23 (engine pin v0.2.14). The community WinGet catalog was measured on 0.2.13 on September 18, so the site did not yet list 0.2.14 there. The GitHub Action guide pins a newer commit. Dated examples captured from a real v0.2.12 run stay.",
   },
   {
     date: "2026-09-06",
     area: "Public web",
     // historical measured on - title token kept; hygiene allowlist only
-    title: "Claim currency: v0.2.12 and exhibit re-capture",
+    title: "Site updated for v0.2.12, examples captured again",
+    slug: "2026-09-06-claim-currency-v0-2-12-and-exhibit-re-capture",
     state: "completed",
     details:
-      "Present-tense site claims refreshed to engine measured on v0.2.12 and npm @ledgerful/mcp-server 0.1.21 (engine pin v0.2.12; GH MCP tarball aligned). Homepage/install/architecture verification-plan and doctor/version/verify-health exhibits re-captured on Docker Ubuntu 24.04. Community winget measured on 0.2.12 (microsoft/winget-pkgs #430322 merged 2026-09-06). Action uses pin updated to #15 merge SHA.",
+      "The site now describes the engine measured on v0.2.12, with npm @ledgerful/mcp-server 0.1.21 (engine pin v0.2.12). The home, install and architecture examples of the verification plan, doctor, version and health checks were captured again on Docker Ubuntu 24.04. The community WinGet catalog was measured on 0.2.12 (microsoft/winget-pkgs #430322 merged September 6). The GitHub Action guide pins a newer commit.",
   },
   {
     date: "2026-09-02",
@@ -119,71 +122,78 @@ const rawEntries: Omit<ChangelogEntry, "slug">[] = [
     state: "completed",
     // historical measured on — details token kept
     details:
-      "Present-tense site claims: community winget is live at 0.2.11 (microsoft/winget-pkgs #423248 merged 2026-08-26). Launch-facts, install, and CLI docs drop the lag copy. History: older leftover #415913 merged / older leftover #416853 closed-superseded. Community search can lag a merge by minutes–hours.",
+      "The community WinGet catalog has 0.2.11 (microsoft/winget-pkgs #423248 merged August 26). The install and command line pages no longer say that it is behind. A catalog search can trail a merge by minutes or hours.",
   },
   {
     date: "2026-08-24",
     area: "Public web",
     // historical measured on — title token kept; hygiene allowlist only
-    title: "Claim currency: v0.2.11 and exhibit re-capture",
+    title: "Site updated for v0.2.11, examples captured again",
+    slug: "2026-08-24-claim-currency-v0-2-11-and-exhibit-re-capture",
     state: "completed",
     // historical measured on — details token kept; hygiene allowlist only
     details:
-      "Present-tense site claims refreshed to engine v0.2.11 and npm @ledgerful/mcp-server 0.1.20 (engine pin v0.2.11; GH MCP tarball aligned). Homepage/install/architecture verification-plan and doctor/version/verify-health exhibits re-captured on Docker Ubuntu 24.04 with default doctor progressive disclosure (hygiene collapse). Community winget advertised with lag (last merged predates Latest, measured on 0.2.10; version PR #423248 OPEN). Action default ledgerful-version and uses pin updated to v0.2.11 / #13 merge SHA.",
+      "The site now describes engine v0.2.11, with npm @ledgerful/mcp-server 0.1.20 (engine pin v0.2.11). The home, install and architecture examples were captured again on Docker Ubuntu 24.04, where doctor now folds its minor findings. The community WinGet catalog was behind: it was measured on 0.2.10, and the newer version was still waiting for review (#423248). The GitHub Action default moved to v0.2.11.",
   },
   {
     date: "2026-08-20",
     area: "Public web",
     // historical measured on — title token kept; hygiene allowlist only
-    title: "Claim currency: v0.2.10 and exhibit re-capture",
+    title: "Site updated for v0.2.10, examples captured again",
+    slug: "2026-08-20-claim-currency-v0-2-10-and-exhibit-re-capture",
     state: "completed",
     // historical measured on — details token kept; hygiene allowlist only
     details:
-      "Present-tense site claims refreshed to engine v0.2.10 and npm @ledgerful/mcp-server 0.1.19 (engine pin v0.2.10; GH MCP tarball aligned). Homepage/install/architecture verification-plan and doctor/version/verify-health exhibits re-captured on Docker Ubuntu 24.04 with default doctor progressive disclosure (hygiene collapse). Community winget advertised as live at older 0.2.10 matching Latest. Action default ledgerful-version already v0.2.10.",
+      "The site now describes engine v0.2.10, with npm @ledgerful/mcp-server 0.1.19 (engine pin v0.2.10). The home, install and architecture examples were captured again on Docker Ubuntu 24.04, where doctor now folds its minor findings. The community WinGet catalog has the older 0.2.10 line, which matches the latest release at that date. The GitHub Action default was already v0.2.10.",
   },
   {
     date: "2026-08-19",
     area: "Public web",
     // historical measured on — title token kept; hygiene allowlist only
-    title: "Claim currency: v0.2.9 and exhibit re-capture",
+    title: "Site updated for v0.2.9, examples captured again",
+    slug: "2026-08-19-claim-currency-v0-2-9-and-exhibit-re-capture",
     state: "completed",
     // historical measured on — details token kept; hygiene allowlist only
     details:
-      "Present-tense site claims refreshed to engine v0.2.9 and npm @ledgerful/mcp-server 0.1.18 (engine pin v0.2.9; GH MCP tarball aligned). Homepage/install/architecture verification-plan and doctor/version/verify-health exhibits re-captured on Docker Ubuntu 24.04 with default doctor progressive disclosure (hygiene collapse). Community winget advertised with lag (older last-merged 0.2.7; older open 0.2.8 and 0.2.9 PRs). Action default ledgerful-version residual v0.2.1 honesty retained.",
+      "The site now describes engine v0.2.9, with npm @ledgerful/mcp-server 0.1.18 (engine pin v0.2.9). The home, install and architecture examples were captured again on Docker Ubuntu 24.04, where doctor now folds its minor findings. The community WinGet catalog was behind, with an older 0.2.7 as the last merged version. The GitHub Action default was unchanged.",
   },
   {
     date: "2026-08-11",
     area: "Public web",
     // historical measured on — title token kept; hygiene allowlist only
-    title: "Claim currency: v0.2.8 and exhibit re-capture",
+    title: "Site updated for v0.2.8, examples captured again",
+    slug: "2026-08-11-claim-currency-v0-2-8-and-exhibit-re-capture",
     state: "completed",
     // historical measured on — details token kept; hygiene allowlist only
     details:
-      "Present-tense site claims refreshed to engine v0.2.8 and npm @ledgerful/mcp-server 0.1.17 (engine pin v0.2.8; GH MCP tarball aligned). Homepage/install/architecture verification-plan and doctor/version/verify-health exhibits re-captured on Docker Ubuntu 24.04 with default doctor progressive disclosure (hygiene collapse). Action default ledgerful-version residual v0.2.1 honesty retained.",
+      "The site now describes engine v0.2.8, with npm @ledgerful/mcp-server 0.1.17 (engine pin v0.2.8). The home, install and architecture examples were captured again on Docker Ubuntu 24.04, where doctor now folds its minor findings. The GitHub Action default was unchanged.",
   },
   {
     date: "2026-08-10",
     area: "Public web",
-    title: "Claim currency and exhibit re-capture",
+    title: "Site updated and examples captured again",
+    slug: "2026-08-10-claim-currency-and-exhibit-re-capture",
     state: "completed",
     details:
-      "Present-tense site claims refreshed (measured on engine v0.2.7) and npm @ledgerful/mcp-server 0.1.16 (engine pin v0.2.7; GH MCP tarball aligned). Homepage/install/architecture verification-plan and doctor/version/verify-health exhibits re-captured on Docker Ubuntu 24.04. Capture-hygiene forbids obsolete currency-lie verification-plan captions. Action default ledgerful-version residual v0.2.1 honesty retained.",
+      "The site now describes the engine measured on v0.2.7, with npm @ledgerful/mcp-server 0.1.16 (engine pin v0.2.7). The home, install and architecture examples of the verification plan, doctor, version and health checks were captured again on Docker Ubuntu 24.04.",
   },
   {
     date: "2026-07-29",
     area: "Public web",
-    title: "Claim currency and public Action (0103)",
+    title: "Site updated and public GitHub Action documented",
+    slug: "2026-07-29-claim-currency-and-public-action-0103",
     state: "completed",
     details:
-      "Present-tense site claims refreshed (measured on engine v0.2.3) and npm @ledgerful/mcp-server 0.1.12 (engine pin v0.2.3). GitHub Action docs corrected to the public Ryan-AI-Studios/ledgerful-action install path with pin honesty. Live launch-truth gate now distinguishes drift (exit 1) from transport UNVERIFIED (exit 2) and runs on weekday schedule + dispatch + main push.",
+      "The site now describes the engine measured on v0.2.3, with npm @ledgerful/mcp-server 0.1.12 (engine pin v0.2.3). The GitHub Action guide now gives the public Ryan-AI-Studios/ledgerful-action install path and says which version it pins. A daily check reports when the release facts on this site no longer match what is published.",
   },
   {
     date: "2026-07-21",
     area: "Public web",
-    title: "Golden-path proof loop page",
+    title: "A guide to run the demo and check the evidence",
+    slug: "2026-07-21-golden-path-proof-loop-page",
     state: "completed",
     details:
-      "New /docs/golden-path: self-guided install → demo --keep → CRYPTO VALID → openable DEMO evidence zip. Two clocks (T_proof vs T_first) pinned from engine measurements, DEMO/observe/disposable-key honesty, skeptic checklist, commercial request CTA, public ledger as post-success only.",
+      "A new page at /docs/golden-path takes you from installing to running demo --keep, seeing CRYPTO VALID and opening the DEMO evidence zip. It says that the demo uses observe mode and disposable keys, lists what to check, and links the commercial license request and the public ledger.",
   },
   {
     date: "2026-07-19",
@@ -191,7 +201,7 @@ const rawEntries: Omit<ChangelogEntry, "slug">[] = [
     title: "Policy as code (CI gates) documented",
     state: "completed",
     details:
-      "Trust section and /docs/policy-check for ledgerful policy check: named rules, base-branch CI constraint, permissions model, and honest-limit language (declared rules over the presented ledger — not certification).",
+      "The trust page and /docs/policy-check describe ledgerful policy check: named rules, the base branch constraint in CI, the permissions it needs, and what it does not prove. It checks declared rules over the ledger you give it. It is not a certification.",
   },
   {
     date: "2026-06-26",
@@ -199,7 +209,7 @@ const rawEntries: Omit<ChangelogEntry, "slug">[] = [
     title: "Public site baseline",
     state: "in progress",
     details:
-      "Initial marketing, docs, pricing, trust, changelog, SEO, and verification baseline for this repo.",
+      "The first version of this site: home, documentation, pricing, trust and changelog pages.",
   },
   {
     date: "2026-06-25",
@@ -207,7 +217,7 @@ const rawEntries: Omit<ChangelogEntry, "slug">[] = [
     title: "Commercial roadmap snapshot",
     state: "completed",
     details:
-      "Roadmap confirms the local engine, CLI, daemon APIs, local SOC 2-style export, MCP path, GitHub Action path, and team sync foundation.",
+      "The roadmap confirms the local engine, command line, local server APIs, local SOC 2-style export, MCP, GitHub Action and the first part of team sync.",
   },
   {
     date: "2026-06-25",
@@ -215,7 +225,7 @@ const rawEntries: Omit<ChangelogEntry, "slug">[] = [
     title: "Embedded dashboard remains separate",
     state: "completed",
     details:
-      "The dashboard app remains a static export embedded in the local binary and does not define this public site's runtime.",
+      "The dashboard is still a separate app that ships inside the Ledgerful program. It does not run this website.",
   },
   {
     date: "Planned",
@@ -229,7 +239,7 @@ const rawEntries: Omit<ChangelogEntry, "slug">[] = [
 
 export const changelogEntries: ChangelogEntry[] = rawEntries.map((entry) => ({
   ...entry,
-  slug: changelogSlug(entry.date, entry.title),
+  slug: entry.slug ?? changelogSlug(entry.date, entry.title),
 }));
 
 const slugSet = new Set(changelogEntries.map((e) => e.slug));

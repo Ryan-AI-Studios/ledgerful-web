@@ -1,5 +1,4 @@
 import type { Deployment, Maturity } from "./features";
-import { launchTruth } from "./launch-facts";
 import {
   buildCommercialLicenseMailto,
   commercialCardPriceLabel,
@@ -312,7 +311,7 @@ export const matrixGroups: MatrixGroup[] = [
 ];
 
 export const pricingFootnotes: string[] = [
-  launchTruth.facts.license.note,
+  "Ledgerful (the engine and dashboard) is source-available under the PolyForm Noncommercial License 1.0.0 plus the Ledgerful Small-Entity Commercial Exception v1.0. The Exception lets qualifying entities under US$1M aggregated gross revenue (You + Affiliates, Internal Business Use) use Ledgerful internally at no charge, with limited Evaluation Use and a 90-day transition grant. The license is in force. Commercial License prices for broader Internal Business Use are the introductory, provisional headcount bands above. Hosted and Enterprise prices are not announced.",
   "GitHub App, hosted portfolio, hosted audit log and billing portal need a hosted control plane that is not built. SAML / OIDC SSO, SCIM and RBAC also need enterprise identity infrastructure.",
   "Source upload is never required for local editions. The local daemon does not implement SSO, RBAC or tenant isolation.",
 ];

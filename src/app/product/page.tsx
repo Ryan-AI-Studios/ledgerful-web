@@ -91,7 +91,7 @@ export default function ProductPage() {
         <p className="hero-kicker">Product</p>
         <h1>Start from the task you have.</h1>
         <p>
-          Each task shows what Ledgerful does for it, the commands, and the guide to open.
+          Each task shows what Ledgerful does for it, its command where it has one, and the guide to open.
         </p>
         <nav className="product-jump-nav" aria-label="Product tasks">
           <ul className="product-jump">

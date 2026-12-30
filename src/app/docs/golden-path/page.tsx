@@ -4,6 +4,7 @@ import { Breadcrumbs } from "@/components/breadcrumbs";
 import { PageShell } from "@/components/page-shell";
 import { SectionHeading } from "@/components/section-heading";
 import { StatusPill } from "@/components/status-pill";
+import { keepFlags } from "@/components/inline-code";
 import { ArtifactPreview } from "@/components/artifact-preview";
 import { captureReceiptUrl, captureRunUrl, captureTag } from "@/components/captured-evidence";
 import {
@@ -83,7 +84,7 @@ export default function DocsGoldenPathPage() {
       {/* ── Canonical path ───────────────────────────────────── */}
       <section className="content-band" id="canonical-path">
         <SectionHeading title="Run the demo">
-          <code>demo --keep</code> keeps the zip, then restores your HOME and
+          <code>ledgerful demo --keep</code> keeps the zip, then restores your HOME and
           working directory, so run the verify commands{" "}
           <strong>inside</strong> the kept directory.
         </SectionHeading>
@@ -115,9 +116,9 @@ export default function DocsGoldenPathPage() {
         <div className="disclosure-notice u-space-top-20">
           <p>
             <strong>Expected outcomes:</strong>{" "}
-            <code>{goldenPathCanonicalSteps.signaturesChain}</code> → exit 0
+            <code>{keepFlags(goldenPathCanonicalSteps.signaturesChain)}</code> → exit 0
             with VALID entries / chain verified.{" "}
-            <code>{goldenPathCanonicalSteps.againstExport}</code> → exit 0 (live
+            <code>{keepFlags(goldenPathCanonicalSteps.againstExport)}</code> → exit 0 (live
             chain extends or equals retained export). Open{" "}
             <code>{goldenPathCanonicalSteps.keepZip}</code>.
           </p>
@@ -130,11 +131,11 @@ export default function DocsGoldenPathPage() {
           The result that matters is CRYPTO VALID, which checks signatures,
           chain and export binding.
         </SectionHeading>
-        <ol className="doc-step-list">
+        <ul className="doc-step-list web-doc-bullet-list">
           {goldenPathDemoDoes.map((step) => (
-            <li key={step}>{step}</li>
+            <li key={step}>{keepFlags(step)}</li>
           ))}
-        </ol>
+        </ul>
       </section>
 
       {/* ── What you should see ──────────────────────────────── */}
@@ -145,7 +146,7 @@ export default function DocsGoldenPathPage() {
         <ul className="doc-step-list web-doc-bullet-list">
           {goldenPathSkepticChecklist.map((item) => (
             <li key={item.id} id={`check-${item.id}`}>
-              {item.label}
+              {keepFlags(item.label)}
             </li>
           ))}
         </ul>
@@ -187,9 +188,10 @@ export default function DocsGoldenPathPage() {
       {/* ── Next step / commercial CTA (0069 shipped) ────────── */}
       <section className="content-band" id="next-step">
         <SectionHeading title="Licensing">
-          Local and noncommercial use stay free under the Exception where you
-          qualify. Broader commercial Internal Business Use needs a commercial
-          license.
+          Noncommercial use is free under the PolyForm Noncommercial License,
+          and qualifying small entities are free under the Small-Entity
+          Commercial Exception. Broader commercial Internal Business Use needs a
+          commercial license.
         </SectionHeading>
         <p>
           <a

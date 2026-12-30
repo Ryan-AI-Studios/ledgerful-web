@@ -54,14 +54,14 @@ export const trustDataFlows: TrustDataFlow[] = [
     title: "Telemetry (opt-in)",
     body: `The default Cargo feature set excludes usage metrics. Prebuilt releases include the feature and keep it off by default. A build with ${launchTruth.facts.telemetry.feature} must still be enabled with ${launchTruth.facts.telemetry.enableCommand} before aggregate command counts, platform/version metadata, enabled features, and an anonymous ID are sent. ${launchTruth.facts.telemetry.ingestPosture}`,
     maturity: "available",
-    deployment: "runs-locally",
+    deployment: "opt-in-network",
   },
   {
     iconName: "Cloud",
     title: "Configured cloud model",
     body: "Ask can send selected project context to a configured model. Semantic extraction, embedding and reranking have their own model endpoints and inputs. The model-offline setting disables all of these model network requests.",
     maturity: "available",
-    deployment: "runs-locally",
+    deployment: "opt-in-network",
   },
   {
     iconName: "Cloud",
@@ -381,7 +381,7 @@ export const productSubprocessors: ProductSubprocessor[] = [
     purpose:
       "Opt-in usage telemetry ingest only. No source code or project data is sent. Disabled by default. Ingest rejects unauthenticated and over-quota traffic; clients send a non-secret bar-raising token (not strong authentication).",
     maturity: "available",
-    deployment: "runs-locally",
+    deployment: "opt-in-network",
     tier: "current-product",
   },
   {
@@ -389,7 +389,7 @@ export const productSubprocessors: ProductSubprocessor[] = [
     purpose:
       "Configured model origins can receive feature-specific input for Ask, semantic extraction, embedding, or reranking.",
     maturity: "available",
-    deployment: "runs-locally",
+    deployment: "opt-in-network",
     tier: "current-product",
   },
   {

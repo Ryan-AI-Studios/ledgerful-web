@@ -44,7 +44,7 @@ type StateRow = {
   scope: string;
   body: string;
   maturity: "available" | "beta" | "planned";
-  deployment: "runs-locally" | "hosted";
+  deployment: "runs-locally" | "opt-in-network" | "hosted";
 };
 
 const surfaces: Surface[] = [
@@ -103,13 +103,13 @@ const stateRows: StateRow[] = [
     scope: "Telemetry (opt-in)",
     body: "Disabled by default. When enabled, structured usage events are sent to a Supabase ingest endpoint. Source code, file content, diffs, and commit messages are never transmitted.",
     maturity: "available",
-    deployment: "runs-locally",
+    deployment: "opt-in-network",
   },
   {
     scope: "Configured cloud model",
     body: "Model-assisted retrieval and generation can contact configured model origins. Ask may send relevant context to a selected cloud provider. Semantic extraction, embedding and reranking depend on their own configured endpoints.",
     maturity: "available",
-    deployment: "runs-locally",
+    deployment: "opt-in-network",
   },
   {
     scope: "Hosted control plane",
@@ -138,7 +138,7 @@ export default function ArchitecturePage() {
       <section className="content-band" id="workflow">
         <SectionHeading
           className="section-heading--full"
-          title="From a diff and an index to an impact report."
+          title="Input, analysis and storage"
         >
           Ledgerful reads Git state and a local index, analyzes the change
           against a base revision, and saves the report under .ledgerful/. For
@@ -314,8 +314,7 @@ export default function ArchitecturePage() {
         <p
           className="doc-caption u-space-top-16"
         >
-          Telemetry, when enabled, sends the aggregate schema documented on the
-          security architecture page. Separately, configured cloud-model ask workflows can send
+          Telemetry, when enabled, sends aggregate usage data. Separately, configured cloud-model ask workflows can send
           sanitized, truncated context to the selected provider. See{" "}
           <Link
             href="/docs/security#telemetry"

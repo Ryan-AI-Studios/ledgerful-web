@@ -32,11 +32,12 @@ import {
   threatModel,
   trustDataFlows,
 } from "@/lib/content/trust";
+import { withCode } from "@/components/inline-code";
 
 function DataFlowDiagram() {
   return (
     <svg
-      viewBox="0 0 760 360"
+      viewBox="0 0 760 370"
       role="img"
       aria-labelledby="trust-dataflow-title trust-dataflow-desc"
       className="trust-dataflow-diagram"
@@ -82,10 +83,10 @@ function DataFlowDiagram() {
 
       {/* ── Engine node (center) ─────────────────────────── */}
       <rect
-        x="160"
-        y="118"
-        width="190"
-        height="84"
+        x="182"
+        y="112"
+        width="214"
+        height="100"
         rx="8"
         ry="8"
         fill="none"
@@ -93,8 +94,8 @@ function DataFlowDiagram() {
         strokeWidth="1.2"
       />
       <text
-        x="174"
-        y="142"
+        x="196"
+        y="136"
         fontFamily="var(--font-jetbrains-mono), monospace"
         fontSize="11"
         fill="currentColor"
@@ -104,8 +105,8 @@ function DataFlowDiagram() {
         LEDGERFUL ENGINE
       </text>
       <text
-        x="174"
-        y="168"
+        x="196"
+        y="162"
         fontFamily="var(--font-archivo), sans-serif"
         fontSize="14"
         fontWeight="700"
@@ -114,8 +115,8 @@ function DataFlowDiagram() {
         CLI · daemon · dashboard
       </text>
       <text
-        x="174"
-        y="188"
+        x="196"
+        y="184"
         fontFamily="var(--font-jetbrains-mono), monospace"
         fontSize="10"
         fill="currentColor"
@@ -124,8 +125,8 @@ function DataFlowDiagram() {
         audit · verify · export
       </text>
       <text
-        x="174"
-        y="202"
+        x="196"
+        y="200"
         fontFamily="var(--font-jetbrains-mono), monospace"
         fontSize="10"
         fill="currentColor"
@@ -138,7 +139,7 @@ function DataFlowDiagram() {
       <rect
         x="44"
         y="78"
-        width="108"
+        width="112"
         height="48"
         rx="6"
         ry="6"
@@ -172,7 +173,7 @@ function DataFlowDiagram() {
       <rect
         x="44"
         y="146"
-        width="108"
+        width="112"
         height="48"
         rx="6"
         ry="6"
@@ -206,7 +207,7 @@ function DataFlowDiagram() {
       <rect
         x="44"
         y="214"
-        width="108"
+        width="112"
         height="48"
         rx="6"
         ry="6"
@@ -240,7 +241,7 @@ function DataFlowDiagram() {
       <rect
         x="44"
         y="282"
-        width="108"
+        width="112"
         height="36"
         rx="6"
         ry="6"
@@ -262,9 +263,9 @@ function DataFlowDiagram() {
 
       {/* ── Sync dir (right of engine, still local) ──────── */}
       <rect
-        x="356"
-        y="78"
-        width="120"
+        x="340"
+        y="48"
+        width="132"
         height="48"
         rx="6"
         ry="6"
@@ -274,8 +275,8 @@ function DataFlowDiagram() {
         strokeWidth="1"
       />
       <text
-        x="368"
-        y="98"
+        x="352"
+        y="68"
         fontFamily="var(--font-jetbrains-mono), monospace"
         fontSize="11"
         fill="currentColor"
@@ -285,8 +286,8 @@ function DataFlowDiagram() {
         SYNC DIR
       </text>
       <text
-        x="368"
-        y="116"
+        x="352"
+        y="86"
         fontFamily="var(--font-archivo), sans-serif"
         fontSize="12"
         fontWeight="600"
@@ -296,9 +297,9 @@ function DataFlowDiagram() {
       </text>
 
       <rect
-        x="356"
+        x="300"
         y="282"
-        width="120"
+        width="172"
         height="36"
         rx="6"
         ry="6"
@@ -308,7 +309,7 @@ function DataFlowDiagram() {
         strokeWidth="1"
       />
       <text
-        x="368"
+        x="312"
         y="304"
         fontFamily="var(--font-archivo), sans-serif"
         fontSize="12"
@@ -320,19 +321,19 @@ function DataFlowDiagram() {
 
       {/* ── Local arrows (read/write) ─────────────────────── */}
       <line
-        x1="152"
+        x1="156"
         y1="102"
-        x2="160"
-        y2="138"
+        x2="182"
+        y2="140"
         stroke="currentColor"
         strokeOpacity="0.55"
         strokeWidth="1"
         markerEnd="url(#trust-df-arrow)"
       />
       <line
-        x1="152"
+        x1="156"
         y1="170"
-        x2="170"
+        x2="182"
         y2="170"
         stroke="currentColor"
         strokeOpacity="0.55"
@@ -341,40 +342,40 @@ function DataFlowDiagram() {
         markerStart="url(#trust-df-arrow-start)"
       />
       <line
-        x1="152"
+        x1="156"
         y1="238"
-        x2="160"
-        y2="200"
+        x2="182"
+        y2="192"
         stroke="currentColor"
         strokeOpacity="0.55"
         strokeWidth="1"
         markerEnd="url(#trust-df-arrow)"
       />
       <line
-        x1="152"
+        x1="156"
         y1="300"
-        x2="160"
-        y2="200"
+        x2="200"
+        y2="212"
         stroke="currentColor"
         strokeOpacity="0.35"
         strokeWidth="1"
         strokeDasharray="3 3"
       />
       <line
-        x1="350"
-        y1="160"
-        x2="356"
-        y2="102"
+        x1="360"
+        y1="112"
+        x2="380"
+        y2="96"
         stroke="currentColor"
         strokeOpacity="0.55"
         strokeWidth="1"
         markerEnd="url(#trust-df-arrow)"
       />
       <line
-        x1="350"
-        y1="180"
-        x2="356"
-        y2="300"
+        x1="364"
+        y1="212"
+        x2="384"
+        y2="282"
         stroke="currentColor"
         strokeOpacity="0.55"
         strokeWidth="1"
@@ -409,9 +410,9 @@ function DataFlowDiagram() {
 
       <rect
         x="556"
-        y="74"
+        y="96"
         width="168"
-        height="72"
+        height="96"
         rx="8"
         ry="8"
         fill="none"
@@ -421,7 +422,7 @@ function DataFlowDiagram() {
       />
       <text
         x="568"
-        y="96"
+        y="122"
         fontFamily="var(--font-jetbrains-mono), monospace"
         fontSize="11"
         fill="currentColor"
@@ -432,7 +433,7 @@ function DataFlowDiagram() {
       </text>
       <text
         x="568"
-        y="114"
+        y="146"
         fontFamily="var(--font-archivo), sans-serif"
         fontSize="12"
         fontWeight="600"
@@ -442,7 +443,7 @@ function DataFlowDiagram() {
       </text>
       <text
         x="568"
-        y="130"
+        y="166"
         fontFamily="var(--font-jetbrains-mono), monospace"
         fontSize="10"
         fill="currentColor"
@@ -507,8 +508,9 @@ function DataFlowDiagram() {
         strokeDasharray="4 4"
       />
       <text
-        x="448"
-        y="36"
+        textAnchor="middle"
+        x="500"
+        y="356"
         fontFamily="var(--font-jetbrains-mono), monospace"
         fontSize="9"
         fill="currentColor"
@@ -520,10 +522,10 @@ function DataFlowDiagram() {
 
       {/* ── Outbound arrows (ask, index --fast, telemetry — all dashed) ── */}
       <line
-        x1="350"
-        y1="155"
+        x1="396"
+        y1="128"
         x2="556"
-        y2="110"
+        y2="108"
         stroke="currentColor"
         strokeOpacity="0.7"
         strokeWidth="1.2"
@@ -531,7 +533,7 @@ function DataFlowDiagram() {
         markerEnd="url(#trust-df-arrow)"
       />
       <text
-        x="360"
+        x="428"
         y="112"
         fontFamily="var(--font-jetbrains-mono), monospace"
         fontSize="10"
@@ -541,10 +543,10 @@ function DataFlowDiagram() {
         ask
       </text>
       <line
-        x1="350"
-        y1="175"
+        x1="396"
+        y1="172"
         x2="556"
-        y2="150"
+        y2="172"
         stroke="currentColor"
         strokeOpacity="0.7"
         strokeWidth="1.2"
@@ -552,7 +554,7 @@ function DataFlowDiagram() {
         markerEnd="url(#trust-df-arrow)"
       />
       <text
-        x="360"
+        x="408"
         y="165"
         fontFamily="var(--font-jetbrains-mono), monospace"
         fontSize="10"
@@ -562,10 +564,10 @@ function DataFlowDiagram() {
         index --fast
       </text>
       <line
-        x1="350"
-        y1="195"
+        x1="396"
+        y1="200"
         x2="556"
-        y2="256"
+        y2="250"
         stroke="currentColor"
         strokeOpacity="0.7"
         strokeWidth="1.2"
@@ -573,8 +575,8 @@ function DataFlowDiagram() {
         markerEnd="url(#trust-df-arrow)"
       />
       <text
-        x="360"
-        y="240"
+        x="412"
+        y="244"
         fontFamily="var(--font-jetbrains-mono), monospace"
         fontSize="10"
         fill="currentColor"
@@ -633,41 +635,41 @@ function TokenModelDiagram() {
       {/* ── Five nodes ─────────────────────────────────────── */}
       {[
         {
-          x: 28,
+          x: 20,
           kicker: "STEP 1",
           title: "Start daemon",
-          body: "web start --open",
+          body: ["web start", "--open"],
         },
         {
-          x: 174,
+          x: 168,
           kicker: "STEP 2",
           title: "Generate token",
-          body: "default token file",
+          body: ["default", "token file"],
         },
         {
-          x: 320,
+          x: 316,
           kicker: "STEP 3",
           title: "Open URL",
-          body: "one-use fragment",
+          body: ["one-use", "fragment"],
         },
         {
-          x: 466,
+          x: 464,
           kicker: "STEP 4",
           title: "Clear + exchange",
-          body: "bearer in memory",
+          body: ["bearer in", "memory"],
         },
         {
           x: 612,
           kicker: "STEP 5",
           title: "Bearer request",
-          body: "constant-time validate",
+          body: ["constant-time", "validate"],
         },
       ].map(({ x, kicker, title, body }) => (
         <g key={kicker}>
           <rect
             x={x}
             y="100"
-            width="120"
+            width="128"
             height="100"
             rx="8"
             ry="8"
@@ -676,7 +678,7 @@ function TokenModelDiagram() {
             strokeWidth="1.2"
           />
           <text
-            x={x + 12}
+            x={x + 8}
             y="124"
             fontFamily="var(--font-jetbrains-mono), monospace"
             fontSize="10"
@@ -687,35 +689,39 @@ function TokenModelDiagram() {
             {kicker}
           </text>
           <text
-            x={x + 12}
+            x={x + 8}
             y="150"
             fontFamily="var(--font-archivo), sans-serif"
-            fontSize="15"
+            fontSize="13"
             fontWeight="700"
             fill="currentColor"
           >
             {title}
           </text>
           <text
-            x={x + 12}
+            x={x + 8}
             y="172"
             fontFamily="var(--font-jetbrains-mono), monospace"
-            fontSize="11"
+            fontSize="10"
             fill="currentColor"
             opacity="0.78"
           >
-            {body}
+            {body.map((line, index) => (
+              <tspan key={line} x={x + 8} dy={index === 0 ? 0 : 14}>
+                {line}
+              </tspan>
+            ))}
           </text>
         </g>
       ))}
 
       {/* ── Arrows between nodes ─────────────────────────── */}
-      {[148, 294, 440, 586].map((x) => (
+      {[148, 296, 444, 592].map((x) => (
         <line
           key={x}
           x1={x}
           y1="150"
-          x2={x + 26}
+          x2={x + 20}
           y2="150"
           stroke="currentColor"
           strokeOpacity="0.7"
@@ -884,10 +890,12 @@ export default function SecurityPage() {
             <p
               className="item-caveat web-note-muted-top-12"
             >
-              Detailed reads / writes are listed in the &ldquo;what stays on your
-              machine&rdquo; section below; the known outbound paths and their
-              activation conditions are listed in the data-flow and
-              release-verification sections.
+              The{" "}
+              <Link href="#data-flow" className="inline-link">data flow</Link>,{" "}
+              <Link href="#signing" className="inline-link">signing</Link> and{" "}
+              <Link href="#telemetry" className="inline-link">telemetry</Link>{" "}
+              sections below give the detail. Outbound paths and what turns them
+              on are in the data flow and release verification sections.
             </p>
             <p
               className="item-caveat web-note-muted-top-12"
@@ -922,7 +930,17 @@ export default function SecurityPage() {
               aria-label="Data flow diagram: local reads and writes, opt-in telemetry, and configured cloud-model egress"
               className="u-space-block-20-0"
             >
-              <DataFlowDiagram />
+              <p className="table-scroll-hint diagram-scroll-hint" aria-hidden="true">
+                Scroll the diagram →
+              </p>
+              <div
+                className="diagram-scroll"
+                role="region"
+                aria-label="The data flow diagram, horizontally scrollable"
+                tabIndex={0}
+              >
+                <DataFlowDiagram />
+              </div>
               <div className="trust-dataflow-print" aria-hidden="true">
                 <div className="print-flow-zone">
                   <p className="print-flow-kicker">Local inputs</p>
@@ -1042,7 +1060,17 @@ export default function SecurityPage() {
               aria-label="Token model diagram: one-use handoff becomes in-memory Bearer authentication"
               className="u-space-block-8-24"
             >
-              <TokenModelDiagram />
+              <p className="table-scroll-hint diagram-scroll-hint" aria-hidden="true">
+                Scroll the diagram →
+              </p>
+              <div
+                className="diagram-scroll"
+                role="region"
+                aria-label="The token model diagram, horizontally scrollable"
+                tabIndex={0}
+              >
+                <TokenModelDiagram />
+              </div>
               <div className="trust-token-print" aria-hidden="true">
                 <div className="print-token-step">
                   <p className="print-token-kicker">Step 1</p>
@@ -1233,7 +1261,7 @@ export default function SecurityPage() {
             </div>
 
             <h3
-              className="trust-subheading u-space-top-32-bottom-16"
+              className="web-section-heading u-space-top-32"
             >
               What each release carries
             </h3>
@@ -1270,7 +1298,7 @@ export default function SecurityPage() {
             </ScrollableTable>
 
             <h3
-              className="trust-subheading u-space-top-32-bottom-16"
+              className="web-section-heading u-space-top-32"
             >
               How to verify
             </h3>
@@ -1296,7 +1324,7 @@ export default function SecurityPage() {
             ))}
 
             <h3
-              className="trust-subheading u-space-top-32-bottom-16"
+              className="web-section-heading u-space-top-32"
             >
               Known gaps
             </h3>
@@ -1422,7 +1450,7 @@ export default function SecurityPage() {
               requires a future hosted control plane.
             </div>
             <h3
-              className="web-section-heading-compact"
+              className="web-section-heading"
             >
               ZIP layout
             </h3>
@@ -1447,14 +1475,14 @@ export default function SecurityPage() {
                       <th scope="row">
                         <code>{file.filename}</code>
                       </th>
-                      <td>{file.description}</td>
+                      <td>{withCode(file.description)}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </ScrollableTable>
             <h3
-              className="web-section-heading-compact"
+              className="web-section-heading"
             >
               Offline tamper verification
             </h3>
@@ -1646,8 +1674,8 @@ export default function SecurityPage() {
             <p>
               <code>ledgerful policy check</code> evaluates a flat{" "}
               <code>.ledgerful/policy.toml</code> (or a trusted{" "}
-              <code>--policy</code> path) against PR/diff/ledger state and exits
-              nonzero on violation. Built-in rule ids:{" "}
+              <code>--policy</code> path) against PR/diff/ledger state. In
+              enforce mode it exits nonzero on a violation. Built-in rule ids:{" "}
               <code>require_signed_entries</code>, <code>no_pending_tx</code>,{" "}
               <code>verification_must_pass</code>,{" "}
               <code>max_risk_without_adr</code>, <code>fail_on</code>. No
@@ -1691,7 +1719,7 @@ export default function SecurityPage() {
               ))}
             </div>
             <h3
-              className="web-section-heading-top-32"
+              className="web-section-heading u-space-top-32"
             >
               What Ledgerful does not claim
             </h3>
@@ -1724,7 +1752,7 @@ export default function SecurityPage() {
             <div className="subprocessor-list">
               <h3
                 id="subprocessor-public-heading"
-                className="web-section-heading-top-8"
+                className="web-section-heading"
               >
                 Public-site hosting &amp; docs infrastructure
               </h3>
@@ -1773,7 +1801,7 @@ export default function SecurityPage() {
             >
               <h3
                 id="subprocessor-product-heading"
-                className="web-section-heading-tight"
+                className="web-section-heading"
               >
                 Product &amp; future-hosted control plane
               </h3>

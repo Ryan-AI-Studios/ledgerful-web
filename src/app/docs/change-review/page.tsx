@@ -31,6 +31,7 @@ import { readVerifyExecutedSha256 } from "@/lib/change-example-file";
 import invoiceCapture from "../../../../public/evidence/invoice-capture.json";
 import verifyExecuted from "../../../../public/evidence/verify-executed.json";
 import { WindowBar } from "@/components/window-bar";
+import { withCode } from "@/components/inline-code";
 
 const changeExample = buildChangeExample(
   invoiceCapture,
@@ -94,7 +95,7 @@ export default function DocsChangeReviewPage() {
         </nav>
       </section>
 
-      <div className="content-band content-band--strip">
+      <div className="content-band">
         <ChangeExampleSummary
           example={changeExample}
           headingLevel={2}
@@ -197,7 +198,7 @@ export default function DocsChangeReviewPage() {
       <section className="content-band" id="dependencies">
         <SectionHeading title={dependencies.heading}>{dependencies.intro}</SectionHeading>
         <div className="disclosure-notice">
-          <p>{dependencies.note}</p>
+          <p>{withCode(dependencies.note)}</p>
         </div>
         <figure className="evidence-frame evidence-frame--panel">
           <WindowBar />

@@ -35,7 +35,8 @@ export default function DocsPolicyCheckPage() {
         <StatusPill maturity="available" deployment="runs-locally" />
         <p>
           <code>ledgerful policy check</code> evaluates a flat, named rule set
-          against PR, diff and ledger state and exits nonzero on a violation. It
+          against PR, diff and ledger state. In enforce mode it exits nonzero on a
+          violation; in observe mode it reports the violation and exits 0. It
           is deterministic and runs offline.
         </p>
       </section>

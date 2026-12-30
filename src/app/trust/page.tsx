@@ -218,8 +218,8 @@ export default function TrustPage() {
         </SectionHeading>
         <p>
           <code>ledgerful policy check</code> evaluates a flat policy (
-          <code>.ledgerful/policy.toml</code>) against PR/diff/ledger state and
-          exits nonzero on violation. Built-in rules cover signed entries,
+          <code>.ledgerful/policy.toml</code>) against PR/diff/ledger state. In
+          enforce mode it exits nonzero on a violation. Built-in rules cover signed entries,
           pending transactions, bound verification, high-risk changes without
           ADR coverage, and risk thresholds. There is no expression-language
           DSL.
@@ -331,7 +331,7 @@ export default function TrustPage() {
             <a href="/editions#commercial-license" className="inline-link">
               Editions
             </a>
-            ; Hosted and Enterprise remain Pricing not announced. Any later
+            ; Hosted and Enterprise prices are not announced. Any later
             change must update the reviewed truth baseline before it reaches
             public copy. (This website&rsquo;s own repository is proprietary and
             separately licensed: all rights reserved, no license granted.)

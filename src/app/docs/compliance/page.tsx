@@ -4,6 +4,7 @@ import { Breadcrumbs } from "@/components/breadcrumbs";
 import { PageShell } from "@/components/page-shell";
 import { SectionHeading } from "@/components/section-heading";
 import { StatusPill } from "@/components/status-pill";
+import { withCode } from "@/components/inline-code";
 import { ScrollableTable } from "@/components/scrollable-table";
 import { soc2ExportLayout } from "@/lib/content/trust";
 import { homeOgImage, pageDescriptions } from "@/lib/content/navigation";
@@ -54,12 +55,12 @@ export default function DocsCompliancePage() {
       {/* ── Section 2: Export steps ───────────────────────────── */}
       <section className="content-band">
         <SectionHeading title="How to export">
-          The export is initiated from the dashboard. Start the daemon, open the
-          dashboard, and navigate to the compliance route.
+          These steps are the dashboard path. From a terminal, run{" "}
+          <code>ledgerful export evidence --profile soc2</code> instead.
         </SectionHeading>
         <ol className="doc-step-list">
           <li>
-            <strong>Start the daemon</strong> from an initialized Git repository root:
+            <strong>Start the dashboard server</strong> from an initialized Git repository root:
             <div className="terminal-window u-space-top-12">
               <div className="terminal-bar">
                 <span />
@@ -72,8 +73,8 @@ export default function DocsCompliancePage() {
             </div>
           </li>
           <li>
-            <strong>Sign in to the dashboard.</strong> The default foreground
-            launch opens and signs in your browser. For manual or background
+            <strong>Sign in to the dashboard.</strong> By default the command
+            opens the dashboard in your browser and signs you in. For manual or background
             startup, follow the <Link href="/docs/dashboard" className="inline-link">dashboard sign-in guide</Link>.
           </li>
           <li>
@@ -110,7 +111,7 @@ export default function DocsCompliancePage() {
                   <th scope="row">
                     <code>{file.filename}</code>
                   </th>
-                  <td>{file.description}</td>
+                  <td>{withCode(file.description)}</td>
                 </tr>
               ))}
             </tbody>

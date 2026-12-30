@@ -61,7 +61,7 @@ export default function DocsGithubActionPage() {
           </p>
           <p className="u-space-top-12">
             <strong>Hosted GitHub App:</strong>{" "}
-            <StatusPill maturity="planned" deployment="hosted" /> Planned: an
+            <StatusPill maturity="planned" deployment="hosted" /> An
             app you could install without managing workflow YAML. It does not
             exist yet.
           </p>
@@ -75,8 +75,8 @@ export default function DocsGithubActionPage() {
         </SectionHeading>
         <div className="disclosure-notice">
           <p>
-            <strong>Action package:</strong> Use{" "}
-            <code>uses: {ACTION_USES_PIN}</code>. Review the commit before you
+            <strong>Action package:</strong> Add the{" "}
+            <code>uses: {ACTION_USES_PIN}</code> line. Review the commit before you
             pin it, and do not use a floating <code>@latest</code>.
           </p>
           <p className="u-space-top-12">

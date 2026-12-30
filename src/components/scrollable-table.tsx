@@ -32,6 +32,8 @@ export function ScrollableTable({
   const wrapperRef = useRef<HTMLDivElement>(null);
   const lastOverflow = useRef<boolean | null>(null);
   const [isRegion, setIsRegion] = useState(true);
+  // The cue shows only after a measurement found more table to the side.
+  const [hasMore, setHasMore] = useState(false);
 
   useEffect(() => {
     const wrapper = wrapperRef.current;
@@ -48,6 +50,7 @@ export function ScrollableTable({
       if (wrapper.clientWidth === 0) return;
       const overflows = wrapper.scrollWidth > wrapper.clientWidth;
       lastOverflow.current = overflows;
+      setHasMore(overflows);
       if (overflows) {
         setIsRegion(true);
       } else if (document.activeElement !== wrapper) {
@@ -83,14 +86,21 @@ export function ScrollableTable({
   const resolvedClassName = className ? `${baseClass} ${className}` : baseClass;
 
   return (
-    <div
-      ref={wrapperRef}
-      className={resolvedClassName}
-      role={isRegion ? "region" : undefined}
-      tabIndex={isRegion ? 0 : undefined}
-      aria-label={isRegion ? label : undefined}
-    >
-      {children}
-    </div>
+    <>
+      {hasMore ? (
+        <p className="table-scroll-hint" aria-hidden="true">
+          Scroll the table →
+        </p>
+      ) : null}
+      <div
+        ref={wrapperRef}
+        className={resolvedClassName}
+        role={isRegion ? "region" : undefined}
+        tabIndex={isRegion ? 0 : undefined}
+        aria-label={isRegion ? label : undefined}
+      >
+        {children}
+      </div>
+    </>
   );
 }

@@ -1968,7 +1968,7 @@
         "capability": "cli: ledgerful scan (available)"
       },
       "page": "/install",
-      "shows": "ledgerful scan --summary"
+      "shows": "ledgerful scan --impact"
     },
     {
       "id": "cli.schedule",

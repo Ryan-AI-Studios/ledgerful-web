@@ -11,9 +11,14 @@ import {
 import { homeOgImage, pageDescriptions } from "@/lib/content/navigation";
 import { soc2MappingEnabled } from "@/lib/soc2-mapping-policy.mjs";
 
+// With the draft off the route is a 404, so it names itself as one.
 export const metadata: Metadata = {
-  title: "SOC 2 control-evidence mapping",
-  description: pageDescriptions.docsSoc2Mapping,
+  ...(soc2MappingEnabled
+    ? {
+        title: "SOC 2 control-evidence mapping",
+        description: pageDescriptions.docsSoc2Mapping,
+      }
+    : { title: "Page not found", description: pageDescriptions.notFound }),
   alternates: {
     canonical: "/docs/soc2-mapping",
   },

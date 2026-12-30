@@ -618,7 +618,7 @@ function DataFlowDiagram() {
 function TokenModelDiagram() {
   return (
     <svg
-      viewBox="0 0 760 320"
+      viewBox="0 80 760 232"
       role="img"
       aria-labelledby="trust-token-title trust-token-desc"
       className="trust-token-diagram"

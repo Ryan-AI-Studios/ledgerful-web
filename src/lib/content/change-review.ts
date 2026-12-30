@@ -151,7 +151,7 @@ export const changeReviewDependencies = {
     className: addedItem.class,
   },
   regression: comparison.regression,
-  note: `Ledgerful reports an added dependency, which is not by itself a defect. The \`regression\` field of the comparison is ${comparison.regression}: it saw an added dependency and more calls between two files.`,
+  note: `Ledgerful reports an added dependency, which is not by itself a defect. The \`regression\` field of the comparison is \`${comparison.regression}\`: it saw an added dependency and more calls between two files.`,
   imageAlt:
     "Ledgerful Change Evidence dependency changes showing the added call from src/invoice.ts to src/discount.ts and more calls from tests/invoice.test.ts to src/invoice.ts for the sample invoice-service repo",
 };

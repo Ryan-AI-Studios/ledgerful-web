@@ -472,7 +472,7 @@ export default function EditionsPage() {
 
       <section className="content-band" id="legend">
         <SectionHeading title="What each state label means">
-          The same labels appear on every page of this site. Available and beta capabilities run on your machine. The
+          Other pages of this site use the same labels. Available and beta capabilities run on your machine. The
           ones marked as opt-in network send data out only after you turn them
           on. Hosted features are planned and not built yet.
         </SectionHeading>

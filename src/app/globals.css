@@ -2563,6 +2563,7 @@ code {
 
 .trust-summary-list > div {
   display: grid;
+  align-content: start;
   gap: 4px;
   min-width: 0;
 }
@@ -2742,8 +2743,34 @@ code {
 /* Five columns: tight enough for the docs column, and wide enough on a phone
    to stay readable while the frame scrolls. */
 .boundary-table {
-  min-width: 600px;
+  min-width: 780px;
 }
+
+/* The column on what is sent holds the longest text, so it gets the most room. */
+@media screen {
+  .boundary-table {
+    table-layout: fixed;
+  }
+
+  .boundary-table thead th:nth-child(1) {
+    width: 14%;
+  }
+
+  .boundary-table thead th:nth-child(2),
+  .boundary-table thead th:nth-child(3) {
+    width: 22%;
+  }
+
+  .boundary-table thead th:nth-child(4) {
+    width: 26%;
+  }
+
+  .trust-table.boundary-table th,
+  .trust-table.boundary-table td {
+    padding-inline: 8px;
+  }
+}
+
 
 .boundary-table th,
 .boundary-table td {
@@ -3177,24 +3204,6 @@ code {
   border: 1px solid var(--line);
   border-radius: var(--radius);
   margin-bottom: 28px;
-}
-
-/* Visible scroll-hint gradient on narrow viewports so users know
-   the matrix scrolls horizontally. Hidden on wider viewports where
-   the table fits without overflow. */
-.matrix-scroll::after {
-  content: "";
-  position: absolute;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  width: 32px;
-  pointer-events: none;
-  background: linear-gradient(
-    to right,
-    oklch(from var(--bg) l c h / 0),
-    oklch(from var(--bg) l c h / 0.92) 80%
-  );
 }
 
 /* As a grid or flex item it must shrink, or the table widens the page. */

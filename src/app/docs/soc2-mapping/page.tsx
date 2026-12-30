@@ -119,7 +119,7 @@ export default function DocsSoc2MappingPage() {
             <code>{`ledgerful export evidence --profile soc2 --control CC8.1 --control "CC7.*" --out soc2-cc8.zip`}</code>
           </pre>
         </div>
-        <ul className="doc-step-list u-space-top-16">
+        <ul className="doc-step-list web-doc-bullet-list u-space-top-16">
           <li>
             <code>--control</code> is repeatable.
           </li>
@@ -193,7 +193,7 @@ export default function DocsSoc2MappingPage() {
           The mapping is a default starting point. Every customer environment and
           auditor interprets controls differently.
         </SectionHeading>
-        <ul className="doc-step-list">
+        <ul className="doc-step-list web-doc-bullet-list">
           <li>
             Validate and customize <code>mappings/soc2.toml</code> before relying
             on it for an audit.

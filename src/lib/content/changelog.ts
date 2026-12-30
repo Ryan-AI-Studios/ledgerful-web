@@ -184,7 +184,7 @@ const rawEntries: (Omit<ChangelogEntry, "slug"> & { slug?: string })[] = [
     slug: "2026-07-29-claim-currency-and-public-action-0103",
     state: "completed",
     details:
-      "The site now describes the engine measured on v0.2.3, with npm @ledgerful/mcp-server 0.1.12 (engine pin v0.2.3). The GitHub Action guide now gives the public Ryan-AI-Studios/ledgerful-action install path and says which version it pins. A daily check reports when the release facts on this site no longer match what is published.",
+      "The site now describes the engine measured on v0.2.3, with npm @ledgerful/mcp-server 0.1.12 (engine pin v0.2.3). The GitHub Action guide now gives the public Ryan-AI-Studios/ledgerful-action install path and says which version it pins. A check on weekdays and after each change to the site reports when its release facts no longer match what is published, or when it could not tell.",
   },
   {
     date: "2026-07-21",
@@ -193,7 +193,7 @@ const rawEntries: (Omit<ChangelogEntry, "slug"> & { slug?: string })[] = [
     slug: "2026-07-21-golden-path-proof-loop-page",
     state: "completed",
     details:
-      "A new page at /docs/golden-path takes you from installing to running demo --keep, seeing CRYPTO VALID and opening the DEMO evidence zip. It says that the demo uses observe mode and disposable keys, lists what to check, and links the commercial license request and the public ledger.",
+      "A new page at /docs/golden-path takes you from installing to running ledgerful demo --keep, seeing CRYPTO VALID and opening the DEMO evidence zip. It says that the demo uses observe mode and disposable keys, lists what to check, and links the commercial license request and the public ledger.",
   },
   {
     date: "2026-07-19",

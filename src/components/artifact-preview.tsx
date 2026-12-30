@@ -54,6 +54,10 @@ export function ArtifactPreview({
         <pre
           className={id === "evidenceExport" ? "terminal-json" : undefined}
           tabIndex={id === "evidenceExport" ? 0 : undefined}
+          role={id === "evidenceExport" ? "region" : undefined}
+          aria-label={
+            id === "evidenceExport" ? `${panel.caption}, scrollable` : undefined
+          }
         >
           {panel.lines.map((line, i) => (
             <code key={`${id}-${i}`}>{line}</code>

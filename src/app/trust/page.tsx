@@ -331,9 +331,7 @@ export default function TrustPage() {
             <a href="/editions#commercial-license" className="inline-link">
               Editions
             </a>
-            ; Hosted and Enterprise prices are not announced. Any later
-            change must update the reviewed truth baseline before it reaches
-            public copy. (This website&rsquo;s own repository is proprietary and
+            ; Hosted and Enterprise prices are not announced. (This website&rsquo;s own repository is proprietary and
             separately licensed: all rights reserved, no license granted.)
           </p>
         </div>

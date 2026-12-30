@@ -48,7 +48,8 @@ function DataFlowDiagram() {
       <desc id="trust-dataflow-desc">
         Two zones. Left zone &quot;Your machine&quot; contains the git repository,
         the .ledgerful/ project directory, the ~/.ledgerful/keys/ signing key
-        directory, and config.toml. Arrows show local reads and writes between
+        directory, config.toml, the optional sync folder and the SOC 2-style
+        zip that you export. Arrows show local reads and writes between
         the engine and these paths. Right zone &quot;External&quot; shows
         examples of model requests and opt-in aggregate telemetry to
         Supabase. Ask and semantic extraction are two examples of

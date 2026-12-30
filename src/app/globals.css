@@ -3267,17 +3267,17 @@ code {
 
 /* Names of tools, rules, files, inputs and commands stay whole. */
 .trust-table:not(.telemetry-table) tr > :first-child code,
+.trust-table--commands td:nth-child(2) code {
+  white-space: nowrap;
+  overflow-wrap: normal;
+  word-break: normal;
+}
+
 /* Room for the last column, so a row is not a tower of single words. */
 @media screen {
   .trust-table--commands {
     min-width: 780px;
   }
-}
-
-.trust-table--commands td:nth-child(2) code {
-  white-space: nowrap;
-  overflow-wrap: normal;
-  word-break: normal;
 }
 
 .matrix-table {
@@ -4842,8 +4842,14 @@ ol.doc-step-list {
 
 .sample-export .web-code-frame pre {
   padding: clamp(14px, 2vw, 20px);
+  color: var(--ink);
   font-size: 0.82rem;
   line-height: 1.55;
+}
+
+.sample-export .web-code-frame pre code {
+  color: inherit;
+  font: inherit;
 }
 
 .sample-export .sample-label {

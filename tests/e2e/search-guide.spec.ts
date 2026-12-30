@@ -100,3 +100,11 @@ test("0681 /docs/search has no horizontal page overflow at 375px", async ({ page
   }));
   expect(size.scrollWidth, JSON.stringify(size)).toBeLessThanOrEqual(size.clientWidth);
 });
+
+test("the command table keeps room for its last column at 375px", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto("/docs/search");
+  const table = page.locator("table.trust-table--commands");
+  await expect(table).toHaveCSS("min-width", "780px");
+  await expect(table.locator("tbody td code").first()).toHaveCSS("white-space", "nowrap");
+});

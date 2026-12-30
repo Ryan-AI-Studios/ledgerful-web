@@ -2414,6 +2414,13 @@ code {
   }
 }
 
+/* As narrow as .page-hero and .content-band on a phone. */
+@media screen and (max-width: 640px) {
+  .trust-layout {
+    width: calc(100% - 28px);
+  }
+}
+
 /* All anchored trust sections get a scroll-margin-top so the clicked
    heading lands clear of any sticky top chrome. The site header is not
    sticky today and the section nav is a sticky side rail (top: 24px) in
@@ -4185,7 +4192,7 @@ ol.doc-step-list {
 }
 
 .expected-output-extra {
-  margin-top: 10px;
+  margin-block: 14px 12px;
 }
 
 /* OS tabs — CSS-only radio panels (no client JS) */
@@ -4849,7 +4856,7 @@ ol.doc-step-list {
 
 .sample-export .web-code-frame pre code {
   color: inherit;
-  font: inherit;
+  font-size: inherit;
 }
 
 .sample-export .sample-label {

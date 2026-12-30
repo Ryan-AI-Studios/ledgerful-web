@@ -107,7 +107,6 @@ const rawEntries: (Omit<ChangelogEntry, "slug"> & { slug?: string })[] = [
   {
     date: "2026-09-06",
     area: "Public web",
-    // historical measured on - title token kept; hygiene allowlist only
     title: "Site updated for v0.2.12, examples captured again",
     slug: "2026-09-06-claim-currency-v0-2-12-and-exhibit-re-capture",
     state: "completed",
@@ -117,54 +116,44 @@ const rawEntries: (Omit<ChangelogEntry, "slug"> & { slug?: string })[] = [
   {
     date: "2026-09-02",
     area: "Public web",
-    // historical measured on — title token kept; hygiene allowlist only
     title: "Winget live at 0.2.11",
     state: "completed",
-    // historical measured on — details token kept
     details:
       "The community WinGet catalog has 0.2.11 (microsoft/winget-pkgs #423248 merged August 26). The install and command line pages no longer say that it is behind. A catalog search can trail a merge by minutes or hours.",
   },
   {
     date: "2026-08-24",
     area: "Public web",
-    // historical measured on — title token kept; hygiene allowlist only
     title: "Site updated for v0.2.11, examples captured again",
     slug: "2026-08-24-claim-currency-v0-2-11-and-exhibit-re-capture",
     state: "completed",
-    // historical measured on — details token kept; hygiene allowlist only
     details:
       "The site now describes engine v0.2.11, with npm @ledgerful/mcp-server 0.1.20 (engine pin v0.2.11). The home, install and architecture examples were captured again on Docker Ubuntu 24.04, where doctor now folds its minor findings. The community WinGet catalog was behind: it was measured on 0.2.10, and the newer version was still waiting for review (#423248). The GitHub Action default moved to v0.2.11.",
   },
   {
     date: "2026-08-20",
     area: "Public web",
-    // historical measured on — title token kept; hygiene allowlist only
     title: "Site updated for v0.2.10, examples captured again",
     slug: "2026-08-20-claim-currency-v0-2-10-and-exhibit-re-capture",
     state: "completed",
-    // historical measured on — details token kept; hygiene allowlist only
     details:
       "The site now describes engine v0.2.10, with npm @ledgerful/mcp-server 0.1.19 (engine pin v0.2.10). The home, install and architecture examples were captured again on Docker Ubuntu 24.04, where doctor now folds its minor findings. The community WinGet catalog has the older 0.2.10 line, which matches the latest release at that date. The GitHub Action default was already v0.2.10.",
   },
   {
     date: "2026-08-19",
     area: "Public web",
-    // historical measured on — title token kept; hygiene allowlist only
     title: "Site updated for v0.2.9, examples captured again",
     slug: "2026-08-19-claim-currency-v0-2-9-and-exhibit-re-capture",
     state: "completed",
-    // historical measured on — details token kept; hygiene allowlist only
     details:
       "The site now describes engine v0.2.9, with npm @ledgerful/mcp-server 0.1.18 (engine pin v0.2.9). The home, install and architecture examples were captured again on Docker Ubuntu 24.04, where doctor now folds its minor findings. The community WinGet catalog was behind, with an older 0.2.7 as the last merged version. The GitHub Action default was unchanged.",
   },
   {
     date: "2026-08-11",
     area: "Public web",
-    // historical measured on — title token kept; hygiene allowlist only
     title: "Site updated for v0.2.8, examples captured again",
     slug: "2026-08-11-claim-currency-v0-2-8-and-exhibit-re-capture",
     state: "completed",
-    // historical measured on — details token kept; hygiene allowlist only
     details:
       "The site now describes engine v0.2.8, with npm @ledgerful/mcp-server 0.1.17 (engine pin v0.2.8). The home, install and architecture examples were captured again on Docker Ubuntu 24.04, where doctor now folds its minor findings. The GitHub Action default was unchanged.",
   },

@@ -35,7 +35,8 @@ export default function DocsPolicyCheckPage() {
         <StatusPill maturity="available" deployment="runs-locally" />
         <p>
           <code>ledgerful policy check</code> evaluates a flat, named rule set
-          against PR, diff and ledger state and exits nonzero on a violation. It
+          against PR, diff and ledger state. In enforce mode it exits nonzero on a
+          violation; in observe mode it reports the violation and exits 0. It
           is deterministic and runs offline.
         </p>
       </section>
@@ -106,7 +107,7 @@ ledgerful policy check --pr origin/main...HEAD --format json`}
         <ScrollableTable
           label="policy check flags, horizontally scrollable"
           variant="wrapper"
-          className="u-space-top-20"
+          spacing="u-space-top-20"
         >
           <table className="trust-table" aria-label="policy check flags">
             <thead>
@@ -320,7 +321,7 @@ ledgerful policy check --pr origin/main...HEAD --format json`}
         <ScrollableTable
           label="CI permissions for policy check, horizontally scrollable"
           variant="wrapper"
-          className="u-space-bottom-24"
+          spacing="u-space-bottom-24"
         >
           <table className="trust-table" aria-label="CI permissions for policy check">
             <thead>

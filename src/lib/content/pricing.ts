@@ -312,7 +312,7 @@ export const matrixGroups: MatrixGroup[] = [
 ];
 
 export const pricingFootnotes: string[] = [
-  launchTruth.facts.license.note,
+  launchTruth.facts.license.publicNote,
   "GitHub App, hosted portfolio, hosted audit log and billing portal need a hosted control plane that is not built. SAML / OIDC SSO, SCIM and RBAC also need enterprise identity infrastructure.",
   "Source upload is never required for local editions. The local daemon does not implement SSO, RBAC or tenant isolation.",
 ];

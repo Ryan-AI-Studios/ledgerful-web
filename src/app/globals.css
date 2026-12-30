@@ -13,8 +13,9 @@
   --evidence: oklch(0.8 0.12 80);
   --evidence-soft: oklch(0.27 0.055 80);
   --state-available: oklch(0.72 0.116 145);
-  --state-beta: oklch(0.72 0.09 250);
-  --state-planned: oklch(0.7 0.032 250);
+  --state-beta: oklch(0.72 0.1 345);
+  --state-in-progress: oklch(0.72 0.09 250);
+  --state-planned: oklch(0.7 0.032 270);
   --state-runs-locally: oklch(0.66 0.095 200);
   --state-hosted: oklch(0.62 0.11 300);
   --state-unresolved: oklch(0.76 0.11 50);
@@ -55,6 +56,7 @@
   --accent-soft: var(--evidence-soft);
   --available: var(--state-available);
   --beta: var(--state-beta);
+  --in-progress: var(--state-in-progress);
   --planned: var(--state-planned);
   --runs-locally: var(--state-runs-locally);
   --hosted: var(--state-hosted);
@@ -84,8 +86,9 @@
   --evidence: oklch(0.56 0.11 78);
   --evidence-soft: oklch(0.91 0.064 82);
   --state-available: oklch(0.45 0.112 145);
-  --state-beta: oklch(0.49 0.101 250);
-  --state-planned: oklch(0.46 0.04 250);
+  --state-beta: oklch(0.49 0.11 345);
+  --state-in-progress: oklch(0.49 0.101 250);
+  --state-planned: oklch(0.46 0.04 270);
   --state-runs-locally: oklch(0.43 0.09 200);
   --state-hosted: oklch(0.44 0.10 300);
   --state-unresolved: oklch(0.5 0.12 34);
@@ -117,8 +120,9 @@
     --evidence: oklch(0.56 0.11 78);
     --evidence-soft: oklch(0.91 0.064 82);
     --state-available: oklch(0.45 0.112 145);
-    --state-beta: oklch(0.49 0.101 250);
-    --state-planned: oklch(0.46 0.04 250);
+    --state-beta: oklch(0.49 0.11 345);
+    --state-in-progress: oklch(0.49 0.101 250);
+    --state-planned: oklch(0.46 0.04 270);
     --state-runs-locally: oklch(0.43 0.09 200);
     --state-hosted: oklch(0.44 0.10 300);
     --state-unresolved: oklch(0.5 0.12 34);
@@ -473,11 +477,18 @@ html[data-theme="light"] .brand-banner-img--light {
   white-space: nowrap;
 }
 
-.header-install:hover,
-.header-install[aria-current="page"] {
+.header-install:hover {
   background: var(--evidence);
   border-color: var(--evidence);
   color: var(--on-brand);
+}
+
+/* The current page keeps the brand colour; a quiet ring marks it. A shadow, so
+   that the focus outline stays free. */
+.header-install[aria-current="page"] {
+  box-shadow:
+    0 0 0 2px var(--canvas),
+    0 0 0 3px var(--brand);
 }
 
 .header-github {
@@ -910,7 +921,7 @@ h3 {
 
 .page-hero h1 {
   max-width: none;
-  font-size: clamp(3rem, 7.5vw, 5.85rem);
+  font-size: clamp(2.4rem, 5.5vw, 4rem);
   line-height: 0.95;
   letter-spacing: -0.035em;
   text-align: left;
@@ -918,7 +929,7 @@ h3 {
 
 .hero-copy p,
 .page-hero p {
-  max-width: none;
+  max-width: 75ch;
   margin-top: 24px;
   color: var(--muted);
   font-size: clamp(1.06rem, 2vw, 1.28rem);
@@ -947,10 +958,6 @@ h3 {
   padding-block: clamp(10px, 1.8vw, 18px) clamp(20px, 3.5vw, 34px);
 }
 
-.page-hero.compact h1 {
-  font-size: clamp(2.4rem, 5.5vw, 4rem);
-}
-
 .hero-actions {
   display: flex;
   flex-wrap: wrap;
@@ -966,8 +973,10 @@ h3 {
   justify-content: center;
   gap: 8px;
   border-radius: 999px;
-  padding: 12px 18px;
+  padding: 12px 24px;
+  font-size: 0.95rem;
   font-weight: 720;
+  line-height: 1.5;
 }
 
 .button-primary {
@@ -1113,8 +1122,8 @@ code {
 }
 
 .section-heading h2 {
-  font-size: clamp(2rem, 4.5vw, 3.45rem);
-  line-height: 1;
+  font-size: clamp(1.85rem, 3.5vw, 2.8rem);
+  line-height: 1.05;
   letter-spacing: -0.03em;
 }
 
@@ -1152,7 +1161,15 @@ code {
   color: var(--ink);
   font-size: 0.78rem;
   font-weight: 760;
+  line-height: 1.5;
   white-space: nowrap;
+}
+
+/* A pill that follows the page title or intro. */
+.page-hero h1 + .status-pill,
+.page-hero p + .status-pill,
+.install-hero-meta {
+  margin-top: 14px;
 }
 
 /* Maturity: available — green */
@@ -1161,16 +1178,10 @@ code {
   color: oklch(0.15 0.07 145);
 }
 
-/* Maturity: beta — blue */
-.status-beta {
-  background: oklch(from var(--beta) 0.93 0.04 h);
-  color: oklch(0.15 0.07 250);
-}
-
 /* Maturity: planned — muted indigo */
 .status-planned {
-  background: oklch(from var(--planned) 0.93 0.04 h);
-  color: oklch(0.16 0.06 270);
+  background: oklch(from var(--planned) 0.94 0.03 h);
+  color: oklch(0.13 0.06 270);
 }
 
 /* Deployment: runs locally — cyan/teal */
@@ -1182,7 +1193,20 @@ code {
 /* Deployment: hosted — purple */
 .status-hosted {
   background: oklch(from var(--hosted) 0.93 0.035 h);
-  color: oklch(0.16 0.07 300);
+  color: oklch(0.15 0.07 300);
+}
+
+/* Deployment: opt-in network — olive */
+.status-opt-in-network {
+  background: oklch(0.93 0.045 105);
+  color: oklch(0.15 0.06 105);
+}
+
+/* Maturity: beta — plum. It keeps its own colour beside a deployment label. */
+.status-beta,
+.status-beta.status-runs-locally {
+  background: oklch(from var(--beta) 0.93 0.04 h);
+  color: oklch(0.15 0.07 345);
 }
 
 /* Maturity + deployment combo: keep maturity color family and force
@@ -1200,7 +1224,7 @@ code {
 }
 
 .status-in-progress {
-  background: oklch(from var(--beta) 0.93 0.04 h);
+  background: oklch(from var(--in-progress) 0.93 0.04 h);
   color: oklch(0.15 0.07 250);
 }
 
@@ -1246,12 +1270,18 @@ code {
 
 .pricing-card-head {
   display: grid;
-  gap: 14px;
+  justify-items: start;
+  gap: 12px;
+}
+
+/* A short card keeps its own height. */
+.pricing-grid {
+  align-items: start;
 }
 
 .price {
   color: var(--ink) !important;
-  font-size: clamp(1.9rem, 4vw, 3rem);
+  font-size: clamp(1.6rem, 2.4vw, 1.85rem);
   font-weight: 800;
   letter-spacing: -0.03em;
 }
@@ -1348,15 +1378,15 @@ code {
 }
 
 .license-badge {
-  display: inline-block;
-  margin-left: 10px;
+  display: block;
+  width: fit-content;
+  margin-bottom: 12px;
   padding: 3px 9px;
   border: 1px solid var(--rule);
   border-radius: 999px;
   font-size: 0.72rem;
   font-weight: 680;
   color: var(--muted);
-  vertical-align: middle;
 }
 
 .license-badge a {
@@ -1423,8 +1453,7 @@ code {
     color: oklch(0.15 0.07 145);
   }
 
-  /* Maturity: beta — light blue, dark text (WCAG AA) */
-  .status-beta,
+  /* In progress — light blue, dark text (WCAG AA) */
   .status-in-progress {
     background: oklch(0.94 0.05 250);
     color: oklch(0.15 0.07 250);
@@ -1433,7 +1462,7 @@ code {
   /* Maturity: planned — light muted indigo, dark text (WCAG AA) */
   .status-planned {
     background: oklch(0.94 0.03 270);
-    color: oklch(0.16 0.06 270);
+    color: oklch(0.13 0.06 270);
   }
 
   /* Deployment: runs locally — light cyan/teal, dark text (WCAG AA) */
@@ -1442,10 +1471,23 @@ code {
     color: oklch(0.15 0.07 200);
   }
 
+  /* Deployment: opt-in network — light olive, dark text (WCAG AA) */
+  .status-opt-in-network {
+    background: oklch(0.94 0.045 105);
+    color: oklch(0.15 0.06 105);
+  }
+
   /* Deployment: hosted — light purple, dark text (WCAG AA) */
   .status-hosted {
     background: oklch(0.94 0.045 300);
     color: oklch(0.15 0.07 300);
+  }
+
+  /* Maturity: beta — light plum, dark text (WCAG AA) */
+  .status-beta,
+  .status-beta.status-runs-locally {
+    background: oklch(0.94 0.045 345);
+    color: oklch(0.15 0.07 345);
   }
 
   /* Maturity + deployment combo: keep maturity color family and force
@@ -1476,7 +1518,6 @@ code {
       color: oklch(0.15 0.07 145);
     }
 
-    .status-beta,
     .status-in-progress {
       background: oklch(0.94 0.05 250);
       color: oklch(0.15 0.07 250);
@@ -1484,7 +1525,7 @@ code {
 
     .status-planned {
       background: oklch(0.94 0.03 270);
-      color: oklch(0.16 0.06 270);
+      color: oklch(0.13 0.06 270);
     }
 
     .status-runs-locally {
@@ -1492,9 +1533,20 @@ code {
       color: oklch(0.15 0.07 200);
     }
 
+    .status-opt-in-network {
+      background: oklch(0.94 0.045 105);
+      color: oklch(0.15 0.06 105);
+    }
+
     .status-hosted {
       background: oklch(0.94 0.045 300);
       color: oklch(0.15 0.07 300);
+    }
+
+    .status-beta,
+    .status-beta.status-runs-locally {
+      background: oklch(0.94 0.045 345);
+      color: oklch(0.15 0.07 345);
     }
 
     .status-planned.status-hosted {
@@ -1524,10 +1576,6 @@ code {
   .content-band,
   .split-band {
     width: min(var(--max), calc(100% - 28px));
-  }
-
-  .page-hero h1 {
-    font-size: clamp(2.45rem, 15vw, 3.75rem);
   }
 
   .feature-row,
@@ -1673,6 +1721,8 @@ code {
   .theme-toggle,
   .theme-toggle-placeholder,
   .skip-to-content,
+  .table-scroll-hint,
+  details.sample-export p.table-scroll-hint,
   .trust-section-nav--rail,
   .trust-section-nav--disclosure,
   .hero-actions,
@@ -2513,6 +2563,7 @@ code {
 
 .trust-summary-list > div {
   display: grid;
+  align-content: start;
   gap: 4px;
   min-width: 0;
 }
@@ -2643,11 +2694,7 @@ code {
   margin: clamp(32px, 5vw, 56px) 0 clamp(28px, 4vw, 44px);
 }
 
-/* Concise /trust landing: slightly tighter section rhythm than deep-dive docs */
-.trust-landing-band {
-  padding-block: clamp(20px, 3.2vw, 36px);
-}
-
+/* Concise /trust landing: a narrow reading measure. */
 .trust-landing-band .section-heading {
   max-width: 70ch;
 }
@@ -2693,8 +2740,46 @@ code {
   vertical-align: top;
 }
 
+/* Five columns: tight enough for the docs column, and wide enough on a phone
+   to stay readable while the frame scrolls. */
+.boundary-table {
+  min-width: 600px;
+}
+
+/* The column on what is sent holds the longest text, so it gets the most room. */
+@media screen {
+  .boundary-table {
+    min-width: 780px;
+    table-layout: fixed;
+  }
+
+  .boundary-table thead th:nth-child(1) {
+    width: 14%;
+  }
+
+  .boundary-table thead th:nth-child(2),
+  .boundary-table thead th:nth-child(3) {
+    width: 22%;
+  }
+
+  .boundary-table thead th:nth-child(4) {
+    width: 26%;
+  }
+
+  .trust-table.boundary-table th,
+  .trust-table.boundary-table td {
+    padding-inline: 8px;
+  }
+}
+
+
+.boundary-table th,
+.boundary-table td {
+  padding: 10px 8px;
+}
+
 .boundary-table thead th {
-  white-space: nowrap;
+  letter-spacing: 0.02em;
 }
 
 /* Threat model grid + non-goals list */
@@ -3122,37 +3207,36 @@ code {
   margin-bottom: 28px;
 }
 
-/* Visible scroll-hint gradient on narrow viewports so users know
-   the matrix scrolls horizontally. Hidden on wider viewports where
-   the table fits without overflow. */
-.matrix-scroll::after {
-  content: "";
-  position: absolute;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  width: 32px;
-  pointer-events: none;
-  background: linear-gradient(
-    to right,
-    oklch(from var(--bg) l c h / 0),
-    oklch(from var(--bg) l c h / 0.92) 80%
-  );
+/* As a grid or flex item it must shrink, or the table widens the page. */
+.table-scroll-frame {
+  min-width: 0;
+  max-width: 100%;
 }
 
-.matrix-scroll-hint {
-  display: none;
-  margin: -16px 0 12px;
+.table-scroll-hint {
+  margin: 0 0 8px;
   color: var(--muted);
   font-size: 0.82rem;
   font-weight: 600;
   letter-spacing: 0.02em;
 }
 
-@media (max-width: 720px) {
-  .matrix-scroll-hint {
-    display: block;
+.table-scroll-hint[data-more="false"] {
+  visibility: hidden;
+}
+
+@media screen and (min-width: 721px) {
+  .table-scroll-hint[data-more="false"] {
+    display: none;
   }
+}
+
+/* Names of tools, rules, files, inputs and commands stay whole. */
+.trust-table:not(.telemetry-table) tr > :first-child code,
+.trust-table--commands td:nth-child(2) code {
+  white-space: nowrap;
+  overflow-wrap: normal;
+  word-break: normal;
 }
 
 .matrix-table {
@@ -3361,11 +3445,27 @@ code {
 }
 
 /* Trust page */
+/* The state pill sits below the card heading on every card. */
 .trust-card-head {
   display: flex;
-  align-items: center;
-  flex-wrap: wrap;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.prove-dont-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 24px;
+}
+
+.prove-dont-list {
+  display: grid;
   gap: 10px;
+  margin: 0;
+  padding-left: 1.25rem;
+  list-style: disc;
+  line-height: 1.6;
 }
 
 .trust-dl-grid {
@@ -3442,6 +3542,12 @@ code {
   line-height: 1.65;
 }
 
+/* A notice of prose keeps the reading measure; one with a table or a code
+   frame keeps the full width. */
+.disclosure-notice:not(:has(table, pre)) {
+  max-width: 80ch;
+}
+
 .disclosure-notice strong {
   color: var(--ink);
 }
@@ -3488,7 +3594,7 @@ code {
 
 .doc-nav a {
   font-size: 0.9rem;
-  color: var(--accent);
+  color: var(--primary-strong);
   text-decoration: none;
 }
 
@@ -3504,6 +3610,23 @@ code {
   color: var(--muted);
   font-size: 0.9rem;
   line-height: 1.65;
+}
+
+ol.doc-step-list {
+  list-style: decimal;
+}
+
+.web-nowrap {
+  white-space: nowrap;
+}
+
+/* A command heading after a capture and its caption. */
+.doc-caption + .web-section-heading-compact {
+  margin-top: 24px;
+}
+
+.doc-caption + p:not([class]) {
+  margin-top: 16px;
 }
 
 .doc-subhead {
@@ -3541,15 +3664,8 @@ code {
 .architecture-page .section-heading,
 .architecture-page .section-heading--full,
 .architecture-page .section-heading h2,
-.architecture-page .section-heading p,
 .architecture-page .step-block,
-.architecture-page .step-body,
-.architecture-page .step-body p,
-.architecture-page .doc-caption,
-.architecture-page .page-hero h1,
-.architecture-page .page-hero p,
-.architecture-page .arch-diagram-caption,
-.architecture-page .architecture-read-next {
+.architecture-page .page-hero h1 {
   max-width: none !important;
   width: 100% !important;
   box-sizing: border-box;
@@ -3568,12 +3684,14 @@ code {
   gap: 10px;
   color: var(--muted);
   line-height: 1.6;
-  max-width: none;
-  width: 100%;
+  max-width: 75ch;
 }
 
-.architecture-page .step-body {
-  max-width: none !important;
+.architecture-page .section-heading p,
+.architecture-page .step-body,
+.architecture-page .doc-caption,
+.architecture-page .arch-diagram-caption {
+  max-width: 75ch;
 }
 
 /* Homepage comprehension, install page, architecture page */
@@ -3759,6 +3877,16 @@ code {
   display: grid;
 }
 
+.terminal-window .terminal-json {
+  overflow-x: auto;
+  white-space: pre;
+}
+
+.terminal-json code {
+  overflow-wrap: normal;
+  word-break: normal;
+}
+
 .terminal-excerpt pre {
   padding-top: 14px;
 }
@@ -3815,8 +3943,11 @@ code {
   }
 }
 
+/* Cards of one row share their rows, so that the Copy buttons line up. */
 .install-channel-card {
   display: grid;
+  grid-row: span 7;
+  grid-template-rows: subgrid;
   gap: 10px;
   align-content: start;
   min-width: 0;
@@ -3832,6 +3963,33 @@ code {
   align-items: flex-start;
   justify-content: space-between;
   gap: 10px;
+}
+
+.install-channel-summary {
+  grid-row: 2;
+}
+
+.install-channel-prereq {
+  grid-row: 3;
+}
+
+.install-channel-card > .terminal-window,
+.install-channel-coming {
+  grid-row: 4;
+}
+
+.install-channel-copy-row {
+  grid-row: 5;
+  align-self: end;
+}
+
+.install-channel-card > [role="status"]:not(.install-channel-coming) {
+  grid-row: 6;
+}
+
+/* Its own row: the copy failure message must not cover the notes. */
+.install-channel-notes {
+  grid-row: 7;
 }
 
 .install-channel-head h3 {
@@ -4081,7 +4239,7 @@ code {
 }
 
 .install-end-cta h2 {
-  font-size: clamp(1.35rem, 2.4vw, 1.75rem);
+  font-size: clamp(1.45rem, 2.4vw, 1.85rem);
   letter-spacing: -0.02em;
 }
 
@@ -4403,6 +4561,41 @@ code {
   color: var(--ink);
 }
 
+/* On a phone each mode is a block, so that the status sits below its text. */
+@media screen and (max-width: 640px) {
+  .arch-state-table,
+  .arch-state-table tbody,
+  .arch-state-table tr,
+  .arch-state-table tbody th,
+  .arch-state-table td {
+    display: block;
+    width: 100%;
+  }
+
+  .arch-state-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .arch-state-table tr {
+    border-bottom: 1px solid var(--line);
+    padding-block: 12px;
+  }
+
+  .arch-state-table tbody tr:last-child {
+    border-bottom: none;
+  }
+
+  .arch-state-table tbody th,
+  .arch-state-table td {
+    border-bottom: none;
+    padding: 4px 0;
+  }
+}
+
 /* Inline launch-fact note on homepage (small, demoted) */
 .launch-inline {
   display: flex;
@@ -4474,6 +4667,19 @@ code {
   padding: clamp(16px, 2.6vw, 24px);
   overflow-x: auto;
   color: var(--ink);
+}
+
+/* On a phone a diagram keeps a readable width and scrolls in its frame. */
+.diagram-scroll {
+  min-width: 0;
+  overflow-x: auto;
+}
+
+@media screen and (max-width: 720px) {
+  .diagram-scroll > .trust-dataflow-diagram,
+  .diagram-scroll > .trust-token-diagram {
+    min-width: 720px;
+  }
 }
 
 /* Print-only vertical layouts of the two diagrams. The screen
@@ -4713,10 +4919,10 @@ code {
 
 /* Hero: compact, quiet launch-state line. A <div>, not a <p>, so it never
    inherits the `.hero-copy p` subhead sizing rule below it. */
+/* The dot stays on the first line of the text beside it. */
 .hero-launch-line {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
+  align-items: baseline;
   gap: 8px;
   width: fit-content;
   margin: 16px 0 0;
@@ -4742,6 +4948,8 @@ code {
 }
 
 .hero-launch-line-dot {
+  position: relative;
+  top: -1px;
   width: 6px;
   height: 6px;
   border-radius: 999px;
@@ -5191,8 +5399,7 @@ code {
   text-align: left;
 }
 
-.ledger-hero h1,
-.ledger-hero p {
+.ledger-hero h1 {
   max-width: none;
   text-align: left;
   /* balance can visually center multi-line titles — keep ragged left. */
@@ -5201,7 +5408,7 @@ code {
 
 .ledger-stats {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 16px;
 }
 
@@ -5209,12 +5416,14 @@ code {
   .ledger-stats {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+
+  .ledger-stat:last-child {
+    grid-column: 1 / -1;
+  }
 }
 
-@media (max-width: 420px) {
-  .ledger-stats {
-    grid-template-columns: 1fr;
-  }
+.mono {
+  font-family: var(--font-jetbrains-mono), ui-monospace, monospace;
 }
 
 .ledger-actions {
@@ -5442,10 +5651,6 @@ code {
   .waitlist-submit {
     width: 100%;
   }
-
-  .ledger-stats {
-    grid-template-columns: repeat(2, 1fr);
-  }
 }
 
 /* Shared spacing utilities and page detail styles. */
@@ -5458,7 +5663,9 @@ code {
 }
 
 a.web-text-accent {
-  color: var(--accent);
+  color: var(--primary-strong);
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 .web-emphasis-ink {
@@ -5478,10 +5685,16 @@ a.web-text-accent {
   margin-top: 10px;
 }
 
+/* The shade at the right edge shows while there is more to scroll to: the
+   first layer travels with the content and covers it at the end. */
 .web-code-frame {
   border: 1px solid var(--line);
   border-radius: var(--radius);
-  background: var(--surface);
+  background:
+    linear-gradient(to left, var(--surface) 40%, transparent) right / 56px 100% no-repeat local,
+    linear-gradient(to left, color-mix(in oklab, var(--ink) 18%, transparent), transparent) right /
+      28px 100% no-repeat scroll,
+    var(--surface);
   overflow-x: auto;
   margin-bottom: 20px;
 }
@@ -5494,7 +5707,6 @@ a.web-text-accent {
 }
 
 .web-code-surface {
-  background: var(--surface);
   white-space: pre;
 }
 
@@ -6287,7 +6499,7 @@ a.web-text-accent {
   min-height: var(--control-min);
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-start;
   gap: 4px 12px;
   cursor: pointer;
   list-style: none;
@@ -6327,6 +6539,7 @@ a.web-text-accent {
 }
 
 .change-example-path-role {
+  margin-left: auto;
   color: var(--ink-muted);
   font-size: 0.86rem;
   font-weight: 600;
@@ -6462,6 +6675,7 @@ a.web-text-accent {
   }
 
   .change-example-path-role {
+    margin-left: 0;
     text-align: left;
   }
 }

@@ -164,7 +164,7 @@ const platformRows = [
     recommended: BREW_COMMAND,
     recommendedLabel: "Homebrew (Linuxbrew) or cargo binstall",
     altCommand: BINSTALL_COMMAND,
-    installPath: "$HOME/.cargo/bin/ledgerful (cargo) or brew prefix",
+    installPath: "$HOME/.cargo/bin/ledgerful (cargo) or $(brew --prefix)/bin/ledgerful",
     keyPath: "$HOME/.ledgerful/keys/",
     note: "",
   },
@@ -174,7 +174,7 @@ const platformRows = [
     recommended: BREW_COMMAND,
     recommendedLabel: "Homebrew",
     altCommand: BINSTALL_COMMAND,
-    installPath: "brew prefix or $HOME/.cargo/bin/ledgerful",
+    installPath: "$(brew --prefix)/bin/ledgerful or $HOME/.cargo/bin/ledgerful",
     keyPath: "$HOME/.ledgerful/keys/",
     note: "Apple Silicon and Intel are both supported.",
   },
@@ -202,7 +202,7 @@ export default function InstallPage() {
   return (
     <PageShell>
       {/* ── Compact install-guide hero ─────────────────────── */}
-      <section className="page-hero install-hero">
+      <section className="page-hero compact install-hero">
         <p className="hero-kicker">Install</p>
         <h1>Install Ledgerful locally</h1>
         <p className="install-hero-lead">
@@ -410,7 +410,7 @@ export default function InstallPage() {
                   <div>
                     <dt>First scan command</dt>
                     <dd>
-                      <code>ledgerful scan --summary</code>
+                      <code>ledgerful scan</code>
                     </dd>
                   </div>
                 </dl>
@@ -486,21 +486,21 @@ ledgerful verify --health --json`}
         <div className="step-block">
           <div className="step-head">
             <span className="step-index">03 · SCAN A REPO</span>
-            <h2>Run a one-line summary on a git repository.</h2>
+            <h2>Run your first scan on a Git repository.</h2>
           </div>
           <div className="step-body">
             <p>
               From a Git repository root, run <code>ledgerful init</code> once,
-              then scan. The scan reads your working tree and prints one line
-              per file with its change category, risk state and impacted paths.
-              Add <code>--impact</code> for a deeper report, and{" "}
-              <code>--json</code> for output a script can read. No source is uploaded by default.
+              then scan. <code>ledgerful scan</code> lists the files you changed.
+              With <code>--impact</code> it also reports the risk and the code
+              that calls what you changed. Add <code>--json</code> for output a
+              script can read. No source is uploaded by default.
             </p>
           </div>
         </div>
         <CodeBlock caption="scan · first pass">
           {`ledgerful init
-ledgerful scan --summary`}
+ledgerful scan --impact`}
         </CodeBlock>
 
         {/* Step 4: Launch dashboard */}

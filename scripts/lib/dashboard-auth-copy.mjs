@@ -45,7 +45,7 @@ function hasBindOverclaim(sentence) {
     [...sentence.matchAll(bindClaim)].some((match) => !bindIsDefault(sentence, match));
 }
 
-const subject = "(?:the )?(?:ledgerful |session )?(?:browser|daemon|dashboard|server|cli|it|tokens?|bearer)";
+const subject = "(?:the )?(?:ledgerful |session |dashboard )?(?:browser|daemon|dashboard|server|cli|it|tokens?|bearer)";
 const clauseSplit = new RegExp(`[.!?]\\s+|;\\s*|,?\\s+(?=(?:and|while|whereas|nor|but)\\s+(?:(?:does|is)\\s+)?${subject}\\b)`);
 
 function hasStorageOverclaim(block) {
@@ -102,7 +102,7 @@ export function dashboardAuthCopyFailures(html, { explainHandoff = false } = {})
       [/\b(?:sends|attaches) (?:it|the bearer(?: token)?)(?: to api requests)? in the authorization header\b/, "the Authorization header"],
       [/\bbrowser (?:keeps|holds|stores) the bearer(?: token)? in (?:browser )?memory\b/, "the bearer token held in browser memory"],
       [new RegExp(`\\b(?:(?:browser|dashboard) ${fragmentAction} (?:the )?${fragment}|${fragment} (?:that|which) (?:the )?(?:browser|dashboard) ${fragmentAction})\\b`), "removal of the URL fragment"],
-      [/\bdaemon (?:writes|records) (?:a (?:session )?token file|(?:the |a )?(?:session )?token to (?:a |the )?(?:local )?file) by default\b/, "the daemon's default token file"],
+      [/\b(?:daemon|dashboard server) (?:writes|records) (?:a (?:session )?token file|(?:the |a )?(?:session )?token to (?:a |the )?(?:local )?file) by default\b/, "the daemon's default token file"],
     ];
     for (const [pattern, detail] of required) {
       if (!prose.some((block) => pattern.test(block))) failures.push(`omits ${detail}`);

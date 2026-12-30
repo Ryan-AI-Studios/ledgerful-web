@@ -106,7 +106,9 @@ export default async function LedgerEntryPage({
         <h1 className="technical-token">
           {entry.summary ? displayMask(entry.summary) : "Ledger entry"}
         </h1>
-        <p className="technical-token">tx_id: {entry.tx_id}</p>
+        <p className="technical-token">
+          tx_id: <span className="mono">{entry.tx_id}</span>
+        </p>
       </section>
 
       <section className="content-band">
@@ -182,7 +184,7 @@ export default async function LedgerEntryPage({
             <div>
               <dt>Previous hash</dt>
               <dd className="mono">
-                {entry.prev_hash ?? "not present in sample"}
+                {entry.prev_hash ?? "not published"}
               </dd>
             </div>
           </dl>

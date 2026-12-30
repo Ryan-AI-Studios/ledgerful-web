@@ -184,8 +184,11 @@ ledgerful doctor`}
           <p className="u-space-top-12">
             <strong>Check before sharing:</strong> The report prints local
             paths, including the current path, work root and state directory.
-            Check the output before you share it. It does not check the daemon,
-            ledger integrity, or signing keys.
+            Check the output before you share it. It warns when no signing key is
+            pinned and about the minimum signature version. It does not check
+            the dashboard server, the integrity of the ledger, or the
+            signatures in it. <code>ledgerful verify --signatures</code> checks
+            the signatures.
           </p>
           <p className="u-space-top-12">
             <strong>Reporting issues:</strong> General (non-security) bugs

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { StatusPill } from "@/components/status-pill";
 import { Breadcrumbs } from "@/components/breadcrumbs";
 import { PageShell } from "@/components/page-shell";
 import { SectionHeading } from "@/components/section-heading";
@@ -22,6 +23,7 @@ export default function DependencyBaselinesPage() {
       <section className="page-hero compact">
         <Breadcrumbs name="Dependency baselines and architecture checks" href="/docs/dependency-baselines" />
         <h1>Review dependency changes before merging.</h1>
+        <StatusPill maturity="available" deployment="runs-locally" />
         <p>Save the observed dependency graph before an edit, then compare the updated graph and inspect configured boundaries and cycles.</p>
       </section>
 

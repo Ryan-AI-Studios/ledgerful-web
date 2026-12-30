@@ -209,17 +209,23 @@ export default function DocsCliPage() {
           </div>
           <pre>
             <code>
-              {`# Health report: environment, tools, paths, model backend, native graph, index health, optional accelerators
+              {`# Set up Ledgerful in this repository (once)
+ledgerful init
+
+# Health report: environment, tools, paths, model backend, native graph, index health, optional accelerators
 ledgerful doctor
 
-# Scan changed files for risk (compare HEAD to main)
+# List the files changed compared with main
 ledgerful scan --base-ref main
 
-# Scan with JSON output and an impact flag
+# Report the risk of those changes as JSON
 ledgerful scan --base-ref main --impact --json
 
 # See how often changes are recorded and which files change most
 ledgerful audit
+
+# List the files that change most
+ledgerful hotspots
 
 # Start the local dashboard daemon
 ledgerful web start
@@ -234,8 +240,10 @@ ledgerful search <name>`}
           health report. It covers the environment, tools, paths, model backend,
           native graph, index health, and optional accelerators. It prints local
           paths such as the current path, work root, and state directory, so
-          check the output before you share it. It does not check the daemon,
-          ledger integrity, or signing keys.
+          check the output before you share it. It warns when no signing key is
+          pinned and about the minimum signature version. It does not check the
+          dashboard server, the integrity of the ledger, or the signatures in
+          it. <code>ledgerful verify --signatures</code> checks the signatures.
         </p>
         <p className="doc-caption">
           The <Link href="/docs/search" className="inline-link">code search guide</Link>{" "}

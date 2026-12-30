@@ -1,7 +1,7 @@
 import { launchTruth } from "./launch-facts";
 
 export type Maturity = "available" | "beta" | "planned";
-export type Deployment = "runs-locally" | "hosted";
+export type Deployment = "runs-locally" | "opt-in-network" | "hosted";
 export type Edition = "local" | "commercial" | "hosted" | "enterprise";
 
 export type FeatureItem = {
@@ -20,6 +20,7 @@ export const maturityLabels: Record<Maturity, string> = {
 
 export const deploymentLabels: Record<Deployment, string> = {
   "runs-locally": "Runs locally",
+  "opt-in-network": "Opt-in network",
   hosted: "Hosted",
 };
 

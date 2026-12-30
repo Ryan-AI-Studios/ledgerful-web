@@ -82,7 +82,7 @@ export default function DocsSearchPage() {
           label="Choosing a Ledgerful search command, horizontally scrollable"
           variant="wrapper"
         >
-          <table className="trust-table" aria-label="Choosing a Ledgerful search command">
+          <table className="trust-table trust-table--commands" aria-label="Choosing a Ledgerful search command">
             <thead>
               <tr>
                 <th scope="col">Task</th>

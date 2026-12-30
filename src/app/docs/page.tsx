@@ -65,7 +65,15 @@ export default function DocsPage() {
         <BookOpen size={22} aria-hidden="true" />
         <h3>{topic.title}</h3>
         <p>{topic.summary}</p>
-        <StatusPill maturity={topic.maturity} deployment={topic.deployment} />
+        {/* A planned feature runs nowhere yet. */}
+        <StatusPill
+          maturity={topic.maturity}
+          deployment={
+            topic.maturity === "planned" && topic.deployment === "runs-locally"
+              ? undefined
+              : topic.deployment
+          }
+        />
         {topic.href ? (
           <p className="next-action">
             <ArrowRight size={16} aria-hidden="true" />

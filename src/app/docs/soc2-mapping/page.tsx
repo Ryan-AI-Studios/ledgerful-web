@@ -11,16 +11,16 @@ import {
 import { homeOgImage, pageDescriptions } from "@/lib/content/navigation";
 import { soc2MappingEnabled } from "@/lib/soc2-mapping-policy.mjs";
 
+// With the draft off the route is a 404, so it names itself as one.
 export const metadata: Metadata = {
-  title: "SOC 2 control-evidence mapping",
-  description: pageDescriptions.docsSoc2Mapping,
-  alternates: {
-    canonical: "/docs/soc2-mapping",
-  },
-  openGraph: {
-    url: "/docs/soc2-mapping",
-    images: [homeOgImage],
-  },
+  ...(soc2MappingEnabled
+    ? {
+        title: "SOC 2 control-evidence mapping",
+        description: pageDescriptions.docsSoc2Mapping,
+        alternates: { canonical: "/docs/soc2-mapping" },
+        openGraph: { url: "/docs/soc2-mapping", images: [homeOgImage] },
+      }
+    : { title: "Page not found", description: pageDescriptions.notFound }),
   twitter: {
     images: [homeOgImage.url],
   },
@@ -46,7 +46,7 @@ export default function DocsSoc2MappingPage() {
       <section className="page-hero compact">
         <Breadcrumbs name="SOC 2 control-evidence mapping" href="/docs/soc2-mapping" />
         <h1>SOC 2 control-evidence mapping.</h1>
-        <StatusPill maturity="planned" deployment="runs-locally" />
+        <StatusPill maturity="planned" />
         <p className="soc2-mapping-draft-label">{soc2MappingDraftLabel}</p>
         <p className="soc2-mapping-hero">
           A draft mapping of Ledgerful&apos;s framework-agnostic evidence to
@@ -119,7 +119,7 @@ export default function DocsSoc2MappingPage() {
             <code>{`ledgerful export evidence --profile soc2 --control CC8.1 --control "CC7.*" --out soc2-cc8.zip`}</code>
           </pre>
         </div>
-        <ul className="doc-step-list u-space-top-16">
+        <ul className="doc-step-list web-doc-bullet-list u-space-top-16">
           <li>
             <code>--control</code> is repeatable.
           </li>
@@ -193,7 +193,7 @@ export default function DocsSoc2MappingPage() {
           The mapping is a default starting point. Every customer environment and
           auditor interprets controls differently.
         </SectionHeading>
-        <ul className="doc-step-list">
+        <ul className="doc-step-list web-doc-bullet-list">
           <li>
             Validate and customize <code>mappings/soc2.toml</code> before relying
             on it for an audit.

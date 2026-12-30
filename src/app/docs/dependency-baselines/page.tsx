@@ -4,6 +4,7 @@ import { Breadcrumbs } from "@/components/breadcrumbs";
 import { PageShell } from "@/components/page-shell";
 import { SectionHeading } from "@/components/section-heading";
 import { homeOgImage } from "@/lib/content/navigation";
+import { WindowBar } from "@/components/window-bar";
 
 const description = "Compare dependency baselines, inspect architecture boundaries and cycles, and check the scope of the local index before merging.";
 
@@ -31,6 +32,7 @@ export default function DependencyBaselinesPage() {
           before creating a named baseline.
         </SectionHeading>
         <div className="web-code-frame" role="region" aria-label="Baseline setup commands" tabIndex={0}>
+          <WindowBar />
           <pre className="web-code-surface"><code>{`ledgerful index --full
 ledgerful index --check --dependency-evidence --json
 ledgerful baseline create before-edit --json`}</code></pre>
@@ -50,6 +52,7 @@ ledgerful baseline create before-edit --json`}</code></pre>
           resolved cross-file call from core to UI.
         </SectionHeading>
         <div className="web-code-frame" role="region" aria-label="Architecture configuration example" tabIndex={0}>
+          <WindowBar />
           <pre className="web-code-surface"><code>{`schema_version = 1
 
 [[components]]
@@ -74,6 +77,7 @@ to = "ui"`}</code></pre>
           </Link>.
         </p>
         <div className="web-code-frame" role="region" aria-label="Commands to compare the edited repository" tabIndex={0}>
+          <WindowBar />
           <pre className="web-code-surface"><code>{`ledgerful index --full
 ledgerful baseline compare before-edit --json
 ledgerful architecture check --baseline before-edit --json`}</code></pre>
@@ -95,6 +99,7 @@ ledgerful architecture check --baseline before-edit --json`}</code></pre>
           <code>HEAD_SHA</code> with your paths and full indexed commit SHA.
         </SectionHeading>
         <div className="web-code-frame" role="region" aria-label="Dependency proposal commands" tabIndex={0}>
+          <WindowBar />
           <pre className="web-code-surface"><code>{`ledgerful architecture propose --from src/core/a.rs --to src/ui/b.rs --kind fileCall --head HEAD_SHA --json
 ledgerful architecture propose --from src/core/a.rs --to src/ui/b.rs --kind fileCall --head HEAD_SHA --context RETURNED_TOKEN --json`}</code></pre>
         </div>

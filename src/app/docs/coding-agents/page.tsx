@@ -17,6 +17,7 @@ import {
   type CodingAgentsCapture,
 } from "@/lib/content/coding-agents";
 import { homeOgImage, pageDescriptions } from "@/lib/content/navigation";
+import { WindowBar } from "@/components/window-bar";
 
 export const metadata: Metadata = {
   title: "Use Ledgerful with coding agents",
@@ -58,6 +59,7 @@ function Capture({
 function RequestFrame({ label, request }: { label: string; request: unknown }) {
   return (
     <div className="web-code-frame" role="region" aria-label={label} tabIndex={0}>
+      <WindowBar />
       <pre className="web-code-surface">
         <code>{JSON.stringify(request, null, 2)}</code>
       </pre>
@@ -142,6 +144,7 @@ export default function DocsCodingAgentsPage() {
           aria-label="Claude Code MCP add command"
           tabIndex={0}
         >
+          <WindowBar />
           <pre className="web-code-surface">
             <code>{connect.claude.addCommand}</code>
           </pre>
@@ -155,6 +158,7 @@ export default function DocsCodingAgentsPage() {
           aria-label="Codex MCP add command"
           tabIndex={0}
         >
+          <WindowBar />
           <pre className="web-code-surface">
             <code>{connect.codex.addCommand}</code>
           </pre>
@@ -184,6 +188,7 @@ export default function DocsCodingAgentsPage() {
           aria-label="architecture.toml rule configuration"
           tabIndex={0}
         >
+          <WindowBar />
           <pre className="web-code-surface">
             <code>{ask.architectureToml}</code>
           </pre>
@@ -244,6 +249,7 @@ export default function DocsCodingAgentsPage() {
           aria-label="Unified diff of src/report.ts"
           tabIndex={0}
         >
+          <WindowBar />
           <pre className="web-code-surface">
             <code>{check.edit.capture.output}</code>
           </pre>
@@ -256,6 +262,7 @@ export default function DocsCodingAgentsPage() {
           aria-label="Commit and re-index commands"
           tabIndex={0}
         >
+          <WindowBar />
           <pre className="web-code-surface">
             <code>{`${check.commitCommand}\n${check.reindexCommand}`}</code>
           </pre>

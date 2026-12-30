@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ScrollableTable } from "@/components/scrollable-table";
 import type { EngineeringArticle, EngineeringBodyBlock } from "@/lib/content/engineering";
+import { WindowBar } from "@/components/window-bar";
 
 function EngineeringBodyBlockView({
   block,
@@ -51,6 +52,7 @@ function EngineeringBodyBlockView({
             aria-label={label}
             tabIndex={0}
           >
+            <WindowBar />
             <pre className="web-code-surface">
               <code>{block.code}</code>
             </pre>
@@ -90,6 +92,7 @@ function EngineeringBodyBlockView({
     case "figure":
       return (
         <figure key={index} className="evidence-frame">
+          <WindowBar />
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             className="evidence-frame-media"

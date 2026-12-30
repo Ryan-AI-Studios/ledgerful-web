@@ -9,6 +9,7 @@ import {
   publicLedgerAllowlist,
 } from "@/lib/content/public-ledger";
 import { homeOgImage, pageDescriptions } from "@/lib/content/navigation";
+import { WindowBar } from "@/components/window-bar";
 
 export const metadata: Metadata = {
   title: "Checking the public ledger",
@@ -182,15 +183,18 @@ export default function DocsPublicLedgerPage() {
             (operator path: <code>export head</code> + retain +{" "}
             <code>verify --against-export</code>).
           </p>
-          <pre
-            className="doc-code-block web-ledger-code-sample"
+          <div
+            className="web-code-frame u-space-top-16"
             role="region"
             aria-label="Commands to check a local ledger against the public head"
             tabIndex={0}
           >
-{`curl -fsSL -o head.json https://www.ledgerful.dev/ledger/chain_head.json
-ledgerful verify --signatures --against-export .\\head.json`}
-          </pre>
+            <WindowBar />
+            <pre className="web-code-surface">
+              <code>{`curl -fsSL -o head.json https://www.ledgerful.dev/ledger/chain_head.json
+ledgerful verify --signatures --against-export .\\head.json`}</code>
+            </pre>
+          </div>
           <p className="u-space-top-12">
             There is no <code>verify --against-url</code> (path-only by design).
             Compose <code>curl</code> + <code>--against-export</code> as above.

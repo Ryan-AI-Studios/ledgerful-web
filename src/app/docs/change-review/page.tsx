@@ -30,6 +30,7 @@ import { buildChangeExample } from "@/lib/change-example";
 import { readVerifyExecutedSha256 } from "@/lib/change-example-file";
 import invoiceCapture from "../../../../public/evidence/invoice-capture.json";
 import verifyExecuted from "../../../../public/evidence/verify-executed.json";
+import { WindowBar } from "@/components/window-bar";
 
 const changeExample = buildChangeExample(
   invoiceCapture,
@@ -117,6 +118,7 @@ export default function DocsChangeReviewPage() {
           aria-label="Unified diff of src/invoice.ts"
           tabIndex={0}
         >
+          <WindowBar />
           <pre className="web-code-surface">
             <code>{changeReviewEdit.diff}</code>
           </pre>
@@ -183,6 +185,7 @@ export default function DocsChangeReviewPage() {
               aria-label={`Caller line in ${call.path}`}
               tabIndex={0}
             >
+              <WindowBar />
               <pre className="web-code-surface">
                 <code>{call.line}</code>
               </pre>
@@ -196,7 +199,8 @@ export default function DocsChangeReviewPage() {
         <div className="disclosure-notice">
           <p>{dependencies.note}</p>
         </div>
-        <figure className="evidence-frame">
+        <figure className="evidence-frame evidence-frame--panel">
+          <WindowBar />
           <picture>
             <source srcSet="/product/dashboard-dependency-changes.avif" type="image/avif" />
             <source srcSet="/product/dashboard-dependency-changes.webp" type="image/webp" />

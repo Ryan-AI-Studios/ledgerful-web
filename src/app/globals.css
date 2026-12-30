@@ -4672,6 +4672,14 @@ code {
   height: auto;
 }
 
+/* A capture cut to one dashboard panel, whose text starts at the edge of the
+   picture. The padding has the panel's own background, so the text gets room. */
+.evidence-frame--panel .evidence-frame-media {
+  box-sizing: border-box;
+  padding: clamp(14px, 2.5vw, 28px);
+  background: #161b22;
+}
+
 .evidence-frame-meta {
   display: flex;
   flex-wrap: wrap;
@@ -5483,8 +5491,16 @@ a.web-text-accent {
 .web-code-frame {
   border: 1px solid var(--line);
   border-radius: var(--radius);
+  background: var(--surface);
   overflow-x: auto;
   margin-bottom: 20px;
+}
+
+/* The frame scrolls sideways; its bar stays. */
+.web-code-frame > .terminal-bar {
+  position: sticky;
+  left: 0;
+  border-bottom-color: var(--line);
 }
 
 .web-code-surface {
@@ -5546,15 +5562,6 @@ a.web-text-accent {
 .web-notice-bullet-list {
   margin: 0;
   padding-left: 1.25rem;
-}
-
-.web-ledger-code-sample {
-  margin-top: 16px;
-  overflow: auto;
-  padding: 12px 16px;
-  background: var(--surface-2, var(--surface));
-  border-radius: 8px;
-  font-size: 0.875rem;
 }
 
 .u-space-top-24-bottom-16 {

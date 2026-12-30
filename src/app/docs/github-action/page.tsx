@@ -8,6 +8,7 @@ import { ScrollableTable } from "@/components/scrollable-table";
 import { githubActionInputs } from "@/lib/content/docs-pages";
 import { homeOgImage, pageDescriptions } from "@/lib/content/navigation";
 import { launchTruth } from "@/lib/content/launch-facts";
+import { WindowBar } from "@/components/window-bar";
 
 export const metadata: Metadata = {
   title: "GitHub Action setup",
@@ -105,6 +106,7 @@ export default function DocsGithubActionPage() {
           aria-label="GitHub Action workflow YAML"
           tabIndex={0}
         >
+          <WindowBar />
           <pre className="web-code-surface">
             <code>
               {`name: Ledgerful PR Scan

@@ -28,7 +28,7 @@ const rawEntries: Omit<ChangelogEntry, "slug">[] = [
     title: "Launch facts refreshed for v0.2.27",
     state: "completed",
     details:
-      "Launch facts now reflect GitHub Latest v0.2.27 and npm @ledgerful/mcp-server 0.1.36 with its v0.2.27 engine pin. On December 29 the WinGet catalog still listed Ledgerful.Ledgerful 0.2.26. Version 0.2.27 was submitted there and not yet accepted. Homebrew and Scoop have 0.2.27. The first command of the new release upgrades the project database to schema 65, so update every copy on the computer. The invoice example, the search guide and the coding agent examples were captured again with v0.2.27.",
+      "Launch facts now reflect GitHub Latest v0.2.27 and npm @ledgerful/mcp-server 0.1.36 with its v0.2.27 engine pin. On December 29 the WinGet catalog still listed Ledgerful.Ledgerful 0.2.26. Version 0.2.27 was submitted there and has since been accepted. Homebrew and Scoop have 0.2.27. The first command of the new release upgrades the project database to schema 65, so update every copy on the computer. The invoice example, the search guide and the coding agent examples were captured again with v0.2.27.",
   },
   {
     date: "2026-12-25",

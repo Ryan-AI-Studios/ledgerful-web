@@ -25,7 +25,7 @@ export const metadata: Metadata = {
         url: "/og/trust.png",
         width: 1200,
         height: 630,
-        alt: "Trust and security, with Ledgerful v0.2.27 Hotspots dashboard risk table for a sample invoice-service repo.",
+        alt: "Trust and security, with Ledgerful v0.2.28 Hotspots dashboard risk table for a sample invoice-service repo.",
       },
     ],
   },
@@ -148,7 +148,7 @@ export default function TrustPage() {
           <dd>No source uploads by default. Telemetry is opt-in only.</dd>
 
           <dt>Last updated</dt>
-          <dd>December 29, 2026</dd>
+          <dd>December 31, 2026</dd>
 
           <dt>Public ledger</dt>
           <dd>

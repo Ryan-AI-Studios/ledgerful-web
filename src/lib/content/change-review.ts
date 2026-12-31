@@ -220,7 +220,7 @@ Signature verification summary: 2 valid, 0 invalid, 0 skipped, 0 federated-skip.
     file: "verify-against-export.txt",
     label: "Chain verification output",
     output:
-      "Chain verified: 2 linked entries from genesis 2026-12-29T18:25:34.079997563+00:00 to head 85a9bc0611ebfcacb92ece88ffab6bb2e0d08169399ea4e84b026a5c7aaa62fd.",
+      "Chain verified: 2 linked entries from genesis 2026-12-31T16:39:22.427501895+00:00 to head f91e2130c30234f358c425fdc24a0c8c03cddafd145db10c1c6d1aa476bd5855.",
     caption: `Chain check against the retained export on the sample invoice-service repo, ${captureVersion}.`,
   } satisfies ChangeReviewCapture,
   meaning:

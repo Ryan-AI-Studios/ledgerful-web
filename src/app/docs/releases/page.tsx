@@ -39,34 +39,36 @@ export default function DocsReleasesPage() {
           <p>{release.note}</p>
           <p className="u-space-top-12">
             <strong>Upgrading from a release before v0.2.27:</strong> The project
-            database moves to schema 65. The first command of the new release
+            database moves to schema 65. The first command of a newer release
             upgrades it. An older copy of Ledgerful can still read the database but
             cannot write to it, and Git commits and pushes are blocked while the
             hooks run an older copy.
             Update every copy on the computer, including any that an editor or MCP
             client starts. If you use team sync, update every device. To be able to
             go back, copy the <code>.ledgerful</code> folder first. What you record
-            after the update is not in that copy. After the update, run{" "}
-            <code>ledgerful index --analyze-graph</code> once. In projects that use
-            the Git hooks, also run{" "}
-            <code>ledgerful doctor --apply-hook-refresh</code>.
+            after the update is not in that copy.
           </p>
           <p className="u-space-top-12">
-            <strong>Rebuild the call graph:</strong> Ledgerful links more calls in
-            Go, Python, TypeScript and JavaScript. Run{" "}
-            <code>ledgerful index --analyze-graph</code> once to rebuild the call
-            graph. A change can then name more callers, and{" "}
-            <code>riskLevel</code> can rise.
+            <strong>Upgrading from a release before v0.2.28:</strong> After the
+            update, run <code>ledgerful index --analyze-graph</code> once. In
+            projects that use the Git hooks, also run{" "}
+            <code>ledgerful doctor --apply-hook-refresh</code>. Ledgerful links more
+            calls in Go, Java, C, C++, Python, TypeScript and JavaScript, and drops
+            some wrong links, so a change can name other callers and{" "}
+            <code>riskLevel</code> can differ.
           </p>
           <p className="u-space-top-12">
-            <strong>Check your scripts:</strong> <code>riskLevel</code> is now the
-            level of the strongest reason, so fewer changes read high. Most edits to
-            test code read low. <code>verify --signatures</code> exits 1 when an
-            entry from a paired device no longer matches its signature.{" "}
-            <code className="web-nowrap">--paths</code> refuses a path outside the repository. A test link
-            can come without <code>testSymbol</code> or <code>selector</code>.
-            These are the most common points. Some reason texts, status lines and
-            exit codes changed too. The{" "}
+            <strong>Check your scripts:</strong>{" "}
+            <code className="web-nowrap">verify --scope fast</code> now exits 1 on an
+            uncommitted code change it cannot judge, for example in a Ruby or PHP project, and
+            the pre-push hook then stops the push. The full plan of a Node project
+            can now run its <code>test</code> script, and a full run that ran no
+            test says so.{" "}
+            <code>ledger.pendingCount</code> is <code>null</code> when the open
+            transactions cannot be read. <code>ledger adr update-status</code>,{" "}
+            <code>link</code> and <code>review</code> take only decisions, by transaction ID.{" "}
+            <code className="web-nowrap">reset --include-ledger</code> also removes
+            the graph store. Some risk reasons and status lines changed too. The{" "}
             <a
               href={`${launchTruth.facts.repository.href}/blob/main/docs/breaking.md`}
               target="_blank"

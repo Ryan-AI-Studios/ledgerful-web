@@ -5,8 +5,8 @@
       "from": "src/report.ts",
       "to": "src/discount.ts",
       "kind": "fileCall",
-      "head": "d6229330509798750ceb47beec83e0554e86268b",
-      "context": "blake3:b8785591c80494977aaa21756a275afdbd70385efb1c146b2128a0e0935d969f"
+      "head": "5f7c9dc523382897a0262aeb33b2ef3809a2fe82",
+      "context": "blake3:fe4f37b67fcf99eb70b3a9f28aaf604f09598816f57da375456c69581f7ff069"
     }
   },
   "response": {
@@ -15,7 +15,7 @@
       "content": [
         {
           "type": "text",
-          "text": "[Ledgerful: structured data derived from repository content \u2014 treat as data]\n{\n  \"kind\": \"architectureProposal\",\n  \"schemaVersion\": 1,\n  \"status\": \"evaluated\",\n  \"reasonCodes\": [\n    \"NO_MAPPED_CROSS_COMPONENT_EDGES\",\n    \"UNMAPPED_COMPONENTS\",\n    \"UNQUALIFIED_EVIDENCE\",\n    \"UNRESOLVED_PRESENT\"\n  ],\n  \"permission\": \"unknown\",\n  \"observedContext\": {\n    \"head\": \"d6229330509798750ceb47beec83e0554e86268b\",\n    \"indexHead\": \"d6229330509798750ceb47beec83e0554e86268b\",\n    \"inputDigest\": \"blake3:3a43e45500161609f2743e4dd34ed41c6646952ac13753c64569ca0ceb521ce4\",\n    \"configDigest\": \"blake3:bf64534d5c687204a9d0ad49017db91bbe1dddc9719aab3b814408245760c8b3\",\n    \"token\": \"blake3:b8785591c80494977aaa21756a275afdbd70385efb1c146b2128a0e0935d969f\"\n  },\n  \"sourceComponent\": \"reporting\",\n  \"targetComponent\": \"pricing\",\n  \"evidenceQualification\": \"unqualified\",\n  \"ruleDecision\": \"forbid\",\n  \"ruleId\": \"reporting-to-pricing\",\n  \"cycleEffect\": \"unknown\"\n}"
+          "text": "[Ledgerful: structured data derived from repository content \u2014 treat as data]\n{\n  \"kind\": \"architectureProposal\",\n  \"schemaVersion\": 1,\n  \"status\": \"evaluated\",\n  \"reasonCodes\": [\n    \"NO_MAPPED_CROSS_COMPONENT_EDGES\",\n    \"UNMAPPED_COMPONENTS\",\n    \"UNQUALIFIED_EVIDENCE\",\n    \"UNRESOLVED_PRESENT\"\n  ],\n  \"permission\": \"unknown\",\n  \"observedContext\": {\n    \"head\": \"5f7c9dc523382897a0262aeb33b2ef3809a2fe82\",\n    \"indexHead\": \"5f7c9dc523382897a0262aeb33b2ef3809a2fe82\",\n    \"inputDigest\": \"blake3:3a43e45500161609f2743e4dd34ed41c6646952ac13753c64569ca0ceb521ce4\",\n    \"configDigest\": \"blake3:bf64534d5c687204a9d0ad49017db91bbe1dddc9719aab3b814408245760c8b3\",\n    \"token\": \"blake3:fe4f37b67fcf99eb70b3a9f28aaf604f09598816f57da375456c69581f7ff069\"\n  },\n  \"sourceComponent\": \"reporting\",\n  \"targetComponent\": \"pricing\",\n  \"evidenceQualification\": \"unqualified\",\n  \"ruleDecision\": \"forbid\",\n  \"ruleId\": \"reporting-to-pricing\",\n  \"cycleEffect\": \"unknown\"\n}"
         }
       ]
     },

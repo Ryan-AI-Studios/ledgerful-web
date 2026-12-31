@@ -298,7 +298,7 @@ ledgerful policy check --pr origin/main...HEAD --format json`}
           </pre>
         </div>
         <p className="doc-caption">
-          Output captured from Ledgerful 0.2.27 for{" "}
+          Output captured from Ledgerful 0.2.28 for{" "}
           <code>ledgerful policy check --pr origin/main...HEAD --format json</code>.
           The list in <code>evaluation.rules</code> is cut.
         </p>

@@ -39,7 +39,7 @@ export type CodingAgentsCapture = {
 const engineVersionCapture = `$ ledgerful --version
 [exit 0]
 --- stdout
-ledgerful 0.2.27 (8f1ddadeb2af)
+ledgerful 0.2.28 (ec19a6b4d1dd)
 
 --- stderr`;
 
@@ -220,11 +220,11 @@ const architectureProposeFirstCapture = `[Ledgerful: structured data derived fro
   ],
   "permission": "unknown",
   "observedContext": {
-    "head": "d6229330509798750ceb47beec83e0554e86268b",
-    "indexHead": "d6229330509798750ceb47beec83e0554e86268b",
+    "head": "5f7c9dc523382897a0262aeb33b2ef3809a2fe82",
+    "indexHead": "5f7c9dc523382897a0262aeb33b2ef3809a2fe82",
     "inputDigest": "blake3:3a43e45500161609f2743e4dd34ed41c6646952ac13753c64569ca0ceb521ce4",
     "configDigest": "blake3:bf64534d5c687204a9d0ad49017db91bbe1dddc9719aab3b814408245760c8b3",
-    "token": "blake3:b8785591c80494977aaa21756a275afdbd70385efb1c146b2128a0e0935d969f"
+    "token": "blake3:fe4f37b67fcf99eb70b3a9f28aaf604f09598816f57da375456c69581f7ff069"
   }
 }`;
 
@@ -239,7 +239,7 @@ const architectureProposeFirstOutput = `[Ledgerful: structured data derived from
   "permission": "unknown",
   "observedContext": {
 ...
-    "token": "blake3:b8785591c80494977aaa21756a275afdbd70385efb1c146b2128a0e0935d969f"
+    "token": "blake3:fe4f37b67fcf99eb70b3a9f28aaf604f09598816f57da375456c69581f7ff069"
   }
 }`;
 
@@ -333,7 +333,7 @@ const ledgerSearchOutput = `[Ledgerful: structured data derived from repository 
 [
   {
     "id": 2,
-    "tx_id": "7bb3594a-4015-4206-a0de-cb23dd5a16f7",
+    "tx_id": "9b695d5c-f5dd-4452-ab03-f423cb0ca271",
     "category": "ARCHITECTURE",
     "entry_type": "ARCHITECTURE",
     "entity": "README.md",
@@ -500,28 +500,28 @@ const verifyOutput = `{
       "command": "git diff --cached --check",
       "status": "pass",
       "exitCode": 0,
-      "durationMs": 60
+      "durationMs": 66
     },
     {
       "name": "git diff --check",
       "command": "git diff --check",
       "status": "pass",
       "exitCode": 0,
-      "durationMs": 59
+      "durationMs": 69
     },
     {
       "name": "npm run build",
       "command": "npm run build",
       "status": "pass",
       "exitCode": 0,
-      "durationMs": 698
+      "durationMs": 768
     },
     {
       "name": "npm run test:ci",
       "command": "npm run test:ci",
       "status": "pass",
       "exitCode": 0,
-      "durationMs": 639
+      "durationMs": 691
     }
   ],
 ...

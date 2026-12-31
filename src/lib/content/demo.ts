@@ -52,7 +52,7 @@ export const demoChapters: DemoChapter[] = [
         name: "index",
         question: "What did it understand about the code?",
         answer:
-          "It counted files and symbols, built a call graph, found the Express routes and one CI job. The lines left out cover parts this demo does not use.",
+          "It counted files and symbols, built a call graph, found the Express routes and one CI job. The lines left out count documents, data models, tests and other parts. The full output is linked.",
         command: "ledgerful index",
         shows: ["Call Graph:", "API Routes:", "express", "GitHub Actions: 1"],
         segments: [
@@ -136,7 +136,7 @@ export const demoChapters: DemoChapter[] = [
         name: "scan-impact",
         question: "What can this break?",
         answer:
-          "The scan names the callers of `priceOrder` and the HTTP routes that run through them. The part left out is a table of hotspots and another of files that change together.",
+          "The scan names the callers of `priceOrder` and the HTTP routes that run through them. The parts left out are the list of changed files, a table of hotspots, a table of files that change together and a line about test gaps.",
         command: "ledgerful scan --impact",
         shows: ["priceOrder", "Must-touch files:", "Affected HTTP flows", "POST /quote"],
         segments: [

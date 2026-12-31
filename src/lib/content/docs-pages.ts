@@ -71,13 +71,13 @@ export type GithubActionInput = {
 };
 
 /**
- * GitHub Action inputs from action.yml at 7f58755c2f71527fd8f53c8af955c0f16d4da3c4.
+ * GitHub Action inputs from action.yml at 23e76df363120e304d9d7f9b726960d49a7055d5.
  */
 export const githubActionInputs: GithubActionInput[] = [
   {
     name: "ledgerful-version",
     required: false,
-    defaultValue: "v0.2.26",
+    defaultValue: "v0.2.28",
     description:
       "Pinned Ledgerful engine release version to run. Set a published version explicitly to use an engine tag other than the pinned Action commit’s default.",
   },

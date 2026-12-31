@@ -505,8 +505,8 @@ test("dated changelog, original ZIP and verified Action default are preserved", 
     path.join(root, "src/app/docs/github-action/page.tsx"),
     "utf8",
   );
-  assert.match(actionPage, /Ryan-AI-Studios\/ledgerful-action@7f58755c2f71527fd8f53c8af955c0f16d4da3c4/);
-  assert.match(actionPage, /ledgerful-action\/tree\/7f58755c2f71527fd8f53c8af955c0f16d4da3c4/);
+  assert.match(actionPage, /Ryan-AI-Studios\/ledgerful-action@23e76df363120e304d9d7f9b726960d49a7055d5/);
+  assert.match(actionPage, /ledgerful-action\/tree\/23e76df363120e304d9d7f9b726960d49a7055d5/);
   const docsPages = await readFile(path.join(root, "src/lib/content/docs-pages.ts"), "utf8");
-  assert.match(docsPages, /defaultValue: "v0\.2\.26"/);
+  assert.match(docsPages, /defaultValue: "v0\.2\.28"/);
 });

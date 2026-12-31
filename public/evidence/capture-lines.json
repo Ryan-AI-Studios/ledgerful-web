@@ -4,7 +4,7 @@
   "generatedBy": "scripts/generate-capture-lines.mjs",
   "sourceFiles": {
     "version.txt": {
-      "sha256": "54abc503b8d3530f7ce2045c3de413072bfabb5aa6025fc9f94952ca10034a2f",
+      "sha256": "4d37ca8e3f40f7025622c798fe43d391c1da6597c42b640fb29aaeb6375e25f2",
       "lineCount": 1
     },
     "doctor.txt": {
@@ -12,12 +12,12 @@
       "lineCount": 33
     },
     "scan-impact.txt": {
-      "sha256": "d7a5bd8642295bd44786478eaf0ce14b29e8a650a2ab7b4eee2221b62a880ded",
-      "lineCount": 65
+      "sha256": "f6f4d9e1b86e710f5141a4ef28b7f17b8d7bc832d867334fd6f1075870fb18b5",
+      "lineCount": 75
     }
   },
   "version": [
-    "ledgerful 0.2.27 (8f1ddadeb2af)"
+    "ledgerful 0.2.28 (ec19a6b4d1dd)"
   ],
   "doctor": [
     "✓ Doctor: ready for publish env · 7 hint(s)",

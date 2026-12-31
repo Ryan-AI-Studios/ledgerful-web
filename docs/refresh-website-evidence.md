@@ -15,11 +15,11 @@ compatibility decision.
 
 | Group | Classification | Original version | Currency treatment |
 | --- | --- | --- | --- |
-| Invoice capture, dashboard pictures and change walkthrough | `current-demonstration` | `v0.2.27` | Compared with the released tag; refresh or review when they differ |
-| Demo page captures and dashboard pictures | `current-demonstration` | `v0.2.27` | A newer released tag needs a new capture run; no compatibility review |
-| Search-guide captures | `independent-fixture` | `v0.2.27` | Independent fixture with retained file digests |
-| Coding-agent captures | `scripted-capture` | ledgerful `0.2.27`, Claude Code `2.1.358`, codex-cli `0.179.0` | Independent scripted capture; versions come from the fixtures |
-| Dashboard derivatives and social cards | `derived-artifact` | `v0.2.27` | Derived from the invoice capture and approved page copy |
+| Invoice capture, dashboard pictures and change walkthrough | `current-demonstration` | `v0.2.28` | Compared with the released tag; refresh or review when they differ |
+| Demo page captures and dashboard pictures | `current-demonstration` | `v0.2.28` | A newer released tag needs a new capture run; no compatibility review |
+| Search-guide captures | `independent-fixture` | `v0.2.28` | Independent fixture with retained file digests |
+| Coding-agent captures | `scripted-capture` | ledgerful `0.2.28`, Claude Code `2.1.358`, codex-cli `0.179.0` | Independent scripted capture; versions come from the fixtures |
+| Dashboard derivatives and social cards | `derived-artifact` | `v0.2.28` | Derived from the invoice capture and approved page copy |
 | July signed evidence ZIP | `historical-byte-preserved` | `ledgerful 0.1.9` (2026-07-13) | Historical, byte-preserved; no current-release comparison |
 | Public ledger sample | `separately-versioned-sample` | allowlist version 2 | Separately versioned bundle with its stated signature limits |
 | GitHub Action default, engine override and MCP package | `distribution-fact` | see inventory | Independently sourced facts; never force captures to match them |

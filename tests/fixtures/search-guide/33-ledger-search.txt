@@ -7,8 +7,8 @@ $ ledgerful ledger search "processing fee"
 +----------+----------------+----------+---------------+----------+----------------------------------------+
 | ID       | Committed      | Category | Entity        | Change   | Summary                                |
 +==========================================================================================================+
-| 2c77fe4d | 2026-12-29     | Feature  | src/refund.rs | ~ Modify | Keep the processing fee out of refunds |
-|          | 18:37          |          |               |          |                                        |
+| e46b1b0f | 2026-12-31     | Feature  | src/refund.rs | ~ Modify | Keep the processing fee out of refunds |
+|          | 16:39          |          |               |          |                                        |
 +----------+----------------+----------+---------------+----------+----------------------------------------+
 
 --- stderr

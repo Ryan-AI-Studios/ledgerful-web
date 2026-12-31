@@ -19,7 +19,7 @@ $ ledgerful architecture check --json --fail
     ],
     "parserVersion": "1",
     "inputDigest": "blake3:e7f9c7be04c807b547b209684b5a3f650b63367a355fc06cfabdd99256b0a706",
-    "indexHeadHash": "fa6f1add7631595c9ff6ae92a6c1f31a665094ee",
+    "indexHeadHash": "3095b76e203d79bb4b9a662c8829b417ac19aaac",
     "coverage": {
       "filesIndexed": 7,
       "filesParseFailed": 0,

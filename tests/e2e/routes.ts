@@ -5,6 +5,7 @@ export const publicRoutes = indexableRoutes;
 
 export const primaryNavigation = [
   { href: "/product", label: "Product" },
+  { href: "/demo", label: "Demo" },
   { href: "/architecture", label: "How it works" },
   { href: "/docs", label: "Docs" },
   { href: "/editions", label: "Editions" },

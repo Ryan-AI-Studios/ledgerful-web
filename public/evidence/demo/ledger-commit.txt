@@ -1,0 +1,2 @@
+Transaction committed @ /tmp/demo/shop
+Git commit created.

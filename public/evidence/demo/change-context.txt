@@ -1,0 +1,23 @@
+Ledgerful change-context
+  agentSummary:
+    risk:             medium: Public symbol modified: priceOrder (+2 more)
+    changed:          total=2 code=2 governance=0 contract=0
+    topSymbols:       priceOrder
+    mustTouch:        src/invoice.js, src/routes/cart.js, src/routes/orders.js
+    suggestedTests:   test/pricing.test.js
+    demotedTemporal:  4  pathMode=code  analysisMode=working_tree
+  status:           ready
+  summary:          2 changed file(s), risk=medium, doctor.readyForPublish=true, ledger.pending=1.
+  risk:             medium
+  readSet:          5 (capped=false, candidates=5)
+  testCoverage:     status=available mapped=1 fileMapped=0 unmapped=0
+  affectedFlows:    status=available flowCount=2
+  changeHints:      kind=none suggestedTests=1 mostlyAdded=false newPrefixes=0
+  doctor:           ok readyForPublish=true (block=0 warn=3 info=6)
+  ledger:           pendingCount=1
+  freshness:
+    - embeddings: unavailable — embedding backend not configured
+    - impact: unavailable — no latest-impact.json
+  nextActions:
+    - ledgerful ledger status --json
+    - ledgerful verify --scope fast

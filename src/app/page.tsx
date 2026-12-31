@@ -188,6 +188,10 @@ export default function Home() {
 
       {/* What Ledgerful does */}
       <section className="content-band" id="pillars">
+        <p className="demo-strip">
+          <Link href="/demo" className="inline-link">See it without installing</Link>: follow one change in
+          a small project, from setup to signed records.
+        </p>
         <SectionHeading title="What Ledgerful does">
           Four questions to ask about a change. The{" "}
           <Link href="/docs/search" className="inline-link">code search guide</Link>{" "}

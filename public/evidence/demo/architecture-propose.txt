@@ -1,0 +1,27 @@
+{
+  "kind": "architectureProposal",
+  "schemaVersion": 1,
+  "status": "evaluated",
+  "reasonCodes": [
+    "UNQUALIFIED_EVIDENCE",
+    "UNRESOLVED_PRESENT"
+  ],
+  "permission": "unknown",
+  "observedContext": {
+    "head": "ef1ad40587f2fc068eb5376791ac61237bb2f3d9",
+    "indexHead": "ef1ad40587f2fc068eb5376791ac61237bb2f3d9",
+    "inputDigest": "blake3:3cb13b736a1f20f0c85c220376bb7d93afa321e1c76618e0c5382dff09db8cc5",
+    "configDigest": "blake3:54f0e430ac8cf60839e38ba0d976169b7c3125428dbc31e400e77ef2b85a8918",
+    "token": "blake3:f0eda756c49fb1a4e41b9a7f4bfde204910dfea849246d0c91006caa810dfded"
+  },
+  "sourceComponent": "domain",
+  "targetComponent": "http",
+  "evidenceQualification": "unqualified",
+  "ruleDecision": "forbid",
+  "ruleId": "pricing-knows-no-http",
+  "cycleEffect": "introduced",
+  "members": [
+    "domain",
+    "http"
+  ]
+}

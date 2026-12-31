@@ -1,0 +1,14 @@
+diff --git a/src/pricing.js b/src/pricing.js
+index 44878b8..b500107 100644
+--- a/src/pricing.js
++++ b/src/pricing.js
+@@ -17,7 +17,8 @@ export function priceOrder(lines, coupon) {
+   }
+   const discountCents = Math.min(discountFor(subtotalCents, coupon), subtotalCents);
+   const taxCents = taxFor(subtotalCents - discountCents);
+-  const shippingCents = subtotalCents >= FREE_SHIPPING_FROM_CENTS ? 0 : SHIPPING_CENTS;
++  const payableCents = subtotalCents - discountCents;
++  const shippingCents = payableCents >= FREE_SHIPPING_FROM_CENTS ? 0 : SHIPPING_CENTS;
+   const totalCents = subtotalCents - discountCents + taxCents + shippingCents;
+   return { subtotalCents, discountCents, taxCents, shippingCents, totalCents };
+ }

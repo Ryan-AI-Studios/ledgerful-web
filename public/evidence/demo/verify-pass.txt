@@ -1,0 +1,4 @@
+[1/1] Running: node --test test/pricing.test.js
+[1/1] ok  node --test test/pricing.test.js  (107ms)
+Assurance: 1/1 command results (results recorded); test commands unknown; test-case count unavailable; affected-test completeness not established; exclusions not inventoried.
+Verification passed: 1 check ran and succeeded (node --test test/pricing.test.js).

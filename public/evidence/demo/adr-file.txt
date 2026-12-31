@@ -1,0 +1,22 @@
+# 3. Keep money as integer cents
+
+- **Status**: proposed
+- **Change type**: MODIFY
+- **Category**: Architecture
+- **Breaking**: no
+- **Date**: 2026-12-31T16:38:06.570736444+00:00
+
+## Context
+
+Entity: `README.md`
+
+Floating point totals drifted by a cent; cents are exact
+
+## Decision
+
+Keep money as integer cents
+
+## Consequences
+
+None recorded.
+

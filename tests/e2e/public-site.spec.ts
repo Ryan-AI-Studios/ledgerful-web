@@ -1332,6 +1332,7 @@ for (const viewport of [
       { kind: "button", label: "Copy install command for Windows" },
       { kind: "link", label: "Public source on GitHub", href: "https://github.com/Ryan-AI-Studios/Ledgerful" },
       { kind: "link", label: "release notes and verification", href: "/docs/releases" },
+      { kind: "link", label: "See it without installing", href: "/demo" },
       { kind: "link", label: "code search guide", href: "/docs/search" },
     ] as const;
 

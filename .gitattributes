@@ -3,3 +3,6 @@ vendor/ledgerful/golden-path.md -text !eol
 tests/fixtures/change-review/** -text
 tests/fixtures/coding-agents/** -text
 tests/fixtures/coding-agents/** whitespace=-trailing-space,-space-before-tab
+
+# Demo captures are published byte for byte.
+public/evidence/demo/*.txt -text whitespace=-trailing-space,-space-before-tab,-blank-at-eof

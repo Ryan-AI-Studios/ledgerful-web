@@ -6,6 +6,7 @@
     { "route": "/docs", "limitBytes": 203265 },
     { "route": "/install", "limitBytes": 204420 },
     { "route": "/architecture", "limitBytes": 203265 },
-    { "route": "/docs/change-review", "limitBytes": 200146 }
+    { "route": "/docs/change-review", "limitBytes": 200146 },
+    { "route": "/demo", "limitBytes": 200146 }
   ]
 }

@@ -1,0 +1,211 @@
+{
+  "schemaVersion": 1,
+  "engineTag": "v0.2.28",
+  "runUrl": "https://github.com/Ryan-AI-Studios/ledgerful-verification/actions/runs/53001079270",
+  "date": "2026-12-31",
+  "captures": [
+    {
+      "step": "version",
+      "command": "ledgerful --version",
+      "exitCode": 0,
+      "file": "version.txt",
+      "sha256": "4d37ca8e3f40f7025622c798fe43d391c1da6597c42b640fb29aaeb6375e25f2"
+    },
+    {
+      "step": "init",
+      "command": "ledgerful init",
+      "exitCode": 0,
+      "file": "init.txt",
+      "sha256": "675a4b7ac17d305c03607762d0eb30b8d04ba5c811f06f70a670fc9d78c04b2e"
+    },
+    {
+      "step": "index",
+      "command": "ledgerful index --analyze-graph",
+      "exitCode": 0,
+      "file": "index.txt",
+      "sha256": "f1eb3594d3767f61e8b0ad51ee7d7f600dfce695e01d89d8fb183e1eeadd97e0"
+    },
+    {
+      "step": "hotspots",
+      "command": "ledgerful hotspots",
+      "exitCode": 0,
+      "file": "hotspots.txt",
+      "sha256": "2ac32c2e7d5a2da1b15329ac11b6ebc901367f669ee4c6999c317f3ed830efa1"
+    },
+    {
+      "step": "ask-callers",
+      "command": "ledgerful ask \"what calls priceOrder\"",
+      "exitCode": 0,
+      "file": "ask-callers.txt",
+      "sha256": "80b2e93bf2647b5b87a1f04f99931e5a029395694eaf97824fd1dc2ff57f1a1e"
+    },
+    {
+      "step": "architecture-propose",
+      "command": "ledgerful architecture propose --from src/pricing.js --to src/routes/cart.js --kind fileCall --head ef1ad40587f2fc068eb5376791ac61237bb2f3d9 --context blake3:f0eda756c49fb1a4e41b9a7f4bfde204910dfea849246d0c91006caa810dfded",
+      "exitCode": 0,
+      "file": "architecture-propose.txt",
+      "sha256": "2730fd3d0fe266006cf06aca9d9ba4c65323f04c0845c2f00ae678e4ae96378f"
+    },
+    {
+      "step": "ledger-start",
+      "command": "ledgerful ledger start src/pricing.js -c FEATURE -m \"Judge free shipping on the subtotal after the coupon\"",
+      "exitCode": 0,
+      "file": "ledger-start.txt",
+      "sha256": "a435dbc78c6dc5fc8fe74a28679dd6edb2d503962773b51192dee76fbd8e687c"
+    },
+    {
+      "step": "diff",
+      "command": "git diff",
+      "exitCode": 0,
+      "file": "diff.txt",
+      "sha256": "443dded72b9e9614b0819018b5c9789ec2b379722540162fc23ef9887ba0f04f"
+    },
+    {
+      "step": "change-context",
+      "command": "ledgerful change-context",
+      "exitCode": 0,
+      "file": "change-context.txt",
+      "sha256": "efd608b28c2d7e98c6cced26ef1a2b9c88f2cf6795db41dc73141fd602178be9"
+    },
+    {
+      "step": "scan-impact",
+      "command": "ledgerful scan --impact",
+      "exitCode": 0,
+      "file": "scan-impact.txt",
+      "sha256": "f4e75c9adda592c3905a52ab8acc29702c28e07a3e2adf21d4fddddd32e3dada"
+    },
+    {
+      "step": "endpoints-changed",
+      "command": "ledgerful endpoints --changed",
+      "exitCode": 0,
+      "file": "endpoints-changed.txt",
+      "sha256": "1e3a1c290aa82556cf8c1ebfa4c21710a28430b960857f786964189da2c03438"
+    },
+    {
+      "step": "verify-plan",
+      "command": "ledgerful verify --scope fast --dry-run",
+      "exitCode": 0,
+      "file": "verify-plan.txt",
+      "sha256": "6ee07a099f42b9adac571b98b55103937b8a8f33e0b80197781300dd1c0f204c"
+    },
+    {
+      "step": "verify-fail",
+      "command": "ledgerful verify --scope fast",
+      "exitCode": 1,
+      "file": "verify-fail.txt",
+      "sha256": "3ebe25cc94142dcfe2050e54a334048d94907c4c07ed908749939fd8a9377ca0",
+      "stderrFile": "verify-fail.stderr.txt",
+      "stderrSha256": "2fe74e890dd3d807e6d6583dafe2b21ec75aaf659dd18d1f685de7ce2e9802e8"
+    },
+    {
+      "step": "diff-fix",
+      "command": "git diff -- src/pricing.js",
+      "exitCode": 0,
+      "file": "diff-fix.txt",
+      "sha256": "87e12c5c0773669dd5d3982e29b8671d1a2d86471cdfc9e8eecf8d222cdeb18b"
+    },
+    {
+      "step": "verify-pass",
+      "command": "ledgerful verify --scope fast",
+      "exitCode": 0,
+      "file": "verify-pass.txt",
+      "sha256": "0a7e7d4074b1dc9a219139e47b6d3e3b1b1ef98fb9b1ca4dceb127d656b8c30b",
+      "stderrFile": "verify-pass.stderr.txt",
+      "stderrSha256": "0733ec7affae078be4973ae265cd706feb8735e0d1a3f7e1f83ddbee6ced6f3b"
+    },
+    {
+      "step": "mcp",
+      "command": "ledgerful mcp < ../mcp-requests.jsonl",
+      "exitCode": 0,
+      "file": "mcp.txt",
+      "sha256": "1341e844280dbde92e8b99caf974b329a5a391f8aad7828d3d07f09ef3ee9a95"
+    },
+    {
+      "step": "ledger-commit",
+      "command": "ledgerful ledger commit --summary \"Free shipping is judged after the coupon\" --reason \"A coupon could leave an order under 50.00 and still ship it free\" --with-git",
+      "exitCode": 0,
+      "file": "ledger-commit.txt",
+      "sha256": "ea23981a06046153203c48bebecfd78134398bda4af90b5c4f71f778d6c84c1d"
+    },
+    {
+      "step": "baseline-compare",
+      "command": "ledgerful baseline compare before-change",
+      "exitCode": 0,
+      "file": "baseline-compare.txt",
+      "sha256": "85bb1d2529d039e85b5f6841cad40cc05e935310f45f795742bac19c96bfdb34"
+    },
+    {
+      "step": "policy-check",
+      "command": "ledgerful policy check --pr HEAD~1...HEAD --policy .ledgerful/policy.toml",
+      "exitCode": 0,
+      "file": "policy-check.txt",
+      "sha256": "ba6ec29184c29d0b9f0a1512c3eebc72935bfd365bab157a5cd39ae30a3c2574"
+    },
+    {
+      "step": "adr-file",
+      "command": "cat docs/adr/0003-keep-money-as-integer-cents.md",
+      "exitCode": 0,
+      "file": "adr-file.txt",
+      "sha256": "7d8bfb2d848dfa9a01168c0c5e11ea489d163a79056ad4f1ca5fb6a0c9f0b6ef"
+    },
+    {
+      "step": "ledger-search",
+      "command": "ledgerful ledger search shipping",
+      "exitCode": 0,
+      "file": "ledger-search.txt",
+      "sha256": "3ccc4522e28bbca34b988472815138a72451f5e550cf7ee9b7b61d1a977ebb13"
+    },
+    {
+      "step": "verify-signatures",
+      "command": "ledgerful verify --signatures",
+      "exitCode": 0,
+      "file": "verify-signatures.txt",
+      "sha256": "a42fe528fbc521d5b3f384939f591987eef39685c4447fc33d4d20e1178ac125"
+    },
+    {
+      "step": "verify-chain",
+      "command": "ledgerful verify --signatures --chain",
+      "exitCode": 0,
+      "file": "verify-chain.txt",
+      "sha256": "ab955c38daee695a3b7c510c86ef57a337bb94e52b39584013ad5f6eb164035f"
+    },
+    {
+      "step": "export-evidence",
+      "command": "ledgerful export evidence --out ../evidence.zip",
+      "exitCode": 0,
+      "file": "export-evidence.txt",
+      "sha256": "d67dd28aacfe6d97bf9cefd3f263dfed56d0b7bad0013709bfe07488fe954ccd"
+    },
+    {
+      "step": "verify-export",
+      "command": "ledgerful verify --signatures --against-export ../evidence.zip",
+      "exitCode": 0,
+      "file": "verify-export.txt",
+      "sha256": "ab955c38daee695a3b7c510c86ef57a337bb94e52b39584013ad5f6eb164035f"
+    }
+  ],
+  "dashboard": [
+    {
+      "name": "graph",
+      "file": "dashboard-graph.png",
+      "sha256": "5db5a36f8b697f34ee3dfda8ec7b640c77ab9d3ad0b3edf52fba56aaf9269e48",
+      "width": 2880,
+      "height": 1800,
+      "avif": "dashboard-graph.avif",
+      "avifSha256": "85b62ed1add8e45186431c7c1d8be7c0b2d76a9581853a886285444d04e0aef8",
+      "webp": "dashboard-graph.webp",
+      "webpSha256": "3170c7fe1b6986661f1c7f52caaa5f45b8b3c7608ca2b943a07f74e774f0520b"
+    },
+    {
+      "name": "hotspots",
+      "file": "dashboard-hotspots.png",
+      "sha256": "367efcc721985168cfc02ac3536cbff86b6fb44292ea761cf30ec280ee0983e5",
+      "width": 2880,
+      "height": 1800,
+      "avif": "dashboard-hotspots.avif",
+      "avifSha256": "b1d026fc6d981b21806c4dbbb2f3a8f8f33d999b274c7decc42739bb03a8ee1a",
+      "webp": "dashboard-hotspots.webp",
+      "webpSha256": "efd0f109685958ba1306163ba7a7e84e1c8771fac4ebb8aa6bd269b2ea19efe8"
+    }
+  ]
+}

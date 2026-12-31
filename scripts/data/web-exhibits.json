@@ -36,6 +36,27 @@
       "compatibilityReview": null
     },
     {
+      "id": "demo",
+      "title": "Demo page captures and dashboard pictures",
+      "owner": "Ledgerful website maintainers",
+      "classification": "current-demonstration",
+      "source": [
+        "public/evidence/demo",
+        "src/lib/content/demo.ts",
+        "src/lib/demo-capture.mjs",
+        "scripts/import-demo-capture.mjs"
+      ],
+      "originalVersion": "v0.2.27",
+      "consumingPages": ["/demo"],
+      "evidence": [
+        { "path": "public/evidence/demo/receipt.json", "key": "engineTag" },
+        { "path": "public/evidence/demo/receipt.json", "key": "runUrl" },
+        { "path": "public/evidence/demo/receipt.json", "key": "captures" }
+      ],
+      "refreshTrigger": "A newer released tag needs a new capture run, imported with scripts/import-demo-capture.mjs; then update originalVersion here and read every sentence on /demo against the new output.",
+      "compatibilityReview": null
+    },
+    {
       "id": "search-guide",
       "title": "Search-guide captures",
       "owner": "Ledgerful website maintainers",

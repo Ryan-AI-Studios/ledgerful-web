@@ -6842,3 +6842,166 @@ a.web-text-accent {
     overflow-wrap: anywhere;
   }
 }
+
+/* /demo: a chapter list beside one chapter. Without script every chapter shows. */
+.demo-stepper {
+  display: grid;
+  grid-template-columns: minmax(180px, 230px) minmax(0, 1fr);
+  gap: clamp(20px, 3vw, 40px);
+  align-items: start;
+  scroll-margin-top: 96px;
+}
+
+.demo-nav {
+  position: sticky;
+  top: 96px;
+}
+
+.demo-nav ol {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: demo-chapter;
+}
+
+.demo-nav a {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  padding: 8px 10px;
+  color: var(--muted);
+  counter-increment: demo-chapter;
+}
+
+.demo-nav a::before {
+  content: counter(demo-chapter);
+  font-family: var(--font-jetbrains-mono), ui-monospace, monospace;
+}
+
+.demo-nav a:hover,
+.demo-nav a[aria-current="step"] {
+  border-color: var(--line);
+  background: var(--surface);
+  color: var(--ink);
+}
+
+.demo-chapters,
+.demo-chapter,
+.demo-step {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+}
+
+.demo-chapters {
+  gap: 56px;
+}
+
+.demo-chapter {
+  gap: 14px;
+  scroll-margin-top: 96px;
+}
+
+.demo-step {
+  gap: 10px;
+  margin-top: 22px;
+}
+
+.demo-step .web-code-frame {
+  margin-bottom: 0;
+}
+
+.demo-chapter p {
+  max-width: 780px;
+}
+
+.demo-command {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px 16px;
+}
+
+.demo-exit,
+.demo-source {
+  color: var(--muted);
+  font-size: 0.88rem;
+}
+
+.demo-gap {
+  font-style: italic;
+  opacity: 0.75;
+}
+
+.demo-pager {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 28px;
+}
+
+.demo-pager-next {
+  margin-left: auto;
+}
+
+.demo-strip {
+  margin: 0 0 24px;
+}
+
+@media screen {
+  .demo-stepper[data-enhanced] .demo-chapter:not([data-current]) {
+    display: none;
+  }
+}
+
+@media (max-width: 800px) {
+  .demo-stepper {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .demo-nav {
+    position: static;
+  }
+
+  .demo-nav ol {
+    display: flex;
+    flex-wrap: wrap;
+  }
+
+  .demo-nav a {
+    justify-content: center;
+    min-width: 44px;
+    min-height: 44px;
+    align-items: center;
+    border-color: var(--line);
+  }
+
+  .demo-nav-title {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .demo-pager-next {
+    margin-left: 0;
+  }
+}
+
+@media print {
+  .demo-nav,
+  .demo-pager {
+    display: none;
+  }
+
+  .demo-stepper {
+    display: block;
+  }
+}

@@ -1,0 +1,2 @@
+ WARN Semantic prediction: embedding backend is not configured; skipping outcome recording
+Verification failed

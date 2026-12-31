@@ -1,0 +1,7 @@
+Exact structural query resolved via index routing.
+
+Callers of `priceOrder`:
+- `createOrder` in src/routes/orders.js (line 10)
+- `invoiceSummary` in src/invoice.js (line 4)
+- `quoteCart` in src/routes/cart.js (line 14)
+- test/pricing.test.js (line 8, outside any function)

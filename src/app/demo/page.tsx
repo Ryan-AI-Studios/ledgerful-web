@@ -6,6 +6,7 @@ import { Breadcrumbs } from "@/components/breadcrumbs";
 import { DemoStepper } from "@/components/demo-stepper";
 import { withCode } from "@/components/inline-code";
 import { PageShell } from "@/components/page-shell";
+import { SectionHeading } from "@/components/section-heading";
 import { WindowBar } from "@/components/window-bar";
 import { demoChapters, demoCommand, demoNotShown, type DemoStep } from "@/lib/content/demo";
 import { homeOgImage, pageDescriptions } from "@/lib/content/navigation";
@@ -175,7 +176,7 @@ export default function DemoPage() {
       </div>
 
       <section className="content-band" id="not-in-this-demo">
-        <h2>Not in this demo</h2>
+        <SectionHeading title="Not in this demo" />
         <ul className="web-doc-bullet-list">
           {demoNotShown.map((item) => (
             <li key={item.href}>
@@ -189,7 +190,7 @@ export default function DemoPage() {
       </section>
 
       <section className="content-band" id="try-it">
-        <h2>Try it yourself</h2>
+        <SectionHeading title="Try it yourself" />
         <p>
           After you install, <code>{demoCommand}</code> makes a sample repository on your own machine,
           with signed records and a demo evidence export, and keeps it for you to open.

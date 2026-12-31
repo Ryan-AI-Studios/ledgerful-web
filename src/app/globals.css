@@ -6906,9 +6906,25 @@ a.web-text-accent {
   scroll-margin-top: 96px;
 }
 
+/* Focused by script after Next and by the address hash; it is not a control. */
+.demo-chapter:focus-visible {
+  outline: none;
+}
+
+.demo-chapter h2 {
+  font-size: clamp(1.7rem, 3vw, 2.3rem);
+  line-height: 1.05;
+  letter-spacing: -0.03em;
+}
+
+.demo-chapter h3 {
+  font-size: 1.2rem;
+  line-height: 1.3;
+}
+
 .demo-step {
   gap: 10px;
-  margin-top: 22px;
+  margin-top: 26px;
 }
 
 .demo-step .web-code-frame {
@@ -6919,8 +6935,9 @@ a.web-text-accent {
   max-width: 780px;
 }
 
-.demo-command {
+.demo-chapter .demo-command {
   display: flex;
+  max-width: none;
   flex-wrap: wrap;
   align-items: baseline;
   justify-content: space-between;
@@ -6950,7 +6967,32 @@ a.web-text-accent {
 }
 
 .demo-strip {
-  margin: 0 0 24px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px 32px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: clamp(18px, 2.4vw, 28px);
+  background: var(--surface);
+}
+
+.demo-strip-text {
+  display: grid;
+  flex: 1 1 320px;
+  gap: 8px;
+}
+
+.demo-strip h2 {
+  font-size: clamp(1.3rem, 2.2vw, 1.7rem);
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+}
+
+.demo-strip p {
+  color: var(--muted);
+  line-height: 1.6;
 }
 
 @media screen {

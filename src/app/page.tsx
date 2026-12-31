@@ -186,6 +186,21 @@ export default function Home() {
         </div>
       </section>
 
+      <section className="content-band" id="demo">
+        <div className="demo-strip">
+          <div className="demo-strip-text">
+            <h2>See it without installing</h2>
+            <p>
+              Follow one change in a small shop project, from setup to signed records. Every command
+              shows its real output.
+            </p>
+          </div>
+          <Link href="/demo" className="button-primary">
+            Open the demo
+          </Link>
+        </div>
+      </section>
+
       {/* What Ledgerful does */}
       <section className="content-band" id="pillars">
         <SectionHeading title="What Ledgerful does">

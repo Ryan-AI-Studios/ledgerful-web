@@ -1,0 +1,26 @@
+diff --git a/src/pricing.js b/src/pricing.js
+index 44878b8..c623371 100644
+--- a/src/pricing.js
++++ b/src/pricing.js
+@@ -17,7 +17,8 @@ export function priceOrder(lines, coupon) {
+   }
+   const discountCents = Math.min(discountFor(subtotalCents, coupon), subtotalCents);
+   const taxCents = taxFor(subtotalCents - discountCents);
+-  const shippingCents = subtotalCents >= FREE_SHIPPING_FROM_CENTS ? 0 : SHIPPING_CENTS;
++  const payableCents = subtotalCents - discountCents;
++  const shippingCents = payableCents > FREE_SHIPPING_FROM_CENTS ? 0 : SHIPPING_CENTS;
+   const totalCents = subtotalCents - discountCents + taxCents + shippingCents;
+   return { subtotalCents, discountCents, taxCents, shippingCents, totalCents };
+ }
+diff --git a/test/pricing.test.js b/test/pricing.test.js
+index 98c2098..0300091 100644
+--- a/test/pricing.test.js
++++ b/test/pricing.test.js
+@@ -35,3 +35,7 @@ test('rejects an empty order', () => {
+ test('never goes below zero', () => {
+   assert.ok(priceOrder([line(1)], 'STAFF25').totalCents >= 0);
+ });
++
++test('charges shipping when a coupon drops the order under 50.00', () => {
++  assert.equal(priceOrder([line(2500, 2)], 'WELCOME10').shippingCents, 600);
++});

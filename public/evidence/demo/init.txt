@@ -1,0 +1,27 @@
+Installed Ledgerful ledger gate hooks: pre-commit, pre-push, commit-msg, post-commit, post-merge.
+
+Verification Auto-Policy Details
+  Detected Stack:
+    • Node (package.json)
+  Initial Commands:
+    • git diff --check
+    • git diff --cached --check
+    • npm run test
+
+
+Ledgerful Status
+  Gate mode: observe
+  Model:      none found in the environment (see 'ledgerful config models')
+  Keys:       /tmp/demo/home/.ledgerful/keys
+  Hooks:      commit-msg, post-commit, post-merge, pre-push (.git/hooks/)
+  Pending tx: 0
+  Drift:      0
+  Timings:    recorded locally (opt out: ledgerful timings --opt-out)
+
+Next Steps
+  1. ledgerful index --incremental    # Index changed files (~5-10s for a medium repo)
+  2. ledgerful web start              # Launch the local dashboard at http://127.0.0.1:52001
+  3. ledgerful verify --scope fast    # Run scoped verification on changed files
+
+Notice: commits are recorded and warned, never blocked. Run 'ledgerful gate mode enforce' when ready.
+Ledgerful initialized successfully!

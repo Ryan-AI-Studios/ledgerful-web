@@ -16,6 +16,7 @@ compatibility decision.
 | Group | Classification | Original version | Currency treatment |
 | --- | --- | --- | --- |
 | Invoice capture, dashboard pictures and change walkthrough | `current-demonstration` | `v0.2.28` | Compared with the released tag; refresh or review when they differ |
+| Demo page captures and dashboard pictures | `current-demonstration` | `v0.2.28` | A newer released tag needs a new capture run; no compatibility review |
 | Search-guide captures | `independent-fixture` | `v0.2.28` | Independent fixture with retained file digests |
 | Coding-agent captures | `scripted-capture` | ledgerful `0.2.28`, Claude Code `2.1.358`, codex-cli `0.179.0` | Independent scripted capture; versions come from the fixtures |
 | Dashboard derivatives and social cards | `derived-artifact` | `v0.2.28` | Derived from the invoice capture and approved page copy |
@@ -112,6 +113,21 @@ that names a captured version needs an entry there and a check of that version
 in the same module. Its other exceptions are listed at the top of the script:
 wording that dates a claim, raw capture files, older changelog entries and the
 former package versions 0.1.10 and up.
+
+## The /demo captures
+
+`public/evidence/demo/` holds one capture run, copied byte for byte, with
+`receipt.json`. To replace it, take the run's output folder (`captures.json`,
+`captures/`, `dashboard.json`, `dashboard/`) and its GitHub Actions run URL:
+
+```sh
+node scripts/import-demo-capture.mjs <folder> <run url>
+```
+
+Then set the `demo` group's `originalVersion` to the receipt's `engineTag`, run
+`node --test tests/demo-page.test.mjs`, and read each sentence and picture on
+`/demo` against the new files. The chapters and their words are in
+`src/lib/content/demo.ts`.
 
 ## Refresh workflow
 

@@ -77,13 +77,14 @@ async function withInvoiceDisplayFixture(run) {
   }
 }
 
-test("inventory covers the seven exhibit groups with bound paths and references", async () => {
+test("inventory covers the eight exhibit groups with bound paths and references", async () => {
   const inventory = await loadInventory(root);
   assert.equal(inventory.schemaVersion, 1);
   assert.deepEqual(
     inventory.groups.map((group) => group.id).sort(),
     [
       "coding-agents",
+      "demo",
       "distribution-facts",
       "invoice",
       "public-ledger-sample",

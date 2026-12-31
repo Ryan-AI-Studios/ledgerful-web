@@ -44,6 +44,18 @@ const fallbackHashes = [
 
 const nextConfig: NextConfig = {
   outputFileTracingRoot: process.cwd(),
+  // Vercel repeats the traced files of all pages in each of its about 3,100
+  // functions, and the reviewed Preview package has a size limit for those lists.
+  // These captures are read or bundled while the pages are built, never by a request.
+  outputFileTracingExcludes: {
+    "*": [
+      "public/evidence/demo/**",
+      "public/evidence/capture-lines.json",
+      "public/evidence/invoice-capture.json",
+      "public/evidence/invoice-capture-provenance.json",
+      "public/evidence/verify-health.json",
+    ],
+  },
   generateBuildId: async () => buildId(),
   // The static App Router 500 is a distinct Next built-in from global-error.
   // Replace only that exact module so its HTML honors the strict style policy.

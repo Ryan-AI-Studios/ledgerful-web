@@ -1,0 +1,8 @@
+scope: fast
+
+Verification Steps:
+  • node --test test/pricing.test.js (timeout: 400s)
+
+Assurance: 0/1 command results (preview; no verification commands executed); test commands not invoked; test-case count unavailable; affected-test completeness not established; exclusions not inventoried.
+
+Dry run mode: verification plan displayed above. No commands were executed.

@@ -40,6 +40,7 @@ const REQUIRED_GROUPS = Object.freeze({
   "soc2-zip": "historical-byte-preserved",
   "public-ledger-sample": "separately-versioned-sample",
   "distribution-facts": "distribution-fact",
+  demo: "current-demonstration",
 });
 
 const CLASSIFICATIONS = new Set(Object.values(REQUIRED_GROUPS));
@@ -613,6 +614,18 @@ export async function verifySocialCardFreshness(root, options = {}) {
   return errors;
 }
 
+/** The /demo captures: a release newer than the captured one needs a new run. */
+export function validateDemoCurrency({ releaseTag, capturedTag }) {
+  const parts = (tag) => /^v(\d+)\.(\d+)\.(\d+)$/.exec(tag ?? "")?.slice(1).map(Number);
+  const released = parts(releaseTag);
+  const captured = parts(capturedTag);
+  if (!released || !captured) return ["demo: release or captured tag is missing."];
+  const differs = released.findIndex((part, index) => part !== captured[index]);
+  return differs >= 0 && released[differs] > captured[differs]
+    ? [`demo: release ${releaseTag} requires a new capture (captured ${capturedTag}).`]
+    : [];
+}
+
 async function validateGroupBindings(root, inventory, options = {}) {
   const errors = [];
   const requireTestFixtures = options.requireTestFixtures ?? true;
@@ -723,6 +736,20 @@ async function validateGroupBindings(root, inventory, options = {}) {
     if (!ceiling.includes("v2") || !ceiling.includes("out-of-band fingerprint comparison")) {
       errors.push("inventory: public-ledger-sample signature limitations are missing from manifest.json.");
     }
+  }
+
+  const demo = groupById(inventory, "demo");
+  if (demo) {
+    const demoReceipt = await readJson(root, "public/evidence/demo/receipt.json");
+    if (demo.originalVersion !== demoReceipt.engineTag) {
+      errors.push("inventory: demo originalVersion must match public/evidence/demo/receipt.json engineTag.");
+    }
+    errors.push(
+      ...validateDemoCurrency({
+        releaseTag: launchModule.launchTruth?.facts?.release?.tag,
+        capturedTag: demoReceipt.engineTag,
+      }),
+    );
   }
 
   const distribution = groupById(inventory, "distribution-facts");

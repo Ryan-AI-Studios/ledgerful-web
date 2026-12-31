@@ -1,0 +1,31 @@
+[1/1] Running: node --test test/pricing.test.js
+
+FAILURE Verification failed for: node --test test/pricing.test.js
+[Ledgerful] verify failed
+step: node --test test/pricing.test.js
+command: node --test test/pricing.test.js
+exitCode: 1
+failureDetail: ✔ adds up the lines (1.972225ms)
+✔ adds tax to the total (0.136456ms)
+✔ takes the coupon off before tax (0.124494ms)
+✔ charges shipping under 50.00 (0.121057ms)
+✖ ships an order of exactly 50.00 for free (0.86275ms)
+✔ rejects a zero quantity (0.387948ms)
+✔ rejects an empty order (0.129523ms)
+✔ never goes below zero (0.200517ms)
+✔ charges shipping when a coupon drops the order under 50.00 (0.20198ms)
+ℹ tests 9
+ℹ suites 0
+ℹ pass 8
+ℹ fail 1
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 70.529411
+
+Suggested Actions
+============================================================
+! Verification command(s) failed — re-assess blast radius
+   → ledgerful impact --summary
+
+Assurance: 1/1 command results (results recorded); test commands unknown; test-case count unavailable; affected-test completeness not established; exclusions not inventoried.

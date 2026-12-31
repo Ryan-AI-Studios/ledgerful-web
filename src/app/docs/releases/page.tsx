@@ -50,9 +50,15 @@ export default function DocsReleasesPage() {
           </p>
           <p className="u-space-top-12">
             <strong>Upgrading from a release before v0.2.28:</strong> After the
-            update, run <code>ledgerful index --analyze-graph</code> once. In
+            update, run <code>
+              ledgerful index <span className="web-nowrap">--analyze-graph</span>
+            </code>{" "}
+            once. In
             projects that use the Git hooks, also run{" "}
-            <code>ledgerful doctor --apply-hook-refresh</code>. Ledgerful links more
+            <code>
+              ledgerful doctor <span className="web-nowrap">--apply-hook-refresh</span>
+            </code>
+            . Ledgerful links more
             calls in Go, Java, C, C++, Python, TypeScript and JavaScript, and drops
             some wrong links, so a change can name other callers and{" "}
             <code>riskLevel</code> can differ.

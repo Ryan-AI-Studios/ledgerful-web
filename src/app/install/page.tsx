@@ -227,6 +227,9 @@ export default function InstallPage() {
           Either command puts <code>ledgerful</code> on your PATH.
         </p>
         <div className="hero-actions">
+          <Link className="button-secondary" href="/demo">
+            See it without installing
+          </Link>
           <Link className="button-secondary" href="/architecture">
             See the architecture
           </Link>

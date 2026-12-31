@@ -1,0 +1,4 @@
+Verifying signatures for 3 ledger entries (require_signing=false, min_sig_version=1)...
+
+Signature verification summary: 3 valid, 0 invalid, 0 skipped, 0 federated-skip.
+VALID (unknown key). Crypto-valid signatures are not a trusted pin.

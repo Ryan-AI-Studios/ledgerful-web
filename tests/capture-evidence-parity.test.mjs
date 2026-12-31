@@ -572,6 +572,10 @@ test("later releases pass both gates with a compatibility review and no relabell
             `${start}  {\n    date: "2099-01-01",\n    area: "Public web",\n    title: "Launch facts refreshed for v${next}",\n    state: "completed",\n    details: "Rehearsal",\n  },\n`,
         ),
       );
+      // /demo takes no review: a newer release needs a new capture, stood in for here.
+      await edit("public/evidence/demo/receipt.json", (text) =>
+        text.replace(`"engineTag": "v${current}"`, `"engineTag": "v${next}"`),
+      );
       // A review counts for one release. The refresh guide says to replace or clear it.
       await setReview(null);
       const unreviewed = output(runCaptureGates(dir));
@@ -599,7 +603,9 @@ test("later releases pass both gates with a compatibility review and no relabell
                   actionDefault: group.originalVersion.actionDefault,
                 },
               }
-            : group,
+            : group.id === "demo"
+              ? { ...group, originalVersion: `v${next}` }
+              : group,
         ),
       }));
       const reviewed = output(runCaptureGates(dir));

@@ -1,0 +1,68 @@
+
+Ledgerful Git Scan Summary
+Branch:         main
+HEAD:           ef1ad40587f2fc068eb5376791ac61237bb2f3d9
+State:          DIRTY
++----------+----------+----------------------+
+| State    | Action   | File Path            |
++============================================+
+| Unstaged | Modified | src/pricing.js       |
+|----------+----------+----------------------|
+| Unstaged | Modified | test/pricing.test.js |
++----------+----------+----------------------+
+
+Change Impact Analysis
++--------------+--------+
+| OVERALL RISK | MEDIUM |
++--------------+--------+
+  Risk reasons:
+    - Public symbol modified: priceOrder
+    - Structurally coupled: createOrder calls priceOrder
+    - Structurally coupled: invoiceSummary calls priceOrder
+  pathMode=code  demotedTemporal=4  analysisMode=working_tree
+  4 temporal coupling(s) excluded from default risk (governance and changelog pairs restore with --include-governance; directory partners do not)
+
+Codebase Hotspots (Risk Density)
++------+---------+------+------+----------------------+
+| Rank | Display | Freq | Comp | File Path            |
++=====================================================+
+| 1    | 6.909   | 6.7  | 6    | src/pricing.js       |
+|------+---------+------+------+----------------------|
+| 2    | 5.122   | 6.7  | 1    | test/pricing.test.js |
+|------+---------+------+------+----------------------|
+| 3    | 3.869   | 0.9  | 2    | src/routes/orders.js |
+|------+---------+------+------+----------------------|
+| 4    | 3.217   | 1.0  | 1    | src/invoice.js       |
+|------+---------+------+------+----------------------|
+| 5    | 3.184   | 0.9  | 1    | src/routes/cart.js   |
++------+---------+------+------+----------------------+
+
+Structural blast radius (call graph — not deploy high-blast resources)
+  Depth applied: 1 (requested 1)
+  Confidence: scipBound=0 resolved=3 ambiguous=0 unresolved=0 capped=0 unknown=0 expandable=3 total=3
+  Must-touch files:
+    - src/invoice.js
+    - src/routes/cart.js
+    - src/routes/orders.js
+  Top callers (hop · status · evidence):
+    - hop1 invoiceSummary@src/invoice.js → priceOrder  [RESOLVED call_expr:priceOrder()]
+    - hop1 quoteCart@src/routes/cart.js → priceOrder  [RESOLVED call_expr:priceOrder()]
+    - hop1 createOrder@src/routes/orders.js → priceOrder  [RESOLVED call_expr:priceOrder()]
+
+Temporal Couplings (>70% co-change)
++----------+----------------------+----------------------+
+| Strength | File A               | File B               |
++========================================================+
+| 100%     | src/pricing.js       | test/pricing.test.js |
+|----------+----------------------+----------------------|
+| 100%     | test/pricing.test.js | src/pricing.js       |
++----------+----------------------+----------------------+
+
+Test gaps: available (mapped=1, fileMapped=0, unmapped=0)
+
+Affected HTTP flows (registered routes — not CRG call-chain traces)
+  Status: available  flowCount=2
+  - POST /  [express]  (createOrder)
+  - POST /quote  [express]  (quoteCart)
+
+SUCCESS Wrote impact report to .ledgerful/reports/latest-impact.json

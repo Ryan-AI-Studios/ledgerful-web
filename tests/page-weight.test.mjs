@@ -221,7 +221,7 @@ test("the build output reader finds built pages and static chunks without a real
         ["/docs", "no limit recorded yet", sharedBytes],
       ],
     );
-    assert.deepEqual(measured.absentPages, ["/install", "/architecture", "/docs/change-review"]);
+    assert.deepEqual(measured.absentPages, ["/install", "/architecture", "/docs/change-review", "/demo"]);
     await rm(path.join(root, ".next", "static", "chunks", "home.js"));
     assert.equal((await runPageWeightCheck(root, { measureOnly: true })).ok, false);
   } finally {
@@ -229,7 +229,7 @@ test("the build output reader finds built pages and static chunks without a real
   }
 });
 
-test("the recorded limits file lists the five measured pages, each with a limit", async () => {
+test("the recorded limits file lists each checked page, each with a limit", async () => {
   const data = JSON.parse(
     await readFile(path.join(root, "scripts", "data", "page-weight.json"), "utf8"),
   );
@@ -241,6 +241,7 @@ test("the recorded limits file lists the five measured pages, each with a limit"
     "/install",
     "/architecture",
     "/docs/change-review",
+    "/demo",
   ]);
   for (const entry of data.pages) {
     assert.ok(

@@ -1148,6 +1148,7 @@ test("homepage coding agent section uses recorded rule, exit code and command fa
 // top-level landmarks.
 const homepageH2Order = [
   "Adding an optional invoice discount",
+  "See it without installing",
   "What Ledgerful does",
   "Working with a coding agent",
   "From change risk to evidence",
@@ -1243,6 +1244,7 @@ for (const theme of ["dark", "light"] as const) {
 
 const homepageAnchors = [
   "hero",
+  "demo",
   "pillars",
   "sample-receipt",
   "proof-points",
@@ -1348,6 +1350,7 @@ for (const viewport of [
       { kind: "button", label: "Copy install command for Windows" },
       { kind: "link", label: "Public source on GitHub", href: "https://github.com/Ryan-AI-Studios/Ledgerful" },
       { kind: "link", label: "release notes and verification", href: "/docs/releases" },
+      { kind: "link", label: "Open the demo", href: "/demo" },
       { kind: "link", label: "code search guide", href: "/docs/search" },
     ] as const;
 

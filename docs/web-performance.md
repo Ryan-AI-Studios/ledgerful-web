@@ -82,7 +82,9 @@ The limits in `scripts/data/page-weight.json` come from the first hosted
 comparison, run 50936622694 on December 21, 2026. To set them again, use the baseline total from
 `script-weight.txt` plus the greater of 10% or 15 KiB (15,360 bytes) for shared
 routes. For `/docs/change-review`, use the larger of the `/docs` and
-`/architecture` baselines plus 15 KiB, reviewed before adoption.
+`/architecture` baselines plus 15 KiB, reviewed before adoption. `/demo` was
+added later with the same limit as `/docs/change-review`; it has not been
+measured in a hosted run yet.
 
 ## Reader journeys
 

@@ -11,6 +11,7 @@ export const indexableRoutes = [
   "/",
   "/architecture",
   "/changelog",
+  "/demo",
   "/docs",
   "/docs/change-review",
   "/docs/cli",

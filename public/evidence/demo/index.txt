@@ -1,0 +1,76 @@
+Indexing complete:
+  Files indexed:   16
+  Symbols indexed: 19
+  Duration:        39ms
+
+Documentation:
+  Docs indexed:    1
+  README:          found
+
+Topology:
+  Directories classified: 4
+  SOURCE: 3
+  TEST: 1
+
+Entrypoints:
+  Entrypoints:   2
+  Handlers:      6
+  Public APIs:   10
+  Tests:         0
+  Internal:     1
+
+Call Graph:
+  Edges:          45
+  Resolved:       15
+  Unresolved:     30
+  Ambiguous:      0
+  Files processed: 17
+
+SCIP augment:
+  Status:         did not run
+
+API Routes:
+  Total routes:   6
+  Frameworks:    express
+  Files processed: 16
+
+Data Models:
+  Total models:   0
+  Files processed: 16
+
+Observability:
+  Total patterns: 3
+  Error handling patterns: 2
+  Telemetry patterns: 0
+  Files processed: 16
+
+Test Mapping:
+  Total mappings: 1
+  Import mappings: 1
+  Naming convention mappings: 0
+  Same-file mappings: 0
+  Files processed: 1
+
+CI/CD Gates:
+  Total gates: 1
+  GitHub Actions: 1
+  GitLab CI: 0
+  CircleCI: 0
+  Makefile: 0
+  Files processed: 1
+
+Env Schema:
+  Total declarations: 0
+  Total references: 3
+  Dotenv declarations: 0
+  Config declarations: 0
+  Files processed: 16
+
+Centrality:
+  Entry points:   8
+  Symbols computed: 16
+  Max entry points reaching one symbol: 4
+
+Services:
+  Services inferred: 0
+  Files assigned:    0

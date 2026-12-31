@@ -1147,8 +1147,8 @@ test("homepage coding agent section uses recorded rule, exit code and command fa
 // section order the rebuilt page is specified to render, plus the three
 // top-level landmarks.
 const homepageH2Order = [
-  "See it without installing",
   "Adding an optional invoice discount",
+  "See it without installing",
   "What Ledgerful does",
   "Working with a coding agent",
   "From change risk to evidence",

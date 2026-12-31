@@ -55,7 +55,9 @@ const publicEndpointContext = ["kit (waitlist)", "kit (formerly convertkit)", "w
 const trustedPlaceholder = new URL("../../.env.example", import.meta.url);
 const decoder = new TextDecoder("utf-8", { fatal: true });
 const maxInspectedBytes = 32 * 1024 * 1024;
-const maxParserInputBytes = 128 * 1024 * 1024;
+// Each of the about 3,100 functions lists the traced files of all pages, so a
+// new page adds about 1 MiB to this sum. With the demo page it was 127.7 MiB.
+export const maxParserInputBytes = 256 * 1024 * 1024;
 const maxMappedFileBytes = 1024 ** 3;
 const maxMappedBytes = 4 * maxMappedFileBytes;
 
@@ -117,7 +119,7 @@ async function verifyParserInputBudget(root, output) {
   });
   const config = await readJsonArtifact(path.join(output, "config.json"));
   requireEvidence(isObject(config) && config.version === 3, "Expected Vercel output config version 3");
-  return { config, cspManifest: await readJsonArtifact(path.join(csp, "csp-script-hashes.json")) };
+  return { config, cspManifest: await readJsonArtifact(path.join(csp, "csp-script-hashes.json")), total };
 }
 
 async function verifyPrerenderConfig(configPath, route, filename, operationType, role, contentType, cacheControl) {
@@ -392,7 +394,7 @@ export async function verifyPreviewPackage(root, expectedSha, publicRoot, regist
   const output = await verifyReviewedPreviewLayout(root);
   const nextStatic = path.join(output, "static", "_next");
   requireEvidence((await lstat(nextStatic)).isDirectory(), `Expected a real directory at ${nextStatic}`);
-  const { config, cspManifest } = await verifyParserInputBudget(root, output);
+  const { config, cspManifest, total } = await verifyParserInputBudget(root, output);
   await verifyMapped(path.join(root, "_mapped"));
   const pages = await verifyOutputFunctions(path.join(output, "functions"), approvedRoutes);
   const documents = await verifyBuildIdentity(output, pages, expectedSha);
@@ -402,10 +404,14 @@ export async function verifyPreviewPackage(root, expectedSha, publicRoot, regist
   const verifier = await verifyReviewedPreviewStatic(path.join(output, "static"), publicRoot, routes, expectedSha);
   verifyReviewedPreviewDocuments(documents, verifier, routing, cspManifest);
   await verifyClientBundles(path.join(output, "static", "_next", "static"));
+  return { parserInputBytes: total };
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  await verifyPreviewPackage(process.argv[2], process.argv[3], process.argv[4], process.argv[5]).catch((error) => {
+  await verifyPreviewPackage(process.argv[2], process.argv[3], process.argv[4], process.argv[5]).then(({ parserInputBytes }) => {
+    const mib = (bytes) => (bytes / 1024 ** 2).toFixed(1);
+    console.log(`Frozen Preview parser input: ${mib(parserInputBytes)} of ${mib(maxParserInputBytes)} MiB`);
+  }).catch((error) => {
     console.error(`Frozen Preview parity check failed: ${error.message}`);
     process.exitCode = 1;
   });

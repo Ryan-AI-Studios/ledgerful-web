@@ -1,7 +1,7 @@
 $ git commit -m Apply the loyalty discount in the monthly report
 [exit 0]
 --- stdout
-[main fa6f1ad] Apply the loyalty discount in the monthly report
+[main 3095b76] Apply the loyalty discount in the monthly report
  1 file changed, 3 insertions(+), 1 deletion(-)
 
 --- stderr
@@ -9,6 +9,8 @@ Verifying signatures for 2 ledger entries (require_signing=false, min_sig_versio
 
 Signature verification summary: 2 valid, 0 invalid, 0 skipped, 0 federated-skip.
 VALID (unknown key). Crypto-valid signatures are not a trusted pin.
-Ledger [C:\dev\temp\cap43\agents\invoice-service]: 1 pending, 0 unaudited drift.
-[Ledgerful] WARNING: observe mode would-block (pending=1, unaudited=0, promote_orphan=false, head_uncovered=false). Set gate to enforce for blocking exit codes, or pass --strict-observe-signal for exit 2.
-[Ledgerful] Provenance SoT: linking open ledger TX d9e2e5ef-d393-4034-953c-be04d06dccaf; skipping intent draft.
+Ledger [C:\dev\temp\cap69\agents\invoice-service]: 1 pending, 0 unaudited drift.
+[Ledgerful] Pending: src/report.ts
+[Ledgerful]   ledgerful ledger commit d30e9590-8bd2-4daa-b68e-e394f2d705d3 --summary "..." --reason "..."
+[Ledgerful] WARNING: observe mode would-block (pending=1, unaudited=0, promote_orphan=false, head_uncovered=false). This warning blocks nothing. With the Ledgerful commit hooks, your next commit records the open transaction. To close it without a commit, run `ledgerful ledger commit <tx-id> --summary '...' --reason '...'`.
+[Ledgerful] Provenance SoT: linking open ledger TX d30e9590-8bd2-4daa-b68e-e394f2d705d3; skipping intent draft.

@@ -1256,6 +1256,22 @@ const homepageAnchors = [
   "install-cta",
 ] as const;
 
+test("the sample note on the home page is as wide as the section above it", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/");
+  const widths = await page.locator("#sample-receipt").evaluate((note) => {
+    const section = note.parentElement!;
+    const style = getComputedStyle(section);
+    const inner =
+      section.getBoundingClientRect().width -
+      Number.parseFloat(style.paddingLeft) -
+      Number.parseFloat(style.paddingRight);
+    return { note: note.getBoundingClientRect().width, inner };
+  });
+  expect(widths.inner).toBeGreaterThan(900);
+  expect(Math.abs(widths.note - widths.inner)).toBeLessThanOrEqual(1);
+});
+
 test("homepage keeps every required anchor and the legend redirect", async ({ page }) => {
   await page.goto("/");
   for (const id of homepageAnchors) {
@@ -1466,7 +1482,7 @@ test("architecture page explains diff to impact report, keeps facts and links th
   await expect(page.locator("#bindings")).toContainText(
     "browser keeps the bearer token in memory",
   );
-  await expect(page.locator("#bindings")).toContainText("daemon writes a token file by default");
+  await expect(page.locator("#bindings")).toContainText("dashboard server writes a token file by default");
   await expect(page.locator("#bindings")).toContainText("~/.ledgerful/keys/private.key");
 });
 
@@ -1576,7 +1592,7 @@ test("trust page states default Ed25519 signing and the public ledger limits", a
   await expect(body).toContainText("signed version 1 entries");
   await expect(body).toContainText("An entry without a signature is not verified.");
   await expect(body).toContainText("does not check the downloaded bundle");
-  await expect(body).toContainText("December 29, 2026");
+  await expect(body).toContainText("December 31, 2026");
   await expect(body).not.toContainText("Every ledger entry is Ed25519-signed");
   await expect(body).not.toContainText("Every entry carries");
   await expect(body).not.toContainText(/bypass-proof/i);
@@ -1889,7 +1905,7 @@ test("trust page generates a printable PDF for human review", async ({ page }) =
   const printTokenModel = page.locator(".trust-token-print");
   await expect(printTokenModel).toBeVisible();
   await expect(printTokenModel).toContainText("one-use fragment");
-  await expect(printTokenModel).toContainText("Daemon writes a token file by default.");
+  await expect(printTokenModel).toContainText("dashboard server writes a token file by default.");
   await expect(printTokenModel).not.toContainText(/\?token\s*=|never persists|never persisted/i);
 
   // Assert the print CSS actually applied before generating the PDF:

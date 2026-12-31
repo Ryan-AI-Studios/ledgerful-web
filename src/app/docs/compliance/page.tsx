@@ -3,10 +3,8 @@ import Link from "next/link";
 import { Breadcrumbs } from "@/components/breadcrumbs";
 import { PageShell } from "@/components/page-shell";
 import { SectionHeading } from "@/components/section-heading";
+import { Soc2ExportTable } from "@/components/soc2-export-table";
 import { StatusPill } from "@/components/status-pill";
-import { withCode } from "@/components/inline-code";
-import { ScrollableTable } from "@/components/scrollable-table";
-import { soc2ExportLayout } from "@/lib/content/trust";
 import { homeOgImage, pageDescriptions } from "@/lib/content/navigation";
 
 export const metadata: Metadata = {
@@ -94,29 +92,7 @@ export default function DocsCompliancePage() {
           The evidence ZIP contains a signed manifest, ledger CSV, verification
           history, and any ADR files committed to the ledger.
         </SectionHeading>
-        <ScrollableTable
-          label="SOC 2-style export ZIP file layout, horizontally scrollable"
-          variant="wrapper"
-        >
-          <table className="trust-table" aria-label="SOC 2-style export ZIP file layout">
-            <thead>
-              <tr>
-                <th scope="col">File</th>
-                <th scope="col">Description</th>
-              </tr>
-            </thead>
-            <tbody>
-              {soc2ExportLayout.map((file) => (
-                <tr key={file.filename}>
-                  <th scope="row">
-                    <code>{file.filename}</code>
-                  </th>
-                  <td>{withCode(file.description)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </ScrollableTable>
+        <Soc2ExportTable variant="wrapper" />
       </section>
 
       {/* ── Section 4: Offline verification ──────────────────── */}

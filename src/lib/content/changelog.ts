@@ -24,6 +24,22 @@ export function changelogSlug(date: string, title: string): string {
 // A `slug` on an entry keeps its published permalink after a title change.
 const rawEntries: (Omit<ChangelogEntry, "slug"> & { slug?: string })[] = [
   {
+    date: "2026-12-31",
+    area: "Public web",
+    title: "Launch facts refreshed for v0.2.28",
+    state: "completed",
+    details:
+      "Launch facts now reflect GitHub Latest v0.2.28 and npm @ledgerful/mcp-server 0.1.37 with its v0.2.28 engine pin. On December 31 the WinGet catalog still listed Ledgerful.Ledgerful 0.2.27. Version 0.2.28 was submitted there and was not yet accepted. Homebrew and Scoop have 0.2.28. The invoice example, the search guide, the coding agent examples and the policy check sample were captured again with v0.2.28.",
+  },
+  {
+    date: "2026-12-31",
+    area: "Local engine",
+    title: "Ledgerful 0.2.28: more callers found, clearer refusals",
+    state: "completed",
+    details:
+      "Changes name more of their callers. Go calls such as cart.New() are followed into other packages, Go method calls follow the written type of their receiver, and a call of a function written once per operating system reaches each version. Java calls follow the written type into other files, and C and C++ calls go to the definition. Python, TypeScript and JavaScript link more class method calls, such as self.db.fetch() and this.repo.save(). A TypeScript or JavaScript route with its handler written in place is listed as affected when the handler calls what you edited. A refused commit now names the pending transactions or unrecorded changes that block it, with the command that closes them. The quick check finds tests/test_cart.py for shop/cart.py in a Python project and tests under test/ for a node --test script, and it now refuses a code change it cannot judge instead of passing it. A failed command says what to do next where there is advice to give. After you update, run ledgerful index --analyze-graph once. The reported risk level can change.",
+  },
+  {
     date: "2026-12-29",
     area: "Public web",
     title: "Launch facts refreshed for v0.2.27",

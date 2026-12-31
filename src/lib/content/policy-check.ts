@@ -143,10 +143,10 @@ export const policyJsonExample = `{
   "policySource": "base-branch",
   "evaluation": {
     "rulesDeclared": 5,
-    "rulesChecked": 3,
+    "rulesChecked": 4,
     "rulesIdle": 0,
     "rulesOff": 0,
-    "rulesSkipped": 2,
+    "rulesSkipped": 1,
     "rules": [
 ...
     ]

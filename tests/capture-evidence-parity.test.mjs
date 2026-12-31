@@ -75,9 +75,9 @@ test("v2 raw capture files are byte-identical to the pinned hosted artifact", as
   assert.equal(provenance.hostedRun.branch, CAPTURE_RUN.branch);
   assert.equal(provenance.hostedRun.commit, CAPTURE_RUN.commit);
   assert.equal(provenance.hostedRun.artifactSha256, CAPTURE_RUN.artifactSha256);
-  assert.equal(provenance.hostedRun.artifactSha256, "0f1bd89e01c7bbc382b450286b9419291b8151f423446fa1dc736cd49980ee93");
-  assert.equal(provenance.release.tag, "v0.2.27");
-  assert.equal(provenance.observedAt, "2026-12-29T18:25:32.705Z");
+  assert.equal(provenance.hostedRun.artifactSha256, "fbebbddca498063959167d9f759aca4f3374911b12d2494bb901eae5daabd0be");
+  assert.equal(provenance.release.tag, "v0.2.28");
+  assert.equal(provenance.observedAt, "2026-12-31T16:39:20.068Z");
   for (const entry of provenance.files) {
     const bytes = await readFile(pub(...entry.path.split("/")));
     assert.equal(sha256(bytes), entry.sha256, entry.path);
@@ -154,7 +154,7 @@ test("capture-lines.json agrees with the raw text files and rejects wrong expect
   }
 
   // Deliberately wrong displayed line must fail.
-  const wrongLine = [...checkedIn.version, "ledgerful 0.2.27 (ffffffffffff)"];
+  const wrongLine = [...checkedIn.version, "ledgerful 0.2.28 (ffffffffffff)"];
   assert.throws(
     () => assertVerbatimExcerpt(wrongLine, sources.versionText, "wrong version"),
     /does not appear verbatim/,
@@ -391,7 +391,7 @@ test("social card provenance uses the hotspot crop and captured scan values, wit
   assert.equal(summary.couplings, 2);
   assert.equal(provenance.command, receiptCommand(receipt, "scan-impact"));
   assert.equal(provenance.commandLabel, "OVERALL RISK HIGH · 5 callers to check · 2 co-change pairs");
-  assert.equal(provenance.releaseTag, "v0.2.27");
+  assert.equal(provenance.releaseTag, "v0.2.28");
   assert.equal(provenance.dashboard.sourcePath, "evidence/dashboard-hotspots.png");
   assert.equal(provenance.dashboard.sourceSha256, RAW_FILE_DIGESTS["dashboard-hotspots.png"]);
   const hotspots = await readFile(pub("evidence", "dashboard-hotspots.png"));

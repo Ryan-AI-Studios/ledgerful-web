@@ -4,6 +4,7 @@ import { Cloud, HardDrive, RadioTower, Shield } from "lucide-react";
 import { Breadcrumbs } from "@/components/breadcrumbs";
 import { PageShell } from "@/components/page-shell";
 import { SectionHeading } from "@/components/section-heading";
+import { Soc2ExportTable } from "@/components/soc2-export-table";
 import { StatusPill } from "@/components/status-pill";
 import { ScrollableTable } from "@/components/scrollable-table";
 import { TrustSectionNav } from "@/components/trust-section-nav";
@@ -24,7 +25,6 @@ import {
   proveClaims,
   publicSiteInfra,
   releaseVerificationSteps,
-  soc2ExportLayout,
   supplyChainComponents,
   supplyChainGaps,
   supplyChainVerifyCommands,
@@ -32,7 +32,6 @@ import {
   threatModel,
   trustDataFlows,
 } from "@/lib/content/trust";
-import { withCode } from "@/components/inline-code";
 import { WindowBar } from "@/components/window-bar";
 
 function DataFlowDiagram() {
@@ -114,7 +113,7 @@ function DataFlowDiagram() {
         fontWeight="700"
         fill="currentColor"
       >
-        CLI · daemon · dashboard
+        CLI · server · dashboard
       </text>
       <text
         x="196"
@@ -628,7 +627,7 @@ function TokenModelDiagram() {
         Local dashboard token model: one-use handoff and Bearer requests
       </title>
       <desc id="trust-token-desc">
-        Five steps for default foreground launch. The daemon generates a token
+        Five steps for default foreground launch. The dashboard server generates a token
         and writes it to a local file by default. The browser opens with a
         one-use fragment, clears it before exchanging it, and holds the bearer
         token in memory for API requests. The default bind is loopback.
@@ -639,7 +638,7 @@ function TokenModelDiagram() {
         {
           x: 20,
           kicker: "STEP 1",
-          title: "Start daemon",
+          title: "Start server",
           body: ["web start", "--open"],
         },
         {
@@ -775,7 +774,7 @@ function TokenModelDiagram() {
         fill="currentColor"
         opacity="0.78"
       >
-        Browser keeps the bearer in memory. Daemon writes a token file by default.
+        Browser keeps the bearer in memory. Server writes a token file by default.
       </text>
 
       {/* ── Arrowhead marker ─────────────────────────────── */}
@@ -952,7 +951,7 @@ export default function SecurityPage() {
                   <p className="print-flow-kicker">Ledgerful engine</p>
                   <p className="print-flow-title">Local surfaces</p>
                   <ul className="print-flow-list">
-                    <li>CLI · daemon · dashboard</li>
+                    <li>CLI · server · dashboard</li>
                     <li>audit · verify · export</li>
                     <li>shared-folder sync only after opt-in</li>
                   </ul>
@@ -1007,10 +1006,10 @@ export default function SecurityPage() {
           {/* ── Section 4: Three-surface boundary ───────────── */}
           <section id="three-surface" className="content-band trust-section">
             <SectionHeading title="Three-surface boundary">
-              Ledgerful is shipped as three local surfaces (CLI, daemon and
-              dashboard) plus an optional configured cloud model. The
+              Ledgerful is shipped as three local surfaces (CLI, dashboard server
+              and dashboard) plus an optional configured cloud model. The
               dashboard binds to 127.0.0.1:52001 by default. The browser holds
-              the bearer token in memory. The daemon writes a token file by default.
+              the bearer token in memory. The dashboard server writes a token file by default.
             </SectionHeading>
             <div className="trust-dl-grid">
               <div>
@@ -1023,12 +1022,12 @@ export default function SecurityPage() {
                 </p>
               </div>
               <div>
-                <h3>Daemon</h3>
+                <h3>Dashboard server</h3>
                 <p>
                   The HTTP server backing the dashboard binds to loopback by
                   default. Foreground <code className="web-nowrap">--open</code> uses a one-use fragment
                   for sign-in. The browser clears it before exchange and keeps
-                  the bearer token in memory. The daemon writes a token file by
+                  the bearer token in memory. The dashboard server writes a token file by
                   default and validates bearer requests in constant time.
                 </p>
               </div>
@@ -1036,7 +1035,7 @@ export default function SecurityPage() {
                 <h3>Dashboard</h3>
                 <p>
                   A static SPA that runs in your browser and connects to the
-                  daemon. The default bind address is loopback.
+                  dashboard server. The default bind address is loopback.
                 </p>
               </div>
             </div>
@@ -1060,7 +1059,7 @@ export default function SecurityPage() {
               <div className="trust-token-print" aria-hidden="true">
                 <div className="print-token-step">
                   <p className="print-token-kicker">Step 1</p>
-                  <p className="print-token-title">Start daemon</p>
+                  <p className="print-token-title">Start server</p>
                   <p className="print-token-body">web start --open</p>
                 </div>
                 <p className="print-token-arrow" aria-hidden="true">▼</p>
@@ -1089,19 +1088,19 @@ export default function SecurityPage() {
                 </div>
                 <div className="print-token-boundary">
                   <strong>Default bind:</strong> 127.0.0.1:52001 (loopback).
-                  Browser keeps the bearer in memory. Daemon writes a token file by default.
+                  Browser keeps the bearer in memory. The dashboard server writes a token file by default.
                 </div>
               </div>
               <figcaption className="diagram-caption">
                 Foreground <code className="web-nowrap">--open</code> uses a one-use fragment, cleared
                 before exchange. The browser keeps the bearer in memory. The
-                daemon writes a token file by default. See the <Link href="/docs/dashboard">dashboard guide</Link>
+                dashboard server writes a token file by default. See the <Link href="/docs/dashboard">dashboard guide</Link>
                 {" "}for manual sign-in and recovery.
               </figcaption>
             </figure>
             <div className="disclosure-notice">
               <p>
-                <strong>Bind address:</strong> The daemon binds by default
+                <strong>Bind address:</strong> The dashboard server binds by default
                 to <code>http://127.0.0.1:52001</code>. For cross-origin browser
                 requests, the server grants CORS access only to loopback hosts
                 such as <code>localhost</code>, <code>127.0.0.1</code>, and{" "}
@@ -1112,16 +1111,16 @@ export default function SecurityPage() {
                 {" "}uses a one-use fragment that the browser clears before
                 exchanging it for a bearer token. The browser holds the bearer
                 in memory and sends it in the <code>Authorization</code> header.
-                The daemon validates
+                The dashboard server validates
                 tokens using constant-time comparison.
               </p>
               <p className="u-space-top-12">
-                <strong>Token entropy:</strong> By default, the daemon
+                <strong>Token entropy:</strong> By default, the dashboard server
                 generates 32 random bytes and encodes them as 64 hexadecimal
                 characters.
               </p>
               <p className="u-space-top-12">
-                <strong>Token safety rules:</strong> The daemon writes the
+                <strong>Token safety rules:</strong> The dashboard server writes the
                 generated token to a file by default. On Unix the file uses
                 mode 0600. On Windows, Ledgerful attempts a restricted ACL when
                 it can identify the user account and warns if that attempt fails.
@@ -1184,7 +1183,7 @@ export default function SecurityPage() {
                 hosted KMS, and device trust management are
                 planned for enterprise and require a future control plane. SSO /
                 SAML / OIDC, SCIM, and RBAC are also planned for enterprise;
-                none of these are implemented in the local daemon.
+                none of these are implemented in the local dashboard server.
               </p>
             </div>
           </section>
@@ -1443,33 +1442,7 @@ export default function SecurityPage() {
             >
               ZIP layout
             </h3>
-            <ScrollableTable
-              label="SOC 2-style export ZIP file layout, horizontally scrollable"
-              variant="scroll"
-              spacing="u-space-bottom-28"
-            >
-              <table
-                className="trust-table"
-                aria-label="SOC 2-style export ZIP file layout"
-              >
-                <thead>
-                  <tr>
-                    <th scope="col">File</th>
-                    <th scope="col">Description</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {soc2ExportLayout.map((file) => (
-                    <tr key={file.filename}>
-                      <th scope="row">
-                        <code>{file.filename}</code>
-                      </th>
-                      <td>{withCode(file.description)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </ScrollableTable>
+            <Soc2ExportTable variant="scroll" spacing="u-space-bottom-28" />
             <h3
               className="web-section-heading"
             >

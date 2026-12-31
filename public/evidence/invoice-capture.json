@@ -2,13 +2,13 @@
   "schemaVersion": 2,
   "kind": "generated-invoice-capture-v2",
   "release": {
-    "tag": "v0.2.27",
-    "commit": "8f1ddadeb2af1fc12f9b53ea05a93ffb426e41f1",
-    "frontend": "e85c9b1e649acc3bab8ffb48aeef21eea74db7e1",
+    "tag": "v0.2.28",
+    "commit": "ec19a6b4d1dda395668687a5132135b7953eca83",
+    "frontend": "e10c85ff10af9b9b8557f197af70380616f22aa8",
     "archive": "ledgerful-x86_64-unknown-linux-gnu.tar.gz",
-    "archiveSha256": "3a9cafcefe0add8352a458d997fb5650ab33e44849f2a6c52b01968d7d6d9f88",
-    "sidecarSha256": "b233f35c088352459b714f798d835b5c2b0f558a30328d16d1df0444dd69155a",
-    "executableSha256": "ab547725015694741d9a718605de9e71f8135919017d9ec2895a6aa6d416b1d5"
+    "archiveSha256": "8f5a5d7d32d008969bfca9736c43cdd4bf0755a69ccbb4304905a3f04a16f991",
+    "sidecarSha256": "f8119444ee4a0e2cbe01761e3960285e34a7b8c6a97ac6fbaa81d68eb232f96f",
+    "executableSha256": "e2b0a7cad7dda199a410b749bdd1e595fe9cedad450ee4cbf6f3f77013010d26"
   },
   "fixture": {
     "name": "invoice-service",
@@ -56,7 +56,7 @@
       "child": true
     }
   },
-  "observedAt": "2026-12-29T18:25:32.705Z",
+  "observedAt": "2026-12-31T16:39:20.068Z",
   "platform": "linux-x64",
   "host": {
     "node": "v24.24.0",
@@ -134,7 +134,7 @@
   "rawFiles": {
     "version.txt": {
       "size": 32,
-      "sha256": "54abc503b8d3530f7ce2045c3de413072bfabb5aa6025fc9f94952ca10034a2f"
+      "sha256": "4d37ca8e3f40f7025622c798fe43d391c1da6597c42b640fb29aaeb6375e25f2"
     },
     "init.txt": {
       "size": 1063,
@@ -142,11 +142,11 @@
     },
     "identity.json": {
       "size": 902,
-      "sha256": "37c1545537507c5aad35ae05ea314b587f171d2a49aa1ea92787019dfb7e8478"
+      "sha256": "a21e2ef37f38f159d7e09bb11026bc850af87453eecb153b0f0dc12cff1683dd"
     },
     "config-pin.txt": {
       "size": 149,
-      "sha256": "8ad59415512adea99de0b7d9225bdeffcc35ff8f3752f1476c6493e475a31ce1"
+      "sha256": "edb0f0e159d0106bc4db2ec68fa153fd15a4860593b6ce3e9c8265a197968c8b"
     },
     "config-minsig.txt": {
       "size": 78,
@@ -154,15 +154,15 @@
     },
     "parent-index.json": {
       "size": 1866,
-      "sha256": "4798a8ea6e7ac4091c8749835df1c3a2a4bbb76b1fd6f1bbb96bc217cb3c077d"
+      "sha256": "42fdc69303eddc1cc9f18c771a985e73ce7fde4dfe9480fff7e6983d3e128618"
     },
     "baseline-create.json": {
       "size": 978,
-      "sha256": "7a131c3bdd3cf8ea3fd9bc8c5eff886e3767762234985b7e235d4ba8fa7ed6b7"
+      "sha256": "d391150142dd450944cf5c7b552b40c15b3f897e0b0f57e3d065d6720316969a"
     },
     "attest-baseline.json": {
       "size": 407,
-      "sha256": "1eb42e96fb6b91ea846e575aadc07df309c0d142dc27c864be85ca6c1c811597"
+      "sha256": "7e2cce76d70e94efae5d96aeb13ccb93a9fac7312a33e06d5a9a9a29acfe662e"
     },
     "child-commit.txt": {
       "size": 0,
@@ -170,27 +170,27 @@
     },
     "child-index.json": {
       "size": 1867,
-      "sha256": "e35191d097a7099fdb4a5011ecec8be1b28d3342ac277217f9122abc9712c721"
+      "sha256": "353eb9e66761be343caf83ca3fafb2defbee64f59e0e278a3b8cf6434456a95e"
     },
     "scan-impact.txt": {
-      "size": 4644,
-      "sha256": "d7a5bd8642295bd44786478eaf0ce14b29e8a650a2ab7b4eee2221b62a880ded"
+      "size": 5293,
+      "sha256": "f6f4d9e1b86e710f5141a4ef28b7f17b8d7bc832d867334fd6f1075870fb18b5"
     },
     "doctor.txt": {
       "size": 1253,
       "sha256": "d099820f7e6d91f3831598c1592f7d6de3be6e098d05499db4ab7dabb1acb582"
     },
     "doctor-json.json": {
-      "size": 2724,
-      "sha256": "e1a5b20c4b099cffdcf341c65d9494d1a24ea6513e1be9b359300477cf623020"
+      "size": 2723,
+      "sha256": "b92b71411c651106f4d0b4382e94d2a980b9ac2dc798806d92849f7b2f72bc09"
     },
     "verify-health.json": {
-      "size": 422,
-      "sha256": "8629fc13ff6c4126ca399060c3993cf98fd3b69f96b16163f0ac5185313c173e"
+      "size": 417,
+      "sha256": "35204fe6c8766bfe78e42c375b8ce55a26afe9360ad0eb48395db783c1e5fa2b"
     },
     "verify-dry-run.json": {
       "size": 2595,
-      "sha256": "cba3edb62168b0bcc04d403bb11ac8467ddb3af0dd51ca8a1b3845c08cb595ac"
+      "sha256": "8e282c523d7a6b60ac6bdfab3619fb9a104c6f2babfa54925434f925685f1395"
     },
     "verify-dry.txt": {
       "size": 506,
@@ -198,7 +198,7 @@
     },
     "verify-executed.json": {
       "size": 2597,
-      "sha256": "cb84147f670b81b8a701873dc3ea8198b7f70ee20237b6d131f142d78b310556"
+      "sha256": "a85a413654c22960125d88d444fb69f42e1771a92c06dc14eb06426cca3e9415"
     },
     "tests.txt": {
       "size": 208,
@@ -214,11 +214,11 @@
     },
     "prepare.json": {
       "size": 453,
-      "sha256": "3ab39ca473093ea29e41b2de69596cb6d81ed3a62b449190be877cc026fb0658"
+      "sha256": "efa69db542a9249dc113c4bc1972ff39e844d9c0fee67fd2dbe51a7f1d359871"
     },
     "baseline-compare.json": {
       "size": 1919,
-      "sha256": "7c2ebb83260d65bdda289641efa3c4399901549efea76b72a785b917437a5c03"
+      "sha256": "1f847300699d8248ae011ba2d490e826435196e83e7f13a03cca5c7da6fb1b97"
     },
     "verify-signatures.txt": {
       "size": 217,
@@ -226,7 +226,7 @@
     },
     "export-provenance.json": {
       "size": 1908,
-      "sha256": "a028a13fc8538a4654f6cbdc7f19c72d26c043526345ecdd8ac8ef5586762f55"
+      "sha256": "0e88f91cfe66f18b8b15a4210453d28b3ab42def3d373a6b73a0c21f583b8f4a"
     },
     "export-evidence.txt": {
       "size": 69,
@@ -234,23 +234,23 @@
     },
     "export-manifest.json": {
       "size": 1020,
-      "sha256": "68117b3305c56ece289187ceb82e2a0c99c7412fcadac6fba8edf7d97ae283b7"
+      "sha256": "37bdf151ab6aa6ead565bf8de66810892f20124bf3a8653038c7e5dd73407777"
     },
     "ledger.csv": {
       "size": 781,
-      "sha256": "f65c2cc01bb9e1cbbeee9e9e9984e631c5063be2330a6ab02d388fb0c1654e6e"
+      "sha256": "ef57d18986b91e561bb33a9c1982c025030aef719a73b597afeb130dbcc143fb"
     },
     "verify-against-export.txt": {
       "size": 156,
-      "sha256": "951f4ebfae1347e4d2a18d680df5665b9f39c8c34b967fc5a7b70793536dc95d"
+      "sha256": "cfb40fed860dad5a8e1c3d12a0e2585bea2e334bbc24215bd6fab6ddb1b6d183"
     },
     "change-evidence-api.json": {
       "size": 4540,
-      "sha256": "89f52f8eb3e4e36c58e2aa5c84eb0f386595dfe373a2ca175e2e9035a9ae7fd6"
+      "sha256": "04fddac570a6f47ce154a528bbafcb92fdd21835c83e197f90bebb8d84062f24"
     },
     "knowledge-graph.json": {
       "size": 10702,
-      "sha256": "026f9d2a0c0268162bf9628a24a1cfe43fbdce397ab5b7bf36765e13f0c521fc"
+      "sha256": "562d0e1fda593fbbf771847d031f42228753ff1a8ab71e91bcc787f76d8caadb"
     },
     "api-status.json": {
       "size": 231,
@@ -258,11 +258,11 @@
     },
     "api-projects.json": {
       "size": 334,
-      "sha256": "d2a2ceb2c5789aae272e7e483be0f0b5c43d5bcd4be03ba788beec8977e2649c"
+      "sha256": "b04ba9ef6a0748bc64928c3af9b62ef251e958503846bced0b7aaf8689ea30c6"
     },
     "api-compliance-summary.json": {
       "size": 119,
-      "sha256": "3a08f1aa7f1f062f639a9e3a794f2ac8e939d949060248da1303823776b83f1d"
+      "sha256": "12be5c48bce248ca3dd1d3e4e0523b5d6c49af6edb0b1e46e9611eae7a111f79"
     }
   },
   "commands": {
@@ -278,7 +278,7 @@
       "stdout": {
         "file": "version.txt",
         "size": 32,
-        "sha256": "54abc503b8d3530f7ce2045c3de413072bfabb5aa6025fc9f94952ca10034a2f"
+        "sha256": "4d37ca8e3f40f7025622c798fe43d391c1da6597c42b640fb29aaeb6375e25f2"
       },
       "stderr": {
         "size": 0,
@@ -321,7 +321,7 @@
       "stdout": {
         "file": "identity.json",
         "size": 902,
-        "sha256": "37c1545537507c5aad35ae05ea314b587f171d2a49aa1ea92787019dfb7e8478"
+        "sha256": "a21e2ef37f38f159d7e09bb11026bc850af87453eecb153b0f0dc12cff1683dd"
       },
       "stderr": {
         "size": 0,
@@ -337,14 +337,14 @@
         "/tmp/invoice-service-bin/ledgerful-x86_64-unknown-linux-gnu/ledgerful",
         "config",
         "set",
-        "intent.trusted_public_keys=[\"6382d44abdfd888371fed45955c08020375085c34a273e7d99cf6bc1ce01e046\"]"
+        "intent.trusted_public_keys=[\"3a0d91920410a71dc6a9289294b2fc2318dab05d1728e0f849136bc460abdeef\"]"
       ],
       "exitCode": 0,
       "timeoutMs": 140000,
       "stdout": {
         "file": "config-pin.txt",
         "size": 149,
-        "sha256": "8ad59415512adea99de0b7d9225bdeffcc35ff8f3752f1476c6493e475a31ce1"
+        "sha256": "edb0f0e159d0106bc4db2ec68fa153fd15a4860593b6ce3e9c8265a197968c8b"
       },
       "stderr": {
         "size": 0,
@@ -391,7 +391,7 @@
       "stdout": {
         "file": "parent-index.json",
         "size": 1866,
-        "sha256": "4798a8ea6e7ac4091c8749835df1c3a2a4bbb76b1fd6f1bbb96bc217cb3c077d"
+        "sha256": "42fdc69303eddc1cc9f18c771a985e73ce7fde4dfe9480fff7e6983d3e128618"
       },
       "stderr": {
         "size": 0,
@@ -415,7 +415,7 @@
       "stdout": {
         "file": "baseline-create.json",
         "size": 978,
-        "sha256": "7a131c3bdd3cf8ea3fd9bc8c5eff886e3767762234985b7e235d4ba8fa7ed6b7"
+        "sha256": "d391150142dd450944cf5c7b552b40c15b3f897e0b0f57e3d065d6720316969a"
       },
       "stderr": {
         "size": 0,
@@ -439,7 +439,7 @@
       "stdout": {
         "file": "attest-baseline.json",
         "size": 407,
-        "sha256": "1eb42e96fb6b91ea846e575aadc07df309c0d142dc27c864be85ca6c1c811597"
+        "sha256": "7e2cce76d70e94efae5d96aeb13ccb93a9fac7312a33e06d5a9a9a29acfe662e"
       },
       "stderr": {
         "size": 0,
@@ -497,7 +497,7 @@
       "stdout": {
         "file": "child-index.json",
         "size": 1867,
-        "sha256": "e35191d097a7099fdb4a5011ecec8be1b28d3342ac277217f9122abc9712c721"
+        "sha256": "353eb9e66761be343caf83ca3fafb2defbee64f59e0e278a3b8cf6434456a95e"
       },
       "stderr": {
         "size": 0,
@@ -520,8 +520,8 @@
       "timeoutMs": 140000,
       "stdout": {
         "file": "scan-impact.txt",
-        "size": 4644,
-        "sha256": "d7a5bd8642295bd44786478eaf0ce14b29e8a650a2ab7b4eee2221b62a880ded"
+        "size": 5293,
+        "sha256": "f6f4d9e1b86e710f5141a4ef28b7f17b8d7bc832d867334fd6f1075870fb18b5"
       },
       "stderr": {
         "size": 0,
@@ -563,8 +563,8 @@
       "timeoutMs": 140000,
       "stdout": {
         "file": "doctor-json.json",
-        "size": 2724,
-        "sha256": "e1a5b20c4b099cffdcf341c65d9494d1a24ea6513e1be9b359300477cf623020"
+        "size": 2723,
+        "sha256": "b92b71411c651106f4d0b4382e94d2a980b9ac2dc798806d92849f7b2f72bc09"
       },
       "stderr": {
         "size": 0,
@@ -586,8 +586,8 @@
       "timeoutMs": 140000,
       "stdout": {
         "file": "verify-health.json",
-        "size": 422,
-        "sha256": "8629fc13ff6c4126ca399060c3993cf98fd3b69f96b16163f0ac5185313c173e"
+        "size": 417,
+        "sha256": "35204fe6c8766bfe78e42c375b8ce55a26afe9360ad0eb48395db783c1e5fa2b"
       },
       "stderr": {
         "size": 0,
@@ -613,7 +613,7 @@
       "stdout": {
         "file": "verify-dry-run.json",
         "size": 2595,
-        "sha256": "cba3edb62168b0bcc04d403bb11ac8467ddb3af0dd51ca8a1b3845c08cb595ac"
+        "sha256": "8e282c523d7a6b60ac6bdfab3619fb9a104c6f2babfa54925434f925685f1395"
       },
       "stderr": {
         "size": 0,
@@ -662,11 +662,11 @@
       "stdout": {
         "file": "verify-executed.json",
         "size": 2597,
-        "sha256": "cb84147f670b81b8a701873dc3ea8198b7f70ee20237b6d131f142d78b310556"
+        "sha256": "a85a413654c22960125d88d444fb69f42e1771a92c06dc14eb06426cca3e9415"
       },
       "stderr": {
-        "size": 158,
-        "sha256": "99ac9cd360159cc204691dd7b7d7f99df96555323fb4472a56b5001510f70c6c",
+        "size": 91,
+        "sha256": "0733ec7affae078be4973ae265cd706feb8735e0d1a3f7e1f83ddbee6ced6f3b",
         "private": true
       },
       "head": "eb6e198b9b0f2af5b65e9d2a5bf9c5b07549c1c2"
@@ -751,7 +751,7 @@
       "stdout": {
         "file": "prepare.json",
         "size": 453,
-        "sha256": "3ab39ca473093ea29e41b2de69596cb6d81ed3a62b449190be877cc026fb0658"
+        "sha256": "efa69db542a9249dc113c4bc1972ff39e844d9c0fee67fd2dbe51a7f1d359871"
       },
       "stderr": {
         "size": 0,
@@ -775,7 +775,7 @@
       "stdout": {
         "file": "baseline-compare.json",
         "size": 1919,
-        "sha256": "7c2ebb83260d65bdda289641efa3c4399901549efea76b72a785b917437a5c03"
+        "sha256": "1f847300699d8248ae011ba2d490e826435196e83e7f13a03cca5c7da6fb1b97"
       },
       "stderr": {
         "size": 0,
@@ -819,7 +819,7 @@
       "stdout": {
         "file": "export-provenance.json",
         "size": 1908,
-        "sha256": "a028a13fc8538a4654f6cbdc7f19c72d26c043526345ecdd8ac8ef5586762f55"
+        "sha256": "0e88f91cfe66f18b8b15a4210453d28b3ab42def3d373a6b73a0c21f583b8f4a"
       },
       "stderr": {
         "size": 0,
@@ -868,7 +868,7 @@
       "stdout": {
         "file": "verify-against-export.txt",
         "size": 156,
-        "sha256": "951f4ebfae1347e4d2a18d680df5665b9f39c8c34b967fc5a7b70793536dc95d"
+        "sha256": "cfb40fed860dad5a8e1c3d12a0e2585bea2e334bbc24215bd6fab6ddb1b6d183"
       },
       "stderr": {
         "size": 0,
@@ -944,8 +944,8 @@
       "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
     },
     "verify-executed.stderr": {
-      "size": 158,
-      "sha256": "99ac9cd360159cc204691dd7b7d7f99df96555323fb4472a56b5001510f70c6c"
+      "size": 91,
+      "sha256": "0733ec7affae078be4973ae265cd706feb8735e0d1a3f7e1f83ddbee6ced6f3b"
     },
     "tests.stderr": {
       "size": 0,
@@ -995,20 +995,20 @@
     "screenshots": {
       "changes": {
         "file": "dashboard-changes.png",
-        "size": 187108,
-        "sha256": "c23e0558b993e550635f6bf7acb95adcef59e550f88db06eb0beee76ef3d1f4a",
+        "size": 186663,
+        "sha256": "4cec7b48c9354add7e7fb2cf762d32b9b2296a4331f4ae58d5137207b6b1a5b9",
         "emptyState": false
       },
       "dependency": {
         "file": "dashboard-dependency.png",
-        "size": 108495,
-        "sha256": "e57a86e8480844b3ceb43778512f11857211b16cbebbaa5e9fcd9c2476f07b84",
+        "size": 109945,
+        "sha256": "8cd9c291ee34f574762cf858506a66d0a5b8733b6f1ff2c1b5db0c2d5b4be6ab",
         "emptyState": false
       },
       "full": {
         "file": "dashboard-full.png",
-        "size": 1039849,
-        "sha256": "e2f8917f2dbc483eaec7ba5af5246e7466b1ece84e97fdecfba93dd15c87d998",
+        "size": 1039245,
+        "sha256": "edbbe788a3c362bd41c6048f216d0b3591b1eda4143fa77a8bdafb43bd795bea",
         "emptyState": false
       },
       "hotspots": {
@@ -1019,8 +1019,8 @@
       },
       "verify": {
         "file": "dashboard-verify.png",
-        "size": 155879,
-        "sha256": "6ce78750627c6010838245f73d3b3fbaa46ad9072d81044fa17bcbec33ae3691",
+        "size": 155797,
+        "sha256": "56fde54be57ee93cf9279274e75e152c33cfb0bddedb5f6616aa1a7248409050",
         "emptyState": false
       }
     },
@@ -1119,17 +1119,17 @@
     },
     "dependencySection": {
       "tag": "section",
-      "text": "Dependency changes Observed repository-wide differences in resolved file-to-file calls. A changed count does not identify the cause or establish a policy or runtime result. Unchanged resolved relationships 4 Comparison prepared 2026-12-29T18:25:36.106540722Z Current inputs checked 2026-12-29T18:25:40.195144511Z Analyzer scope Repository · native Baseline analyzer build 0.2.27 (8f1ddadeb2af) Current analyzer build 0.2.27 (8f1ddadeb2af) Checkout and index checks describe the observed inputs. Later"
+      "text": "Dependency changes Observed repository-wide differences in resolved file-to-file calls. A changed count does not identify the cause or establish a policy or runtime result. Unchanged resolved relationships 4 Comparison prepared 2026-12-31T16:39:24.505914183Z Current inputs checked 2026-12-31T16:39:28.335162945Z Analyzer scope Repository · native Baseline analyzer build 0.2.28 (ec19a6b4d1dd) Current analyzer build 0.2.28 (ec19a6b4d1dd) Checkout and index checks describe the observed inputs. Later"
     }
   },
   "dashboardApi": {
     "changeEvidence": {
       "file": "change-evidence-api.json",
-      "repoScope": "afd8991a-42a3-4643-9cd8-fd9b51595a19",
+      "repoScope": "d1959764-9962-4c28-8f81-58ed47821cce",
       "head": "eb6e198b9b0f2af5b65e9d2a5bf9c5b07549c1c2",
       "base": "1d2754638618c0da302a2eeb4a76883d6c0e4e49",
       "baselineName": "invoice-parent",
-      "baselineDigest": "blake3:ba788e34f2cef04c5321998ad30a4373825ebe9db05db11766a453d7a3e7bb24"
+      "baselineDigest": "blake3:bb213718ee49beee25a22d4d8bf4d555e78ef2296e2f50f584a5a468dd77bf66"
     },
     "projectStatus": "healthy",
     "projectStatusHealthy": true,
@@ -1204,7 +1204,7 @@
       },
       "changeEvidenceCapture": {
         "status": "recorded",
-        "attemptId": "5647f430-f8e5-4c36-8d14-4e23b60ce359",
+        "attemptId": "02ef460c-d132-489e-94b3-0ccfc51dd081",
         "attemptKind": "dry-run"
       }
     },
@@ -1281,7 +1281,7 @@
       "changeEvidenceCapture": {
         "status": "recorded",
         "schemaVersion": 1,
-        "attemptId": "d51ee32a-66c9-471c-87c5-2d994f7a9dc5",
+        "attemptId": "1dd5534d-81c6-4ad4-bb51-313868c7e189",
         "attemptKind": "executed",
         "runId": 1
       }
@@ -1339,7 +1339,7 @@
       }
     ],
     "unchangedResolvedRelationships": 4,
-    "baselineDigest": "blake3:ba788e34f2cef04c5321998ad30a4373825ebe9db05db11766a453d7a3e7bb24",
+    "baselineDigest": "blake3:bb213718ee49beee25a22d4d8bf4d555e78ef2296e2f50f584a5a468dd77bf66",
     "api": {
       "status": "comparable",
       "regression": "present",
@@ -1378,21 +1378,21 @@
   },
   "evidenceZip": {
     "path": "/tmp/invoice-service-evidence.zip",
-    "size": 2301,
-    "sha256": "798cd0866e5a487e4bf6565133b68f80842975825f330af202392aeb153ec569"
+    "size": 2317,
+    "sha256": "c6bed3d0a17df48cd2169fa8a13293b2f56991dc0702df9fc532f5684db52f8a"
   },
-  "proofRevision": "4abbf0011184d638f3db6a9bb841f1999e20c0bf",
+  "proofRevision": "e7138b7f26323d50eeeb0dec86df76c8a0b1d5b6",
   "hostedRun": {
-    "id": "52585288779",
+    "id": "53001223224",
     "attempt": 1
   },
   "releaseSource": {
     "kind": "github_release_https_download",
     "pinnedSha256Enforced": true
   },
-  "version": "ledgerful 0.2.27 (8f1ddadeb2af)",
+  "version": "ledgerful 0.2.28 (ec19a6b4d1dd)",
   "terminal": {
-    "version": "ledgerful 0.2.27 (8f1ddadeb2af)",
+    "version": "ledgerful 0.2.28 (ec19a6b4d1dd)",
     "verifyHealth": {
       "ok": true,
       "clean": true,
@@ -1450,13 +1450,13 @@
   },
   "attempts": {
     "executed": {
-      "attemptId": "d51ee32a-66c9-471c-87c5-2d994f7a9dc5",
+      "attemptId": "1dd5534d-81c6-4ad4-bb51-313868c7e189",
       "attemptKind": "executed",
       "runId": 1,
       "status": "recorded"
     },
     "dryRun": {
-      "attemptId": "5647f430-f8e5-4c36-8d14-4e23b60ce359",
+      "attemptId": "02ef460c-d132-489e-94b3-0ccfc51dd081",
       "attemptKind": "dry-run",
       "status": "recorded"
     }
@@ -1474,40 +1474,40 @@
     "files": [
       {
         "name": "chain_head.json",
-        "sha256": "64d5bc1183e0bdd4e94a9e8d741e856c0cfe424ad09d409edcc14899a89687bb",
+        "sha256": "2394f5add3c1e6a6ce9b2a490118c849e78e7498df7a51a3b8c5bf783340ccdc",
         "size": 431
       },
       {
         "name": "ledger.csv",
-        "sha256": "f65c2cc01bb9e1cbbeee9e9e9984e631c5063be2330a6ab02d388fb0c1654e6e",
+        "sha256": "ef57d18986b91e561bb33a9c1982c025030aef719a73b597afeb130dbcc143fb",
         "size": 781
       },
       {
         "name": "verification_history.csv",
-        "sha256": "6e52393f5b9632ec6e753995234d211dcb89bb45b91364f3426fd4165213c851",
+        "sha256": "14bcde5c2fb234915ff3740545978a7630773b62c1865d86f79bbbd200eb01ce",
         "size": 314
       }
     ],
     "ledgerRows": 2,
     "ledgerEntries": [
       {
-        "tx_id": "93824eb5-5146-42ce-9c0d-2b905a5df7ae",
+        "tx_id": "c1b900f1-e104-40e3-b9b5-f31d251b1c5b",
         "category": "CHORE",
         "entity": "ledgerful/gate-mode",
         "change_type": "Modify",
         "summary": "Gate mode initialized to observe",
         "reason": "Initial mode set by ledgerful init",
-        "committed_at": "2026-12-29T18:25:34.079997563+00:00",
+        "committed_at": "2026-12-31T16:39:22.427501895+00:00",
         "signed": "yes"
       },
       {
-        "tx_id": "1f2e1140-519a-471a-a593-a27746a38273",
+        "tx_id": "afe006f5-1d6b-4d05-bb3d-cc8692793ba4",
         "category": "CHORE",
         "entity": "src/invoice.ts (+1 more)",
         "change_type": "Modify",
         "summary": "Apply invoice discount in total",
         "reason": "Apply invoice discount in total",
-        "committed_at": "2026-12-29T18:25:34.475902698+00:00",
+        "committed_at": "2026-12-31T16:39:22.884231812+00:00",
         "signed": "yes"
       }
     ],
@@ -1517,8 +1517,8 @@
     },
     "zip": {
       "path": "/tmp/invoice-service-evidence.zip",
-      "size": 2301,
-      "sha256": "798cd0866e5a487e4bf6565133b68f80842975825f330af202392aeb153ec569"
+      "size": 2317,
+      "sha256": "c6bed3d0a17df48cd2169fa8a13293b2f56991dc0702df9fc532f5684db52f8a"
     }
   },
   "scanImpact": {

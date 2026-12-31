@@ -4,9 +4,9 @@
   "status": "prepared",
   "reasonCodes": [],
   "baselineName": "invoice-parent",
-  "repoScope": "afd8991a-42a3-4643-9cd8-fd9b51595a19",
+  "repoScope": "d1959764-9962-4c28-8f81-58ed47821cce",
   "base": "1d2754638618c0da302a2eeb4a76883d6c0e4e49",
   "head": "eb6e198b9b0f2af5b65e9d2a5bf9c5b07549c1c2",
-  "baselineDigest": "blake3:ba788e34f2cef04c5321998ad30a4373825ebe9db05db11766a453d7a3e7bb24",
-  "observedAt": "2026-12-29T18:25:36.106540722Z"
+  "baselineDigest": "blake3:bb213718ee49beee25a22d4d8bf4d555e78ef2296e2f50f584a5a468dd77bf66",
+  "observedAt": "2026-12-31T16:39:24.505914183Z"
 }

@@ -2,6 +2,6 @@ $ claude mcp add ledgerful -- ledgerful mcp
 [exit 0]
 --- stdout
 Added stdio MCP server ledgerful with command: ledgerful mcp to local config
-File modified: C:\dev\temp\cap43\agents\home\claude\.claude.json [project: C:/dev/temp/cap43/agents/invoice-service]
+File modified: C:\dev\temp\cap69\agents\home\claude\.claude.json [project: C:/dev/temp/cap69/agents/invoice-service]
 
 --- stderr

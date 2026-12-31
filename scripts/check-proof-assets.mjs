@@ -96,7 +96,7 @@ if (sha256(receiptBytes) !== RAW_FILE_DIGESTS["invoice-capture.json"]) {
 
 if (receipt.schemaVersion !== 2 ||
     receipt.kind !== "generated-invoice-capture-v2" ||
-    receipt.release?.tag !== "v0.2.27" ||
+    receipt.release?.tag !== "v0.2.28" ||
     receipt.hostedRun?.id !== CAPTURE_RUN.runId ||
     receipt.hostedRun?.attempt !== CAPTURE_RUN.attempt ||
     receipt.proofRevision !== CAPTURE_RUN.commit) {

@@ -162,11 +162,11 @@ export const boundaryRows: BoundaryRow[] = [
   {
     surface: "Local dashboard (loopback by default)",
     reads:
-      "Local daemon API at http://127.0.0.1:52001 by default, with a session bearer token",
-    writes: "The daemon writes a token file by default, alongside local ledger and report writes",
+      "Local dashboard API at http://127.0.0.1:52001 by default, with a session bearer token",
+    writes: "The dashboard server writes a token file by default, alongside local ledger and report writes",
     uploads: "None for the dashboard. It binds to 127.0.0.1 by default.",
     staysLocal:
-      "Dashboard session and served data. The browser keeps the bearer in memory and the daemon writes a token file by default.",
+      "Dashboard session and served data. The browser keeps the bearer in memory and the dashboard server writes a token file by default.",
   },
 ];
 
@@ -433,7 +433,7 @@ export const threatModel: { heading: string; body: string }[] = [
   },
   {
     heading: "Local dashboard binds to loopback by default",
-    body: "The dashboard defaults to 127.0.0.1:52001. The browser keeps the bearer token in memory. The daemon writes a token file by default. Local attackers who can access the token file or process memory may be able to use the session.",
+    body: "The dashboard defaults to 127.0.0.1:52001. The browser keeps the bearer token in memory. The dashboard server writes a token file by default. Local attackers who can access the token file or process memory may be able to use the session.",
   },
   {
     heading: "Outbound traffic has distinct purposes",
@@ -447,7 +447,7 @@ export const nonGoals: string[] = [
   "FedRAMP, FIPS 140, or other government baselines. No claim is made about FedRAMP authorization, FIPS-validated cryptography, or comparable government certification.",
   "Zero-network or zero-telemetry absolutes. The default Cargo feature set excludes telemetry. Network use depends on the command, configured model origins and opted-in features. The optional viz command generates local HTML that loads the vis-network library from a public CDN when opened in a browser.",
   "Air-gap. The engine can run fully offline, but this page does not claim that every install configuration is air-gapped. Operators are responsible for their own network posture.",
-  "SSO / SAML / OIDC / SCIM / RBAC in the local daemon. None of these are implemented locally. They are planned for enterprise for a future control plane.",
+  "SSO / SAML / OIDC / SCIM / RBAC in the local server. None of these are implemented locally. They are planned for enterprise for a future control plane.",
 ];
 
 export type ProveDontClaim = {

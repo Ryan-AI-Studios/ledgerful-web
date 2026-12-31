@@ -3607,6 +3607,11 @@ ol.doc-step-list > li:not(:has(pre)),
   max-width: 780px;
 }
 
+/* On the home page the text sits under a grid of the full width. */
+#sample-receipt {
+  max-width: none;
+}
+
 .disclosure-notice strong {
   color: var(--ink);
 }

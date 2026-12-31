@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "engineTag": "v0.2.27",
+  "engineTag": "v0.2.28",
   "decisions": [
     {
       "id": "api.api.change-evidence",
@@ -347,7 +347,7 @@
         "date": "2026-12-21",
         "capability": "cli-mode: ledgerful endpoints --changed (available)"
       },
-      "source": "docs/Features.md#L93",
+      "source": "docs/Features.md#L95",
       "shows": "`endpoints --changed` (shared match library; report samples cap at 20,"
     },
     {
@@ -371,7 +371,7 @@
         "date": "2026-12-21",
         "capability": "cli-mode: ledgerful graph export --format cypher (available)"
       },
-      "source": "docs/Ledgerful/references/commands.md#L40",
+      "source": "docs/Ledgerful/references/commands.md#L41",
       "shows": "`ledgerful graph export --format graphml\\|cypher"
     },
     {
@@ -383,7 +383,7 @@
         "date": "2026-12-21",
         "capability": "cli-mode: ledgerful graph export --format graphml (available)"
       },
-      "source": "docs/Ledgerful/references/commands.md#L40",
+      "source": "docs/Ledgerful/references/commands.md#L41",
       "shows": "`ledgerful graph export --format graphml\\|cypher"
     },
     {
@@ -395,7 +395,7 @@
         "date": "2026-12-21",
         "capability": "cli-mode: ledgerful index --auto-scip (available)"
       },
-      "source": "docs/Features.md#L165",
+      "source": "docs/Features.md#L176",
       "shows": "`index --auto-scip` / `index --scip <path>` run **after** the native"
     },
     {
@@ -455,7 +455,7 @@
         "date": "2026-12-21",
         "capability": "cli-mode: ledgerful index --scip (available)"
       },
-      "source": "docs/Features.md#L165",
+      "source": "docs/Features.md#L176",
       "shows": "`index --auto-scip` / `index --scip <path>` run **after** the native"
     },
     {
@@ -467,7 +467,7 @@
         "date": "2026-12-21",
         "capability": "cli-mode: ledgerful index --semantic (available)"
       },
-      "source": "docs/Ledgerful/references/commands.md#L65",
+      "source": "docs/Ledgerful/references/commands.md#L66",
       "shows": "refreshes with `ledgerful index --semantic` and does fail `--strict`"
     },
     {
@@ -563,7 +563,7 @@
         "date": "2026-12-21",
         "capability": "cli-mode: ledgerful symbols --path (available)"
       },
-      "source": "docs/Ledgerful/references/commands.md#L99",
+      "source": "docs/Ledgerful/references/commands.md#L100",
       "shows": "`--path` is a **prefix**."
     },
     {
@@ -851,7 +851,7 @@
         "date": "2026-12-21",
         "capability": "cli: ledgerful ci list, ledgerful ci diff (available)"
       },
-      "source": "docs/Ledgerful/references/commands.md#L158",
+      "source": "docs/Ledgerful/references/commands.md#L159",
       "shows": "`ledgerful ci list`"
     },
     {
@@ -971,7 +971,7 @@
         "date": "2026-12-21",
         "capability": "cli: ledgerful daemon (available)"
       },
-      "source": "docs/Features.md#L156",
+      "source": "docs/Features.md#L164",
       "shows": "`ledgerful daemon`"
     },
     {
@@ -995,7 +995,7 @@
         "date": "2026-12-21",
         "capability": "cli: ledgerful data-models impact (available)"
       },
-      "source": "docs/Ledgerful/references/commands.md#L154",
+      "source": "docs/Ledgerful/references/commands.md#L155",
       "shows": "`ledgerful data-models list` / `impact`"
     },
     {
@@ -1007,7 +1007,7 @@
         "date": "2026-12-21",
         "capability": "cli: ledgerful data-models list (available)"
       },
-      "source": "docs/Ledgerful/references/commands.md#L154",
+      "source": "docs/Ledgerful/references/commands.md#L155",
       "shows": "`ledgerful data-models list`"
     },
     {
@@ -1055,7 +1055,7 @@
         "date": "2026-12-21",
         "capability": "cli: ledgerful dependencies audit (available)"
       },
-      "source": "docs/Ledgerful/references/commands.md#L164",
+      "source": "docs/Ledgerful/references/commands.md#L165",
       "shows": "`audit --input` imports osv-scanner JSON into the graph"
     },
     {
@@ -1067,7 +1067,7 @@
         "date": "2026-12-21",
         "capability": "cli: ledgerful dependencies list (available)"
       },
-      "source": "docs/Ledgerful/references/commands.md#L164",
+      "source": "docs/Ledgerful/references/commands.md#L165",
       "shows": "Default list is live `Cargo.toml` + lock (Kind + Locked)."
     },
     {
@@ -1199,7 +1199,7 @@
         "date": "2026-12-21",
         "capability": "cli: ledgerful gate mode, ledgerful gate status (available)"
       },
-      "source": "docs/Ledgerful/references/commands.md#L184",
+      "source": "docs/Ledgerful/references/commands.md#L185",
       "shows": "Set with a positional: `ledgerful gate mode enforce`."
     },
     {
@@ -1223,7 +1223,7 @@
         "date": "2026-12-21",
         "capability": "cli: ledgerful graph export (available)"
       },
-      "source": "docs/Ledgerful/references/commands.md#L40",
+      "source": "docs/Ledgerful/references/commands.md#L41",
       "shows": "`ledgerful graph export --format graphml\\|cypher"
     },
     {
@@ -1235,7 +1235,7 @@
         "date": "2026-12-21",
         "capability": "cli: ledgerful graph path (available)"
       },
-      "source": "docs/Ledgerful/references/commands.md#L41",
+      "source": "docs/Ledgerful/references/commands.md#L42",
       "shows": "`ledgerful graph path --from ID --to ID [--relation REL]`"
     },
     {
@@ -1259,7 +1259,7 @@
         "date": "2026-12-21",
         "capability": "cli: ledgerful hotspots budget (available)"
       },
-      "source": "docs/Ledgerful/references/commands.md#L142",
+      "source": "docs/Ledgerful/references/commands.md#L143",
       "shows": "`hotspots budget` compares persisted `score`"
     },
     {
@@ -1271,7 +1271,7 @@
         "date": "2026-12-21",
         "capability": "cli: ledgerful hotspots explain (available)"
       },
-      "source": "docs/Ledgerful/references/commands.md#L140",
+      "source": "docs/Ledgerful/references/commands.md#L141",
       "shows": "`hotspots explain --json` is `kind: hotspotExplanation`"
     },
     {
@@ -1283,7 +1283,7 @@
         "date": "2026-12-21",
         "capability": "cli: ledgerful hotspots trend (available)"
       },
-      "source": "docs/Ledgerful/references/commands.md#L140",
+      "source": "docs/Ledgerful/references/commands.md#L141",
       "shows": "`hotspots trend` / `budget` ignore parent `--timeout`"
     },
     {
@@ -1343,7 +1343,7 @@
         "date": "2026-12-21",
         "capability": "cli: ledgerful intent demo (available)"
       },
-      "source": "docs/Ledgerful/references/commands.md#L42",
+      "source": "docs/Ledgerful/references/commands.md#L43",
       "shows": "Interactive TUI demo (mock data). Non-interactive / non-TTY exits non-zero"
     },
     {
@@ -1379,7 +1379,7 @@
         "date": "2026-12-21",
         "capability": "cli: ledgerful ledger adr (available)"
       },
-      "source": "docs/Ledgerful/references/commands.md#L34",
+      "source": "docs/Ledgerful/references/commands.md#L35",
       "shows": "`ledgerful ledger adr list [--json] [--status"
     },
     {
@@ -1391,7 +1391,7 @@
         "date": "2026-12-21",
         "capability": "cli: ledgerful ledger adr export (available)"
       },
-      "source": "docs/Ledgerful/references/commands.md#L35",
+      "source": "docs/Ledgerful/references/commands.md#L36",
       "shows": "`ledgerful ledger adr export [-o PATH] [--days N]`"
     },
     {
@@ -1415,7 +1415,7 @@
         "date": "2026-12-21",
         "capability": "cli: ledgerful ledger adr list (available)"
       },
-      "source": "docs/Ledgerful/references/commands.md#L34",
+      "source": "docs/Ledgerful/references/commands.md#L35",
       "shows": "`ledgerful ledger adr list [--json] [--status"
     },
     {
@@ -1487,7 +1487,7 @@
         "date": "2026-12-21",
         "capability": "cli: ledgerful ledger diagnose (available)"
       },
-      "source": "docs/Ledgerful/references/commands.md#L49",
+      "source": "docs/Ledgerful/references/commands.md#L50",
       "shows": "ledgerful ledger diagnose"
     },
     {
@@ -1499,7 +1499,7 @@
         "date": "2026-12-21",
         "capability": "cli: ledgerful ledger export-provenance (available)"
       },
-      "source": "docs/Ledgerful/references/commands.md#L36",
+      "source": "docs/Ledgerful/references/commands.md#L37",
       "shows": "`ledgerful ledger export-provenance [--limit N] [--offset N]`"
     },
     {
@@ -1523,7 +1523,7 @@
         "date": "2026-12-21",
         "capability": "cli: ledgerful ledger gc (available)"
       },
-      "source": "docs/Ledgerful/references/commands.md#L55",
+      "source": "docs/Ledgerful/references/commands.md#L56",
       "shows": "ledgerful ledger gc --dry-run"
     },
     {
@@ -1571,7 +1571,7 @@
         "date": "2026-12-21",
         "capability": "cli: ledgerful ledger re-sign (available)"
       },
-      "source": "docs/Ledgerful/references/commands.md#L53",
+      "source": "docs/Ledgerful/references/commands.md#L54",
       "shows": "`ledger re-sign` checks topology before key access and before backup."
     },
     {
@@ -1607,7 +1607,7 @@
         "date": "2026-12-21",
         "capability": "cli: ledgerful ledger recovery (available)"
       },
-      "source": "docs/Ledgerful/references/commands.md#L45",
+      "source": "docs/Ledgerful/references/commands.md#L46",
       "shows": "ledgerful ledger recovery plan"
     },
     {
@@ -1619,7 +1619,7 @@
         "date": "2026-12-21",
         "capability": "cli: ledgerful ledger recovery apply (available)"
       },
-      "source": "docs/Ledgerful/references/commands.md#L47",
+      "source": "docs/Ledgerful/references/commands.md#L48",
       "shows": "`apply --manifest PATH --yes` backs up the database"
     },
     {
@@ -1631,7 +1631,7 @@
         "date": "2026-12-21",
         "capability": "cli: ledgerful ledger recovery plan (available)"
       },
-      "source": "docs/Ledgerful/references/commands.md#L47",
+      "source": "docs/Ledgerful/references/commands.md#L48",
       "shows": "`plan --output PATH` is read-only."
     },
     {
@@ -1643,7 +1643,7 @@
         "date": "2026-12-21",
         "capability": "cli: ledgerful ledger register (available)"
       },
-      "source": "docs/Ledgerful/references/commands.md#L112",
+      "source": "docs/Ledgerful/references/commands.md#L113",
       "shows": "`ledgerful ledger register rule` and `ledgerful ledger register validator`"
     },
     {
@@ -1655,7 +1655,7 @@
         "date": "2026-12-21",
         "capability": "cli: ledgerful ledger register rule (available)"
       },
-      "source": "docs/Ledgerful/references/commands.md#L112",
+      "source": "docs/Ledgerful/references/commands.md#L113",
       "shows": "`ledgerful ledger register rule`"
     },
     {
@@ -1667,7 +1667,7 @@
         "date": "2026-12-21",
         "capability": "cli: ledgerful ledger register validator (available)"
       },
-      "source": "docs/Ledgerful/references/commands.md#L112",
+      "source": "docs/Ledgerful/references/commands.md#L113",
       "shows": "`ledgerful ledger register validator`"
     },
     {
@@ -1715,7 +1715,7 @@
         "date": "2026-12-21",
         "capability": "cli: ledgerful ledger stack (available)"
       },
-      "source": "docs/Ledgerful/references/commands.md#L110",
+      "source": "docs/Ledgerful/references/commands.md#L111",
       "shows": "ledgerful ledger stack"
     },
     {
@@ -1751,7 +1751,7 @@
         "date": "2026-12-21",
         "capability": "cli: ledgerful ledger validator (available)"
       },
-      "source": "docs/Ledgerful/references/commands.md#L114",
+      "source": "docs/Ledgerful/references/commands.md#L115",
       "shows": "ledgerful ledger validator list"
     },
     {
@@ -1775,7 +1775,7 @@
         "date": "2026-12-21",
         "capability": "cli: ledgerful ledger validator doctor (available)"
       },
-      "source": "docs/Ledgerful/references/commands.md#L134",
+      "source": "docs/Ledgerful/references/commands.md#L135",
       "shows": "`ledger validator doctor` is human-only"
     },
     {
@@ -1799,7 +1799,7 @@
         "date": "2026-12-21",
         "capability": "cli: ledgerful ledger validator list (available)"
       },
-      "source": "docs/Ledgerful/references/commands.md#L114",
+      "source": "docs/Ledgerful/references/commands.md#L115",
       "shows": "ledgerful ledger validator list"
     },
     {
@@ -2003,7 +2003,7 @@
         "date": "2026-12-21",
         "capability": "cli: ledgerful schedule setup-nightly (available)"
       },
-      "source": "docs/Features.md#L233",
+      "source": "docs/Features.md#L244",
       "shows": "`schedule setup-nightly` installs a cross-platform nightly task (Windows schtasks / Unix crontab)"
     },
     {
@@ -2039,7 +2039,7 @@
         "date": "2026-12-21",
         "capability": "cli: ledgerful security boundaries (available)"
       },
-      "source": "docs/Ledgerful/references/commands.md#L190",
+      "source": "docs/Ledgerful/references/commands.md#L191",
       "shows": "ledgerful security boundaries"
     },
     {
@@ -2051,7 +2051,7 @@
         "date": "2026-12-21",
         "capability": "cli: ledgerful security impact (available)"
       },
-      "source": "docs/Ledgerful/references/commands.md#L186",
+      "source": "docs/Ledgerful/references/commands.md#L187",
       "shows": "ledgerful security impact"
     },
     {
@@ -2135,7 +2135,7 @@
         "date": "2026-12-21",
         "capability": "cli: ledgerful sync cursor (beta)"
       },
-      "source": "docs/Ledgerful/references/commands.md#L87",
+      "source": "docs/Ledgerful/references/commands.md#L88",
       "shows": "`sync cursor --json` / `sync log --json` (`feature = \"sync\"`) name missing vs never-run vs unreadable"
     },
     {
@@ -2303,7 +2303,7 @@
         "date": "2026-12-21",
         "capability": "cli: ledgerful usage show-payload (available)"
       },
-      "source": "docs/Ledgerful/references/commands.md#L81",
+      "source": "docs/Ledgerful/references/commands.md#L82",
       "shows": "`usage show-payload` `features_enabled` stays ingest-frozen"
     },
     {
@@ -2315,7 +2315,7 @@
         "date": "2026-12-21",
         "capability": "cli: ledgerful usage status (available)"
       },
-      "source": "docs/Ledgerful/references/commands.md#L81",
+      "source": "docs/Ledgerful/references/commands.md#L82",
       "shows": "`usage status` names compiled Cargo features vs telemetry consent."
     },
     {
@@ -2645,11 +2645,11 @@
       "owner": "MCP package owner",
       "reviewed": {
         "by": "release coordinator (AI agent)",
-        "date": "2026-12-29",
+        "date": "2026-12-31",
         "capability": "integration: npm MCP server package (available)"
       },
       "page": "/docs/mcp",
-      "shows": "@ledgerful/mcp-server is published on the public npm registry at version 0.1.36 (engine pin v0.2.27)"
+      "shows": "@ledgerful/mcp-server is published on the public npm registry at version 0.1.37 (engine pin v0.2.28)"
     },
     {
       "id": "integration.scoop",

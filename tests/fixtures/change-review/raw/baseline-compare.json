@@ -3,7 +3,7 @@
   "kind": "analysisBaselineCompare",
   "baseline": {
     "name": "invoice-parent",
-    "payloadDigest": "blake3:ba788e34f2cef04c5321998ad30a4373825ebe9db05db11766a453d7a3e7bb24"
+    "payloadDigest": "blake3:bb213718ee49beee25a22d4d8bf4d555e78ef2296e2f50f584a5a468dd77bf66"
   },
   "status": "comparable",
   "incomparableReasons": [],
@@ -17,7 +17,7 @@
     "edgeSources": [
       "native"
     ],
-    "ledgerfulVersion": "0.2.27 (8f1ddadeb2af)",
+    "ledgerfulVersion": "0.2.28 (ec19a6b4d1dd)",
     "indexHeadHash": "1d2754638618c0da302a2eeb4a76883d6c0e4e49",
     "inputDigest": "blake3:3a43e45500161609f2743e4dd34ed41c6646952ac13753c64569ca0ceb521ce4",
     "inputCompleteness": {
@@ -35,7 +35,7 @@
     "edgeSources": [
       "native"
     ],
-    "ledgerfulVersion": "0.2.27 (8f1ddadeb2af)",
+    "ledgerfulVersion": "0.2.28 (ec19a6b4d1dd)",
     "indexHeadHash": "eb6e198b9b0f2af5b65e9d2a5bf9c5b07549c1c2",
     "inputDigest": "blake3:a065d70fa2e0e810fbf0503cdab8691fe01e47ac32c851582bdf7b5b8e9defce",
     "inputCompleteness": {

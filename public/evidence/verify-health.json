@@ -19,7 +19,7 @@
     "noImpactReport": false
   },
   "runner": {
-    "selected": "cargoTest",
+    "selected": "none",
     "nextestAvailable": false,
     "preferNextest": false
   }

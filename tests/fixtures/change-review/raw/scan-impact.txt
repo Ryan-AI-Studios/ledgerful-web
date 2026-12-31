@@ -16,6 +16,16 @@ Change Impact Analysis
 ╭──────────────┬──────╮
 │ OVERALL RISK ┆ HIGH │
 ╰──────────────┴──────╯
+  Risk reasons:
+    - Signature changed: Function:invoiceTotal: fn invoiceTotal(lines: Line[]) -> InvoiceTotal → fn invoiceTotal(lines: Line[], discountPercent: number) -> InvoiceTotal
+    - Code outside known symbols changed: src/invoice.ts
+    - Public symbol modified: InvoiceTotal
+    - Public symbol modified: invoiceTotal
+    - Structurally coupled: createInvoice calls invoiceTotal
+    - Structurally coupled: monthlyReport calls invoiceTotal
+    - Code outside known symbols changed: tests/invoice.test.ts
+    - High temporal coupling: src/invoice.ts is usually changed together with src/tax.ts (87%)
+    … and 2 more (--json lists all)
   pathMode=code  demotedTemporal=3  analysisMode=base_ref
   3 temporal coupling(s) excluded from default risk (governance and changelog pairs restore with --include-governance; directory partners do not)
 

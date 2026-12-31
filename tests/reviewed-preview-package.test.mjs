@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 
-import { requirePreviewReceiptIds, verifyPreviewPackage } from "../scripts/lib/reviewed-preview-package.mjs";
+import { maxParserInputBytes, requirePreviewReceiptIds, verifyPreviewPackage } from "../scripts/lib/reviewed-preview-package.mjs";
 import { inspectDocument } from "../scripts/lib/deployment-document.mjs";
 import { previewConfigFixture } from "./fixtures/reviewed-preview-config.mjs";
 
@@ -136,7 +136,8 @@ test("trusted check accepts frozen classic and adapter layouts without running t
   await write(`${output}/functions/index.func/.vc-config.json`, {
     ...goodRuntime, operationType: "PAGE",
   });
-  await verifyPreviewPackage(root, expectedSha, publicRoot, registry);
+  const { parserInputBytes } = await verifyPreviewPackage(root, expectedSha, publicRoot, registry);
+  assert.ok(parserInputBytes > 0 && parserInputBytes < maxParserInputBytes);
 });
 
 test("trusted check requires the reviewed build ID and required concrete pages", async (t) => {
@@ -236,7 +237,7 @@ test("trusted check rejects oversized JSON, HTML and indexing inputs before pars
     if (original) await write(file, original);
     else await rm(absolute);
   }
-  for (const index of [1, 2, 3, 4]) {
+  for (const index of [1, 2, 3, 4, 5, 6, 7, 8]) {
     const file = `${output}/static/large-${index}.html`;
     await write(file, "");
     await truncate(path.join(root, file), tooLarge - 1);

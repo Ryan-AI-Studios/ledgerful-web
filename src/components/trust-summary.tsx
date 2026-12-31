@@ -26,7 +26,7 @@ export function TrustSummary() {
             Local-first engine on your machine. Reads git state and project
             structure; writes ledger, reports, and an Ed25519 signing key to
             <code> .ledgerful/</code> and <code className="web-nowrap">~/.ledgerful/keys/</code>. By
-            default, the dashboard daemon binds to loopback and writes its
+            default, the dashboard server binds to loopback and writes its
             generated token to a local file. The browser keeps the session
             bearer token in memory.
           </dd>
@@ -36,7 +36,7 @@ export function TrustSummary() {
           <dd>
             Reads: git history, project files, <code>.ledgerful/state/ledger.db</code>,
             config, and selected model settings. Writes: ledger, reports, and
-            signing keys. The running dashboard daemon also writes a token file
+            signing keys. The running dashboard server also writes a token file
             by default. Sync bundles are written only after opt-in using a{" "}
             <code>dir://</code> directory you choose. Model requests,
             opt-in telemetry, and release requests have separate flows in the

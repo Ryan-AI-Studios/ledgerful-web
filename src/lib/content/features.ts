@@ -53,9 +53,9 @@ export const featureStates: FeatureItem[] = [
     maturity: "available",
     deployment: "runs-locally",
     description:
-      "A loopback dashboard backed by the local daemon and ephemeral session token access.",
+      "A loopback dashboard backed by the local server and ephemeral session token access.",
     evidence:
-      "The launch URL hands off a one-time token; the dashboard strips it and uses Authorization: Bearer for daemon requests.",
+      "The launch URL hands off a one-time token; the dashboard strips it and uses Authorization: Bearer for its requests.",
   },
   {
     name: "Signed ledger provenance",
@@ -100,6 +100,6 @@ export const featureStates: FeatureItem[] = [
     maturity: "planned",
     deployment: "hosted",
     description:
-      "Enterprise identity and audit features are not implemented in the local daemon.",
+      "Enterprise identity and audit features are not implemented in the local server.",
   },
 ];

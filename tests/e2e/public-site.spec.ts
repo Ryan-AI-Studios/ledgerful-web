@@ -1243,6 +1243,7 @@ for (const theme of ["dark", "light"] as const) {
 
 const homepageAnchors = [
   "hero",
+  "demo",
   "pillars",
   "sample-receipt",
   "proof-points",
@@ -1255,6 +1256,22 @@ const homepageAnchors = [
   "waitlist",
   "install-cta",
 ] as const;
+
+test("the sample note on the home page is as wide as the section above it", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/");
+  const widths = await page.locator("#sample-receipt").evaluate((note) => {
+    const section = note.parentElement!;
+    const style = getComputedStyle(section);
+    const inner =
+      section.getBoundingClientRect().width -
+      Number.parseFloat(style.paddingLeft) -
+      Number.parseFloat(style.paddingRight);
+    return { note: note.getBoundingClientRect().width, inner };
+  });
+  expect(widths.inner).toBeGreaterThan(900);
+  expect(Math.abs(widths.note - widths.inner)).toBeLessThanOrEqual(1);
+});
 
 test("homepage keeps every required anchor and the legend redirect", async ({ page }) => {
   await page.goto("/");

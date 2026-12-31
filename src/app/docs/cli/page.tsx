@@ -232,7 +232,7 @@ ledgerful audit
 # List the files that change most
 ledgerful hotspots
 
-# Start the local dashboard daemon
+# Start the local dashboard server
 ledgerful web start
 
 # Search the indexed repository for a name

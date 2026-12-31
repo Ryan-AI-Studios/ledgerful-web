@@ -96,7 +96,8 @@ export default function DemoPage() {
         <p>
           A small shop project, from setup to signed records. Every command and output here was
           captured from Ledgerful {receipt.engineTag} on {receipt.date}. Long outputs are cut at whole
-          lines, and each one links to the full file.
+          lines, and each one links to the full file. Tables are drawn with plain characters here; your
+          terminal may draw them with lines.
         </p>
         <p className="demo-source">
           <a className="inline-link" href={receipt.runUrl} target="_blank" rel="noopener noreferrer">
